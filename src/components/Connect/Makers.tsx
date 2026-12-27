@@ -68,7 +68,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
             {offered.length ? (
               <div role="group" aria-label={words.installed} className="flex flex-wrap items-center gap-2 text-base">
                 <span className="basis-full">{words.installed}</span>
-                {offered.slice(0, 12).map((name) => <button key={name} type="button" aria-pressed={other.model === name} disabled={off} onClick={() => setOther({ ...other, model: name })} className={cn("max-w-full border-2 border-[var(--ink)] px-2 py-0.5 font-semibold [overflow-wrap:anywhere]", other.model === name ? "bg-[var(--ink)] text-white" : "bg-white text-[#26283a]")}>{name}</button>)}
+                {offered.slice(0, 12).map((name) => <button key={name} type="button" aria-pressed={other.model === name} disabled={off} onClick={() => setOther({ ...other, model: name })} className={cn("max-w-full border-2 border-[var(--ink)] px-2 py-0.5 font-semibold [overflow-wrap:anywhere]", other.model === name ? "bg-[var(--ink)] text-white" : "bg-white text-[var(--ink)]")}>{name}</button>)}
               </div>
             ) : null}
           </>
@@ -92,9 +92,9 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
           return (
             <li key={maker} className="grid">
               <button id={`f6-tile-${maker}`} type="button" aria-expanded={open === maker} aria-controls={open === maker ? `f6-maker-${maker}` : undefined} onClick={() => setOpen(open === maker ? null : maker)}
-                className={cn("grid content-start gap-1 border-[3px] border-[var(--ink)] p-2.5 text-left text-[#26283a]", open === maker ? "bg-[var(--wall)] shadow-[inset_0_0_0_3px_var(--ink)]" : "bg-white hover:bg-[var(--wall)]")}>
+                className={cn("grid content-start gap-1 border-[3px] border-[var(--ink)] p-2.5 text-left text-[var(--ink)]", open === maker ? "bg-[var(--wall)] shadow-[inset_0_0_0_3px_var(--ink)]" : "bg-white hover:bg-[var(--wall)]")}>
                 <span className="f6-big text-2xl">{makerName(maker, lang)}{MAKER[maker].by ? <span className="ml-1.5 font-sans text-sm">{MAKER[maker].by}</span> : null}</span>
-                <span className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap"><i aria-hidden className={cn("size-3 shrink-0 border-2 border-[#26283a]", live && "bg-[#2f9e5b]")} />{status(maker)}</span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap"><i aria-hidden className={cn("size-3 shrink-0 border-2 border-[var(--ink)]", live && "bg-[#2f9e5b]")} />{status(maker)}</span>
               </button>
             </li>
           );

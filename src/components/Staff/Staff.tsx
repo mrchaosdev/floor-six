@@ -25,7 +25,7 @@ export function Staff({ director, view }: { director: Director; view: View }) {
     <section id="staff" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
       <h2 className="f6-big max-w-[17ch] text-[clamp(2.8rem,6vw,6rem)]">{ui.staffTitle}</h2>
       <p className="mt-5 max-w-[54ch] text-xl">{ui.staffIntro}</p>
-      <div className="mt-8 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-5 py-4 text-[#26283a] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
+      <div className="mt-8 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-5 py-4 text-[var(--ink)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
         <div><h3 className="f6-big text-3xl">{words.makers.title}</h3><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
         <div role="group" aria-label={words.makers.title} className="flex flex-wrap gap-3 pb-1">
           {teamsFor(view.live ? view.ready : []).map(({ id, makers: team }) => {

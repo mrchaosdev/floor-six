@@ -54,11 +54,11 @@ export function Enough({ look }: { look: Look }) {
         <div className="min-w-0">
           <p aria-live="polite" className="max-w-[46ch] text-2xl leading-snug font-semibold">{verdict}{spare > 0 && parts.length > 1 ? ` ${words.idle(spare)}` : ""}</p>
           <div className="mt-6 flex items-baseline justify-between gap-4"><h3 className="font-semibold">{words.one}</h3><span className="f6-big text-3xl whitespace-nowrap">{words.steps(single)}</span></div>
-          <div className="mt-1 border-[3px] border-[var(--ink)] bg-white text-[#26283a]">
+          <div className="mt-1 border-[3px] border-[var(--ink)] bg-white text-[var(--ink)]">
             <div className={lane}><span className="px-3 text-base font-semibold">{words.lanes[1]}</span><div className="relative h-11 border-l-2 border-[var(--ink)]/20">{parts.map((_, i) => <span key={i} className={cn(block, "text-[var(--on-hot)]")} style={{ ...bar(i * 4, i * 4 + 4), background: PAINT.work }}>{i + 1}</span>)}</div></div>
           </div>
           <div className="mt-6 flex items-baseline justify-between gap-4"><h3 className="font-semibold">{words.team}</h3><span className="f6-big text-3xl whitespace-nowrap">{words.steps(day.total)}</span></div>
-          <div className="mt-1 border-[3px] border-[var(--ink)] bg-white text-[#26283a]">
+          <div className="mt-1 border-[3px] border-[var(--ink)] bg-white text-[var(--ink)]">
             {lanes.map((name, row) => (
               <div key={name} className={lane}>
                 <span className="px-3 text-base leading-tight font-semibold">{name}</span>

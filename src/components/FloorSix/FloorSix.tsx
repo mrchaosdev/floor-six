@@ -76,7 +76,7 @@ export function FloorSix() {
       fonts={["Handjet:wght@500..700", "Bai+Jamjuree:wght@400;500;600", "M+PLUS+1+Code:wght@400..700"]}
       className="f6 text-[18px] leading-normal"
       theme={{
-        ...look.colors, "--background": look.colors["--wall"], "--surface": "#ffffff", "--foreground": "#26283a", "--muted": "#4c4f66",
+        ...look.colors, "--background": look.colors["--wall"], "--surface": "#ffffff", "--foreground": look.colors["--ink"], "--muted": `color-mix(in oklab, ${look.colors["--ink"]} 82%, white)`,
         "--border": look.colors["--ink"], "--border-strong": look.colors["--ink"], "--primary": look.colors["--hot"],
       }}
     >

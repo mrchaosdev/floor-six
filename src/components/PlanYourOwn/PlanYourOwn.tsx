@@ -13,7 +13,7 @@ import { hasAside, save, saved, swapBack } from "./saved";
 let count = 0;
 const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
 
-const box = "block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[#26283a] placeholder:text-[#5d6078]";
+const box = "block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[var(--ink)] placeholder:text-[#5d6078]";
 
 /** You split the job yourself. The coach tells you what will go wrong, and the floor lets you find out. `given` came with a link, for browsers that save nothing. */
 export function PlanYourOwn({ director, view, given }: { director: Director; view: View; given?: OwnPlan }) {
@@ -47,7 +47,7 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
   };
 
   return (
-    <section id="plan" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--hot)] px-5 py-16 text-[var(--on-hot)] sm:px-8 lg:py-24">
+    <section id="plan" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--wall)] px-5 py-16 text-[var(--ink)] sm:px-8 lg:py-24">
       <h2 className="f6-big max-w-[14ch] text-[clamp(3.2rem,7.6vw,8rem)]">{words.title}</h2>
       <p className="mt-5 max-w-[54ch] text-xl">{words.intro}</p>
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -55,11 +55,11 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
           <label className="text-lg font-semibold">{words.ask}<input value={plan.ask} maxLength={300} onChange={(event) => keep({ ...plan, ask: event.target.value })} className={cn(box, "mt-1 text-xl font-normal")} /></label>
           <ol className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4">
             {parts.map((part, i) => (
-              <li key={part.id} className="border-[3px] border-[var(--ink)] bg-white p-4 text-[#26283a]">
+              <li key={part.id} className="border-[3px] border-[var(--ink)] bg-white p-4 text-[var(--ink)]">
                 <div className="flex items-center gap-3">
                   <span className="f6-big w-6 shrink-0 text-4xl">{i + 1}</span>
-                  <input aria-label={`${words.name} ${i + 1}`} value={part.title} maxLength={60} placeholder={words.name} onChange={(event) => change(part.id, { title: event.target.value })} className="min-w-0 flex-1 border-b-[3px] border-dashed border-[#33364a]/50 bg-transparent py-1 text-xl font-semibold placeholder:font-normal placeholder:text-[#5d6078] focus:border-solid" />
-                  <button type="button" aria-label={`${words.remove} ${i + 1}`} disabled={parts.length === 1} onClick={() => keep({ ...plan, parts: parts.filter((other) => other !== part).map((other) => ({ ...other, needs: other.needs.filter((id) => id !== part.id) })) })} className="grid size-11 shrink-0 place-items-center enabled:hover:bg-[#26283a] enabled:hover:text-white disabled:opacity-30"><Trash2 size={19} /></button>
+                  <input aria-label={`${words.name} ${i + 1}`} value={part.title} maxLength={60} placeholder={words.name} onChange={(event) => change(part.id, { title: event.target.value })} className="min-w-0 flex-1 border-b-[3px] border-dashed border-[var(--ink)]/50 bg-transparent py-1 text-xl font-semibold placeholder:font-normal placeholder:text-[#5d6078] focus:border-solid" />
+                  <button type="button" aria-label={`${words.remove} ${i + 1}`} disabled={parts.length === 1} onClick={() => keep({ ...plan, parts: parts.filter((other) => other !== part).map((other) => ({ ...other, needs: other.needs.filter((id) => id !== part.id) })) })} className="grid size-11 shrink-0 place-items-center enabled:hover:bg-[var(--ink)] enabled:hover:text-white disabled:opacity-30"><Trash2 size={19} /></button>
                 </div>
                 <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]">
                   <label className="text-base font-semibold">{words.goal}<input value={part.goal} maxLength={140} placeholder={words.goalHint} onChange={(event) => change(part.id, { goal: event.target.value })} className={cn(box, "mt-1 font-normal")} /></label>
@@ -71,7 +71,7 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
                     <legend className="float-left mr-1 font-semibold">{words.waits}</legend>
                     {parts.slice(0, i).map((other, n) => {
                       const on = part.needs.includes(other.id);
-                      return <button key={other.id} type="button" aria-pressed={on} onClick={() => change(part.id, { needs: on ? part.needs.filter((id) => id !== other.id) : [...part.needs, other.id] })} className={cn("flex min-h-9 max-w-full items-center gap-1.5 border-2 border-[#33364a] px-2.5", on ? "bg-[#33364a] text-white" : "hover:bg-[#33364a]/10")}>{on ? <Check size={16} className="shrink-0" /> : null}<span className="truncate">{n + 1}. {other.title || "..."}</span></button>;
+                      return <button key={other.id} type="button" aria-pressed={on} onClick={() => change(part.id, { needs: on ? part.needs.filter((id) => id !== other.id) : [...part.needs, other.id] })} className={cn("flex min-h-9 max-w-full items-center gap-1.5 border-2 border-[var(--ink)] px-2.5", on ? "bg-[var(--ink)] text-white" : "hover:bg-[var(--ink)]/10")}>{on ? <Check size={16} className="shrink-0" /> : null}<span className="truncate">{n + 1}. {other.title || "..."}</span></button>;
                     })}
                   </fieldset>
                 ) : null}
@@ -90,9 +90,9 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
             {([[words.one, single], [words.team, day.total]] as const).map(([label, n]) => <div key={label}><div className="flex justify-between gap-3"><dt>{label}</dt><dd className="font-semibold">{words.steps(n)}</dd></div><div aria-hidden className="mt-1 h-3 bg-[var(--t2)]"><i className="block h-full" style={{ width: `${(n / span) * 100}%`, background: label === words.one ? PAINT.check : "var(--hot2)" }} /></div></div>)}
           </dl>
           <div className="mt-6 grid gap-3">
-            <button type="button" disabled={!ready} onClick={run} className="flex items-center justify-center gap-2 bg-[var(--hot2)] px-4 py-2.5 text-lg font-semibold text-[#1c1e2c] enabled:hover:bg-white disabled:opacity-50"><Play size={19} />{words.run}</button>
-            <SharePlan view={view} plan={plan} disabled={!ready} className="bg-white text-lg text-[#1c1e2c] enabled:hover:bg-[var(--cool)]" />
-            <button type="button" disabled={!ready} onClick={() => void copy()} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[#1c1e2c] disabled:opacity-50"><Copy size={17} />{words.copy}</button>
+            <button type="button" disabled={!ready} onClick={run} className="flex items-center justify-center gap-2 bg-[var(--hot2)] px-4 py-2.5 text-lg font-semibold text-[var(--ink)] enabled:hover:bg-white disabled:opacity-50"><Play size={19} />{words.run}</button>
+            <SharePlan view={view} plan={plan} disabled={!ready} className="bg-white text-lg text-[var(--ink)] enabled:hover:bg-[var(--cool)]" />
+            <button type="button" disabled={!ready} onClick={() => void copy()} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[var(--ink)] disabled:opacity-50"><Copy size={17} />{words.copy}</button>
             {aside ? <button type="button" onClick={() => { const mine = swapBack(); if (mine) keep(mine); setAside(hasAside()); }} className="flex items-center justify-center gap-2 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 size={17} />{words.share.back}</button> : null}
             <button type="button" onClick={() => keep(words.sample)} className="flex items-center justify-center gap-2 py-1 text-[var(--t4)] hover:text-white"><X size={16} />{words.reset}</button>
             <p role="status" className="text-base">{copied === "yes" ? lesson(lang).copied : copied === "no" ? lesson(lang).copyFailed : view.live ? words.live : words.script}</p>
