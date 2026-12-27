@@ -19,8 +19,6 @@ export function Board({ director, view, plan, spin }: { director: Director; view
       <td>{mark(status)}</td><td className="text-white">{label}</td><td><Name id={who} /></td><td className="whitespace-nowrap">{modelId(director.model(who))}</td><td>{waits}</td><td>{goal}</td>
     </tr>
   );
-  const all = Object.values(plan.status);
-  const started = all.some((status) => status !== "todo" && status !== "waiting");
   const parts = plan.job.tasks.map((task) => plan.status[task.id]);
   const partsDone = parts.every((status) => status === "done");
   return (
@@ -38,7 +36,7 @@ export function Board({ director, view, plan, spin }: { director: Director; view
                 <td><Name id={plan.owner[task.id]} /></td>
                 <td>
                   <ModelPick view={view} label={`${ui.model}: ${task.title}`} value={{ tier: plan.tier[task.id], maker: plan.maker[task.id] }} top={view.models.lead} disabled={!free} onPick={(tier, maker) => director.setTier(task.id, tier, maker)}
-                    className="border-2 border-[var(--t3)] bg-[var(--t0)] px-1.5 py-0.5 text-white enabled:cursor-pointer enabled:hover:border-white disabled:appearance-none disabled:border-transparent" />
+                    className="min-h-11 border-2 border-[var(--t3)] bg-[var(--t0)] px-1.5 py-0.5 lg:min-h-0 text-white enabled:cursor-pointer enabled:hover:border-white disabled:appearance-none disabled:border-transparent" />
                 </td>
                 <td>{task.needs.map((id) => code(plan, id)).join(", ")}</td><td>{task.goal}</td>
               </tr>
@@ -49,10 +47,7 @@ export function Board({ director, view, plan, spin }: { director: Director; view
           {checked ? fixed(ui.last, "review", ui.lastGoal, plan.status[FINAL] === "checking" || plan.status[FINAL] === "done" ? plan.status[FINAL] : "todo", ui.merge) : null}
         </tbody>
       </table>
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-[var(--t2)] px-4 pt-3 pb-16 text-[15px]">
-        {plan.job.assumed.length ? <p className="max-w-[70ch] min-w-0 flex-1 basis-72"><span className="text-white">{ui.assumed}:</span> {plan.job.assumed.join(". ")}.</p> : null}
-        {view.phase === "asking" && !started ? <button type="button" onClick={() => director.approve()} className="bg-[var(--hot)] px-5 py-1.5 text-base font-semibold text-[var(--on-hot)] hover:bg-[var(--hot2)]">{ui.run}</button> : null}
-      </div>
+      {plan.job.assumed.length ? <p className="max-w-[80ch] border-t border-[var(--t2)] px-4 pt-3 pb-4 text-[15px]"><span className="text-white">{ui.assumed}:</span> {plan.job.assumed.join(". ")}.</p> : null}
     </div>
   );
 }

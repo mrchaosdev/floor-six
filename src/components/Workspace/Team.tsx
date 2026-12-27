@@ -1,0 +1,66 @@
+import { Check, Hammer, Hourglass, Minus, Moon, Search, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import { workspace } from "@/content/workspace";
+import { FINAL, type Director, type View } from "@/team/director";
+import { STAFF, person, type Role } from "@/team/staff";
+import { Portrait } from "../Portrait";
+import { Name } from "./Name";
+
+type Now = { icon: LucideIcon; state: string; done?: number };
+
+/** What one person is up to, in everyday words and always with its own sign. */
+function now(id: Role, director: Director, view: View): Now {
+  const { plan, phase } = view;
+  const words = workspace(view.look);
+  const checker = person("review").name;
+  const actor = director.actor(id);
+  if (view.away.includes(id)) return { icon: Moon, state: words.off };
+  if (view.stuck.some((item) => item.who === id)) return { icon: TriangleAlert, state: words.stuck };
+  const fixing = actor.mood === "fixing";
+  if (actor.busy) return { icon: fixing ? Undo2 : id === "review" ? Search : Hammer, state: fixing ? words.fixing : id === "lead" && phase === "planning" ? words.splitting : words.working, done: actor.done };
+  if (fixing) return { icon: Undo2, state: words.fixing };
+  // Nobody waits for themselves, so with no name it is the queue at the checker.
+  if (actor.mood === "waiting") return { icon: Hourglass, state: actor.waitsFor ? words.waitsFor(actor.waitsFor) : words.queued(checker) };
+  if (!plan) return phase === "planning" && id === "lead" ? { icon: Hammer, state: words.splitting } : { icon: Minus, state: words.free };
+  if (id === "lead") {
+    if (phase === "asking") return { icon: Hourglass, state: words.yourYes };
+    if (phase === "done") return { icon: Check, state: words.handed };
+    if (phase === "merging") return { icon: Hammer, state: words.working };
+  }
+  const own = plan.job.tasks.filter((task) => plan.owner[task.id] === id);
+  const at = (wanted: string) => own.find((task) => plan.status[task.id] === wanted);
+  if (at("checking")) return { icon: Search, state: words.checking(checker) };
+  if (at("fixing")) return { icon: Undo2, state: words.fixing };
+  const waiting = at("waiting");
+  if (waiting) return { icon: Hourglass, state: words.waitsFor([...new Set(waiting.needs.map((need) => person(plan.owner[need]).name))].join(", ")) };
+  if (at("doing")) return { icon: Hammer, state: words.working };
+  if (own.length && own.every((task) => plan.status[task.id] === "done")) return { icon: Check, state: words.done };
+  if (id === "review") return plan.status[FINAL] === "done" ? { icon: Check, state: words.done } : { icon: Minus, state: words.standby };
+  if (!own.length) return id === "lead" ? { icon: Hourglass, state: words.teamWait } : { icon: Minus, state: words.free };
+  return { icon: Minus, state: words.notYet };
+}
+
+/** Progress at a glance. Pick someone to follow them and see what they were given. */
+export function Team({ director, view, followed, onPick }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void }) {
+  // Before there is a split a card has nothing to open.
+  const idle = !view.plan;
+  return (
+    <ul aria-label={workspace(view.look).team} className="f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)] sm:grid-cols-3 lg:grid-cols-6">
+      {STAFF.map(({ id }) => {
+        const { icon: Icon, state, done } = now(id, director, view);
+        return (
+          <li key={id} className="min-w-0">
+            <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={`${person(id).name}: ${state}`}
+              className="flex h-16 w-full items-center gap-2 overflow-hidden bg-[var(--t0)] px-1.5 text-left leading-5 enabled:hover:bg-[var(--t5)] disabled:opacity-60 aria-disabled:cursor-default aria-disabled:hover:bg-[var(--t0)] aria-pressed:bg-[var(--t5)]">
+              <Portrait id={id} size={2} off={view.away.includes(id)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate [&>b]:whitespace-nowrap"><Name id={id} /></span>
+                <span className="line-clamp-2 text-white [overflow-wrap:anywhere]"><Icon aria-hidden size={15} strokeWidth={3} className="mr-1 inline align-[-2px]" />{state}</span>
+                {done === undefined ? null : <span aria-hidden className="block h-1 w-full bg-[var(--t2)]"><i className="block h-full origin-left" style={{ background: person(id).ink, transform: `scaleX(${done})` }} /></span>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

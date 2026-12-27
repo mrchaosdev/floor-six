@@ -87,7 +87,7 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
     return (
       <li key={id} className="absolute w-[6.9rem] min-[90rem]:w-[7.7rem] -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(column)}%`, top: `${top}%` }}>
         <button type="button" aria-pressed={selected === id} onClick={() => onPick(id)}
-          className={cn("block w-full border-2 px-1.5 py-1 text-left text-[13px] min-[90rem]:px-2 min-[90rem]:text-[14px] leading-tight outline-offset-2 aria-pressed:outline-[3px] aria-pressed:outline-white", busy ? "text-[#1c1e2c]" : "bg-[var(--t1)] text-white hover:bg-[var(--t5)]", (status === "todo" || status === "waiting" || away) && "border-dashed")}
+          className={cn("block w-full border-2 px-1.5 py-1 text-left text-[13px] min-[90rem]:px-2 min-[90rem]:text-[14px] leading-tight outline-offset-2 aria-pressed:outline-[3px] aria-pressed:outline-white", busy ? "text-[var(--ink)]" : "bg-[var(--t1)] text-white hover:bg-[var(--t5)]", (status === "todo" || status === "waiting" || away) && "border-dashed")}
           style={{ borderColor: stuck ? "#ffdc5e" : status === "fixing" ? "#ff8d85" : ink, borderStyle: stuck ? "dashed" : undefined, background: busy && status === "fixing" ? "#ff8d85" : busy ? ink : undefined }}>
           <span className="flex justify-between gap-1 font-semibold whitespace-nowrap" style={busy ? undefined : { color: ink }}><span className="truncate">{away ? words.nobody : name}</span><span className="shrink-0 font-normal">{away ? "" : stuck ? words.stuck.label : id === "lead" ? "" : ui.status[status]}</span></span>
           <span className="line-clamp-2">{title}</span>
@@ -142,9 +142,8 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
           {list(words.gets, about.gets)}{list(words.blind, about.blind)}{list(words.gives, about.gives)}{list(words.why, [about.why])}
         </dl>
         <div className="mt-3 grid justify-items-start gap-2">
-          {view.phase === "asking" ? <button type="button" onClick={() => director.approve()} className="bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] hover:bg-[var(--hot2)]">{ui.run}</button> : null}
-          {picked ? <button type="button" onClick={() => onPick(null)} className="underline decoration-2 underline-offset-4 hover:text-white">{words.follow}</button> : null}
-          <button type="button" onClick={() => void copy()} className="flex items-center gap-2 border-2 border-[var(--t3)] px-3 py-1 text-left hover:border-white hover:text-white"><Copy size={15} className="shrink-0" />{words.copy}</button>
+          {picked ? <button type="button" onClick={() => onPick(null)} className="min-h-11 underline decoration-2 underline-offset-4 hover:text-white lg:min-h-0">{words.follow}</button> : null}
+          <button type="button" onClick={() => void copy()} className="flex min-h-11 items-center gap-2 border-2 border-[var(--t3)] px-3 py-1 text-left lg:min-h-0 hover:border-white hover:text-white"><Copy size={15} className="shrink-0" />{words.copy}</button>
           <p role="status">{copied === "yes" ? words.copied : copied === "no" ? words.copyFailed : ""}</p>
         </div>
       </div>
