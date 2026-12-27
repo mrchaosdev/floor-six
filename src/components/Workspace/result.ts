@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { toPrompt } from "@/content/lesson";
+import { partPrompts, toPrompt } from "@/content/lesson";
 import { FINAL, type Director, type Plan, type View } from "@/team/director";
 import { keepJob, type Finished } from "@/team/past";
 
@@ -16,7 +16,7 @@ export function useFinished(director: Director, view: View): Finished | null {
     if (!ready || !plan || !final) { setJob(null); return; }
     // A change you ask for afterwards belongs to the same job, so it replaces the first version.
     if (start.current.job !== view.job) start.current = { job: view.job, at: Date.now() };
-    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: [] };
+    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: partPrompts(plan) };
     setJob(it);
     if (!director.auto) keepJob(it);
   }, [ready, plan]);
