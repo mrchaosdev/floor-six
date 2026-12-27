@@ -142,9 +142,8 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
           {list(words.gets, about.gets)}{list(words.blind, about.blind)}{list(words.gives, about.gives)}{list(words.why, [about.why])}
         </dl>
         <div className="mt-3 grid justify-items-start gap-2">
-          {view.phase === "asking" ? <button type="button" onClick={() => director.approve()} className="bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] hover:bg-[var(--hot2)]">{ui.run}</button> : null}
-          {picked ? <button type="button" onClick={() => onPick(null)} className="underline decoration-2 underline-offset-4 hover:text-white">{words.follow}</button> : null}
-          <button type="button" onClick={() => void copy()} className="flex items-center gap-2 border-2 border-[var(--t3)] px-3 py-1 text-left hover:border-white hover:text-white"><Copy size={15} className="shrink-0" />{words.copy}</button>
+          {picked ? <button type="button" onClick={() => onPick(null)} className="min-h-11 underline decoration-2 underline-offset-4 hover:text-white lg:min-h-0">{words.follow}</button> : null}
+          <button type="button" onClick={() => void copy()} className="flex min-h-11 items-center gap-2 border-2 border-[var(--t3)] px-3 py-1 text-left lg:min-h-0 hover:border-white hover:text-white"><Copy size={15} className="shrink-0" />{words.copy}</button>
           <p role="status">{copied === "yes" ? words.copied : copied === "no" ? words.copyFailed : ""}</p>
         </div>
       </div>

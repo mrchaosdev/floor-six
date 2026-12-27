@@ -12,7 +12,6 @@ export const CSS = `
 .f6-key.plain{background:#fff;color:#26283a}.f6-key.plain:hover,.f6-key.plain:focus-visible{background:var(--cool)}
 .f6-term{font-family:"M PLUS 1 Code",monospace;font-size:16px;line-height:1.45;background:var(--t0);color:var(--t4);scrollbar-color:var(--t3) transparent;scrollbar-width:thin}
 .f6-term :is(button,select,a,.f6-log):focus-visible{outline:2px solid #ffdc5e;outline-offset:-2px}
-.f6 .f6-term input:focus-visible{outline:none}
 .f6-paper{font-family:"Bai Jamjuree",sans-serif;font-size:17px;line-height:1.4;background:#fff;color:#26283a;container-type:inline-size;scrollbar-color:#a3a6bd transparent}
 .f6-paper :is(button):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .f6-run{animation:f6-run .7s linear infinite}.f6-back{animation-direction:reverse}

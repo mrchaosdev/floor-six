@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LOOKS } from "@/content/looks";
 import { connected, liveCrew, liveReady, type Server } from "@/team/live";
 import { MODELS } from "@/team/cost";
 import { toJob, type OwnPlan } from "@/team/own";
-import { MAKERS, type Role } from "@/team/staff";
+import { MAKERS } from "@/team/staff";
 import { Page } from "../Page";
 import { Connect } from "../Connect";
 import { Enough } from "../Enough";
-import { Guide } from "../Guide";
+import { Intro } from "../Intro";
 import { SharedPlan } from "../PlanCard";
 import { PlanYourOwn, swapIn } from "../PlanYourOwn";
-import { Terminal } from "../Terminal";
+import { Workspace } from "../Workspace";
 import { Header } from "../Header";
-import { LookPicker } from "../LookPicker";
 import { Timesheet } from "../Timesheet";
 import { Staff } from "../Staff";
 import { Questions } from "../Questions";
@@ -23,15 +22,12 @@ import { useSharedPlan } from "./useSharedPlan";
 
 /** You talk to the lead, the lead makes a task board, and you watch the others do it. */
 export function FloorSix() {
-  const follow = useRef<Role | null>(null);
-  const [followed, setFollowed] = useState<Role | null>(null);
   const [server, setServer] = useState<Server | null | undefined>(undefined);
   const [director, view] = useDirector();
   const [shared, closeShared] = useSharedPlan();
   const [given, setGiven] = useState<{ plan?: OwnPlan; count: number }>({ count: 0 });
   const { look } = view;
   const { ui } = look;
-  const watch = (id: Role | null) => { follow.current = id; setFollowed(id); };
 
   const ask = useCallback(async () => {
     const answer = await liveReady(director.look.lang);
@@ -85,15 +81,9 @@ export function FloorSix() {
       <Header director={director} look={look} />
 
       <main>
-        <section id="floor" className="scroll-mt-16">
-          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-3 px-5 pt-6 pb-5 sm:px-8">
-            <h1 className="f6-big text-[clamp(3.2rem,5.6vw,6rem)]">{ui.title}</h1>
-            <p className="max-w-[42ch] text-xl leading-snug">{ui.intro}</p>
-            <div className="sm:hidden"><LookPicker director={director} look={look} /></div>
-          </div>
-          <Guide key={look.id + look.lang} director={director} view={view} />
-          <Terminal director={director} view={view} server={server} followed={followed} follow={follow} onWatch={watch} held={shared !== null} />
-        </section>
+        <Intro director={director} look={look} />
+
+        <Workspace director={director} view={view} server={server} held={shared !== null} />
 
         <Timesheet view={view} />
 

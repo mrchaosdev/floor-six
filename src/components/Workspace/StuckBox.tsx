@@ -24,7 +24,7 @@ export function StuckBox({ director, view }: { director: Director; view: View })
       </ul>
       <p className="mt-2 text-[15px]">{words.pick}</p>
       <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="button" disabled={stuck.every(({ next }) => next === 0)} onClick={() => director.retry()} className="bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] enabled:hover:bg-[var(--hot2)] disabled:opacity-60">{words.retry}</button>
+        <button type="button" disabled={stuck.every(({ next }) => next === 0)} onClick={() => director.retry()} className="min-h-11 bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] enabled:hover:bg-[var(--hot2)] disabled:opacity-60">{words.retry}</button>
         <a href="#api" className="underline decoration-2 underline-offset-4 hover:text-white">{view.look.ui.connect}</a>
         <button type="button" onClick={() => void director.listen(view.look.lang === "vi" ? "Dừng" : "Stop")} className="underline decoration-2 underline-offset-4 hover:text-white">{words.stop}</button>
       </div>
