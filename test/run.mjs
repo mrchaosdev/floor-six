@@ -766,7 +766,7 @@ const tests = {
       assert.equal(pastJobs()[0].ask, "Changed");
       dropJob(8);
       assert.equal(pastJobs()[0].at, 7);
-      keepJob(job(9, { prompt: "x".repeat(3000) }));
+      keepJob(job(9, { prompt: "x".repeat(3500) }));
       assert.equal(pastJobs()[0].at, 9, "a full store drops the oldest, not the new one");
       assert.ok(pastJobs().length < 6);
       const [key] = store.keys();
