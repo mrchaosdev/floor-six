@@ -55,7 +55,8 @@ export function PlanYourOwn({ director, view }: { director: Director; view: View
     const job = toJob(plan, lang);
     const owner = Object.fromEntries(job.tasks.map((task) => [task.id, task.who]));
     const tier = Object.fromEntries(job.tasks.map((task) => [task.id, view.models[task.who]]));
-    try { await navigator.clipboard.writeText(toPrompt({ job, owner, tier, status: {} }, !view.away.includes("review"))); setCopied("yes"); } catch { setCopied("no"); }
+    const maker = Object.fromEntries(job.tasks.map((task) => [task.id, view.makers[task.who]]));
+    try { await navigator.clipboard.writeText(toPrompt({ job, owner, tier, maker, status: {} }, !view.away.includes("review"))); setCopied("yes"); } catch { setCopied("no"); }
   };
 
   return (

@@ -1,6 +1,8 @@
 import type { Lang } from "./jobs";
+import { modelId } from "./cost";
 import type { Plan } from "./director";
 import type { OwnPlan, OwnType } from "./own";
+import type { Step } from "./cost";
 import { named, type Kind } from "./staff";
 
 /** Everything the page says to explain how a team of agents works. */
@@ -17,6 +19,12 @@ type Lesson = {
   own: {
     title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; reset: string; live: string; script: string;
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
+  };
+  makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string };
+  cost: {
+    byMaker: string; sizes: [string, string, string];
+    tab: string; head: string[]; all: string; steps: Record<Step, string>; where: string; what: string; whatNote: string;
+    empty: string; real: string; demo: string; more: string; noPrice: string; session: string;
   };
   enough: {
     title: string; intro: string; jobs: [string, boolean[]][]; try: string; parts: string; workers: string; fewer: string; more: string; part: string; needs: (n: number) => string; free: string;
@@ -51,6 +59,19 @@ const EN: Lesson = {
       { id: "own-2", title: "Invitation", goal: "Looks nice", kind: "make", type: "poster", needs: ["own-1"] },
       { id: "own-3", title: "Menu", goal: "", kind: "analyse", type: "table", needs: ["own-2"] },
     ] },
+  },
+  makers: {
+    title: "Mix the makers", intro: "Claude, GPT and Gemini can work on one team. A checker from another maker may catch what the first one overlooks.", all: (name) => `All ${name}`, mix: "Mix all three",
+    noKey: "no key yet", missing: (name) => `There is no key for ${name} yet. Add it under “Your API”.`, key: (name) => `${name} API key`, on: "Connected", off: "Not connected", server: "with the key on the server",
+    reads: "Each agent sends your request, its papers and its data to the company that makes its model. Jobs may use every maker that is connected.",
+  },
+  cost: {
+    byMaker: "By maker", sizes: ["Small", "Medium", "Large"],
+    tab: "Cost", head: ["Who", "Model", "Cost", "", "Calls", "Tokens read", "Tokens written"], all: "This job", steps: { plan: "Splitting", make: "First versions", check: "Checking", fix: "Fixing", merge: "Putting together", talk: "Your messages" },
+    where: "Where the money goes", what: "The same tokens on one model", whatNote: "Another model would write a different number of tokens, so this only shows the difference in price.",
+    empty: "Nothing used yet. A plan you wrote yourself costs nothing until the parts start.",
+    real: "Counted by each maker, at their list prices. Tokens written include thinking. Your invoice has the final say.", demo: "An estimate. This is the scripted demo, so nothing is charged. It goes by the length of the texts and leaves out thinking, so a real run costs more.",
+    more: "≥ means a call is still running, was cut off, or used a model without a known price.", noPrice: "no price known", session: "Spent since this page opened",
   },
   enough: {
     title: "Is one agent enough?", intro: "Often it is. Pick a job, or change the parts, and see who finishes first.",
@@ -90,6 +111,19 @@ const VI: Lesson = {
       { id: "own-3", title: "Thực đơn", goal: "", kind: "analyse", type: "table", needs: ["own-2"] },
     ] },
   },
+  makers: {
+    title: "Trộn nhiều hãng", intro: "Claude, GPT và Gemini làm chung một đội được. Người kiểm tra dùng model hãng khác có thể thấy lỗi mà hãng đầu bỏ qua.", all: (name) => `Toàn ${name}`, mix: "Trộn cả ba",
+    noKey: "chưa có key", missing: (name) => `Chưa có key của ${name}. Thêm key ở phần nối API.`, key: (name) => `API key của ${name}`, on: "Đã nối", off: "Chưa nối", server: "bằng key trên máy chủ",
+    reads: "Mỗi agent gửi yêu cầu, tài liệu và dữ liệu của phần đó tới hãng làm ra model nó dùng. Một việc có thể dùng mọi hãng đã nối.",
+  },
+  cost: {
+    byMaker: "Theo từng hãng", sizes: ["Nhỏ", "Vừa", "Lớn"],
+    tab: "Chi phí", head: ["Ai", "Model", "Chi phí", "", "Lượt gọi", "Token đọc", "Token viết"], all: "Cả việc này", steps: { plan: "Chia việc", make: "Làm lần đầu", check: "Kiểm tra", fix: "Sửa lại", merge: "Gộp lại", talk: "Tin nhắn của bạn" },
+    where: "Tiền đi vào đâu", what: "Cũng số token đó, nếu chỉ dùng một model", whatNote: "Model khác sẽ viết ra số token khác, nên phần này chỉ cho thấy chênh lệch về giá.",
+    empty: "Chưa tốn gì. Kế hoạch do bạn tự viết thì chưa mất tiền cho tới khi các phần bắt đầu chạy.",
+    real: "Số token do từng hãng báo về, nhân với giá niêm yết của hãng đó. Token viết gồm cả phần suy nghĩ. Số cuối cùng là trên hóa đơn của bạn.", demo: "Đây là ước tính. Bản diễn thử không tốn tiền. Số này tính theo độ dài văn bản và bỏ qua phần suy nghĩ, nên chạy thật sẽ tốn hơn.",
+    more: "≥ nghĩa là có lượt gọi còn đang chạy, bị ngắt giữa chừng, hoặc dùng model chưa rõ giá.", noPrice: "chưa rõ giá", session: "Đã tiêu từ lúc mở trang",
+  },
   enough: {
     title: "Một agent là đủ chưa?", intro: "Nhiều khi đủ rồi. Chọn một việc, hoặc tự đổi các phần, rồi xem bên nào xong trước.",
     jobs: [["Đổi tên một cái nút", [false]], ["Lên kế hoạch ra mắt", [false, true, false, false]], ["Viết truyện, từng chương một", [false, true, true, true]], ["Đọc sáu bản hợp đồng", [false, false, false, false, false, false]]],
@@ -103,14 +137,14 @@ const VI: Lesson = {
 export const lesson = (lang: Lang): Lesson => named(lang === "vi" ? VI : EN);
 
 /** The task board as plain instructions for any tool that can start agents. */
-export function toPrompt({ job, owner, tier }: Plan, checked: boolean): string {
+export function toPrompt({ job, owner, tier, maker }: Plan, checked: boolean): string {
   const vi = job.lang === "vi";
   const parts = job.tasks.map((task, i) => [
     `${i + 1}. ${task.title} -> ${task.file}`,
     ...(task.brief && task.brief !== task.title ? [`   ${vi ? "Việc cần làm" : "Brief"}: ${task.brief}`] : []),
     `   ${vi ? "Xong khi" : "Done when"}: ${task.goal || (vi ? "chưa ghi" : "not given")}`,
     `   ${vi ? "Cần có trước" : "Needs first"}: ${task.needs.map((id) => job.tasks.find((other) => other.id === id)!.file).join(", ") || (vi ? "không" : "nothing")}`,
-    ...(owner[task.id] ? [`   ${vi ? "Cỡ model" : "Model size"}: ${tier[task.id]}`] : []),
+    ...(owner[task.id] ? [`   ${vi ? "Model" : "Model"}: ${modelId({ maker: maker[task.id], tier: tier[task.id] })}`] : []),
   ].join("\n")).join("\n");
   const review = vi ? "Khi một phần xong, giao cho một agent khác, không phải người làm, so với tiêu chí và nguồn. Sai thì trả lại, tối đa hai lần." : "When a part is done, have a different agent check it against its goal and sources. Send mistakes back, twice at most.";
   return vi

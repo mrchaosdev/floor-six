@@ -2,14 +2,17 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefOb
 import { ArrowUp, Download, FastForward, Gift, Maximize2, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { FINAL, type Director, type Line, type Plan, type Status, type View } from "./director";
+import { Bill, Session, Total } from "./Bill";
 import { Flow, partOf } from "./Flow";
+import { modelId } from "./cost";
 import { lesson } from "./lesson";
+import { ModelPick } from "./ModelPick";
 import type { Server } from "./live";
 import { liveCrew } from "./live";
 import { Office } from "./Office";
 import { toMarkdown } from "./outputs";
 import { Sheet } from "./Sheet";
-import { STAFF, TIERS, person, type Role, type Tier } from "./staff";
+import { STAFF, person, type Role } from "./staff";
 
 const SPIN = ["|", "/", "-", "\\"];
 const MARK: Record<Status, string> = { todo: "[ ]", waiting: "[.]", doing: "", checking: "[?]", fixing: "[!]", done: "[x]" };
@@ -168,13 +171,12 @@ function Shell({ director, view, followed, onWatch, spin }: { director: Director
 
 /** Who does what, with which model, and when it counts as done. Waits for your yes. */
 function Board({ director, view, plan, spin }: { director: Director; view: View; plan: Plan; spin: string }) {
-  const { ui, tier } = view.look;
-  const top = TIERS.indexOf(view.models.lead);
+  const { ui } = view.look;
   const checked = !view.away.includes("review");
   const mark = (status: Status) => <span aria-hidden className="whitespace-pre">{MARK[status] || `[${spin}]`}</span>;
-  const fixed = (label: string, who: Role, model: Tier, goal: string, status: Status, waits: string) => (
+  const fixed = (label: string, who: Role, goal: string, status: Status, waits: string) => (
     <tr key={label} className="border-t border-[var(--t2)]">
-      <td>{mark(status)}</td><td className="text-white">{label}</td><td><Name id={who} /></td><td>{model}</td><td>{waits}</td><td>{goal}</td>
+      <td>{mark(status)}</td><td className="text-white">{label}</td><td><Name id={who} /></td><td className="whitespace-nowrap">{modelId(director.model(who))}</td><td>{waits}</td><td>{goal}</td>
     </tr>
   );
   const all = Object.values(plan.status);
@@ -195,17 +197,16 @@ function Board({ director, view, plan, spin }: { director: Director; view: View;
                 <td className="text-white">{task.title}{task.sources?.length ? <span className="text-[var(--t4)]"> (api: {task.sources.join(", ")})</span> : null}</td>
                 <td><Name id={plan.owner[task.id]} /></td>
                 <td>
-                  <select aria-label={`${ui.model}: ${task.title}`} value={plan.tier[task.id]} disabled={!free} onChange={(event) => director.setTier(task.id, event.target.value as Tier)} className="border-2 border-[var(--t3)] bg-[var(--t0)] px-1.5 py-0.5 text-white enabled:cursor-pointer enabled:hover:border-white disabled:border-transparent disabled:appearance-none">
-                    {TIERS.map((item, i) => <option key={item} value={item} disabled={i > top}>{tier[item]}</option>)}
-                  </select>
+                  <ModelPick view={view} label={`${ui.model}: ${task.title}`} value={{ tier: plan.tier[task.id], maker: plan.maker[task.id] }} top={view.models.lead} disabled={!free} onPick={(tier, maker) => director.setTier(task.id, tier, maker)}
+                    className="border-2 border-[var(--t3)] bg-[var(--t0)] px-1.5 py-0.5 text-white enabled:cursor-pointer enabled:hover:border-white disabled:appearance-none disabled:border-transparent" />
                 </td>
                 <td>{task.needs.map((id) => code(plan, id)).join(", ")}</td><td>{task.goal}</td>
               </tr>
             );
           })}
-          {checked ? fixed(ui.check, "review", view.models.review, ui.checkGoal, partsDone ? "done" : parts.includes("checking") ? "checking" : "todo", ui.every) : null}
-          {fixed(ui.merge, "lead", view.models.lead, ui.mergeGoal, plan.status[FINAL] === "checking" ? "done" : plan.status[FINAL], ui.check)}
-          {checked ? fixed(ui.last, "review", view.models.review, ui.lastGoal, plan.status[FINAL] === "checking" || plan.status[FINAL] === "done" ? plan.status[FINAL] : "todo", ui.merge) : null}
+          {checked ? fixed(ui.check, "review", ui.checkGoal, partsDone ? "done" : parts.includes("checking") ? "checking" : "todo", ui.every) : null}
+          {fixed(ui.merge, "lead", ui.mergeGoal, plan.status[FINAL] === "checking" ? "done" : plan.status[FINAL], ui.check)}
+          {checked ? fixed(ui.last, "review", ui.lastGoal, plan.status[FINAL] === "checking" || plan.status[FINAL] === "done" ? plan.status[FINAL] : "todo", ui.merge) : null}
         </tbody>
       </table>
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-[var(--t2)] px-4 pt-3 pb-16 text-[15px]">
@@ -274,7 +275,8 @@ function Papers({ director, view, plan }: { director: Director; view: View; plan
 function Work({ director, view, spin, picked, onPick }: { director: Director; view: View; spin: string; picked: string | null; onPick: (id: string | null) => void }) {
   const { ui } = view.look;
   const { plan } = view;
-  const [chosen, setChosen] = useState<"flow" | "board" | "papers" | null>(null);
+  const words = lesson(view.look.lang);
+  const [chosen, setChosen] = useState<"flow" | "board" | "papers" | "cost" | null>(null);
   const over = view.phase === "merging" || view.phase === "done";
   useEffect(() => setChosen(null), [over]);
   // Someone picked in the room wants to see the map.
@@ -284,12 +286,12 @@ function Work({ director, view, spin, picked, onPick }: { director: Director; vi
     <section id="papers" aria-label={ui.papers} className="flex h-[29rem] min-w-0 flex-col border-t-2 border-[var(--t2)] xl:h-auto xl:min-h-0 xl:flex-1">
       {plan ? (
         <>
-          <div role="group" aria-label={ui.papers} className="flex h-10 shrink-0 border-b-2 border-[var(--t2)]">
-            {(["flow", "board", "papers"] as const).map((id) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setChosen(id)} className="px-4 font-medium hover:text-white aria-pressed:bg-[var(--t5)] aria-pressed:text-white">{id === "flow" ? lesson(view.look.lang).flow : ui[id]}</button>)}
+          <div role="group" aria-label={ui.papers} className="flex h-10 shrink-0 overflow-x-auto border-b-2 border-[var(--t2)] [scrollbar-width:none]">
+            {(["flow", "board", "papers", "cost"] as const).map((id) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setChosen(id)} className="shrink-0 px-3 font-medium whitespace-nowrap hover:text-white aria-pressed:bg-[var(--t5)] aria-pressed:text-white sm:px-4">{id === "flow" ? words.flow : id === "cost" ? <>{words.cost.tab} <Total view={view} /></> : ui[id]}</button>)}
           </div>
-          <div className="min-h-0 flex-1">{tab === "flow" ? <Flow director={director} view={view} plan={plan} picked={picked} onPick={onPick} /> : tab === "board" ? <Board director={director} view={view} plan={plan} spin={spin} /> : <Papers director={director} view={view} plan={plan} />}</div>
+          <div className="min-h-0 flex-1">{tab === "flow" ? <Flow director={director} view={view} plan={plan} picked={picked} onPick={onPick} /> : tab === "board" ? <Board director={director} view={view} plan={plan} spin={spin} /> : tab === "cost" ? <Bill view={view} /> : <Papers director={director} view={view} plan={plan} />}</div>
         </>
-      ) : <p className="grid flex-1 place-items-center px-6 text-center"><span className="max-w-[44ch]">{ui.empty}</span></p>}
+      ) : <p className="grid flex-1 place-items-center px-6 text-center"><span className="max-w-[44ch]">{ui.empty}<Session view={view} /></span></p>}
     </section>
   );
 }

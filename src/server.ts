@@ -1,23 +1,17 @@
 /**
- * The server half of Floor Six. It talks to Claude and to your own APIs, so their keys never sit in the page.
+ * The server half of Floor Six. It talks to the AI models and to your own APIs, so their keys never sit in the page.
  *
  * In development the Vite plugin at the bottom answers /api/floor-six. To publish it, point a Node
  * server or function at `handle`, and put your own sign-in in front: whoever can reach it spends your money.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import Anthropic from "@anthropic-ai/sdk";
 import type { Plugin } from "vite";
 import { kindOf, type Final, type Job, type Lang, type Task } from "./jobs";
+import type { Meter } from "./cost";
+import { ENGINES, Problem, explain, models, reach } from "./engines";
 import type { Source } from "./live";
 import type { Output } from "./outputs";
-import { STAFF, TIERS, names, readNames, type Kind, type Names, type Tier } from "./staff";
-
-/** Change these to use other models. A gateway of your own goes in ANTHROPIC_BASE_URL. */
-const models = (): Record<Tier, string> => ({
-  haiku: process.env.FLOOR_SIX_HAIKU ?? "claude-haiku-5-5",
-  sonnet: process.env.FLOOR_SIX_SONNET ?? "claude-sonnet-5-6",
-  opus: process.env.FLOOR_SIX_OPUS ?? "claude-opus-5-6",
-});
+import { MAKERS, STAFF, TIERS, names, readNames, type Kind, type Maker, type Model, type Names} from "./staff";
 
 /**
  * Your own APIs. The lead decides who reads which, by what `about` says. Put {q} in the address
@@ -29,10 +23,6 @@ const ownSources = (): Source[] => [
 
 export const PATH = "/api/floor-six";
 const LIMIT = { body: 200_000, ask: 2000, calls: 150, minutes: 10, source: 40_000 };
-
-/** Your key from the form, else ANTHROPIC_API_KEY or the sign-in made by `ant auth login`. */
-let own: Anthropic | undefined;
-const claude = (key?: string) => (key ? new Anthropic({ apiKey: key, authToken: null }) : (own ??= new Anthropic()));
 
 const text = { type: "string" };
 const object = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
@@ -68,46 +58,24 @@ Rules:
 - Parts must not overlap and nothing in the request may be left out. Every part gets a goal someone else can check.
 - Let parts run side by side. Use "needs" only when a part cannot start without another one's file, and list the needed part first.
 - You put the parts together yourself afterwards, and a checker reads everything. Do not make parts for that.
-- tier is the model: haiku for collecting and filling in, sonnet for most work, opus only for hard analysis or decisions that matter.
+- tier is the size of the model: haiku is small, for collecting and filling in; sonnet is medium, for most work; opus is large, only for hard analysis or decisions that matter.
 - sources: the customer's APIs this part has to read, by name, with a search word in q if the address takes one. Usually only gather reads them. Empty when there is nothing fitting.
 - careful is true when it is about money, contracts, law, health or numbers that go to outsiders.
 - assumed: what you decided yourself because the request did not say. Short sentences.`;
 
-class Problem extends Error {}
-
-type Call = { key?: string; tier?: Tier; signal: AbortSignal };
+type Call = Model & { key?: string; signal: AbortSignal; meter: Meter };
 /** One structured answer, from an agent that knows only what is in this request. `onText` gets the JSON as it is written, `onStart` when it starts over. */
-async function answer<T>({ key, tier = "opus", signal }: Call, system: string, input: unknown, schema: Record<string, unknown>, effort: "low" | "medium", onText?: (part: string) => void, onStart?: () => void): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    const stream = claude(key).beta.messages.stream(
-      {
-        model: models()[tier],
-        max_tokens: 16_000,
-        // Another Claude model steps in when one declines. Haiku has none, and a gateway may not know the option.
-        ...(tier !== "haiku" && !process.env.ANTHROPIC_BASE_URL ? { betas: ["server-side-fallback-2026-07-01" as const], fallbacks: "default" as const } : {}),
-        output_config: { effort, format: { type: "json_schema", schema } },
-        system,
-        messages: [{ role: "user", content: JSON.stringify(input) }],
-      },
-      { signal },
-    );
-    stream.on("streamEvent", (event) => {
-      if (event.type === "content_block_start" && event.content_block.type === "text") onStart?.();
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta") onText?.(event.delta.text);
-    });
-    const message = await stream.finalMessage();
-    const stop = message.stop_reason as string;
-    if (stop === "schema_enforcement_failed" && attempt === 0) continue;
-    if (stop === "refusal") throw new Problem("Claude declined this request.");
-    if (stop !== "end_turn") throw new Problem(`Claude stopped early (${stop}).`);
-    const last = message.content.filter((block) => block.type === "text").at(-1);
-    if (!last) throw new Problem("Claude sent an empty answer.");
-    return JSON.parse(last.text) as T;
+async function answer<T>({ maker, tier, key, signal, meter }: Call, system: string, input: unknown, schema: Record<string, unknown>, effort: "low" | "medium", onText?: (part: string) => void, onStart?: () => void): Promise<T> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const said = await ENGINES[maker]({ model: models()[maker][tier], key, signal, system, input: JSON.stringify(input), schema, effort, used: (uses) => meter(String(attempt), uses), text: (part) => onText?.(part), start: () => onStart?.() });
+    if (said === "") throw new Problem("The answer was empty.");
+    if (said !== null) return JSON.parse(said) as T;
   }
+  throw new Problem("The answer did not have the right shape, twice.");
 }
 
 type Body = {
-  step?: string; key?: string; names?: unknown; sources?: Source[]; ask?: string; lang?: Lang; tier?: Tier; mayAsk?: boolean; started?: boolean; text?: string; task?: Task & { reads?: Read[] }; tasks?: Task[];
+  step?: string; keys?: Partial<Record<Maker, unknown>>; maker?: Maker; names?: unknown; sources?: Source[]; ask?: string; lang?: Lang; tier?: Model["tier"]; mayAsk?: boolean; started?: boolean; text?: string; task?: Task & { reads?: Read[] }; tasks?: Task[];
   inputs?: unknown; previous?: Output; note?: string; wishes?: string[]; output?: Output; outputs?: Record<string, Output>; parts?: { file: string; output: Output }[]; known?: string[]; assumed?: string[];
 };
 type Read = { name: string; q: string };
@@ -225,20 +193,6 @@ async function answerStep(call: Call, body: Body, sources: Source[], tell: Tell)
   throw new Problem("Unknown step.");
 }
 
-function explain(error: unknown): string {
-  if (error instanceof Problem) return error.message;
-  if (error instanceof Anthropic.AuthenticationError) return "The API key was not accepted.";
-  if (error instanceof Anthropic.PermissionDeniedError) return "This API key may not use the model.";
-  if (error instanceof Anthropic.NotFoundError) return "This account cannot use one of the models.";
-  if (error instanceof Anthropic.RateLimitError) return "Too many requests at once. Wait a minute and try again.";
-  if (error instanceof Anthropic.BadRequestError) return `Claude did not accept the request: ${error.message}`;
-  if (error instanceof Anthropic.APIConnectionError) return "Could not reach Claude.";
-  if (error instanceof Anthropic.APIError) return `Claude answered with an error (${error.status ?? "unknown"}).`;
-  if (error instanceof SyntaxError) return "Claude’s answer could not be read.";
-  // The SDK throws a plain error when it finds nothing to sign in with.
-  return "No API key yet.";
-}
-
 async function read(request: IncomingMessage): Promise<Body> {
   let size = 0;
   const parts: Buffer[] = [];
@@ -276,14 +230,11 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     response.end(JSON.stringify(body));
   };
   const local = isLocal(request);
-  const ready = async (key?: string) => {
-    const about = { local, sources: ownSources().map(({ name }) => name) };
-    try {
-      await claude(key).models.retrieve(models().opus, undefined, { timeout: 8000, maxRetries: 0 });
-      return send(200, { live: true, ...about });
-    } catch (error) {
-      return send(200, { live: false, reason: explain(error), ...about });
-    }
+  const ready = async (keys: Partial<Record<Maker, string>> = {}) => {
+    const makers = Object.fromEntries(await Promise.all(MAKERS.map(async (maker) => {
+      try { await reach(maker, keys[maker]); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker) }]; }
+    }))) as Record<Maker, { live: boolean; reason?: string }>;
+    return send(200, { live: MAKERS.some((maker) => makers[maker].live), makers, models: models(), local, sources: ownSources().map(({ name }) => name) });
   };
   if (request.method === "GET") return ready();
   if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) return send(405, { error: "Send JSON with POST." });
@@ -303,10 +254,13 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     }
     response.write(`${JSON.stringify(value)}\n`);
   };
+  let maker: Maker = "claude";
   try {
     const body = await read(request);
-    const key = typeof body.key === "string" && body.key.length < 400 ? body.key.trim() || undefined : undefined;
-    if (body.step === "ready") return await ready(key);
+    const keys: Partial<Record<Maker, string>> = {};
+    for (const it of MAKERS) { const key = body.keys?.[it]; if (typeof key === "string" && key.trim() && key.length < 400) keys[it] = key.trim(); }
+    if (body.step === "ready") return await ready(keys);
+    maker = MAKERS.find((item) => item === body.maker) ?? "claude";
     // Addresses from the form are only fetched for whoever runs the server. On a public one they could reach into your network.
     const sources = [...ownSources(), ...(local && Array.isArray(body.sources) ? body.sources.filter(isSource).slice(0, 8) : [])];
     if (body.step === "source") {
@@ -320,9 +274,9 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     }
     const tier = TIERS.find((item) => item === body.tier) ?? "opus";
     if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > LIMIT.ask || (body.text?.length ?? 0) > LIMIT.ask) throw new Problem("Say it in one or two sentences.");
-    line({ done: await answerStep({ key, tier, signal: abort.signal }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
+    line({ done: await answerStep({ maker, key: keys[maker], tier, signal: abort.signal, meter: (call, uses) => line({ use: { call, uses } }) }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
   } catch (error) {
-    if (!abort.signal.aborted) line({ error: explain(error) });
+    if (!abort.signal.aborted) line({ error: explain(error, maker) });
   }
   response.end();
 }

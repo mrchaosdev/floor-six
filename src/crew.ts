@@ -1,15 +1,14 @@
 import type { Final, Job, Lang, Scripted, ScriptedJob, Task } from "./jobs";
 import { scriptedJob } from "./jobs";
-import { mentioned, named, type Tier } from "./staff";
+import { guess, type Meter } from "./cost";
+import { mentioned, named, type Model } from "./staff";
 import type { Draft, Output } from "./outputs";
 import { readPartial } from "./outputs";
 import { WORDS } from "./words";
 import { noGoal, placeholder, placeholderFinal } from "./own";
 
-export type Brief = {
+export type Brief = Model & {
   job: Job; task: Task;
-  /** The model picked for it on the task board. */
-  tier: Tier;
   /** Finished work of the agents this one waited for. */
   inputs: { file: string; output: Output }[];
   /** Set when there is a version to change, with what to change about it. */
@@ -26,21 +25,22 @@ export type Parts = { file: string; output: Output }[];
 /**
  * Whoever does the thinking. The office only asks these six things and shows what comes back,
  * so to use your own agents, write one of these and pass it to `director.setCrew`.
+ * Tell `meter` what every call used, and it shows up on the bill.
  */
 export type Crew = {
   live: boolean;
   /** Split a request into parts, or ask one question first when the answer would change them. */
-  plan: (ask: string, lang: Lang, how: { tier: Tier; mayAsk: boolean }, signal: AbortSignal) => Promise<Job | { question: string }>;
+  plan: (ask: string, lang: Lang, how: Model & { mayAsk: boolean }, signal: AbortSignal, meter: Meter) => Promise<Job | { question: string }>;
   /** Do one part, or change it. Report commands and half-finished work as you go. */
-  make: (brief: Brief, desk: Desk, signal: AbortSignal) => Promise<Output>;
+  make: (brief: Brief, desk: Desk, signal: AbortSignal, meter: Meter) => Promise<Output>;
   /** Hold one part against its goal and what it was made from. */
-  check: (brief: Brief, output: Output, signal: AbortSignal) => Promise<Verdict>;
+  check: (brief: Brief, output: Output, signal: AbortSignal, meter: Meter) => Promise<Verdict>;
   /** Put the parts together. `known` lists what the checker never got fixed. */
-  merge: (job: Job, parts: Parts, how: { tier: Tier; known: string[]; note?: string }, draft: Desk["draft"], signal: AbortSignal) => Promise<Final>;
+  merge: (job: Job, parts: Parts, how: Model & { known: string[]; note?: string }, draft: Desk["draft"], signal: AbortSignal, meter: Meter) => Promise<Final>;
   /** Hold the result against the parts, with fresh eyes. */
-  checkFinal: (job: Job, parts: Parts, final: Final, how: { tier: Tier; known: string[] }, signal: AbortSignal) => Promise<Verdict>;
+  checkFinal: (job: Job, parts: Parts, final: Final, how: Model & { known: string[] }, signal: AbortSignal, meter: Meter) => Promise<Verdict>;
   /** Work out what a message in the middle of a job means. */
-  hear: (text: string, job: Job, outputs: Record<string, Output>, how: { tier: Tier; started: boolean }, signal: AbortSignal) => Promise<Heard>;
+  hear: (text: string, job: Job, outputs: Record<string, Output>, how: Model & { started: boolean }, signal: AbortSignal, meter: Meter) => Promise<Heard>;
 };
 
 const COLORS: [RegExp, string][] = [
@@ -103,23 +103,26 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   };
   return {
     live: false,
-    async plan(ask, lang) {
+    async plan(ask, lang, { tier, maker }, _signal, meter) {
       const job = named(scriptedJob(ask, lang, samples()));
       final = job.final;
       scripts.clear();
       for (const task of job.tasks) scripts.set(task.id, task);
+      meter("0", guess({ tier, maker }, ask, job.tasks.map(({ who, title, goal, file, needs, brief }) => ({ who, title, goal, file, needs, brief })), 1500));
       return job;
     },
-    async make({ job, task, previous, note }, desk) {
+    async make({ job, task, tier, maker, inputs, previous, note }, desk, _signal, meter) {
+      const bill = (output: Output) => { meter("0", guess({ tier, maker }, { ask: job.ask, title: task.title, goal: task.goal, inputs, previous, note }, output)); return output; };
       const part = script(job, task);
       const { slip } = part;
-      if (!previous) return type(slip ? JSON.parse(JSON.stringify(part.output).replaceAll(slip.right, slip.wrong)) : part.output, part.seconds, part.steps, desk);
+      if (!previous) return bill(await type(slip ? JSON.parse(JSON.stringify(part.output).replaceAll(slip.right, slip.wrong)) : part.output, part.seconds, part.steps, desk));
       const fixed = slip && note === slip.note ? (JSON.parse(JSON.stringify(previous).replaceAll(slip.wrong, slip.right)) as Output) : edit(previous, note ?? "") ?? previous;
-      return type(fixed, 3, [`open ${task.file}`, `edit ${task.file}`, `write ${task.file}`], desk);
+      return bill(await type(fixed, 3, [`open ${task.file}`, `edit ${task.file}`, `write ${task.file}`], desk));
     },
-    async check({ job, task, wishes }, output) {
+    async check({ job, task, tier, maker, inputs, wishes }, output, _signal, meter) {
       const vi = job.lang === "vi";
       await sleep(1.7);
+      meter("0", guess({ tier, maker }, { ask: job.ask, title: task.title, goal: task.goal, inputs, wishes, output }, { seen: "", problem: task.goal }));
       if (!task.goal) return { problem: noGoal(job.lang), seen: "" };
       const { slip } = script(job, task);
       const from = task.needs.map((id) => job.tasks.find((other) => other.id === id)!.file).join(vi ? " và " : " and ");
@@ -128,16 +131,19 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
       const word = slip.wrong.split(/[ ,"]/)[0].toLowerCase();
       return { seen, problem: word && wishes.some((wish) => wish.toLowerCase().includes(word)) ? null : slip.note };
     },
-    async merge(job, _parts, { known }, draft) {
+    async merge(job, parts, { tier, maker, known, note }, draft, _signal, meter) {
       const base = job.tasks.every((task) => scripts.has(task.id)) ? final : placeholderFinal(job);
       const output = { ...base, review: [...known, ...base.review] };
+      meter("0", guess({ tier, maker }, { ask: job.ask, parts, known, note }, output));
       return (await type(output, 4, [], { step: () => {}, progress: () => {}, draft })) as Final;
     },
-    async checkFinal(job, parts) {
+    async checkFinal(job, parts, output, { tier, maker, known }, _signal, meter) {
       await sleep(1.9);
+      meter("0", guess({ tier, maker }, { ask: job.ask, parts, known, output }, { seen: "", problem: null }));
       return { problem: null, seen: job.lang === "vi" ? `đủ ${parts.length}/${parts.length} phần, không sót` : `${parts.length} of ${parts.length} parts are in, nothing lost` };
     },
-    async hear(text, job, outputs) {
+    async hear(text, job, outputs, { tier, maker }, _signal, meter) {
+      meter("0", guess({ tier, maker }, { ask: job.ask, text, outputs, parts: job.tasks.map(({ title, file }) => ({ title, file })) }, { kind: "change", note: text }));
       const wants = /\b(make|change|swap|replace|turn|use|shorter|cut|colou?r)\b|đổi|thay|sửa|ngắn|màu/i.test(text);
       if (!wants) return { kind: "job" };
       const swap = SWAP.exec(text)?.[1].toLowerCase();

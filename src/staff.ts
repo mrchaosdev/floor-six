@@ -2,11 +2,16 @@ export type Role = "lead" | "gather" | "analyse" | "make1" | "make2" | "review";
 /** What a part of a job asks for. The two makers share one kind. */
 export type Kind = "gather" | "analyse" | "make";
 
-/** Cheapest first. */
+/** Who makes the model. Everyone on the floor can work with another one. */
+export const MAKERS = ["claude", "gpt", "gemini"] as const;
+export type Maker = (typeof MAKERS)[number];
+export const MAKER: Record<Maker, { name: string; key: string }> = { claude: { name: "Claude", key: "sk-ant-..." }, gpt: { name: "GPT", key: "sk-..." }, gemini: { name: "Gemini", key: "AIza..." } };
+/** One model on the floor: a maker and a size. */
+export type Model = { maker: Maker; tier: Tier };
+
+/** Three sizes, cheapest first. They go by the names Claude gave them, whoever makes the model. */
 export const TIERS = ["haiku", "sonnet", "opus"] as const;
 export type Tier = (typeof TIERS)[number];
-/** Anthropic's list price in dollars for a million tokens, read and written. */
-export const PRICE: Record<Tier, [number, number]> = { haiku: [0.1, 0.5], sonnet: [2, 10], opus: [4, 20] };
 export const cheaper = (a: Tier, b: Tier) => (TIERS.indexOf(a) < TIERS.indexOf(b) ? a : b);
 export const above = (tier: Tier) => TIERS[Math.min(TIERS.length - 1, TIERS.indexOf(tier) + 1)];
 

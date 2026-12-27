@@ -3,6 +3,7 @@ import { Copy } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { FINAL, type Director, type Plan, type Status, type View } from "./director";
 import type { Task } from "./jobs";
+import { modelId, sum, total } from "./cost";
 import { lesson, toPrompt } from "./lesson";
 import { person, type Role } from "./staff";
 
@@ -111,7 +112,10 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
     }
     : words[selected === "review" ? "review" : selected === FINAL ? "final" : "lead"];
   const who: Role = task ? plan.owner[task.id] : selected === "review" ? "review" : "lead";
-  const model = task ? plan.tier[task.id] : view.models[who];
+  const model = modelId(task ? { tier: plan.tier[task.id], maker: plan.maker[task.id] } : director.model(who));
+
+  // Checking a part is on the checker’s bill, not on that of whoever made it.
+  const spent = view.spends.filter((spend) => spend.job === view.job && spend.who === who && (task ? spend.part === task.id : selected === FINAL ? spend.part === FINAL : selected === "lead" ? spend.part !== FINAL && !tasks.some(({ id }) => id === spend.part) : true));
 
   return (
     <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
@@ -130,7 +134,7 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
         <p className="px-4 pb-3 text-[15px]">{words.tap}</p>
       </div>
       <div className="shrink-0 border-t-2 border-[var(--t2)] bg-[var(--t1)] px-4 py-3 text-[15px] lg:w-[17rem] min-[90rem]:w-[19rem] lg:overflow-y-auto lg:border-t-0 lg:border-l-2">
-        <p className="flex items-baseline justify-between gap-3"><b className="font-semibold" style={{ color: person(who).ink }}>{person(who).name}</b><span>{model}</span></p>
+        <p className="flex items-baseline justify-between gap-3"><b className="font-semibold" style={{ color: person(who).ink }}>{person(who).name}</b><span>{model}{spent.length ? <span className="text-white"> {total(sum(spent), spent.some(({ real }) => real), view.look.lang)}</span> : null}</span></p>
         <dl className="mt-2 grid gap-2 [overflow-wrap:anywhere]">
           {list(words.gets, about.gets)}{list(words.blind, about.blind)}{list(words.gives, about.gives)}{list(words.why, [about.why])}
         </dl>

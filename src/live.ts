@@ -1,6 +1,7 @@
+import { MODELS, type Meter, type Use } from "./cost";
 import type { Crew, Verdict } from "./crew";
 import type { Final, Job } from "./jobs";
-import { names } from "./staff";
+import { MAKERS, names, type Maker, type Tier } from "./staff";
 import { isColor, readPartial, type Draft, type Output } from "./outputs";
 
 const URL = "/api/floor-six";
@@ -8,14 +9,16 @@ const URL = "/api/floor-six";
 /** One of your own APIs, for Tí and the others to read. */
 export type Source = { name: string; url: string; about: string; header?: string; secret?: string };
 /** What you typed into the form. It lives in this tab only, and goes along with every request to your own server. */
-export const connection: { key: string; sources: Source[] } = { key: "", sources: [] };
+export const connection: { keys: Partial<Record<Maker, string>>; sources: Source[] } = { keys: {}, sources: [] };
 
-export type Server = { live: boolean; reason?: string; local: boolean; sources: string[] };
+export type Server = { live: boolean; reason?: string; local: boolean; sources: string[]; makers?: Record<Maker, { live: boolean; reason?: string }>; models?: Record<Maker, Record<Tier, string>> };
+/** Who can be put to work. */
+export const connected = (server: Server | null | undefined): Maker[] => MAKERS.filter((maker) => server?.makers?.[maker].live);
 
-/** Is there a server behind the page, and can it reach Claude? */
+/** Is there a server behind the page, and which makers can it reach? */
 export async function liveReady(): Promise<Server | null> {
   try {
-    const response = await fetch(URL, connection.key ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", key: connection.key }) } : { headers: { accept: "application/json" } });
+    const response = await fetch(URL, Object.keys(connection.keys).length ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: connection.keys }) } : { headers: { accept: "application/json" } });
     // On a static host this address answers with the page itself.
     if (!response.headers.get("content-type")?.includes("application/json")) return null;
     const answer = (await response.json()) as Server & { error?: string };
@@ -36,11 +39,11 @@ export async function trySource(source: Source): Promise<{ sample?: string; erro
   }
 }
 
-type Event<T> = { text?: string; reset?: true; step?: string; done?: T; error?: string };
+type Event<T> = { text?: string; reset?: true; step?: string; done?: T; error?: string; use?: { call: string; uses: Use[] } };
 
 /** One question to the server. The answer arrives as lines of JSON: drafts first, then the result. */
-async function ask<T>(body: Record<string, unknown>, signal: AbortSignal, onDraft?: (text: string) => void, onStep?: (command: string) => void): Promise<T> {
-  const response = await fetch(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, key: connection.key || undefined, sources: connection.sources, names: names() }), signal });
+async function ask<T>(body: Record<string, unknown>, signal: AbortSignal, meter: Meter, onDraft?: (text: string) => void, onStep?: (command: string) => void): Promise<T> {
+  const response = await fetch(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, sources: connection.sources, names: names() }), signal });
   if (!response.ok || !response.body) throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? `The server answered ${response.status}.`);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let rest = "";
@@ -53,6 +56,7 @@ async function ask<T>(body: Record<string, unknown>, signal: AbortSignal, onDraf
     for (const line of lines) {
       if (!line) continue;
       const event = JSON.parse(line) as Event<T>;
+      if (event.use) meter(event.use.call, event.use.uses);
       if (event.error) throw new Error(event.error);
       if (event.reset) draft = "";
       if (event.step) onStep?.(event.step);
@@ -66,11 +70,11 @@ async function ask<T>(body: Record<string, unknown>, signal: AbortSignal, onDraf
 /** Real agents: every part is its own fresh request, with everything it needs written on its slip. */
 export const liveCrew: Crew = {
   live: true,
-  plan: (text, lang, { tier, mayAsk }, signal) => ask<Job | { question: string }>({ step: "plan", ask: text, lang, tier, mayAsk }, signal),
-  async make({ job, task, tier, inputs, previous, note }, desk, signal) {
+  plan: (text, lang, { tier, maker, mayAsk }, signal, meter) => ask<Job | { question: string }>({ step: "plan", ask: text, lang, tier, maker, mayAsk }, signal, meter),
+  async make({ job, task, tier, maker, inputs, previous, note }, desk, signal, meter) {
     for (const { file } of inputs) desk.step(`read ${file}`);
-    desk.step(`${previous ? "edit" : "write"} ${task.file} --model ${tier}`);
-    const output = await ask<Output>({ step: "make", ask: job.ask, task, tier, inputs, previous, note }, signal, (text) => {
+    desk.step(`${previous ? "edit" : "write"} ${task.file} --model ${MODELS[maker][tier]}`);
+    const output = await ask<Output>({ step: "make", ask: job.ask, task, tier, maker, inputs, previous, note }, signal, meter, (text) => {
       const draft = readPartial(text);
       if (draft) desk.draft({ ...draft, type: task.type } as Draft);
     }, desk.step);
@@ -78,11 +82,11 @@ export const liveCrew: Crew = {
     if (output.type === "page" && !isColor(output.color)) output.color = "#3f4fb8";
     return output;
   },
-  check: ({ job, task, tier, inputs, wishes }, output, signal) => ask<Verdict>({ step: "check", ask: job.ask, task, tier, inputs, wishes, output }, signal),
-  merge: (job, parts, { tier, known, note }, draft, signal) => ask<Final>({ step: "merge", ask: job.ask, assumed: job.assumed, parts, tier, known, note }, signal, (text) => {
+  check: ({ job, task, tier, maker, inputs, wishes }, output, signal, meter) => ask<Verdict>({ step: "check", ask: job.ask, task, tier, maker, inputs, wishes, output }, signal, meter),
+  merge: (job, parts, { tier, maker, known, note }, draft, signal, meter) => ask<Final>({ step: "merge", ask: job.ask, assumed: job.assumed, parts, tier, maker, known, note }, signal, meter, (text) => {
     const half = readPartial(text);
     if (half) draft({ ...half, type: "final" } as Draft);
   }),
-  checkFinal: (job, parts, output, { tier, known }, signal) => ask<Verdict>({ step: "final", ask: job.ask, assumed: job.assumed, parts, output, tier, known }, signal),
-  hear: (text, job, outputs, { tier, started }, signal) => ask({ step: "hear", text, ask: job.ask, tasks: job.tasks, outputs, tier, started }, signal),
+  checkFinal: (job, parts, output, { tier, maker, known }, signal, meter) => ask<Verdict>({ step: "final", ask: job.ask, assumed: job.assumed, parts, output, tier, maker, known }, signal, meter),
+  hear: (text, job, outputs, { tier, maker, started }, signal, meter) => ask({ step: "hear", text, ask: job.ask, tasks: job.tasks, outputs, tier, maker, started }, signal, meter),
 };

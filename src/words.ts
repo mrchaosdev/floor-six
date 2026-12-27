@@ -1,5 +1,5 @@
 import type { Lang } from "./jobs";
-import { mentioned, type Role, type Tier } from "./staff";
+import { mentioned, type Maker, type Role, type Tier } from "./staff";
 
 /** No accents needed: “sao roi” counts too. */
 export const langOf = (text: string): Lang =>
@@ -106,6 +106,12 @@ export function tierOf(text: string): Tier | null {
   if (/^(save money|cheap|cheaper|tiết kiệm|tiet kiem)( .{0,12})?[.!]?$/.test(t)) return "haiku";
   const named = /\b(haiku|sonnet|opus)\b/.exec(t)?.[1] as Tier | undefined;
   return named && /\b(all|everyone|everybody|only)\b|toàn|tất cả|cả team|hết/.test(t) ? named : null;
+}
+/** “All gpt”, “dùng toàn gemini”: one maker for everybody. A single model from that maker counts too. */
+export function makerIn(text: string): Maker | null {
+  const t = text.toLowerCase();
+  if (!/^(use|switch|only|all|everyone|everybody|dùng|cho|chuyển|đổi|toàn|cả|tất cả)(?!\p{L})/u.test(t) || !/\b(all|everyone|everybody|only)\b|toàn|tất cả|cả team|hết/.test(t) || t.split(/\s+/).length > 7) return null;
+  return /\b(gpt|openai)\b/.test(t) ? "gpt" : /\bgemini\b/.test(t) ? "gemini" : /\b(claude|haiku|sonnet|opus)\b/.test(t) ? "claude" : null;
 }
 /** Said in the request itself: no need to show the board first. */
 export const skipsBoard = (text: string) => /\b(just run it|run it now|chay luon)\b|chạy luôn/i.test(text);

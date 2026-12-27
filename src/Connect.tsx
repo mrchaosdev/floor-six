@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { connection, trySource, type Server, type Source } from "./live";
+import { lesson } from "./lesson";
 import type { Look } from "./looks";
+import { MAKER, MAKERS, type Maker } from "./staff";
 
 const Field = ({ label, ...rest }: { label: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <label className="block min-w-0 font-semibold">{label}<input autoComplete="off" spellCheck={false} {...rest} className="mt-1 block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 font-normal text-[#26283a] placeholder:text-[#5d6078] disabled:bg-[#e4e4ea]" /></label>
@@ -9,22 +11,26 @@ const Field = ({ label, ...rest }: { label: string } & InputHTMLAttributes<HTMLI
 /** Your own key and your own data. Both stay in this tab and go to your own server, nowhere else. */
 export function Connect({ look, server, onChange }: { look: Look; server: Server | null | undefined; onChange: () => Promise<Server | null> }) {
   const { ui } = look;
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const words = lesson(look.lang).makers;
+  const [typed, setTyped] = useState<Partial<Record<Maker, string>>>({});
+  const [busy, setBusy] = useState<Maker | null>(null);
+  const [problem, setProblem] = useState<Partial<Record<Maker, string>>>({});
   const [sources, setSources] = useState<Source[]>(connection.sources);
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<{ sample?: string; error?: string } | null>(null);
   const none = !server;
 
-  const connect = async (value: string) => {
-    setBusy(true);
-    setProblem("");
-    connection.key = value;
-    const now = await onChange();
-    if (value && !now?.live) { connection.key = ""; setProblem(now?.reason ?? ui.noServer); }
-    setKey("");
-    setBusy(false);
+  const connect = async (maker: Maker, value: string) => {
+    setBusy(maker);
+    const { [maker]: _, ...others } = connection.keys;
+    connection.keys = value ? { ...others, [maker]: value } : others;
+    let now = await onChange();
+    const wrong = value && !now?.makers?.[maker].live ? now?.makers?.[maker].reason ?? now?.reason ?? ui.noServer : "";
+    // A key on the server may still work.
+    if (wrong) { connection.keys = others; now = await onChange(); }
+    setProblem((old) => ({ ...old, [maker]: wrong }));
+    setTyped((old) => ({ ...old, [maker]: "" }));
+    setBusy(null);
   };
   const keep = (list: Source[]) => { connection.sources = list; setSources(list); };
   const add = async (event: FormEvent<HTMLFormElement>) => {
@@ -46,15 +52,26 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
       <p className="mt-4 max-w-[54ch] text-xl">{ui.apiIntro}</p>
       {none && server !== undefined ? <p className="mt-6 max-w-[60ch] border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4 font-semibold">{ui.noServer}</p> : null}
       <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.4fr]">
-        <form onSubmit={(event) => { event.preventDefault(); if (key.trim()) void connect(key.trim()); }} className="grid content-start gap-4">
-          <Field label={ui.key} type="password" value={key} disabled={none || busy} onChange={(event) => setKey(event.target.value)} placeholder="sk-ant-..." />
-          <p className="max-w-[46ch] text-base">{ui.keyHint}</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled={none || busy || !key.trim()} className="f6-key px-5 py-1.5 disabled:pointer-events-none disabled:opacity-50">{ui.connectIt}</button>
-            {connection.key ? <button type="button" onClick={() => void connect("")} className="font-semibold underline decoration-[3px] underline-offset-4 hover:no-underline">{ui.forget}</button> : null}
-          </div>
-          <p role="status" className="min-h-[1.5em] font-semibold">{problem || (server?.live ? ui.connected : "")}</p>
-        </form>
+        <div className="grid content-start gap-6">
+          {MAKERS.map((maker) => {
+            const { name, key } = MAKER[maker];
+            const value = typed[maker] ?? "";
+            const live = server?.makers?.[maker].live;
+            const mine = Boolean(connection.keys[maker]);
+            return (
+              <form key={maker} onSubmit={(event) => { event.preventDefault(); if (value.trim()) void connect(maker, value.trim()); }} className="border-b-2 border-[var(--ink)]/30 pb-5">
+                <Field label={words.key(name)} type="password" value={value} disabled={none || busy !== null} onChange={(event) => setTyped({ ...typed, [maker]: event.target.value })} placeholder={key} />
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <button type="submit" aria-label={`${ui.connectIt} ${name}`} disabled={none || busy !== null || !value.trim()} className="f6-key px-5 py-1 disabled:pointer-events-none disabled:opacity-50">{ui.connectIt}</button>
+                  {mine ? <button type="button" aria-label={`${ui.forget} ${name}`} disabled={busy !== null} onClick={() => void connect(maker, "")} className="font-semibold underline decoration-[3px] underline-offset-4 hover:no-underline">{ui.forget}</button> : null}
+                  <p role="status" className="min-w-0 font-semibold">{busy === maker ? "..." : problem[maker] || (live ? `${words.on}${mine ? "" : `, ${words.server}`}` : words.off)}</p>
+                </div>
+              </form>
+            );
+          })}
+          <p className="max-w-[50ch] text-base">{ui.keyHint} {words.reads}</p>
+          {server?.live ? <p className="font-semibold">{ui.connected}</p> : null}
+        </div>
         <div>
           <h3 className="f6-big text-4xl">{ui.dataTitle}</h3>
           <p className="mt-2 max-w-[58ch]">{ui.dataIntro}</p>
