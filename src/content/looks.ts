@@ -174,7 +174,7 @@ const NIGHT: Look = {
   strike: ["Sếp ơi...", "429!"], thanks: ["Test xanh!", "Có token!"],
   words: { en: WORDS.en, vi: {
     ...WORDS.vi,
-    start: "Rõ. Để em chia task, sếp uống cà phê đi.", board: (n) => (n > 1 ? "Sếp duyệt thì tụi nó mới chạy. Đổi model ngay trên bảng nếu tiếc tiền." : "Việc này một agent là đủ. Chạy luôn nhé?"),
+    start: "Rõ. Để em chia task, sếp uống cà phê đi.", board: (n) => (n > 1 ? "Sếp duyệt thì tụi nó mới chạy. Tiếc tiền thì đổi model ở tab “Bảng việc”." : "Việc này một agent là đủ. Chạy luôn nhé?"),
     go: "Chạy! Sếp hứa ngủ sớm đi.", merging: "Đủ rồi. Em đang merge, cầu trời không conflict.",
     ready: (left) => `Xong, trên máy em chạy ngon.${left ? ` Có ${left} chỗ sếp phải tự xem lại.` : ""}`,
     back: (file, note, who) => `{review} không approve ${file}: “${note}”. ${who ?? "Em"} đang sửa.`,

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, FileText, PencilLine, Printer, type LucideIcon } from "lucide-react";
 import { takeaway } from "@/content/takeaway";
 import { toMarkdown } from "@/team/outputs";
-import { blanks, write, type Path } from "@/team/fill";
+import { blanks, tidy, write, type Path } from "@/team/fill";
 import { keepJob, pastJobs, type Finished } from "@/team/past";
 import { Sheet } from "../Sheet";
 import { Fill } from "./Fill";
@@ -11,7 +11,7 @@ import { Fill } from "./Fill";
 /** Everything you can do with a result once the team is done: keep it, or do it again with your own facts in a free chat. */
 export function TakeHome({ job: given, filling = false, onEdit }: { job: Finished; /** Open the paper to write on straight away. */ filling?: boolean; onEdit?: (job: Finished) => void }) {
   // What you wrote on it before comes first.
-  const [job, setJob] = useState(() => pastJobs().find(({ at, edited, ask }) => at === given.at && edited && ask === given.ask) ?? given);
+  const [job, setJob] = useState(() => pastJobs().find(({ at, edited, ask }) => at === given.at && edited && ask === given.ask) ?? tidy(given));
   const [fill, setFill] = useState(filling);
   const latest = useRef(job);
   const put = (path: Path, text: string, para?: number) => { latest.current = write(latest.current, path, text, para); keepJob(latest.current); setJob(latest.current); onEdit?.(latest.current); };
@@ -63,7 +63,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
         <h3 className="text-xl font-semibold">{words.mine}</h3>
         {job.real ? null : <p className="mt-1 leading-snug">{words.sample}</p>}
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {row(PencilLine, gaps ? `${words.fill} (${gaps})` : words.edit, words.editWhy, () => setFill(true))}
+          {row(PencilLine, gaps ? words.fill : words.edit, words.editWhy, () => { latest.current = tidy(latest.current); setJob(latest.current); setFill(true); })}
           {row(Printer, words.print, words.printWhy, print)}
           {row(Copy, words.text, words.textWhy, () => void copyAll(), copied === "all")}
           {row(FileText, words.file, words.fileWhy, download)}

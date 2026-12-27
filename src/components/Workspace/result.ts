@@ -8,7 +8,7 @@ export const finished = (director: Director, plan: Plan) => plan.job.tasks.flatM
 /** What you wrote on the papers belongs on the table too, so a later change builds on it. */
 export function wrote(director: Director, plan: Plan, { final, parts }: Finished) {
   const papers = director.papers;
-  if (papers[FINAL]) papers[FINAL].output = final;
+  if (papers[FINAL]) Object.assign(papers[FINAL], { output: final, mine: true });
   for (const { id, file } of plan.job.tasks) { const part = parts.find((it) => it.file === file); if (part && papers[id]) papers[id].output = part.output; }
 }
 
@@ -23,10 +23,11 @@ export function useFinished(director: Director, view: View): Finished | null {
     if (!ready || !plan || !final) { setJob(null); return; }
     // A change you ask for afterwards belongs to the same job, so it replaces the first version.
     if (start.current.job !== view.job) start.current = { job: view.job, at: Date.now() };
-    // Asked again with another number, everything is made anew. A version you wrote on stays in the list by itself.
+    // Made anew, by another number or by a real model? The version you wrote on stays in the list by itself.
     const old = pastJobs().find(({ at }) => at === start.current.at);
-    if (old?.edited && old.ask !== plan.job.ask) start.current = { job: view.job, at: Date.now() };
-    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: partPrompts(plan), ...(old?.edited && old.ask === plan.job.ask ? { edited: true } : {}) };
+    const mine = Boolean(old?.edited && old.ask === plan.job.ask && director.papers[FINAL]?.mine);
+    if (old?.edited && !mine) start.current = { job: view.job, at: Date.now() };
+    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: partPrompts(plan), ...(mine ? { edited: true } : {}) };
     setJob(it);
     if (!director.auto) keepJob(it);
   }, [ready, plan]);

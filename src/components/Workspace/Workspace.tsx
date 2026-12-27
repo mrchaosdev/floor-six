@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FastForward, Gift, Maximize, Minimize, Pause, Play, Square, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { lesson } from "@/content/lesson";
+import { takeaway } from "@/content/takeaway";
 import { workspace } from "@/content/workspace";
 import type { Director, View } from "@/team/director";
 import { liveCrew, type Server } from "@/team/live";
@@ -9,6 +10,7 @@ import { STAFF, type Role } from "@/team/staff";
 import { partOf } from "../Flow";
 import { Guide, useSentence } from "../Guide";
 import { Office } from "../Office";
+import { Card, TakeHome } from "../TakeHome";
 import { Approve } from "./Approve";
 import { Ask } from "./Ask";
 import { Bar } from "./Bar";
@@ -22,7 +24,7 @@ import { Team } from "./Team";
 import { useDemo } from "./useDemo";
 import { useFullScreen } from "./useFullScreen";
 import { usePanel } from "./usePanel";
-import { useFinished } from "./result";
+import { useFinished, wrote } from "./result";
 import { useOpenJob } from "./useOpenJob";
 import { useWide } from "./useWide";
 
@@ -42,6 +44,8 @@ export function Workspace({ director, view, server, held }: { director: Director
   const [hushed, setHushed] = useState(false);
   /** What is open under the room on a wide screen: the map while they work and the result after, unless you picked something. */
   const [under, setUnder] = useState<Tab | null>(null);
+  /** The card to take the result along, or to write on it. It hangs here so that no other layout, as on printed paper, takes it away. */
+  const [taking, setTaking] = useState<"" | "take" | "fill">("");
   const [peek, setPeek] = useState(false);
   /** The last thing said about the job you put away, so it is not repeated under the question. */
   const [cleared, setCleared] = useState<number | null>(null);
@@ -65,7 +69,7 @@ export function Workspace({ director, view, server, held }: { director: Director
   const running = phase === "planning" || phase === "working" || phase === "merging";
   // The split to approve, the result and a part that is stuck go on top. What you had open comes back after.
   useEffect(() => setHushed(asking || done || stuck), [asking, done, stuck]);
-  useEffect(() => setPeek(false), [done]);
+  useEffect(() => { setPeek(false); setTaking(""); }, [done]);
   useEffect(() => setUnder(null), [done, view.job]);
   const details = wanted && !hushed && !before;
   const result = done && !details && !peek;
@@ -145,7 +149,7 @@ export function Workspace({ director, view, server, held }: { director: Director
         {asking && plan ? <div className={cn(top, "flex justify-center bg-[var(--t1)]/70 p-2 lg:items-center lg:p-3")}><Approve director={director} view={view} plan={plan} typed={typed} onType={type} onSend={send} /></div> : null}
         {stuck && !asking ? <div className={cn(top, "flex min-h-0 justify-center p-2 lg:items-center lg:p-3")}><div className="f6-term flex max-h-full min-h-0 w-full flex-col p-1.5 lg:w-[34rem]"><StuckBox director={director} view={view} /></div></div> : null}
         {result && plan ? (
-          <section id="papers" aria-label={words.ready} className={cn(top, "f6-term flex h-[34rem] min-h-0 scroll-mt-20 flex-col lg:h-auto")}><Papers director={director} view={view} plan={plan} job={job} onAnother={another} /></section>
+          <section id="papers" aria-label={words.ready} className={cn(top, "f6-term flex h-[34rem] min-h-0 scroll-mt-20 flex-col lg:h-auto")}><Papers director={director} view={view} plan={plan} job={job} onAnother={another} onTake={setTaking} /></section>
         ) : null}
         {details ? <div className={cn(top, "bg-[var(--t0)]")}><Details director={director} view={view} spin={spin} tab={tab} onTab={setTab} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} /></div> : null}
         {/* The room stays where it is, because it is also what keeps the office day going. */}
@@ -180,7 +184,7 @@ export function Workspace({ director, view, server, held }: { director: Director
           </div>
         </div>
         <div className="min-h-0 flex-1 border-t-2 border-[var(--t2)]">
-          <Details slim director={director} view={view} spin={spin} tab={under ?? (done ? "files" : "map")} onTab={setUnder} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} job={job} onAnother={another} />
+          <Details slim director={director} view={view} spin={spin} tab={under ?? (done ? "files" : "map")} onTab={setUnder} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} job={job} onAnother={another} onTake={setTaking} />
         </div>
       </div>
     </div>
@@ -194,8 +198,9 @@ export function Workspace({ director, view, server, held }: { director: Director
         style={{ "--who": `${Math.max(7, ...STAFF.map(({ name }) => name.length)) + 0.5}ch` } as CSSProperties}>
         {playing ? <button type="button" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onClick={another} className="min-h-11 shrink-0 bg-[var(--wall)] px-3 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline">{words.playing}</button> : null}
         {/* Read in the order it is seen: on a narrow screen what you can do comes before the room. */}
-        {wide ? (before ? body : [header, desk]) : asking || done ? [header, body, bar, team] : [header, bar, body, team]}
+        {wide ? (before ? [header, body] : [header, desk]) : asking || done ? [header, body, bar, team] : [header, bar, body, team]}
       </section>
+      {taking && job && plan ? <Card title={takeaway(job.lang).take} close={ui.close} onClose={() => setTaking("")}><TakeHome job={job} filling={taking === "fill"} onEdit={(next) => wrote(director, plan, next)} /></Card> : null}
     </div>
   );
 }

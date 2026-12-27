@@ -24,7 +24,11 @@ export function Fill({ job, onWrite, onDone }: { job: Finished; onWrite: (path: 
     to?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
   const last = useRef<Element | null>(null);
-  useEffect(() => { count(); }, [count]);
+  useEffect(() => {
+    count();
+    // With a keyboard at hand you can type straight away. On a phone that would push the page up before you have seen it.
+    if (matchMedia("(hover: hover)").matches) paper.current?.querySelector<HTMLElement>(OPEN)?.focus({ preventScroll: true });
+  }, [count]);
   return (
     <div data-fill>
       <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex flex-wrap items-center gap-2 border-b-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-2">

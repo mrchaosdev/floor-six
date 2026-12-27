@@ -9,7 +9,7 @@ function party(k: Kit): Built {
   const guests = f.people ?? 15;
   const total = purse(f, guests);
   const what = /cuoi|wedding/.test(f.text) ? t("Đám cưới", "The wedding") : /sinh nhat|birthday/.test(f.text) ? t("Tiệc sinh nhật", "Birthday party") : /tan gia|warming/.test(f.text) ? t("Tiệc tân gia", "Housewarming") : /tat nien/.test(f.text) ? t("Tiệc tất niên", "Year-end party") : t("Bữa tiệc", "The party");
-  const shown = Math.min(guests, 12);
+  const shown = Math.min(guests, 30);
   const drinks = t(["Nước uống", "3 ly", n(guests * 3)], ["Drinks", "3 cups", n(guests * 3)]);
   const wrong = [drinks[0], drinks[1], n(guests * 2)];
   const money = total ? shareMoney(total, [55, 15, 15, 15]).map((part) => m(part)) : ["…", "…", "…", "…"];

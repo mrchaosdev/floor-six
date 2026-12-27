@@ -39,7 +39,9 @@ export type View = { phase: Phase; plan: Plan | null; bars: Bar[]; time: number;
 /** Is anyone stuck on this part, its maker or the checker? */
 export const isStuck = (view: View, part: string) => view.stuck.some((item) => item.part === part);
 /** One piece of paper on the table. */
-export type Paper = { draft: Draft | null; output: Output | null; missed: string };
+export type Paper = { draft: Draft | null; output: Output | null; missed: string;
+  /** You wrote on it. */
+  mine?: boolean };
 
 const SPEED = 4.2;
 /** Why somebody gets a visit, and what the developer shouts on the way there. */
@@ -110,6 +112,8 @@ export class Director {
   private agreed: Job | null = null;
   /** A job from before the page closed, until it is on the floor again. */
   private kept: Kept | null = null;
+  /** What the lead is splitting right now. */
+  private wanted = "";
   /** A request the lead has a question about. */
   private open: string | null = null;
   private desks = new Map<Role, Promise<void>>();
@@ -396,11 +400,17 @@ export class Director {
 
   /** Staff changes take effect at once, and the job starts over with whoever is in. */
   setHired(id: Role, on: boolean) {
-    const ask = this.view.plan?.job.ask;
+    const { plan, phase } = this.view;
+    // A job that is still being split is a job too.
+    const ask = plan?.job.ask ?? (phase === "planning" ? this.wanted : undefined);
+    const kept = this.unfinished() ?? this.kept;
     if (on) this.hired.add(id); else this.hired.delete(id);
     this.tell({ away: STAFF.filter((item) => !this.hired.has(item.id)).map((item) => item.id) });
     this.say("lead", on ? this.words.comes(person(id).name, !!ask) : this.words.goes(person(id).name, !!ask));
-    if (ask) void this.run(ask, true, this.given); else this.stop();
+    if (!ask) return this.stop();
+    void this.run(ask, true, kept?.job ?? this.given);
+    // What is done stays done; the new split of the rest is for you to look at.
+    if (kept) this.kept = { ...kept, asked: true };
   }
 
   /** Another name for someone, everywhere at once. False when it is taken. */
@@ -741,6 +751,7 @@ export class Director {
     this.clear();
     this.given = given;
     this.kept = null;
+    this.wanted = ask;
     this.begun = this.now;
     this.papers = {};
     for (const actor of this.actors) {
@@ -958,6 +969,9 @@ export class Director {
     const lead = this.actor("lead");
     const { job } = this.view.plan!;
     const paper = this.papers[FINAL];
+    // The sample puts the same words down every time, so yours are the ones to keep.
+    const yours = paper.mine && !this.crew.live && paper.output?.type === "final" ? paper.output : null;
+    paper.mine = Boolean(yours);
     const checked = this.hired.has("review");
     let known: string[] = [];
     let note: string | undefined;
@@ -978,6 +992,7 @@ export class Director {
           return this.crew.merge(job, parts, { ...model, known, note }, (draft) => { if (!signal.aborted) paper.draft = draft; }, signal, meter);
         }));
       paper.draft = null;
+      if (yours) paper.output = { ...yours, review: (paper.output as Final).review };
       if (checked) {
         this.mark(FINAL, "checking");
         this.print("pass", "lead", this.look.said.result, "review");

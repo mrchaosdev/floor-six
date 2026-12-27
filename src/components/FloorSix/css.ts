@@ -22,6 +22,6 @@ export const CSS = `
 .f6-log p{overflow-wrap:anywhere}
 .f6 :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .f6-print{display:none}
-@media print{@page{margin:14mm}body{background:#fff!important}body:has(>.f6-print)>*:not(.f6-print){display:none!important}.f6-print{--ink:#1c2a26;display:block;font-size:12pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.f6-print :is(tr,li,svg,section){break-inside:avoid}}
+@media print{@page{margin:14mm}body{background:#fff!important}body:has(>.f6-print)>*:not(.f6-print){display:none!important}.f6-print{--ink:#1c2a26;display:block;font-size:12pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.f6-print :is(tr,li,svg,figure,div:has(>div>svg)){break-inside:avoid}.f6-print :is(h4,thead){break-after:avoid}.f6-print section>p:first-child{display:none}}
 .f6 .f6-dark :is(a,button):focus-visible{outline:3px solid #ffdc5e;outline-offset:-3px}
 `;

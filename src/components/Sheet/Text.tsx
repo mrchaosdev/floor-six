@@ -28,7 +28,7 @@ function Fields({ edit, at, para, children }: { edit: Edit; at: Path; para?: num
     const gap = i % 2 === 1;
     if (!piece) return null;
     return (
-      <span key={i} role="textbox" tabIndex={gap ? 0 : -1} aria-label={gap ? edit.label : undefined} data-gap={gap ? "open" : undefined} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false}
+      <span key={i} role="textbox" tabIndex={0} aria-label={gap ? edit.label : undefined} data-gap={gap ? "open" : undefined} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false}
         className={gap ? "f6-gap" : "f6-free"}
         onFocus={(event) => mark(event.currentTarget)}
         // A press puts the cursor beside the dots after the focus came in.
@@ -39,10 +39,10 @@ function Fields({ edit, at, para, children }: { edit: Edit; at: Path; para?: num
           const text = gap ? typed.replaceAll(BLANK, "") : typed;
           const empty = !text.trim();
           if (gap) box.dataset.gap = empty ? "open" : "full";
-          now[i] = gap && empty ? BLANK : text;
+          now[i] = gap && empty ? piece : text;
           edit.set([...edit.base, ...at], now.join("").trim(), para);
         }}
-        onBlur={(event) => { if (gap && !event.currentTarget.textContent?.trim()) event.currentTarget.textContent = BLANK; }}>{piece}</span>
+        onBlur={(event) => { if (gap && !event.currentTarget.textContent?.trim()) event.currentTarget.textContent = piece; }}>{piece}</span>
     );
   });
 }

@@ -803,6 +803,40 @@ const tests = {
     assert.deepEqual(letter, made.final.summary.split("\n\n").with(1, "Câu mới"));
     assert.equal(JSON.stringify(job), before);
   },
+  async "what you wrote survives an emptied paragraph, a change afterwards and somebody going home"() {
+    const { pieces, tidy, write } = await load("/src/team/fill.ts");
+    const job = tidy({ ask: "a", lang: "en", real: false, at: 1, final: { type: "final", title: "T", summary: "One\n\n\nTwo\n\nThree", review: [] }, parts: [], prompt: "", steps: [] });
+    const gone = write(job, ["final", "summary"], "", 1);
+    assert.equal(write(gone, ["final", "summary"], "New", 1).final.summary, "One\n\nNew\n\nThree");
+    assert.equal(write(gone, ["final", "summary"], "Last", 2).final.summary.split("\n\n").at(-1), "Last");
+    assert.deepEqual(pieces("… ghi địa chỉ. Ai gửi"), ["", "… ghi địa chỉ", ". Ai gửi"]);
+
+    const director = office();
+    void director.listen("Tổ chức sinh nhật cho 20 người, 5 triệu");
+    // Sent home while the lead is still splitting: the job goes on.
+    assert.equal(director.view.plan, null);
+    director.setHired("review", false);
+    await until(director, () => director.view.phase === "asking");
+    assert.match(director.view.plan.job.ask, /20 người/);
+    director.setHired("review", true);
+    await until(director, () => director.view.phase === "asking");
+    director.approve();
+    const done = () => Object.entries(director.view.plan?.status ?? {}).filter(([, status]) => status === "done").map(([id]) => id);
+    await until(director, () => done().length >= 2);
+    const had = done();
+    director.setHired("review", false);
+    await until(director, () => director.view.phase === "asking");
+    assert.ok(had.every((id) => done().includes(id)));
+    director.approve();
+    await until(director, () => director.view.phase === "done");
+    const paper = director.papers[FINAL];
+    Object.assign(paper, { output: { ...paper.output, title: "Sinh nhật bé Na" }, mine: true });
+    void director.listen("đổi màu thiệp thành xanh dương");
+    await until(director, () => director.view.phase !== "done");
+    await until(director, () => director.view.phase === "done");
+    assert.equal(director.papers[FINAL].output.title, "Sinh nhật bé Na");
+    assert.ok(Object.values(director.papers).some(({ output }) => output.background === "#2f55c4"));
+  },
   async "a job cut off by a reload goes on where it was"() {
     const { isKept } = await load("/src/team/kept.ts");
     const doneOf = (director) => Object.values(director.view.plan?.status ?? {}).filter((status) => status === "done").length;
