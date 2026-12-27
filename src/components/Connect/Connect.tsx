@@ -1,34 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { connection, trySource, type Server, type Source } from "@/team/live";
+import { connected, connection, trySource, type Server, type Source } from "@/team/live";
 import { lesson } from "@/content/lesson";
 import type { Look } from "@/content/looks";
-import { MAKER, MAKERS, type Maker } from "@/team/staff";
 import { Field } from "./Field";
+import { Makers } from "./Makers";
 
 /** Your own key and your own data. Both stay in this tab and go to your own server, nowhere else. */
 export function Connect({ look, server, onChange }: { look: Look; server: Server | null | undefined; onChange: () => Promise<Server | null> }) {
   const { ui } = look;
   const words = lesson(look.lang).makers;
-  const [typed, setTyped] = useState<Partial<Record<Maker, string>>>({});
-  const [busy, setBusy] = useState<Maker | null>(null);
-  const [problem, setProblem] = useState<Partial<Record<Maker, string>>>({});
   const [sources, setSources] = useState<Source[]>(connection.sources);
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<{ sample?: string; error?: string } | null>(null);
   const none = !server;
+  // With only an address of your own there may be no bill and no company at the other end.
+  const only = connected(server).join() === "other";
+  const here = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(connection.other?.url ?? "");
 
-  const connect = async (maker: Maker, value: string) => {
-    setBusy(maker);
-    const { [maker]: _, ...others } = connection.keys;
-    connection.keys = value ? { ...others, [maker]: value } : others;
-    let now = await onChange();
-    const wrong = value && !now?.makers?.[maker].live ? now?.makers?.[maker].reason ?? now?.reason ?? ui.noServer : "";
-    // A key on the server may still work.
-    if (wrong) { connection.keys = others; now = await onChange(); }
-    setProblem((old) => ({ ...old, [maker]: wrong }));
-    setTyped((old) => ({ ...old, [maker]: "" }));
-    setBusy(null);
-  };
   const keep = (list: Source[]) => { connection.sources = list; setSources(list); };
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,24 +38,9 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
       {none && server !== undefined ? <p className="mt-6 max-w-[60ch] border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4 font-semibold">{ui.noServer}</p> : null}
       <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.4fr]">
         <div className="grid content-start gap-6">
-          {MAKERS.map((maker) => {
-            const { name, key } = MAKER[maker];
-            const value = typed[maker] ?? "";
-            const live = server?.makers?.[maker].live;
-            const mine = Boolean(connection.keys[maker]);
-            return (
-              <form key={maker} onSubmit={(event) => { event.preventDefault(); if (value.trim()) void connect(maker, value.trim()); }} className="border-b-2 border-[var(--ink)]/30 pb-5">
-                <Field label={words.key(name)} type="password" value={value} disabled={none || busy !== null} onChange={(event) => setTyped({ ...typed, [maker]: event.target.value })} placeholder={key} />
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <button type="submit" aria-label={`${ui.connectIt} ${name}`} disabled={none || busy !== null || !value.trim()} className="f6-key px-5 py-1 disabled:pointer-events-none disabled:opacity-50">{ui.connectIt}</button>
-                  {mine ? <button type="button" aria-label={`${ui.forget} ${name}`} disabled={busy !== null} onClick={() => void connect(maker, "")} className="font-semibold underline decoration-[3px] underline-offset-4 hover:no-underline">{ui.forget}</button> : null}
-                  <p role="status" className="min-w-0 font-semibold">{busy === maker ? "..." : problem[maker] || (live ? `${words.on}${mine ? "" : `, ${words.server}`}` : words.off)}</p>
-                </div>
-              </form>
-            );
-          })}
+          <Makers look={look} server={server} onChange={onChange} />
           <p className="max-w-[50ch] text-base">{ui.keyHint} {words.reads}</p>
-          {server?.live ? <p className="font-semibold">{ui.connected}</p> : null}
+          {server?.live ? <p className="font-semibold">{only ? (here ? words.connectedHere : words.connectedOwn) : ui.connected}</p> : null}
         </div>
         <div>
           <h3 className="f6-big text-4xl">{ui.dataTitle}</h3>

@@ -124,6 +124,9 @@ export function tierOf(text: string): Tier | null {
 export function makerIn(text: string): Maker | null {
   const t = text.toLowerCase();
   if (!/^(use|switch|only|all|everyone|everybody|dùng|cho|chuyển|đổi|toàn|cả|tất cả)(?!\p{L})/u.test(t) || !/\b(all|everyone|everybody|only)\b|toàn|tất cả|cả team|hết/.test(t) || t.split(/\s+/).length > 7) return null;
+  if (/\bdeepseek\b/.test(t)) return "deepseek";
+  if (/\b(glm|z\.ai)(?![a-z])/.test(t)) return "glm";
+  if (/\b(ollama|all other)\b|hãng khác/.test(t)) return "other";
   return /\b(gpt|openai)\b/.test(t) ? "gpt" : /\bgemini\b/.test(t) ? "gemini" : /\b(claude|haiku|sonnet|opus)\b/.test(t) ? "claude" : null;
 }
 /** Said in the request itself: no need to show the board first. */

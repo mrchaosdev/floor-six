@@ -3,10 +3,10 @@ import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
 import { MODELS, listed, rateOf } from "@/team/cost";
-import { MAKER, STAFF, type Role } from "@/team/staff";
+import { STAFF, makerName, type Role } from "@/team/staff";
 import { Portrait } from "../Portrait";
 import { ModelPick } from "../ModelPick";
-import { TEAMS } from "./teams";
+import { teamsFor } from "./teams";
 import { Rename } from "./Rename";
 
 /** Who works here, on which model, and who has the day off. */
@@ -28,10 +28,10 @@ export function Staff({ director, view }: { director: Director; view: View }) {
       <div className="mt-8 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-5 py-4 text-[#26283a] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
         <div><h3 className="f6-big text-3xl">{words.makers.title}</h3><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
         <div role="group" aria-label={words.makers.title} className="flex flex-wrap gap-3 pb-1">
-          {TEAMS.map(({ id, makers: team }) => {
+          {teamsFor(view.live ? view.ready : []).map(({ id, makers: team }) => {
             const needs = [...new Set(Object.values(team))].filter((maker) => !view.ready.includes(maker));
             const on = STAFF.every((item) => view.makers[item.id] === team[item.id]);
-            return <button key={id} type="button" aria-pressed={on} disabled={needs.length > 0} title={needs.length ? `${needs.map((maker) => MAKER[maker].name).join(", ")}: ${words.makers.noKey}` : undefined} onClick={() => director.setMakers(team)} className={cn("f6-key px-4 py-1.5 disabled:pointer-events-none disabled:opacity-50", !on && "plain")}>{id === "mix" ? words.makers.mix : words.makers.all(MAKER[id].name)}</button>;
+            return <button key={id} type="button" aria-pressed={on} disabled={needs.length > 0} title={needs.length ? `${needs.map((maker) => makerName(maker, look.lang)).join(", ")}: ${words.makers.noKey}` : undefined} onClick={() => director.setMakers(team)} className={cn("f6-key px-4 py-1.5 disabled:pointer-events-none disabled:opacity-50", !on && "plain")}>{id === "mix" ? words.makers.mix : words.makers.all(makerName(id, look.lang))}</button>;
           })}
         </div>
       </div>

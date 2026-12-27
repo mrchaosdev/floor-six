@@ -6,3 +6,5 @@ export const TEAMS: { id: Maker | "mix"; makers: Record<Role, Maker> }[] = [
   ...MAKERS.map((id) => ({ id, makers: everyone(id) })),
   { id: "mix", makers: { lead: "claude", gather: "gemini", analyse: "claude", make1: "claude", make2: "gemini", review: "gpt" } },
 ];
+/** The three big ones always have a button. The others get one once they are really connected, so the row stays short. */
+export const teamsFor = (connected: readonly Maker[]) => TEAMS.filter(({ id }) => ["claude", "gpt", "gemini", "mix", ...connected].includes(id));
