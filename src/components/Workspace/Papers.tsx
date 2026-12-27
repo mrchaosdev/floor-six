@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Maximize2, Package, X } from "lucide-react";
+import { Check, Maximize2, Package, PencilLine, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { FINAL, type Director, type Plan, type View } from "@/team/director";
 import { person, type Role } from "@/team/staff";
@@ -10,14 +10,15 @@ import { SharePlan } from "../SharePlan";
 import { Card, TakeHome } from "../TakeHome";
 import { takeaway } from "@/content/takeaway";
 import type { Finished } from "@/team/past";
-import { finished } from "./result";
+import { blanks } from "@/team/fill";
+import { finished, wrote } from "./result";
 import { useArrive } from "./useArrive";
 
 /** What they are making, while they make it. The result comes first once it is there. */
 export function Papers({ director, view, plan, job = null, onAnother }: { director: Director; view: View; plan: Plan; job?: Finished | null; onAnother?: () => void }) {
   const { ui } = view.look;
   const [open, setOpen] = useState<string | null>(null);
-  const [taking, setTaking] = useState(false);
+  const [taking, setTaking] = useState<"" | "take" | "fill">("");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
   const paper = (id: string) => { const it = director.papers[id]; return it?.draft ?? it?.output ?? null; };
@@ -34,6 +35,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
   const merging = cards.length > ids.length;
   const ready = view.phase === "done" && plan.status[FINAL] === "done";
   const heading = useArrive<HTMLParagraphElement>(ready);
+  const gaps = ready && job ? blanks({ final: director.papers[FINAL]!.output!, parts: finished(director, plan) }) : 0;
   const own = ready ? planOf(plan.job) : null;
   useEffect(() => { if (merging) list.current?.scrollTo({ left: 0, behavior: "smooth" }); }, [merging]);
 
@@ -43,7 +45,8 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
       {ready ? (
         <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[var(--ink)] [&_button:focus-visible]:!outline-offset-2 [&_button:focus-visible]:!outline-[var(--ink)]">
           <p ref={heading} tabIndex={-1} className="mr-auto flex min-h-11 outline-none items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
-          {job ? <button type="button" onClick={() => setTaking(true)} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Package size={19} aria-hidden />{takeaway(job.lang).take}</button> : null}
+          {job ? <button type="button" onClick={() => setTaking("take")} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Package size={19} aria-hidden />{takeaway(job.lang).take}</button> : null}
+          {job && gaps ? <button type="button" onClick={() => setTaking("fill")} className="f6-key plain mb-1 flex min-h-11 items-center gap-2 px-4"><PencilLine size={19} aria-hidden />{takeaway(job.lang).fill} ({gaps})</button> : null}
           {own ? <SharePlan view={view} plan={own} className="f6-key plain min-h-11" /> : null}
           {onAnother ? <button type="button" onClick={onAnother} className="f6-key plain mb-1 min-h-11 px-4">{workspace(view.look).another}</button> : null}
         </div>
@@ -65,7 +68,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
         })}
       </ul>
       </div>
-      {taking && job ? <Card title={takeaway(job.lang).take} close={ui.close} onClose={() => setTaking(false)}><TakeHome job={job} /></Card> : null}
+      {taking && job ? <Card title={takeaway(job.lang).take} close={ui.close} onClose={() => setTaking("")}><TakeHome job={job} filling={taking === "fill"} onEdit={(next) => wrote(director, plan, next)} /></Card> : null}
       <dialog ref={dialog} onClose={() => setOpen(null)} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} aria-label={open ? file(open) : undefined} className="f6-term m-auto w-[min(36rem,calc(100vw-2rem))] border-[3px] border-[var(--ink)] p-0 backdrop:bg-[#14151f]/80">
         {open && plan.status[open] ? (
           <div className="flex max-h-[85vh] flex-col">

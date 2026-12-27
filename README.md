@@ -13,6 +13,7 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Do the checking yourself.** Four short drafts, some with a slip. Then take a checking prompt home.
 - **Find out when one agent is enough.** Change the number of parts and agents, and compare the time.
 - **Plan a job yourself.** Get advice on your split, then let the team run it.
+- **Fill it in on the page.** Names, dates and prices the team cannot know are yellow gaps. Press one and type; Enter goes to the next.
 - **Take it home for free.** Print the result, paste it into a document, or copy a prompt that makes any free AI chat split, do and check your job the same way.
 - **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
@@ -46,7 +47,7 @@ Keys can also go in `.env.local` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMI
 
 Your own data: add an address in the same form, or in `ownSources` in `src/server/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE`, and the same three with `GEMINI`, `DEEPSEEK` or `GLM` in place of `GPT`. Add the price of a new model in `src/team/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
 
-When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reloading the page loses a job that is still running; finished ones are under “Jobs you did”.
+When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reload the page halfway and it offers to go on: finished parts are kept in that tab, the rest is made again. Keys are not kept, so connect again first. Finished jobs are under “Jobs you did”.
 
 `npm run dev` and `npm run preview` answer `/api/floor-six` themselves. A static host does not: there, run `handle` from `src/server/server.ts` as a server function at the same address, behind your own sign-in. To use other agents, write your own `Crew` (see `src/team/crew.ts`).
 

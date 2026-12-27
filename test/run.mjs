@@ -784,6 +784,25 @@ const tests = {
     assert.equal(money(15000, true), "15.000 đ");
     assert.equal(money(1200, false), "$1200");
   },
+  async "a result can be filled in, and only where you write"() {
+    const { blanks, pieces, write } = await load("/src/team/fill.ts");
+    assert.deepEqual(pieces("Ngày … lúc … nhé"), ["Ngày ", "…", " lúc ", "…", " nhé"]);
+    const made = await scriptedJob("Tổ chức sinh nhật cho 20 người, 5 triệu", "vi");
+    const job = { ask: made.ask, lang: "vi", real: false, at: 1, final: made.final, parts: made.tasks.map(({ file, output }) => ({ file, output })), prompt: "p", steps: [] };
+    const before = JSON.stringify(job);
+    const all = blanks(job);
+    assert.ok(all > 10);
+    const at = job.parts.findIndex(({ output }) => output.type === "table" && output.rows[0].includes("…"));
+    const cell = job.parts[at].output.rows[0].indexOf("…");
+    const next = write(job, ["parts", at, "output", "rows", 0, cell], "Lan");
+    assert.equal(blanks(next), all - 1);
+    assert.equal(next.parts[at].output.rows[0][cell], "Lan");
+    assert.equal(next.edited, true);
+    assert.deepEqual(next.parts[at].output.rows[1], job.parts[at].output.rows[1]);
+    const letter = write(job, ["final", "summary"], "Câu mới", 1).final.summary.split("\n\n");
+    assert.deepEqual(letter, made.final.summary.split("\n\n").with(1, "Câu mới"));
+    assert.equal(JSON.stringify(job), before);
+  },
   async "a job cut off by a reload goes on where it was"() {
     const { isKept } = await load("/src/team/kept.ts");
     const doneOf = (director) => Object.values(director.view.plan?.status ?? {}).filter((status) => status === "done").length;

@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { partPrompts, toPrompt } from "@/content/lesson";
 import { FINAL, type Director, type Plan, type View } from "@/team/director";
-import { keepJob, type Finished } from "@/team/past";
+import { keepJob, pastJobs, type Finished } from "@/team/past";
 
 export const finished = (director: Director, plan: Plan) => plan.job.tasks.flatMap(({ id, file }) => { const output = director.papers[id]?.output; return output ? [{ file, output }] : []; });
+
+/** What you wrote on the papers belongs on the table too, so a later change builds on it. */
+export function wrote(director: Director, plan: Plan, { final, parts }: Finished) {
+  const papers = director.papers;
+  if (papers[FINAL]) papers[FINAL].output = final;
+  for (const { id, file } of plan.job.tasks) { const part = parts.find((it) => it.file === file); if (part && papers[id]) papers[id].output = part.output; }
+}
 
 /** The job that just ended, as something to take along. It is kept in this browser too, unless the page was playing the example by itself. */
 export function useFinished(director: Director, view: View): Finished | null {
@@ -16,7 +23,10 @@ export function useFinished(director: Director, view: View): Finished | null {
     if (!ready || !plan || !final) { setJob(null); return; }
     // A change you ask for afterwards belongs to the same job, so it replaces the first version.
     if (start.current.job !== view.job) start.current = { job: view.job, at: Date.now() };
-    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: partPrompts(plan) };
+    // Asked again with another number, everything is made anew. A version you wrote on stays in the list by itself.
+    const old = pastJobs().find(({ at }) => at === start.current.at);
+    if (old?.edited && old.ask !== plan.job.ask) start.current = { job: view.job, at: Date.now() };
+    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: partPrompts(plan), ...(old?.edited && old.ask === plan.job.ask ? { edited: true } : {}) };
     setJob(it);
     if (!director.auto) keepJob(it);
   }, [ready, plan]);

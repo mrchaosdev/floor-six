@@ -14,6 +14,8 @@ export const CSS = `
 .f6-term :is(button,select,a,.f6-log):focus-visible{outline:2px solid #ffdc5e;outline-offset:-2px}
 .f6-paper{font-family:"Bai Jamjuree",sans-serif;font-size:17px;line-height:1.4;background:#fff;color:var(--ink);container-type:inline-size;scrollbar-color:#a3a6bd transparent}
 .f6-paper :is(button):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.f6-gap{display:inline-block;min-width:3ch;padding:0 .3em;background:#ffe48a;border-bottom:2px solid #b77a00;cursor:text}.f6-gap[data-gap=full]{background:#e6f3d8;border-color:#4d8a2c}
+.f6-free{cursor:text}.f6-free:hover{background:#f1efe2}.f6 :is(.f6-gap,.f6-free):focus{outline:2px solid var(--ink);outline-offset:1px}
 .f6-run{animation:f6-run .7s linear infinite}.f6-back{animation-direction:reverse}
 @keyframes f6-run{to{stroke-dashoffset:-14}}
 @media (prefers-reduced-motion:reduce){.f6-run{animation:none}}

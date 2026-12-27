@@ -1,6 +1,7 @@
 import { inkOn, isColor, type Draft, type Output, type Picture } from "@/team/outputs";
 import { PIXELS, Pixels } from "./Pixels";
 import { words, items } from "./read";
+import { Text, Within } from "./Text";
 import { Title } from "./Title";
 import { Chart } from "./Chart";
 import { MiniPage } from "./MiniPage";
@@ -14,27 +15,27 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
     const headline = words(it.headline);
     return (
       <div className="flex min-h-full flex-col p-[7cqw] transition-colors duration-500" style={{ background: color, color: inkOn(color) }}>
-        <p className="f6-big leading-[.92] [overflow-wrap:anywhere]" style={{ fontSize: headline.length > 34 ? "11cqw" : headline.length > 18 ? "14cqw" : "19cqw" }}>{headline}</p>
+        <p className="f6-big leading-[.92] [overflow-wrap:anywhere]" style={{ fontSize: headline.length > 34 ? "11cqw" : headline.length > 18 ? "14cqw" : "19cqw" }}><Text at={["headline"]}>{headline}</Text></p>
         <div className="my-auto py-[5cqw]">{picture in PIXELS ? <Pixels picture={picture as Exclude<Picture, "none">} /> : null}</div>
-        <div className="font-semibold" style={{ fontSize: "max(17px, 6.6cqw)", lineHeight: 1.2 }}>{items<string>(it.lines).map((line, i) => <p key={i}>{line}</p>)}</div>
+        <div className="font-semibold" style={{ fontSize: "max(17px, 6.6cqw)", lineHeight: 1.2 }}>{items<string>(it.lines).map((line, i) => <p key={i}><Text at={["lines", i]}>{line}</Text></p>)}</div>
       </div>
     );
   }
   return (
     <div className="p-4">
-      {it.type === "page" ? <MiniPage page={it} /> : <Title>{words(it.title)}</Title>}
-      {it.type === "text" ? words(it.body).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5">{part}</p>) : null}
+      {it.type === "page" ? <MiniPage page={it} /> : <Title><Text at={["title"]}>{words(it.title)}</Text></Title>}
+      {it.type === "text" ? words(it.body).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5"><Text at={["body"]} para={i}>{part}</Text></p>) : null}
       {it.type === "final" ? (
         <>
-          {words(it.summary).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5">{part}</p>)}
+          {words(it.summary).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5"><Text at={["summary"]} para={i}>{part}</Text></p>)}
           {items<string>(it.review).length ? <div className="mt-3 bg-[#ffe7a3] p-3"><p className="font-semibold">{review}</p><ul className="mt-1 list-disc pl-5">{items<string>(it.review).map((line, i) => <li key={i}>{line}</li>)}</ul></div> : null}
-          {parts.map((part) => <section key={part.file} aria-label={part.file} className="-mx-4 mt-4 border-t-[3px] border-[#26283a]"><p className="px-4 pt-3 font-semibold">{part.file}</p><Sheet output={part.output} /></section>)}
+          {parts.map((part, i) => <section key={part.file} aria-label={part.file} className="-mx-4 mt-4 border-t-[3px] border-[#26283a]"><p className="px-4 pt-3 font-semibold">{part.file}</p><Within at={["parts", i, "output"]}><Sheet output={part.output} /></Within></section>)}
         </>
       ) : null}
       {it.type === "table" ? (
         <table className="mt-2.5 w-full tabular-nums">
-          <thead><tr>{items<string>(it.columns).map((name, i) => <th key={i} scope="col" className="border-b-2 border-[#26283a] py-1 pr-2 text-left font-semibold last:pr-0">{name}</th>)}</tr></thead>
-          <tbody>{items<string[]>(it.rows).map((row, i) => <tr key={i}>{items<string>(row).map((cell, x) => <td key={x} className="border-b border-[#26283a]/20 py-1.5 pr-2 align-top leading-tight last:pr-0">{cell}</td>)}</tr>)}</tbody>
+          <thead><tr>{items<string>(it.columns).map((name, i) => <th key={i} scope="col" className="border-b-2 border-[#26283a] py-1 pr-2 text-left font-semibold last:pr-0"><Text at={["columns", i]}>{name}</Text></th>)}</tr></thead>
+          <tbody>{items<string[]>(it.rows).map((row, i) => <tr key={i}>{items<string>(row).map((cell, x) => <td key={x} className="border-b border-[#26283a]/20 py-1.5 pr-2 align-top leading-tight last:pr-0"><Text at={["rows", i, x]}>{String(cell ?? "")}</Text></td>)}</tr>)}</tbody>
         </table>
       ) : null}
       {it.type === "chart" ? <Chart labels={items<string>(it.labels)} series={items(it.series)} /> : null}
@@ -45,7 +46,7 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
           <p className="mt-2 font-semibold">{Number(it.desks) || 0} desks</p>
         </div>
       ) : null}
-      {words(it.note) ? <p className="mt-2.5 leading-snug">{words(it.note)}</p> : null}
+      {words(it.note) ? <p className="mt-2.5 leading-snug"><Text at={["note"]}>{words(it.note)}</Text></p> : null}
     </div>
   );
 }

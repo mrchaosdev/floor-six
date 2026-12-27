@@ -4,7 +4,9 @@ import type { Output } from "./outputs";
 /** A prompt for one part of a job, to paste into a chat of its own. */
 export type Step = { title: string; file: string; text: string };
 /** A finished job, with all it takes to show it again or do it elsewhere. No keys and no chat. */
-export type Finished = { ask: string; lang: Lang; real: boolean; at: number; final: Output; parts: { file: string; output: Output }[]; prompt: string; steps: Step[] };
+export type Finished = { ask: string; lang: Lang; real: boolean; at: number; final: Output; parts: { file: string; output: Output }[]; prompt: string; steps: Step[];
+  /** You wrote on it. */
+  edited?: boolean };
 
 const KEY = "floor-six:done";
 export const PAST_LIMIT = 6;

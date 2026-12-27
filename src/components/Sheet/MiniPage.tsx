@@ -2,6 +2,7 @@ import { useState } from "react";
 import { langOf } from "@/content/words";
 import { inkOn, isColor, money, type Draft } from "@/team/outputs";
 import { words, items } from "./read";
+import { Text } from "./Text";
 import { Title } from "./Title";
 
 /** A page you can really use: pick things, see the total, press the button. */
@@ -16,12 +17,12 @@ export function MiniPage({ page }: { page: Draft }) {
   const add = (i: number, by: number) => { setDone(false); setPicked({ ...picked, [i]: Math.max(0, (picked[i] ?? 0) + by) }); };
   return (
     <>
-      <Title>{words(page.title)}</Title>
-      <p className="mt-1.5">{words(page.intro)}</p>
+      <Title><Text at={["title"]}>{words(page.title)}</Text></Title>
+      <p className="mt-1.5"><Text at={["intro"]}>{words(page.intro)}</Text></p>
       <ul className="mt-2.5">
         {goods.map((item, i) => (
           <li key={i} className="flex items-center gap-2 border-t border-[#26283a]/25 py-1.5">
-            <span className="mr-auto min-w-0">{item.name}{item.price ? <span className="block text-[.9em] text-[#4c4f66]">{money(Number(item.price), vi)}</span> : null}</span>
+            <span className="mr-auto min-w-0"><Text at={["items", i, "name"]}>{words(item.name)}</Text>{item.price ? <span className="block text-[.9em] text-[#4c4f66]">{money(Number(item.price), vi)}</span> : null}</span>
             {picked[i] ? <><button type="button" aria-label={vi ? `Bớt một ${item.name}` : `One ${item.name} less`} onClick={() => add(i, -1)} className="grid size-11 shrink-0 place-items-center border-2 border-[#26283a] leading-none font-semibold hover:bg-[#26283a] hover:text-white">-</button><span className="w-4 text-center tabular-nums">{picked[i]}</span></> : null}
             <button type="button" aria-label={vi ? `Thêm một ${item.name ?? ""}` : `Add one ${item.name ?? ""}`} onClick={() => add(i, 1)} className="grid size-11 shrink-0 place-items-center border-2 border-[#26283a] leading-none font-semibold hover:bg-[#26283a] hover:text-white">+</button>
           </li>

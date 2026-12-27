@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, FileText, Printer, type LucideIcon } from "lucide-react";
+import { Check, Copy, FileText, PencilLine, Printer, type LucideIcon } from "lucide-react";
 import { takeaway } from "@/content/takeaway";
 import { toMarkdown } from "@/team/outputs";
-import type { Finished } from "@/team/past";
+import { blanks, write, type Path } from "@/team/fill";
+import { keepJob, pastJobs, type Finished } from "@/team/past";
 import { Sheet } from "../Sheet";
+import { Fill } from "./Fill";
 
 /** Everything you can do with a result once the team is done: keep it, or do it again with your own facts in a free chat. */
-export function TakeHome({ job }: { job: Finished }) {
+export function TakeHome({ job: given, filling = false, onEdit }: { job: Finished; /** Open the paper to write on straight away. */ filling?: boolean; onEdit?: (job: Finished) => void }) {
+  // What you wrote on it before comes first.
+  const [job, setJob] = useState(() => pastJobs().find(({ at, edited, ask }) => at === given.at && edited && ask === given.ask) ?? given);
+  const [fill, setFill] = useState(filling);
+  const latest = useRef(job);
+  const put = (path: Path, text: string, para?: number) => { latest.current = write(latest.current, path, text, para); keepJob(latest.current); setJob(latest.current); onEdit?.(latest.current); };
   const words = takeaway(job.lang);
   const paper = useRef<HTMLDivElement>(null);
   /** What was copied last, or "failed". */
   const [copied, setCopied] = useState("");
   const [done, setDone] = useState<string[]>([]);
   const text = () => toMarkdown(job.final, job.parts, words.check);
+  // An AI that does it again should start from what you filled in.
+  const prompt = () => (job.edited ? `${job.prompt}\n\n${words.mineToo}\n\n${text()}` : job.prompt);
 
   const copy = async (what: string, write: () => Promise<void>) => {
     try { await write(); setCopied(what); setDone((list) => (list.includes(what) ? list : [...list, what])); } catch { setCopied("failed"); }
@@ -46,12 +55,15 @@ export function TakeHome({ job }: { job: Finished }) {
     </button></li>
   );
 
+  const gaps = blanks(job);
+  if (fill) return <Fill job={job} onWrite={put} onDone={() => setFill(false)} />;
   return (
     <div className="grid gap-6">
       <section>
         <h3 className="text-xl font-semibold">{words.mine}</h3>
         {job.real ? null : <p className="mt-1 leading-snug">{words.sample}</p>}
-        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {row(PencilLine, gaps ? `${words.fill} (${gaps})` : words.edit, words.editWhy, () => setFill(true))}
           {row(Printer, words.print, words.printWhy, print)}
           {row(Copy, words.text, words.textWhy, () => void copyAll(), copied === "all")}
           {row(FileText, words.file, words.fileWhy, download)}
@@ -60,7 +72,7 @@ export function TakeHome({ job }: { job: Finished }) {
       <section className="-mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
         <h3 className="text-xl font-semibold">{words.redo}</h3>
         <p className="mt-1 leading-snug">{words.redoWhy}</p>
-        <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(job.prompt))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
+        <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(prompt()))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
         {job.steps.length ? (
           <details className="mt-4">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">{words.oneByOne}</summary>

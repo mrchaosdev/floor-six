@@ -23,6 +23,9 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 - [x] **Việc đã làm:** giữ vài việc gần nhất trong trình duyệt, tải lại trang vẫn mở lại được. Không lưu key
 - [x] **In hoặc lưu PDF** cho kết quả
 
+- [x] **Điền ngay trên giấy:** chỗ team chưa biết là ô vàng, bấm vào gõ, in ra có luôn
+- [x] Đưa về bố cục trải hết màn hình như bản cũ: chat, cảnh, ai đang làm gì, nhật ký và sơ đồ cùng hiện
+
 ### C. Cài bằng một lệnh
 
 - [x] Kèm giấy phép của các thư viện đã gộp (`licenses.md`), soát gói: 668 KB, không kéo thêm thư viện nào
