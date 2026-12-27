@@ -2,14 +2,29 @@
 
 Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs/PLAN.md`.
 
-## Đang làm
+## Đợt này
 
-Ưu tiên: trực quan, dễ dùng, nhẹ.
+Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một đội AI chia việc và mang được thứ gì đó về dùng.
 
-- [ ] **Khu làm việc riêng.** Tách màn hình chạy khỏi phần giới thiệu. Mở ra là thấy ngay ô giao việc, văn phòng và ai đang làm gì. Nhật ký lệnh và chi phí để trong tab.
-- [ ] **Thêm GLM và DeepSeek**, gọi API như Claude, GPT và Gemini.
-- [ ] **Hãng khác:** tự nhập địa chỉ, tên model và key cho API kiểu OpenAI, ví dụ Ollama hoặc Arkadian khi có. Chỉ dùng được ở bản chạy trên máy.
-- [ ] Đăng gói lên npm để chạy bằng `npx floor-six`. Trước đó phải kèm giấy phép của các thư viện đã gộp vào.
+### A. Bản mới lên trang thật
+
+- [x] DeepSeek, GLM và hãng khác kiểu OpenAI (Ollama, Arkadian nếu API của họ theo kiểu này)
+- [x] Văn phòng mới: gạch bông, cửa chớp, khay trà. Cả trang dùng chung một tông màu
+- [ ] Khu làm việc ba bước: giao việc, bạn duyệt, nhận kết quả. Phần kỹ thuật nằm sau "Xem chi tiết"
+- [ ] Khoảng 12 loại việc hay gặp, kết quả dùng được mà không cần key
+- [ ] Gộp lại, cho một người mới tinh dùng thử, đẩy lên `main`, chụp trang thật
+- [ ] Làm lại ảnh xem trước, icon và GIF trong README theo giao diện mới
+
+### B. Tính năng mới
+
+- [ ] **Mang về dùng:** chép prompt của việc vừa làm để dán vào một chat AI miễn phí, cả bản một lần lẫn bản từng phần
+- [ ] **Thử làm người kiểm tra:** đưa một kết quả có lỗi, bạn tìm lỗi trước Bờm. Xong thì giải thích vì sao phải có người kiểm tra
+- [ ] **Việc đã làm:** giữ vài việc gần nhất trong trình duyệt, tải lại trang vẫn mở lại được. Không lưu key
+- [ ] **In hoặc lưu PDF** cho kết quả
+
+### C. Cài bằng một lệnh
+
+- [ ] Kèm giấy phép của các thư viện đã gộp, soát gói, rồi đăng lên npm để chạy bằng `npx floor-six`
 
 ## 1. Chạy thử với API thật
 
@@ -28,7 +43,7 @@ Mọi thứ mới chỉ được thử với API giả lập trong `test/fake.mj
 
 ## 3. Giữ kết quả khi tải lại trang
 
-- [ ] Lưu việc đang chạy và các phần đã xong. Hiện tải lại trang là mất
+- [ ] Lưu cả việc đang chạy dở, không chỉ việc đã xong
 - [ ] Mở lại trang thì chạy tiếp từ phần còn dở
 - [ ] Không lưu key: sau khi tải lại, trang hỏi key lần nữa
 
