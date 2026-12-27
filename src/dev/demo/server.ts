@@ -63,6 +63,9 @@ export class DemoServer {
     return () => { this.listeners.delete(hear); };
   }
 
+  /** From here on in another language. A job that is going keeps the one it started with. */
+  speak(lang: Lang) { this.lang = lang; }
+
   close() { clearTimeout(this.timer); this.listeners.clear(); }
 
   /** One call of `docs/dev-api.md`. `path` comes with its query and without `/api/dev`. */
@@ -119,7 +122,7 @@ export class DemoServer {
     return parts.join("/");
   }
 
-  private touched(...paths: string[]) { this.say({ kind: "disk", project: "p1", paths, all: false }); }
+  private touched(...paths: string[]) { this.known = null; this.say({ kind: "disk", project: "p1", paths, all: false }); this.say({ kind: "project", project: this.now() }); }
 
   private inProject(method: string, sub: string, more: string | undefined, query: URLSearchParams, body: unknown): unknown {
     const at = `${method} ${sub}${more ? `/${more}` : ""}`;
@@ -207,7 +210,10 @@ export class DemoServer {
 
   // ---- git ----
 
-  private status(): GitStatus {
+  /** Kept until something changes: with 50,000 files it takes a while. */
+  private known: GitStatus | null = null;
+  private status(): GitStatus { return (this.known ??= this.compare()); }
+  private compare(): GitStatus {
     const compare = (a: Text, b: Text, path: string): GitMark | null => (a[path] === b[path] ? null : a[path] === undefined ? "added" : b[path] === undefined ? "deleted" : "changed");
     const files = [...new Set([...Object.keys(this.head), ...Object.keys(this.index), ...Object.keys(this.disk)])].sort().flatMap((path): GitFile[] => {
       const staged = compare(this.head, this.index, path);
@@ -239,7 +245,7 @@ export class DemoServer {
       const file = diffOf(path, a[path] ?? null, b[path] ?? null);
       return { files: file ? [file] : [] } satisfies Diff;
     } else if (what !== "status") throw new Refused("notFound", "There is nothing at this address.");
-    if (what !== "status") this.say({ kind: "project", project: this.now() });
+    if (what !== "status") { this.known = null; this.say({ kind: "project", project: this.now() }); }
     return this.status();
   }
 

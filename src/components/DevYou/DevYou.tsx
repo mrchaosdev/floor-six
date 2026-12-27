@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, TriangleAlert, Undo2 } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { money, useDesk } from "@/dev/desk";
+import { callOf, inkOf } from "@/dev/faces";
+import { isOver, openAsks } from "@/dev/store";
+import { DevAllow } from "../DevAllow";
+import { DevBrief } from "../DevBrief";
+import { DevNote } from "../DevNote";
+import { approvePlan } from "../DevPlan/approve";
+
+const CARD = "border bg-[var(--t1)] p-3";
+
+/** Everything that waits for the person, the most pressing first. */
+export function DevYou() {
+  const desk = useDesk();
+  const { book, words, lang, draft, link, tell, open, openFile, showDiff } = desk;
+  const { you: say } = words;
+  const [busy, setBusy] = useState(false);
+  const plan = draft ?? book?.plan;
+  const asks = book ? openAsks(book) : [];
+  const over = !book || isOver(book);
+  const called = (id: string | null) => callOf(id ?? "", book?.agents);
+  const call = async (what: string, body?: unknown) => { setBusy(true); try { await link.call("POST", `/jobs/${book!.job.id}/${what}`, body); } catch (error) { tell(error); } setBusy(false); };
+  // A part that came back is news until its writer has handed in something newer.
+  const back = over ? [] : book.reviews.filter(({ part, passed, round }) => !passed && !book.reviews.some((one) => one.part === part && one.round > round));
+  const clashes = book?.merges.filter(({ state }) => state === "conflict") ?? [];
+  const usd = plan?.parts.every(({ estimate }) => estimate !== null) ? plan.parts.reduce((sum, { estimate }) => sum + (estimate ?? 0), 0) : null;
+  const state = book?.job.state;
+
+  return (
+    <section aria-label={say.title} className="dev-you flex h-full min-h-0 flex-col">
+      <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2>{book && state ? <span className={cn("pr-2 font-medium", ["approval", "ready"].includes(state) ? "text-[var(--sun)]" : "text-[var(--dim)]")}>{say.states[state]}</span> : null}</div>
+      <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
+        <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
+          {asks.map((asked) => <DevAllow key={asked.id} asked={asked} />)}
+          {book?.troubles.map((one) => <div key={one.agent ?? ""} className={cn("dev-you-trouble", CARD, "border-[var(--red)]")}><h3 className="flex items-center gap-2 font-semibold text-[var(--red)]"><TriangleAlert size={14} aria-hidden />{one.agent ? say.trouble(called(one.agent)) : say.states.failed}</h3><p className="mt-1 text-white">{words.errors[one.code][0]}</p><p>{words.errors[one.code][1]}</p>{one.retryIn ? <p className="mt-1 text-[var(--dim)]">{say.retry(Math.ceil(one.retryIn / 1000))}</p> : null}</div>)}
+          {state === "approval" && plan ? (
+            <div className={cn("dev-you-plan", CARD, "border-[var(--sun)]")}>
+              <h3 className="flex items-center gap-2 font-semibold text-white"><ClipboardList size={14} aria-hidden className="text-[var(--sun)]" />{say.planTitle}</h3>
+              <p className="mt-1">{say.planText(plan.parts.length, money(usd, lang))}</p>
+              {draft ? <p className="mt-1 text-[var(--sun)]">{words.plan.changed}</p> : null}
+              <ol className="mt-2 grid gap-0.5">{plan.parts.map((part) => <li key={part.id} className="flex gap-2"><span className="flex-1 truncate text-white">{part.title}</span><span style={{ color: inkOf({ id: part.agent, role: "coder" }) }}>{called(part.agent)}</span></li>)}</ol>
+              <div className="dev-you-plan-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap"><button type="button" onClick={() => open("plan")} className="soft">{say.planOpen}</button><button type="button" disabled={!plan.parts.length} onClick={() => void approvePlan(desk)} className="key"><Check size={14} aria-hidden />{say.approve}</button></div>
+            </div>
+          ) : null}
+          {clashes.flatMap(({ conflicts }) => conflicts).map(({ path, agents }) => <div key={path} className={cn("dev-you-clash", CARD, "border-[var(--red)]")}><p className="flex gap-2"><GitMerge size={14} aria-hidden className="mt-0.5 shrink-0 text-[var(--red)]" />{say.conflict(path, agents.map(called))}</p></div>)}
+          {back.map(({ part, notes, round }) => (
+            <div key={`${part}${round}`} className={cn("dev-you-back", CARD)}>
+              <h3 className="flex items-center gap-2 font-semibold text-white"><Undo2 size={14} aria-hidden className="text-[var(--red)]" />{say.sentBack(book!.plan?.parts.find(({ id }) => id === part)?.title ?? part)}</h3>
+              {notes.map((note) => <p key={note.text} className="mt-1">{note.path ? <button type="button" onClick={() => showDiff(book!.plan?.parts.find(({ id }) => id === part)?.agent ?? null)} className="code min-h-0! text-[12px] text-[var(--blue)] underline">{note.path}{note.line ? `:${note.line}` : ""}</button> : null} {note.text}</p>)}
+            </div>
+          ))}
+          {book?.summary && (state === "ready" || state === "accepted") ? (
+            <div className={cn("dev-you-ready", CARD, state === "ready" && "border-[var(--sun)]")}>
+              <h3 className="flex items-center gap-2 font-semibold text-white"><CheckCheck size={14} aria-hidden className="text-[var(--green)]" />{state === "ready" ? say.ready : say.accepted}</h3>
+              <p className="mt-1">{book.summary.text}</p>
+              <div className="dev-you-ready-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap">
+                <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
+                {state === "ready" ? <button type="button" disabled={busy} onClick={() => void call("accept", { files: null })} className="key px-1"><Check size={14} aria-hidden />{say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
+              </div>
+            </div>
+          ) : null}
+          {state === "stopped" ? <p>{say.stopped}</p> : null}
+          {state === "failed" && !book?.troubles.length ? <p>{say.failed}</p> : null}
+        </div>
+        {over ? <DevBrief again={Boolean(book)} /> : null}
+        {book && !over && state !== "approval" && state !== "ready" ? <div className={cn("dev-you-job px-3 pb-3", (asks.length || back.length || clashes.length || book.troubles.length) && "pt-3")}><p className="text-white">{book.job.text}</p><Parts openFile={openFile} /></div> : null}
+        {over ? null : <DevNote />}
+      </div>
+    </section>
+  );
+}
+
+/** How far each part of the plan is. */
+function Parts({ openFile }: { openFile: (path: string) => void }) {
+  const { book, words } = useDesk();
+  if (!book?.plan) return null;
+  const stage = (id: string) => {
+    if (book.merges.some(({ part, state }) => part === id && state === "clean")) return 4;
+    if (book.reviews.some(({ part, passed }) => part === id && passed)) return 3;
+    const agent = book.agents.find((one) => one.part === id);
+    return !agent || (agent.state === "waiting" && !book.files[agent.id]) ? 0 : agent.state === "done" ? 2 : 1;
+  };
+  return (
+    <ul className="mt-2 grid gap-1.5">
+      {book.plan.parts.map((part) => {
+        const at = stage(part.id);
+        const agent = book.agents.find((one) => one.part === part.id);
+        return <li key={part.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2"><button type="button" disabled={!part.files.length} onClick={() => openFile(part.files[0])} title={part.files.join(", ")} className="min-h-0! truncate text-left enabled:hover:text-white">{part.title}</button><span className="text-[12px] text-[var(--dim)]">{agent ? words.agents.states[agent.state] : ""}</span><span aria-hidden className="col-span-2 grid grid-cols-4 gap-0.5">{[0, 1, 2, 3].map((n) => <i key={n} className={cn("h-1", n < at ? "bg-[var(--green)]" : "bg-[var(--t5)]")} />)}</span></li>;
+      })}
+    </ul>
+  );
+}

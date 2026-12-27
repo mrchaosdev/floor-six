@@ -4,7 +4,13 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request as plain } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { devFake, SAMPLE } from "./dev-fake.mjs";
+import { DemoServer } from "../src/dev/demo/server.ts";
+import { demoLink, demoShell, httpLink } from "../src/dev/client.ts";
+import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
+import { Docs } from "../src/dev/docs.ts";
+import { EMPTY, closeTab, dropTabs, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
+import { TreeModel } from "../src/dev/tree.ts";
+import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
 
 const talk = ({ base, token }) => async (method, path, body, headers = {}) => {
@@ -58,7 +64,133 @@ async function wholeJob(options, onEvent = () => {}) {
   return { server, call, job, got, connections };
 }
 
+/** Waits until the state of a page is what `until` asks for. */
+const sees = (store, until, limit = 60_000) => new Promise((done, fail) => {
+  const timer = setTimeout(() => { stop(); fail(new Error(`never came: ${JSON.stringify(store.get().line)}, ${store.get().data.last}`)); }, limit);
+  const look = () => { if (until(store.get())) { clearTimeout(timer); stop(); done(store.get().data); } };
+  const stop = store.subscribe(look);
+  look();
+});
+/** Gives a job to the team from a page, and says yes to everything. */
+async function playIn(store) {
+  store.open();
+  await sees(store, ({ line }) => line.state === "on");
+  const job = await store.link.call("POST", "/jobs", NEW);
+  const asked = await sees(store, ({ data }) => data.jobs[0]?.job.state === "approval");
+  await store.link.call("POST", `/jobs/${job.id}/approve`, { plan: asked.jobs[0].plan });
+  return job;
+}
+const quick = { pauses: [20, 40, 80] };
+/** How long the server is away. `DOWN=30000 node test/dev.mjs` takes the time a real break takes. */
+const DOWN = Number(process.env.DOWN ?? 1500);
+
 const tests = {
+  async "a page that was cut off for a while ends up the same as one that never was"() {
+    const server = await devFake({ rate: 25 });
+    const cut = new DevStore(httpLink(server.base, server.token), DOWN < 5000 ? quick : {});
+    const never = new DevStore(demoLink(server.demo));
+    never.open();
+    await playIn(cut);
+    await sees(cut, ({ data }) => data.jobs[0].runs.length > 0);
+    const back = server.down(DOWN);
+    await sees(cut, ({ line }) => line.state === "off");
+    const { data } = await new Promise((go) => { void sees(never, ({ data }) => data.jobs[0].asks.length > 0).then(() => go(never.get())); });
+    const behind = cut.get().data.last;
+    assert.ok(behind < data.last, "the job went on without the page");
+    await back;
+    await sees(cut, ({ data }) => data.jobs[0].asks.length > 0);
+    await cut.link.call("POST", `/asks/${cut.get().data.jobs[0].asks[0].id}`, { answer: "no" });
+    const ready = ({ data }) => data.jobs[0].job.state === "ready";
+    assert.deepEqual(await sees(cut, ready), await sees(never, ready));
+    assert.deepEqual(cut.get().data, server.demo.events.reduce(fold, { ...NOTHING, run: server.demo.run }));
+    assert.deepEqual(cut.get().data.jobs[0].agents.map(({ state }) => state), ["done", "done", "done", "done", "done"]);
+    cut.close(); never.close();
+    await server.close();
+  },
+  async "a page forgets everything when the server was started again"() {
+    const [first, second] = [await devFake({ rate: 60 }), await devFake({ rate: 60 })];
+    let base = first;
+    const link = { ...httpLink(first.base, first.token), events: (...all) => httpLink(base.base, base.token).events(...all) };
+    const store = new DevStore(link, quick);
+    let stale = 0;
+    store.hear(({ body }) => { if (body.kind === "disk" && body.all) stale++; });
+    await playIn(store);
+    base = second;
+    second.demo.handle("POST", "/projects", { path: "/demo" });
+    first.cutNow();
+    const data = await sees(store, ({ data }) => data.run === second.demo.run && data.last === 1);
+    assert.deepEqual([data.jobs.length, data.projects.length, stale], [0, 1, 1]);
+    store.close();
+    await first.close(); await second.close();
+  },
+  async "a wrong token is not tried again and again"() {
+    const server = await devFake();
+    const store = new DevStore(httpLink(server.base, "wrong"), quick);
+    store.open();
+    await sees(store, ({ line }) => line.state === "no" && line.error.code === "badToken");
+    store.close();
+    await server.close();
+  },
+  async "the demo in the page answers like the server, and its shell takes a line"() {
+    const link = demoLink(new DemoServer({ files: await sampleFiles() }));
+    await assert.rejects(link.call("GET", "/projects/p1/file?path=nowhere.js"), ({ code }) => code === "notFound");
+    let seen = "";
+    const shell = demoShell((line) => `<${line}>`, (text) => { seen += text; });
+    shell.hear("tiếng việx\x7ft\r");
+    assert.match(seen, /<tiếng việt>/);
+    shell.hear("\x1b[A\r");
+    assert.equal(seen.match(/<tiếng việt>/g).length, 2);
+  },
+  async "a file somebody else changed is never written over without asking"() {
+    const demo = new DemoServer({ files: await sampleFiles() });
+    const link = demoLink(demo);
+    const docs = new Docs(link, "p1");
+    const path = "src/tax.js";
+    const elsewhere = async (change) => { const { text, stamp } = await link.call("GET", `/projects/p1/file?path=${path}`); await link.call("PUT", "/projects/p1/file", { path, text: change(text), stamp }); };
+    const onDisk = async () => (await link.call("GET", `/projects/p1/file?path=${path}`)).text;
+    await docs.open(path);
+    docs.edited(path, true, () => "mine\n");
+    await elsewhere((text) => `${text}// theirs\n`);
+    assert.equal(await docs.save(path), false);
+    assert.match(docs.get(path).clash.text, /theirs/);
+    assert.equal(await docs.save(path), false, "nor when you press it again");
+    assert.match(await onDisk(), /theirs/);
+    assert.equal(await docs.keepMine(path), true);
+    assert.equal(await onDisk(), "mine\n");
+    assert.deepEqual([docs.get(path).dirty, docs.get(path).clash], [false, null]);
+    // Without anything unsaved it simply follows the disk.
+    await elsewhere(() => "newer\n");
+    docs.hear({ seq: 1, at: 0, job: null, agent: null, body: { kind: "disk", project: "p1", paths: [path], all: false } });
+    await new Promise((go) => setTimeout(go, 20));
+    assert.equal(docs.get(path).text, "newer\n");
+  },
+  async "tabs stay where they belong when files move, go away or come back after a reload"() {
+    let tabs = ["file:a/x.js", "file:a/y.js", "plan"].reduce((all, id) => openTab(all, id), EMPTY);
+    assert.deepEqual(tabs.groups[0], { tabs: ["file:a/x.js", "file:a/y.js", "plan"], at: "plan" });
+    tabs = openTab(split(tabs), "file:a/x.js", { group: 1 });
+    tabs = renameTabs(tabs, "a", "b/c");
+    assert.deepEqual(tabs.groups.map(({ at }) => at), ["plan", "file:b/c/x.js"]);
+    assert.deepEqual(readLayout(JSON.stringify(tabs)), tabs);
+    assert.deepEqual(dropTabs(tabs, (id) => id.startsWith("file:b/")).groups, [{ tabs: ["plan"], at: "plan" }, { tabs: ["plan"], at: "plan" }]);
+    tabs = closeTab(closeTab(tabs, 1, "file:b/c/x.js"), 1, "plan");
+    assert.equal(tabs.groups.length, 1, "an empty half closes");
+    for (const broken of [null, "", "{}", "[1]", '{"groups":[{"tabs":[3],"at":3}],"on":9}']) assert.equal(readLayout(broken), null);
+  },
+  async "a tree of 50,000 files opens, and follows what changes"() {
+    const files = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`many/${n % 50}/f${n}.js`, ""]));
+    const demo = new DemoServer({ files });
+    const tree = new TreeModel(demoLink(demo), "p1");
+    demo.listen(0, (event) => tree.hear(event));
+    await tree.open("many");
+    for (let n = 0; n < 50; n++) await tree.open(`many/${n}`);
+    assert.equal(tree.get().rows.length, 50_051);
+    demo.handle("POST", "/projects/p1/entries", { path: "many/7/new.js", kind: "file" });
+    const until = Date.now() + 5000;
+    const found = () => tree.get().rows.find(({ entry }) => entry.path === "many/7/new.js");
+    while (!found() && Date.now() < until) await new Promise((go) => setTimeout(go, 50));
+    assert.equal(found()?.entry.git, "untracked");
+    assert.equal(tree.get().rows.find(({ entry }) => entry.path === "many/7").entry.git, "changed");
+  },
   async "a whole job plays: a plan, three at work, a question, one sent back, and put together"() {
     const { server, call, job, got } = await wholeJob({});
     const kinds = got.map(({ body }) => body.kind);

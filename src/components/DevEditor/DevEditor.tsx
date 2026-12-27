@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from "react";
+import { openSearchPanel } from "@codemirror/search";
+import { Save, Search } from "lucide-react";
+import { useDesk, useDoc } from "@/dev/desk";
+import { languageOf } from "@/dev/paint";
+import { nameOf } from "@/dev/tree";
+import { showFile, type Spot } from "./view";
+
+type Shown = ReturnType<typeof showFile>;
+
+/** One file to write in. */
+export default function DevEditor({ path, active }: { path: string; active: boolean }) {
+  const { docs, words, target, tell, open, ask } = useDesk();
+  const { editor: say } = words;
+  const doc = useDoc(docs, path);
+  const host = useRef<HTMLDivElement>(null);
+  const shown = useRef<Shown | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [name, setName] = useState("");
+  const ready = doc?.state === "text";
+
+  useEffect(() => { void docs.open(path); }, [docs, path]);
+
+  useEffect(() => {
+    if (!ready || !host.current) return;
+    let live = true;
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, wrap: /\.(md|txt)$/i.test(path) || matchMedia("(max-width: 40rem)").matches, onSpot: setSpot });
+    shown.current = one;
+    void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
+    return () => { live = false; one.close(); shown.current = null; };
+  }, [docs, path, ready, say]);
+
+  useEffect(() => { shown.current?.follow(); }, [doc?.turn]);
+  // Only where the person asked to go, and only once.
+  const went = useRef(0);
+  useEffect(() => { if (active && ready && target?.path === path && went.current !== target.turn) { went.current = target.turn; shown.current?.go(target.place.line, target.place.column); } }, [target, path, ready, active]);
+
+  if (!doc || doc.state === "loading") return <p className="p-4 text-[var(--dim)]">{say.loading}</p>;
+  if (doc.state !== "text") {
+    const [what, how] = doc.state === "failed" ? words.errors[doc.error?.code ?? "internal"] : [doc.state === "binary" ? say.binary : say.tooLarge, ""];
+    return (
+      <div className="dev-editor-not p-4">
+        <p className="text-white">{what}</p><p className="mt-1 text-[var(--dim)]">{how}</p>
+        {doc.state === "failed" ? <button type="button" onClick={() => void docs.again(path)} className="soft mt-3">{say.again}</button> : null}
+      </div>
+    );
+  }
+  const { clash } = doc;
+  const mine = async () => {
+    const yes = clash?.text === null || await ask({ title: say.mineAsk, text: say.mineText, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: say.mine, look: "danger" }] }) === "yes";
+    if (yes) await docs.keepMine(path).catch(tell);
+  };
+  return (
+    <div className="dev-editor flex h-full min-h-0 flex-col">
+      {clash ? (
+        <div role="alert" className="dev-editor-clash flex flex-wrap items-center gap-2 border-b bg-[#3b2f1d] px-3 py-1.5 text-[#ffe3a1]">
+          <span className="mr-auto">{clash.text === null ? say.gone : say.changed}</span>
+          {clash.text === null ? null : <><button type="button" onClick={() => open(`compare:${path}`)} className="soft">{say.compare}</button><button type="button" onClick={() => docs.takeTheirs(path)} className="soft">{say.theirs}</button></>}
+          <button type="button" onClick={() => void mine()} className="soft">{clash.text === null ? say.back : say.mine}</button>
+        </div>
+      ) : null}
+      <div ref={host} className="dev-editor-text min-h-0 flex-1 overflow-hidden" />
+      <div className="dev-editor-foot flex h-6 flex-none items-center gap-4 border-t px-3 text-[12px] whitespace-nowrap text-[var(--dim)] pointer-coarse:h-11">
+        <span className="code truncate text-[11px]">{path}</span>
+        <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="ml-auto flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
+        {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}
+        {spot ? <span className="tabular-nums max-sm:hidden">{spot.cursors > 1 ? say.cursors(spot.cursors) : spot.chosen ? say.chosen(spot.chosen) : say.place(spot.line, spot.column)}</span> : null}
+        <span className="uppercase max-sm:hidden">{doc.eol}</span>
+        {name ? <span className="max-sm:hidden">{name}</span> : null}
+      </div>
+    </div>
+  );
+}

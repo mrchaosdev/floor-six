@@ -65,7 +65,7 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
   - Vùng: `test/dev-fake.mjs`
   - Chờ: D0-1
   - Xong khi: phát lại được một việc trọn vẹn: chia việc, ba agent, một lần trả lại, một lần hỏi quyền, gộp. Có cả kịch bản đứt mạng và key sai.
-- [ ] **D0-5 Kiểm tra tự động.**
+- [x] **D0-5 Kiểm tra tự động.**
   - Vùng: `.github/workflows/`
   - Chờ: D0-2
   - Xong khi: mỗi lần đẩy code, Rust được kiểm tra trên Windows, macOS và Linux. Phần web vẫn đăng như cũ, không phải chờ Rust.

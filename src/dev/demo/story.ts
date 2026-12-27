@@ -132,6 +132,7 @@ export function story(lang: Lang): Beat[] {
     { wait: 900, body: { kind: "plan", plan: planOf(lang) } },
     is("hai", "waiting", say("Chờ bạn duyệt", "Waiting for you"), 100),
     { gate: "approve" },
+    is("hai", "waiting", "", 100, ["teo", "tun", "ti", "bom"]),
     is("teo", "working", COUPONS, 300), is("tun", "working", TAX, 250), is("ti", "working", MONEY, 250), is("bom", "waiting", "", 100, waiting.bom),
     step("teo", "read", COUPONS), step("tun", "read", TAX, 300), step("ti", "read", MONEY, 300),
     checkpoint("tun", 1, TAX), step("tun", "edit", TAX),

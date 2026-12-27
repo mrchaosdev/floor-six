@@ -1,0 +1,144 @@
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { Annotation, Compartment, EditorState, Text, Transaction, type Extension } from "@codemirror/state";
+import { EditorView, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from "@codemirror/view";
+import type { Docs } from "@/dev/docs";
+import { COLORS } from "@/dev/paint";
+
+/** What is kept of a file while it is not on the screen: also what can be undone. */
+type Kept = { state: EditorState; turn: number; top: number };
+export type Spot = { line: number; column: number; chosen: number; cursors: number };
+
+const THEME = EditorView.theme({
+  "&": { height: "100%", backgroundColor: "var(--t0)", color: "#e6eaff", fontSize: "13px" },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "var(--code)", lineHeight: "1.55", scrollbarColor: "var(--t2) transparent", scrollbarWidth: "thin" },
+  ".cm-content": { caretColor: "var(--sun)" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--sun)", borderLeftWidth: "2px" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "#34407f" },
+  ".cm-gutters": { backgroundColor: "var(--t0)", color: "#7d88ba", border: "none" },
+  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--sun)" },
+  ".cm-activeLine": { backgroundColor: "#ffffff08" },
+  ".cm-foldGutter .cm-gutterElement": { color: "#7d88ba" },
+  ".cm-foldPlaceholder": { backgroundColor: "var(--t5)", border: "none", color: "var(--t4)", padding: "0 6px" },
+  ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "#54609c80", outline: "none" },
+  ".cm-nonmatchingBracket": { color: "var(--red)" },
+  ".cm-selectionMatch": { backgroundColor: "#54609c59" },
+  ".cm-searchMatch": { backgroundColor: "#f5c93b40", outline: "1px solid #f5c93b80" },
+  ".cm-searchMatch-selected": { backgroundColor: "#f5c93b80" },
+  ".cm-panels": { backgroundColor: "var(--t1)", color: "var(--t4)", fontFamily: "\"Bai Jamjuree\", sans-serif" },
+  ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
+  ".cm-panel.cm-search": { padding: "6px 30px 6px 8px", fontSize: "13px" },
+  ".cm-panel.cm-search label": { fontSize: "12px" },
+  ".cm-panel.cm-search [name=close]": { color: "var(--t4)", fontSize: "18px", width: "24px", cursor: "pointer" },
+  ".cm-textfield": { backgroundColor: "var(--t0)", border: "1px solid var(--t2)", color: "#e6eaff", fontSize: "13px", padding: "3px 8px" },
+  ".cm-button": { backgroundImage: "none", backgroundColor: "var(--t5)", border: "none", color: "var(--t4)", fontSize: "12px", padding: "4px 10px", cursor: "pointer" },
+  ".cm-button:hover": { backgroundColor: "var(--t2)", color: "#fff" },
+  ".cm-tooltip": { backgroundColor: "var(--t1)", border: "1px solid var(--t2)", color: "var(--t4)" },
+  ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--t2)", color: "#fff" },
+}, { dark: true });
+
+/** A change that came from the other half of the screen or from disk. */
+const passedOn = Annotation.define<boolean>();
+const [owner, language, wording] = [new Compartment(), new Compartment(), new Compartment()];
+/** The same file may be open in both halves. */
+const views = new Map<string, Set<EditorView>>();
+const onDisk = new WeakMap<Docs, Map<string, { from: string; text: Text }>>();
+
+/** The saved text in the shape the editor compares quickly. */
+function saved(docs: Docs, path: string): Text {
+  const all = onDisk.get(docs) ?? new Map<string, { from: string; text: Text }>();
+  onDisk.set(docs, all);
+  const from = docs.get(path)?.text ?? "";
+  const known = all.get(path);
+  if (known?.from === from) return known.text;
+  const text = Text.of(from.split("\n"));
+  all.set(path, { from, text });
+  return text;
+}
+
+/** How this file moves a line in: with tabs, or with so many spaces. */
+function stepOf(text: string) {
+  const [, step] = text.match(/^(\t| {2,8})\S/m) ?? [];
+  return !step ? "  " : step === "\t" ? "\t" : " ".repeat(Math.min(step.length, 4));
+}
+
+/** Words to finish come with Ctrl+Space only: by themselves they would take the Enter behind a Vietnamese word. */
+const BASE: Extension = [
+  lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(), EditorState.allowMultipleSelections.of(true), indentOnInput(), syntaxHighlighting(COLORS), bracketMatching(), closeBrackets(), autocompletion({ activateOnTyping: false }),
+  rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), THEME,
+];
+
+type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; wrap: boolean; onSpot: (spot: Spot) => void };
+
+const spotOf = (state: EditorState): Spot => {
+  const { main, ranges } = state.selection;
+  const line = state.doc.lineAt(main.head);
+  return { line: line.number, column: main.head - line.from + 1, chosen: ranges.reduce((sum, { from, to }) => sum + to - from, 0), cursors: ranges.length };
+};
+
+/** Puts a file on the screen, the way it was left. */
+export function showFile(parent: HTMLElement, { docs, path, label, phrases, wrap, onSpot }: Hooks) {
+  const doc = docs.get(path)!;
+  const mine: Extension = [
+    EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
+    wrap ? EditorView.lineWrapping : [],
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged) {
+        if (!update.transactions.some((one) => one.annotation(passedOn))) for (const other of views.get(path) ?? []) if (other !== update.view) other.dispatch({ changes: update.changes, annotations: [passedOn.of(true), Transaction.addToHistory.of(false)] });
+        const { doc } = update.state;
+        const disk = saved(docs, path);
+        docs.edited(path, !(disk.length === doc.length && disk.eq(doc)), () => update.view.state.doc.toString());
+      }
+      if (update.docChanged || update.selectionSet) onSpot(spotOf(update.state));
+    }),
+  ];
+  const kept = docs.kept.get(path) as Kept | undefined;
+  // In the other half it may have been changed since.
+  const [other] = views.get(path) ?? [];
+  let state = other ? undefined : kept?.state;
+  if (!state) state = EditorState.create({ doc: other?.state.doc ?? docs.now(path), extensions: [owner.of([]), language.of([]), wording.of([]), indentUnit.of(stepOf(doc.text)), BASE] });
+  state = state.update({ effects: [owner.reconfigure(mine), wording.reconfigure(EditorState.phrases.of(phrases))] }).state;
+  const view = new EditorView({ state, parent });
+  const all = views.get(path) ?? new Set();
+  views.set(path, all.add(view));
+  docs.edited(path, doc.dirty, () => view.state.doc.toString());
+  onSpot(spotOf(state));
+  let turn = other ? doc.turn : kept?.turn ?? doc.turn;
+  if (kept) requestAnimationFrame(() => { view.scrollDOM.scrollTop = kept.top; });
+
+  return {
+    view,
+    speak(support: Extension) { view.dispatch({ effects: language.reconfigure(support) }); },
+    /** Takes over what came from disk, and touches only the part that is different so the cursor stays. */
+    follow() {
+      const now = docs.get(path);
+      if (!now || now.turn === turn || now.state !== "text") return;
+      turn = now.turn;
+      const old = view.state.doc.toString(), next = now.text;
+      if (old === next) return;
+      let top = 0, end = 0;
+      while (top < old.length && top < next.length && old[top] === next[top]) top++;
+      while (end < old.length - top && end < next.length - top && old[old.length - 1 - end] === next[next.length - 1 - end]) end++;
+      view.dispatch({ changes: { from: top, to: old.length - end, insert: next.slice(top, next.length - end) } });
+    },
+    go(line: number, column = 1) {
+      const row = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)));
+      const at = Math.min(row.to, row.from + column - 1);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+      view.focus();
+    },
+    close() {
+      all.delete(view);
+      if (docs.get(path)) {
+        docs.kept.set(path, { state: view.state, turn, top: view.scrollDOM.scrollTop } satisfies Kept);
+        const last = view.state.doc;
+        const [rest] = all;
+        docs.edited(path, docs.get(path)!.dirty, () => (rest ? rest.state.doc : last).toString());
+      }
+      view.destroy();
+    },
+  };
+}

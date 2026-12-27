@@ -1,0 +1,202 @@
+import type { Lang } from "@/team/jobs";
+import type { PageId } from "@/content/pages";
+import type { AgentState, ErrorCode, GitMark, JobState, LineKind, Role, Trust } from "@/dev/wire";
+
+const list = (names: string[], and: string) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`);
+
+const EN = {
+  top: {
+    demo: "Demo", demoWhy: "A sample project in this page. No real AI, nothing is spent and nothing on your computer is touched.",
+    links: [["work", "Work"], ["learn", "Learn"], ["plan", "Plan your own"], ["team", "The team"], ["connect", "Your API"], ["help", "Questions"]] as [PageId, string][],
+    menu: "Pages", language: "Tiếng Việt", off: "Connection lost. Trying again.", retry: "Try now", wait: "Connecting",
+    refused: "The server does not know this page.", refusedDo: "It gives out a new address each time it starts. Open the last one it printed.", toDemo: "Open the demo",
+    spend: "Spent on this job", tokens: "tokens", dirty: (n: number) => `${n} changed ${n === 1 ? "file" : "files"} not committed`, noGit: "no git", noBranch: "no branch",
+  },
+  tabs: { team: "Team", files: "Files", code: "Code", you: "For you", terminal: "Terminal", label: "Parts of the desk" },
+  open: { title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", what: "Agents work on a copy. Your files change only when you accept the result." },
+  tree: {
+    title: "Files", file: "New file", folder: "New folder", shut: "Close all folders", filter: "Filter by name", none: "No file has that name.", empty: "This folder is empty.",
+    more: "This folder has more files than fit here. Use the filter.", moreFound: "Only the first 100. Type a little more.",
+    name: "Name", rename: "Rename", remove: "Delete", removeAsk: (name: string) => `Delete ${name}?`, removeText: "It goes to the bin, so you can get it back.", removeFolder: "The folder goes to the bin with everything in it. You can get it back.", removeDemo: "This is the demo: a reload brings it back.",
+    badName: "A name cannot be empty or contain \\ : * ? \" < > |", clear: "Clear the filter",
+    marks: { added: "new", changed: "changed", deleted: "deleted", renamed: "renamed", untracked: "not in git yet", conflict: "conflict" } as Record<GitMark, string>,
+  },
+  middle: {
+    label: "Open files", close: (name: string) => `Close ${name}`, unsaved: "not saved", split: "Split in two", join: "Back to one", plan: "Plan", diff: "Changes", compare: (name: string) => `${name}: yours and the one on disk`,
+    empty: "Open a file on the left.", closeAsk: (name: string) => `Save ${name} before closing?`, closeText: "What you typed is lost otherwise.", save: "Save", drop: "Do not save", cancel: "Cancel",
+  },
+  editor: {
+    loading: "Opening", binary: "This is not a text file, so it cannot be shown here.", tooLarge: "Larger than 5 MB. Open it in another program.", saved: "Saved", save: "Save", saving: "Saving", again: "Try again", close: "Close",
+    changed: "Someone else changed this file while you were typing.", gone: "This file is no longer on disk.", compare: "Compare", mine: "Keep mine", theirs: "Take the one on disk", back: "Write it again",
+    mineAsk: "Write over the file on disk?", mineText: "The change that someone else made to it is lost.", place: (line: number, column: number) => `Line ${line}, column ${column}`, chosen: (n: number) => `${n} selected`, cursors: (n: number) => `${n} cursors`, find: "Find", label: (name: string) => `Text of ${name}`,
+    /** The words of the search panel. Empty: it speaks English by itself. */
+    phrases: {} as Record<string, string>,
+  },
+  agents: {
+    title: "Team", none: "The team comes in when you hand out a job.", stop: (name: string) => `Stop ${name}`, pause: (name: string) => `Let ${name} rest`, resume: (name: string) => `Let ${name} go on`, stopAsk: (name: string) => `Stop ${name}?`, stopText: "This agent does not come back in this job. What was made so far is kept.",
+    pauseAll: "Pause", resumeAll: "Go on", stopAll: "Stop", stopAllAsk: "Stop the whole job?", stopAllText: "Nobody works on. Your project stays as it is.", waits: (names: string[]) => `waits for ${list(names, "and")}`, you: "you", job: "Job",
+    states: { waiting: "waiting", thinking: "thinking", working: "working", asking: "asks you", paused: "resting", done: "done", stopped: "stopped", failed: "stuck" } as Record<AgentState, string>,
+    roles: { lead: "leads", scout: "looks around", coder: "writes code", checker: "checks" } as Record<Role, string>, changes: (name: string) => `See what ${name} changed`,
+  },
+  you: {
+    title: "For you", quiet: "Nothing is waiting for you.",
+    planTitle: "The plan waits for you", planText: (parts: number, usd: string) => `${parts} parts, about ${usd}. No command runs until you approve.`, planOpen: "Read and change", approve: "Approve the plan",
+    sentBack: (part: string) => `Sent back: ${part}`, trouble: (name: string) => `${name} is stuck`, retry: (seconds: number) => `Tries again in ${seconds} s`,
+    ready: "Ready for your project", readyOpen: "See the changes", accept: "Put into the project", accepted: "In your project", undo: "Take it out again", stopped: "The job was stopped.", failed: "The job failed.",
+    conflict: (path: string, names: string[]) => `${list(names, "and")} both changed ${path}`,
+    states: { planning: "Making a plan", approval: "Waiting for you", working: "At work", paused: "Paused", merging: "Putting it together", ready: "Ready", accepted: "Accepted", stopped: "Stopped", failed: "Failed" } as Record<JobState, string>,
+  },
+  notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
+  brief: {
+    title: "Hand out a job", text: "What should be done?", demo: "The demo has one recorded job.", budget: "At most", go: "Make a plan", next: "Next job", trust: "Without asking",
+    trusts: { askAll: ["Nothing", "Asks before every command."], askSome: ["Safe commands", "Runs tests and reads by itself. Asks before anything else."], inFolder: ["All in its own copy", "Asks only to go outside, such as to the internet."] } as Record<Trust, [string, string]>,
+  },
+  plan: {
+    title: "Plan", version: (n: number) => `version ${n}`, together: (n: number) => (n > 1 ? `${n} at the same time` : "first"), then: (n: number) => (n > 1 ? `then ${n} at the same time` : "then"), who: "Who", name: "Part", brief: "What to do", files: "Files it will touch", done: "Done when", estimate: "about", after: "After", remove: (name: string) => `Leave out ${name}`,
+    changed: "You changed the plan.", back: "Undo my changes", none: "The plan shows up here once you hand out a job.", noFiles: "none", newer: "There is a newer plan. Read it before you approve.", nothing: "A plan needs at least one part.",
+  },
+  allow: {
+    title: (name: string) => `${name} wants to run a command`, where: "In", why: (name: string) => `${name} says`, risk: "What it does", no: "No", once: "Once", job: "Whole job", key: "Enter does not allow anything. Press the space bar or click.",
+    hidden: "This command has hidden characters. They are shown as codes.",
+  },
+  diff: {
+    title: "Changes", all: "Everyone", whose: "Made by", files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`, side: "Side by side", one: "One column", next: "Next change (n)", before: "Previous change (p)", none: "No changes yet.", binary: "Not a text file.", open: "Open the file",
+    take: (name: string) => `Take ${name} along`, accept: (n: number) => `Put ${n} ${n === 1 ? "file" : "files"} into the project`, lines: (path: string) => `Changes in ${path}. n and p go from change to change.`, kinds: { same: "", add: "added", del: "removed" } as Record<LineKind, string>, disk: "On disk", mine: "Yours",
+  },
+  terminal: { title: "Terminal", add: "New terminal", close: (name: string) => `Close ${name}`, label: "Terminal", demo: "Try: ls, cat README.md, git status", ended: "This terminal has ended.", none: "No terminal is open.", copied: "Copied" },
+  output: { title: "Commands and tests", none: "What the agents run shows up here.", states: { running: "running", passed: "passed", failed: "failed", stopped: "stopped" }, test: "test" },
+  log: {
+    title: "Log", none: "Every step of the team shows up here.", tools: { read: "reads", search: "searches", edit: "changes", run: "runs", say: "says" } as Record<string, string>, plan: "The plan is there", approve: "Waits for you", files: (n: number) => `hands in ${n} ${n === 1 ? "file" : "files"}`, asks: "asks to run", yes: (name: string) => `You let ${name} run it`, no: (name: string) => `You said no to ${name}`,
+    passed: (part: string) => `${part}: good`, back: (part: string) => `${part}: sent back`, merging: (part: string) => `Merges ${part}`, merged: (part: string) => `${part} is in`, conflict: (part: string) => `${part} does not fit`, checkpoint: "Checkpoint", note: "Your note", answer: "Answer", summary: "Summary",
+  },
+  scene: "A cornfield at night. A developer with a whip keeps an eye on six agents.",
+  yes: "OK", dismiss: "Close",
+  noFile: (name: string) => `No file called ${name} was found in this project.`,
+  /** What happened, and what to do about it. */
+  errors: {
+    badRequest: ["The server did not understand this.", "Reload the page. If it stays, the page and the server have different versions."],
+    noToken: ["This page has no key to the server.", "Open the address that the server printed when it started."],
+    badToken: ["The server was started again.", "Open the new address it printed."],
+    foreignHost: ["The server only listens to this computer.", "Open it as 127.0.0.1, with the address it printed."],
+    foreignOrigin: ["The server does not talk to other websites.", "Open the address that the server printed."],
+    notFound: ["It is not there any more.", "It may have been moved or deleted. Look in the file tree."],
+    outside: ["That is outside of the project.", "Choose a place inside the project folder."],
+    notText: ["This is not a text file.", "Open it in the program it belongs to."],
+    tooLarge: ["This file is too large.", "Open it in another program. Up to 5 MB works here."],
+    changed: ["Something changed in the meantime.", "Look at the new version and try again."],
+    exists: ["That name is taken.", "Choose another name."],
+    noGit: ["This folder has no git.", "Run git init in the terminal first."],
+    gitRefused: ["Git refused.", "Its answer is below. Often a commit has to come first."],
+    notNow: ["That cannot be done right now.", "It may be done already. Look at how the job stands."],
+    badKey: ["The AI maker did not accept the key.", "Check the key on the page Your API, and that the account still has credit."],
+    offline: ["No connection.", "Check that the server is still running. It goes on by itself once it is back."],
+    budget: ["The limit for this job is reached.", "Raise the limit and hand the job out again, or make the job smaller."],
+    notAllowed: ["That is not allowed here.", "Nobody can allow this from the page. Do it yourself in the terminal if you are sure."],
+    internal: ["Something broke in the server.", "Try again. If it stays, start the server again: your files are safe."],
+  } as Record<ErrorCode, [string, string]>,
+};
+
+export type DevWords = typeof EN;
+
+const VI: DevWords = {
+  top: {
+    demo: "Diễn thử", demoWhy: "Dự án mẫu nằm ngay trong trang này. Không có AI thật, không tốn tiền, không đụng tới máy bạn.",
+    links: [["work", "Làm việc"], ["learn", "Học thử"], ["plan", "Tự chia việc"], ["team", "Cả đội"], ["connect", "Nối API"], ["help", "Hỏi đáp"]],
+    menu: "Các trang", language: "English", off: "Mất kết nối, đang thử lại.", retry: "Thử ngay", wait: "Đang kết nối",
+    refused: "Máy chủ không nhận ra trang này.", refusedDo: "Mỗi lần chạy nó cho một địa chỉ mới. Hãy mở địa chỉ nó in ra gần nhất.", toDemo: "Mở bản diễn thử",
+    spend: "Đã tốn cho việc này", tokens: "token", dirty: (n) => `${n} file đã đổi, chưa commit`, noGit: "chưa có git", noBranch: "không ở nhánh nào",
+  },
+  tabs: { team: "Đội", files: "File", code: "Code", you: "Chờ bạn", terminal: "Terminal", label: "Các phần của bàn làm việc" },
+  open: { title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", what: "Agent làm trên bản sao. File của bạn chỉ đổi khi bạn nhận kết quả." },
+  tree: {
+    title: "File", file: "File mới", folder: "Thư mục mới", shut: "Đóng hết thư mục", filter: "Lọc theo tên", none: "Không có file nào tên như vậy.", empty: "Thư mục trống.",
+    more: "Thư mục này nhiều file quá, không hiện hết được. Hãy lọc theo tên.", moreFound: "Mới hiện 100 file đầu. Gõ thêm vài chữ nữa.",
+    name: "Tên", rename: "Đổi tên", remove: "Xóa", removeAsk: (name) => `Xóa ${name}?`, removeText: "File vào thùng rác, vẫn lấy lại được.", removeFolder: "Thư mục và mọi thứ bên trong vào thùng rác, vẫn lấy lại được.", removeDemo: "Đây là bản diễn thử: tải lại trang là có lại.",
+    badName: "Tên không được trống hoặc có \\ : * ? \" < > |", clear: "Bỏ lọc",
+    marks: { added: "mới", changed: "đã đổi", deleted: "đã xóa", renamed: "đổi tên", untracked: "chưa vào git", conflict: "đụng nhau" },
+  },
+  middle: {
+    label: "File đang mở", close: (name) => `Đóng ${name}`, unsaved: "chưa lưu", split: "Chia đôi", join: "Gộp lại một", plan: "Kế hoạch", diff: "Bản sửa", compare: (name) => `${name}: của bạn và trên đĩa`,
+    empty: "Mở một file ở cây thư mục.", closeAsk: (name) => `Lưu ${name} trước khi đóng?`, closeText: "Không lưu thì mất phần vừa gõ.", save: "Lưu", drop: "Không lưu", cancel: "Thôi",
+  },
+  editor: {
+    loading: "Đang mở", binary: "Không phải file chữ nên không hiện ở đây được.", tooLarge: "File lớn hơn 5 MB. Hãy mở bằng chương trình khác.", saved: "Đã lưu", save: "Lưu", saving: "Đang lưu", again: "Thử lại", close: "Đóng",
+    changed: "File này vừa bị đổi ở nơi khác trong lúc bạn đang gõ.", gone: "File này không còn trên đĩa.", compare: "So sánh", mine: "Giữ bản của tôi", theirs: "Lấy bản trên đĩa", back: "Ghi lại file",
+    mineAsk: "Ghi đè lên file trên đĩa?", mineText: "Phần người khác vừa sửa trong file sẽ mất.", place: (line, column) => `Dòng ${line}, cột ${column}`, chosen: (n) => `chọn ${n} ký tự`, cursors: (n) => `${n} con trỏ`, find: "Tìm", label: (name) => `Nội dung ${name}`,
+    phrases: {
+      Find: "Tìm", Replace: "Thay bằng", next: "tiếp", previous: "trước", all: "tất cả", "match case": "phân biệt hoa thường", regexp: "biểu thức", "by word": "nguyên từ", replace: "thay", "replace all": "thay hết", close: "đóng", "Go to line": "Tới dòng", go: "đi",
+      "current match": "chỗ đang chọn", "on line": "ở dòng", "replaced match on line $": "đã thay ở dòng $", "replaced $ matches": "đã thay $ chỗ", "Fold line": "Thu gọn", "Unfold line": "Mở ra", "folded code": "đoạn đã thu gọn", unfold: "mở ra", to: "tới", "Folded lines": "Đã thu gọn dòng", "Unfolded lines": "Đã mở dòng", "Selection deleted": "Đã xóa phần chọn", "Control character": "Ký tự điều khiển",
+    },
+  },
+  agents: {
+    title: "Đội", none: "Giao việc thì cả đội vào làm.", stop: (name) => `Dừng ${name}`, pause: (name) => `Cho ${name} nghỉ`, resume: (name) => `Cho ${name} làm tiếp`, stopAsk: (name) => `Dừng ${name}?`, stopText: "Agent này không quay lại trong việc này nữa. Phần đã làm vẫn giữ.",
+    pauseAll: "Tạm nghỉ", resumeAll: "Làm tiếp", stopAll: "Dừng", stopAllAsk: "Dừng cả việc này?", stopAllText: "Không ai làm tiếp nữa. Dự án của bạn vẫn như cũ.", waits: (names) => `chờ ${list(names, "và")}`, you: "bạn", job: "Việc",
+    states: { waiting: "đang chờ", thinking: "đang nghĩ", working: "đang làm", asking: "hỏi bạn", paused: "đang nghỉ", done: "xong", stopped: "đã dừng", failed: "bị kẹt" },
+    roles: { lead: "trưởng nhóm", scout: "tìm hiểu", coder: "viết code", checker: "kiểm tra" }, changes: (name) => `Xem ${name} sửa gì`,
+  },
+  you: {
+    title: "Chờ bạn", quiet: "Không có gì chờ bạn.",
+    planTitle: "Kế hoạch chờ bạn duyệt", planText: (parts, usd) => `${parts} phần, khoảng ${usd}. Bạn chưa duyệt thì chưa lệnh nào chạy.`, planOpen: "Đọc và sửa", approve: "Duyệt kế hoạch",
+    sentBack: (part) => `Bị trả lại: ${part}`, trouble: (name) => `${name} bị kẹt`, retry: (seconds) => `Thử lại sau ${seconds} giây`,
+    ready: "Xong, chờ bạn nhận", readyOpen: "Xem bản sửa", accept: "Đưa vào dự án", accepted: "Đã vào dự án", undo: "Lấy ra lại", stopped: "Việc này đã dừng.", failed: "Việc này hỏng rồi.",
+    conflict: (path, names) => `${list(names, "và")} cùng sửa ${path}`,
+    states: { planning: "Đang chia việc", approval: "Chờ bạn duyệt", working: "Đang làm", paused: "Đang nghỉ", merging: "Đang gộp", ready: "Xong", accepted: "Đã nhận", stopped: "Đã dừng", failed: "Hỏng" },
+  },
+  notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
+  brief: {
+    title: "Giao việc", text: "Cần làm gì?", demo: "Bản diễn thử có một việc ghi sẵn.", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo", trust: "Tự làm không cần hỏi",
+    trusts: { askAll: ["Không gì cả", "Lệnh nào cũng hỏi trước."], askSome: ["Lệnh an toàn", "Tự đọc file và chạy test. Còn lại đều hỏi."], inFolder: ["Mọi thứ trong bản sao", "Chỉ hỏi khi cần ra ngoài, như tải từ internet."] },
+  },
+  plan: {
+    title: "Kế hoạch", version: (n) => `bản ${n}`, together: (n) => (n > 1 ? `${n} phần làm cùng lúc` : "làm trước"), then: (n) => (n > 1 ? `rồi ${n} phần cùng lúc` : "rồi tới"), who: "Ai làm", name: "Phần", brief: "Làm gì", files: "File sẽ đụng", done: "Xong khi", estimate: "khoảng", after: "Sau", remove: (name) => `Bỏ phần ${name}`,
+    changed: "Bạn đã sửa kế hoạch.", back: "Bỏ phần tôi sửa", none: "Giao việc thì kế hoạch hiện ở đây.", noFiles: "không có", newer: "Có kế hoạch mới hơn. Đọc lại rồi hãy duyệt.", nothing: "Kế hoạch cần ít nhất một phần.",
+  },
+  allow: {
+    title: (name) => `${name} muốn chạy một lệnh`, where: "Ở", why: (name) => `${name} nói`, risk: "Lệnh này", no: "Không", once: "Một lần", job: "Cả việc", key: "Phím Enter không cho phép gì cả. Hãy bấm phím cách hoặc nhấp chuột.",
+    hidden: "Lệnh có ký tự ẩn. Chúng được hiện ra dưới dạng mã.",
+  },
+  diff: {
+    title: "Bản sửa", all: "Cả đội", whose: "Của", files: (n) => `${n} file`, side: "Cạnh nhau", one: "Một cột", next: "Chỗ sửa sau (n)", before: "Chỗ sửa trước (p)", none: "Chưa sửa gì.", binary: "Không phải file chữ.", open: "Mở file",
+    take: (name) => `Nhận cả ${name}`, accept: (n) => `Đưa ${n} file vào dự án`, lines: (path) => `Bản sửa của ${path}. Phím n và p để nhảy qua từng chỗ sửa.`, kinds: { same: "", add: "thêm", del: "bỏ" }, disk: "Trên đĩa", mine: "Của bạn",
+  },
+  terminal: { title: "Terminal", add: "Thêm terminal", close: (name) => `Đóng ${name}`, label: "Terminal", demo: "Thử: ls, cat README.md, git status", ended: "Terminal này đã đóng.", none: "Chưa mở terminal nào.", copied: "Đã chép" },
+  output: { title: "Lệnh và test", none: "Agent chạy lệnh gì sẽ hiện ở đây.", states: { running: "đang chạy", passed: "đạt", failed: "hỏng", stopped: "đã dừng" }, test: "test" },
+  log: {
+    title: "Nhật ký", none: "Từng bước của cả đội hiện ở đây.", tools: { read: "đọc", search: "tìm", edit: "sửa", run: "chạy", say: "nói" }, plan: "Có kế hoạch", approve: "Chờ bạn duyệt", files: (n) => `nộp ${n} file`, asks: "xin chạy", yes: (name) => `Bạn cho ${name} chạy`, no: (name) => `Bạn từ chối ${name}`,
+    passed: (part) => `${part}: đạt`, back: (part) => `${part}: trả lại`, merging: (part) => `Gộp ${part}`, merged: (part) => `Đã gộp ${part}`, conflict: (part) => `${part} bị đụng nhau`, checkpoint: "Mốc", note: "Bạn góp ý", answer: "Trả lời", summary: "Tóm tắt",
+  },
+  scene: "Ruộng ngô ban đêm. Một anh dev cầm roi canh sáu agent làm việc.",
+  yes: "OK", dismiss: "Đóng",
+  noFile: (name) => `Không thấy file nào tên ${name} trong dự án.`,
+  errors: {
+    badRequest: ["Máy chủ không hiểu yêu cầu này.", "Tải lại trang. Vẫn vậy thì trang và máy chủ đang khác phiên bản."],
+    noToken: ["Trang này chưa có mã để vào máy chủ.", "Mở địa chỉ mà máy chủ in ra lúc khởi động."],
+    badToken: ["Máy chủ đã chạy lại từ đầu.", "Mở địa chỉ mới mà nó in ra."],
+    foreignHost: ["Máy chủ chỉ nghe máy này.", "Mở bằng 127.0.0.1, đúng địa chỉ nó in ra."],
+    foreignOrigin: ["Máy chủ không nói chuyện với trang web khác.", "Mở địa chỉ mà máy chủ in ra."],
+    notFound: ["Thứ này không còn ở đó.", "Có thể đã bị dời hoặc xóa. Tìm lại trong cây thư mục."],
+    outside: ["Chỗ đó nằm ngoài dự án.", "Chọn một chỗ bên trong thư mục dự án."],
+    notText: ["Đây không phải file chữ.", "Mở bằng chương trình dành cho nó."],
+    tooLarge: ["File này lớn quá.", "Mở bằng chương trình khác. Ở đây chỉ mở được tới 5 MB."],
+    changed: ["Có thứ vừa đổi trong lúc đó.", "Xem lại bản mới rồi làm lại."],
+    exists: ["Tên này có rồi.", "Chọn tên khác."],
+    noGit: ["Thư mục này chưa có git.", "Chạy git init trong terminal trước."],
+    gitRefused: ["Git không chịu làm.", "Lý do ở bên dưới. Thường là cần commit trước."],
+    notNow: ["Lúc này chưa làm được.", "Có thể đã xong rồi. Xem lại việc đang tới đâu."],
+    badKey: ["Hãng AI không nhận key này.", "Xem lại key ở trang Nối API, và xem tài khoản còn tiền không."],
+    offline: ["Mất kết nối.", "Xem máy chủ còn chạy không. Có lại là tự làm tiếp."],
+    budget: ["Đã chạm mức tiền của việc này.", "Tăng mức rồi giao lại, hoặc chia việc nhỏ hơn."],
+    notAllowed: ["Việc này không được phép.", "Không cho phép từ trang này được. Nếu chắc chắn, tự làm trong terminal."],
+    internal: ["Máy chủ gặp lỗi.", "Thử lại. Vẫn vậy thì mở lại máy chủ, file của bạn vẫn an toàn."],
+  },
+};
+
+export const devWords = (lang: Lang): DevWords => (lang === "vi" ? VI : EN);
+
+const KEPT = "floor-six-dev-lang";
+/** The language of the developer mode. The browser decides until the person does. */
+export function firstDevLang(): Lang {
+  try { const kept = localStorage.getItem(KEPT); if (kept === "vi" || kept === "en") return kept; } catch { /* private window */ }
+  return /^vi\b/i.test(navigator.language ?? "") ? "vi" : "en";
+}
+export function keepDevLang(lang: Lang) { try { localStorage.setItem(KEPT, lang); } catch { /* private window */ } }

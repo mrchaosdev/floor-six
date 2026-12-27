@@ -44,7 +44,7 @@ function unframe(data) {
   return [frames, data];
 }
 
-/** Starts it and gives back where it is. `cutNow()` breaks every line of events once. */
+/** Starts it and gives back where it is. `cutNow()` breaks every line of events once, `down(ms)` is a server nobody can reach for a while. */
 export async function devFake({ port = 0, page = null, cut = 0, big = 0, token = randomBytes(16).toString("hex"), ...options } = {}) {
   const files = options.files ?? await sampleFiles();
   for (let i = 0; i < big; i++) files[`many/${String(i % 200).padStart(3, "0")}/file-${i}.js`] = `export const n = ${i};\n`;
@@ -60,7 +60,9 @@ export async function devFake({ port = 0, page = null, cut = 0, big = 0, token =
     return !given ? [401, "noToken"] : given === token ? null : [401, "badToken"];
   };
 
+  let gone = false;
   const server = createServer(async (request, response) => {
+    if (gone) return request.socket.destroy();
     const url = new URL(request.url, "http://127.0.0.1");
     if (!url.pathname.startsWith("/api/dev/")) {
       if (!page) return refuse(response, 404, "notFound", "No page is served.");
@@ -123,11 +125,12 @@ export async function devFake({ port = 0, page = null, cut = 0, big = 0, token =
   });
 
   const cutNow = () => { for (const response of lines) response.destroy(); };
+  const down = (ms) => { gone = true; cutNow(); return new Promise((back) => setTimeout(() => { gone = false; back(); }, ms)); };
   const cutting = cut ? setInterval(cutNow, cut * 1000) : undefined;
   await new Promise((done) => server.listen(port, "127.0.0.1", done));
   const base = `http://127.0.0.1:${server.address().port}`;
   const close = () => { clearInterval(cutting); demo.close(); cutNow(); for (const socket of sockets.values()) socket.destroy(); return new Promise((done) => server.close(done)); };
-  return { base, token, demo, cutNow, close, address: `${base}/?dev=1#token=${token}` };
+  return { base, token, demo, cutNow, down, close, address: `${base}/?dev=1#token=${token}` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
