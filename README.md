@@ -15,6 +15,7 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Plan a job yourself.** Get advice on your split, then let the team run it.
 - **Fill it in on the page.** Names, dates and prices the team cannot know are yellow gaps. Press one and type; Enter goes to the next.
 - **Take it home for free.** Print the result, paste it into a document, or copy a prompt that makes any free AI chat split, do and check your job the same way.
+- **Take the file.** Word, Excel with working sums, or a calendar file, all made on your own computer.
 - **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
 
@@ -22,7 +23,7 @@ Six pages: [work](https://mrchaosdev.github.io/floor-six/), [learn](https://mrch
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
 
-Type your own job and you get prepared material for it: a party, a trip, a CV, a budget and eight more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last fifty jobs stay in your browser.
+Type your own job and you get prepared material for it: a party, a trip, a week of meals, a CV, a budget, a hard email and eighteen more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last fifty jobs stay in your browser.
 
 The page plays a scripted demo, and its costs are estimates. Run it yourself to put real models to work: Claude, GPT, Gemini, DeepSeek, GLM, or any API that talks like OpenAI, such as [Ollama](https://ollama.com) on your own computer. That part is new. It has run with a real Ollama model; the paid APIs have so far been tested against a stand-in, not the real ones.
 
@@ -34,6 +35,20 @@ npm run dev
 ```
 
 For a version without the development tools, about 2.4 MB in all and with nothing else to install, run `npm run build:app` and then `node app/start.js`. It needs Node 22 or newer, only answers your own computer, and opens the page by itself. The models run at their makers, so the number of agents hardly matters to your computer.
+
+## 3AM, for people who write code
+
+[Three in the morning](https://mrchaosdev.github.io/floor-six/?look=night) is a desk for a small code project: files, editor, terminal, tests, git and the team, all on one screen. On the web it plays a recording. No AI works there, and nothing on your computer is touched.
+
+With the server in `server/`, written in Rust, the same desk does real work on a real folder of its own: a practice copy of the small shop in `test/sample-repo`. It needs Rust 1.96 and git. This runs a job with prepared answers, without a key and without cost:
+
+```bash
+npm run build
+cd server
+cargo run -p floor-server -- --practice --page ../dist --fake-model crates/floor-team/scripts/repair.json
+```
+
+Open the address it prints. **It is not ready for your own code.** Tests and scripts that an agent writes run with your rights and without a sandbox. That is why jobs only run on practice copies for now. The state of every part is in [docs/TODO-DEV.md](docs/TODO-DEV.md), the API in [docs/dev-api.md](docs/dev-api.md).
 
 ## Live AI
 
@@ -61,12 +76,14 @@ Start in `src/App.tsx`. Colours, corners and speeds are in `src/styles/tokens.cs
 src/
   components/   one folder per component, with an index.ts to import it from
   team/         the agents: who they are, their jobs, what they hand over and what it costs
-  server/       the server half, with the keys
+  dev/          what the 3AM desk knows, and the recording it plays on the web
+  server/       the server half of the office, with the keys
   scene/        the drawings of the room, the yard and the night
   content/      every text on the page, and the three looks
   lib/          small helpers
   styles/       tokens, animations and global CSS
-test/           the checks, and a stand-in for the APIs
+server/         the Rust server for 3AM: files, git, terminal, tests and the team
+test/           the checks, a stand-in for the APIs, and the practice project
 ```
 
 Parts that only one component uses live in its folder, such as `components/Workspace/Log.tsx`. Import a component from its folder: `@/components/Workspace`.
@@ -86,7 +103,7 @@ Parts that only one component uses live in its folder, such as `components/Works
 - `src/components/Checker`, `src/content/checker.ts`: the checking game
 - `src/content/lesson.ts`: every explanation, in English and Vietnamese
 
-`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the APIs, including what happens when they fail. What comes next is in `TODO.md`.
+`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the APIs, including what happens when they fail. `cargo test` in `server/` checks the Rust part. What comes next is in `TODO.md`.
 
 Every box on the page has a class of its own, first in its `className` and named after its file: `workspace-strip` is in `Workspace.tsx`. One dash between words, never `--` or `__`. `npm test` checks it.
 
