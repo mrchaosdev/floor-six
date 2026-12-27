@@ -10,7 +10,7 @@ import { SharePlan } from "../SharePlan";
 import { finished, save } from "./result";
 
 /** What they are making, while they make it. The result comes first once it is there. */
-export function Papers({ director, view, plan }: { director: Director; view: View; plan: Plan }) {
+export function Papers({ director, view, plan, onAnother }: { director: Director; view: View; plan: Plan; onAnother?: () => void }) {
   const { ui } = view.look;
   const [open, setOpen] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,6 +39,7 @@ export function Papers({ director, view, plan }: { director: Director; view: Vie
           <p className="mr-auto flex min-h-11 items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
           <button type="button" onClick={() => save(director, plan)} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Download size={18} />{ui.download}</button>
           {own ? <SharePlan view={view} plan={own} className="f6-key plain min-h-11" /> : null}
+          {onAnother ? <button type="button" onClick={onAnother} className="f6-key plain mb-1 min-h-11 px-4">{workspace(view.look).another}</button> : null}
         </div>
       ) : null}
       <ul ref={list} className="flex min-h-0 flex-1 snap-x gap-3 overflow-x-auto p-3">

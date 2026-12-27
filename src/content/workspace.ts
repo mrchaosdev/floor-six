@@ -1,27 +1,61 @@
 import type { Look } from "./looks";
+import { lesson } from "./lesson";
 import { named } from "../team/staff";
 
-/** What the work section says that nothing else on the page says already. */
+/** What the work section says. Written for someone who has never heard of agents, so no trade words until the details are opened. */
 type Workspace = {
-  section: string; go: string; need: string; change: string; hint: string; orChange: string; see: string; ready: string;
-  office: string; log: string; views: string; team: string; full: string; leave: string;
-  free: string; off: string; standby: string; notYet: string; splitting: string; yourYes: string; teamWait: string; handed: string; waitsFor: (who: string) => string;
+  section: string; title: string; intro: string; go: string;
+  question: string; give: string; type: string; orTry: string; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
+  asks: (who: string) => string; reply: (who: string) => string; send: string;
+  playing: string;
+  steps: [string, string, string]; now: string[]; stop: string; full: string; leave: string;
+  approve: (who: string, parts: number) => string; ok: string; orChange: string; change: string;
+  working: string; queued: (who: string) => string; waitsFor: (who: string) => string; checking: (who: string) => string; fixing: string; done: string;
+  free: string; off: string; standby: string; notYet: string; splitting: string; yourYes: string; teamWait: string; handed: string; stuck: string; stuckTitle: string; stuckHint: string; team: string;
+  ready: string; another: string; room: string; result: string;
+  details: string; hide: string; views: string; chat: string; chatWhy: string; files: string; filesWhy: string; map: string; mapWhy: string; board: string; boardWhy: string; log: string; logWhy: string; cost: string; costWhy: string;
 };
 
 const EN: Workspace = {
-  section: "Work", go: "Start working", need: "Say what you need", change: "Change something?", hint: "Type here, or pick a job below", orChange: "Or type above what to change.", see: "See the result", ready: "Your result is ready",
-  office: "Office", log: "Log", views: "What to look at", team: "Who is doing what", full: "Fill the screen", leave: "Leave full screen",
-  free: "free", off: "day off", standby: "ready", notYet: "not started", splitting: "Splitting the job", yourYes: "needs your yes", teamWait: "team at work", handed: "Result handed over", waitsFor: (who) => `waits for ${who}`,
+  section: "Work", title: "One job, six helpers", intro: "Say what you need. {lead} splits the work, the team does it, and you get one result.", go: "Start working",
+  question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
+  asks: (who) => `${who} asks you`, reply: (who) => `Answer ${who}`, send: "Send",
+  playing: "Playing an example by itself. Press here to give your own job.",
+  steps: ["Give the job", "You approve", "Get the result"], now: [], stop: "Stop", full: "Fill the screen", leave: "Leave full screen",
+  approve: (who, parts) => `${who} split the job into ${parts === 1 ? "1 part" : `${parts} parts`}. Does that look right?`, ok: "Looks good, start", orChange: "Want it different? Type it here", change: "Want to change something?",
+  working: "working", queued: (who) => `waiting for ${who} to check`, waitsFor: (who) => `waiting for ${who}`, checking: (who) => `${who} is checking`, fixing: "fixing it", done: "done",
+  free: "free", off: "day off", standby: "ready", notYet: "not started", splitting: "splitting the job", yourYes: "waiting for you", teamWait: "waiting for the team", handed: "done", stuck: "stuck", stuckTitle: "Stuck for a moment", stuckHint: "Finished parts are kept.", team: "Who is doing what",
+  ready: "Done! Here is your result", another: "Give another job", room: "See the office", result: "See the result",
+  details: "Show details", hide: "Hide details", views: "Details", chat: "Chat", chatWhy: "everything that was said", files: "Files", filesWhy: "each part as it is made", map: "Map", mapWhy: "who needs whose file", board: "Task board", boardWhy: "change the model for each part", log: "Log", logWhy: "every command that ran", cost: "Cost", costWhy: "how much money",
 };
 
 const VI: Workspace = {
-  section: "Chỗ làm việc", go: "Vào làm việc", need: "Bạn cần gì?", change: "Cần sửa gì không?", hint: "Gõ, hoặc chọn việc bên dưới", orChange: "Hoặc gõ ở ô phía trên chỗ cần đổi.", see: "Xem kết quả", ready: "Kết quả của bạn đã xong",
-  office: "Văn phòng", log: "Nhật ký", views: "Chọn mục xem", team: "Ai đang làm gì", full: "Phóng to toàn màn hình", leave: "Thu nhỏ lại",
-  free: "đang rảnh", off: "nghỉ", standby: "sẵn sàng", notYet: "chưa bắt đầu", splitting: "Đang chia việc", yourYes: "chờ bạn duyệt", teamWait: "chờ cả đội", handed: "Đã giao kết quả", waitsFor: (who) => `chờ ${who}`,
+  section: "Chỗ làm việc", title: "Một việc, sáu người giúp", intro: "Bạn nói cần gì. {lead} chia việc, cả đội cùng làm, bạn nhận một kết quả.", go: "Vào làm việc",
+  question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
+  asks: (who) => `${who} hỏi bạn`, reply: (who) => `Trả lời ${who}`, send: "Gửi",
+  playing: "Đang tự chạy ví dụ. Bấm vào đây để tự giao việc.",
+  steps: ["Giao việc", "Bạn duyệt", "Nhận kết quả"], now: ["", "", "Những phần không cần nhau thì làm cùng lúc. Cả đội làm nhanh là nhờ chỗ này."], stop: "Dừng", full: "Phóng to toàn màn hình", leave: "Thu nhỏ lại",
+  approve: (who, parts) => `${who} chia việc thành ${parts} phần. Bạn thấy ổn không?`, ok: "Ổn, làm đi", orChange: "Muốn sửa gì thì gõ vào đây", change: "Muốn đổi gì?",
+  working: "đang làm", queued: (who) => `chờ ${who} kiểm tra`, waitsFor: (who) => `chờ ${who} làm xong`, checking: (who) => `${who} đang kiểm tra`, fixing: "phải sửa lại", done: "xong",
+  free: "đang rảnh", off: "nghỉ", standby: "sẵn sàng", notYet: "chưa bắt đầu", splitting: "đang chia việc", yourYes: "chờ bạn duyệt", teamWait: "chờ cả đội", handed: "xong", stuck: "bị kẹt", stuckTitle: "Đang kẹt một chút", stuckHint: "Phần đã xong vẫn còn nguyên.", team: "Ai đang làm gì",
+  ready: "Xong rồi! Đây là kết quả", another: "Giao việc khác", room: "Xem văn phòng", result: "Xem kết quả",
+  details: "Xem chi tiết", hide: "Đóng chi tiết", views: "Chi tiết", chat: "Trò chuyện", chatWhy: "mọi câu đã nói", files: "File", filesWhy: "từng phần đang làm", map: "Sơ đồ", mapWhy: "ai cần file của ai", board: "Bảng việc", boardWhy: "đổi model cho từng phần", log: "Nhật ký", logWhy: "từng lệnh đã chạy", cost: "Chi phí", costWhy: "bao nhiêu tiền",
 };
 
-/** The yard and the night talk to you their own way. */
-const FARM: Workspace = { ...VI, section: "Sân nhà", go: "Ra sân sai việc", need: "Ông cần gì ạ?", change: "Ông đổi ý ạ?", hint: "Gõ, hoặc chọn việc dưới ạ", orChange: "Hoặc ông gõ ở ô phía trên chỗ cần sửa.", see: "Xem mâm cuối", ready: "Mâm đã dọn xong", office: "Cái sân", yourYes: "chờ ông gật", teamWait: "chờ chúng nó", off: "về quê" };
-const NIGHT: Workspace = { ...VI, section: "Ngoài ruộng", go: "Ra ruộng", need: "Sếp cần gì?", change: "Sếp đổi ý?", orChange: "Hoặc sếp gõ ở ô phía trên chỗ cần sửa.", see: "Xem bản merge", ready: "Bản merge xong rồi", office: "Ruộng", yourYes: "chờ sếp duyệt", off: "đang ngủ", handed: "Đã ship" };
+/** The yard and the night talk to you their own way. Their title and first lines stay their own jokes, from looks.ts. */
+const FARM: Workspace = {
+  ...VI, section: "Sân nhà", go: "Ra sân sai việc", question: "Ông muốn sai việc gì ạ?", give: "Sai việc", ok: "Gật đầu", orChange: "Muốn sửa gì ông cứ phán vào đây", change: "Ông đổi ý ạ?",
+  approve: (who, parts) => `${who} chia thành ${parts} mâm việc. Ông gật chứ ạ?`, yourYes: "chờ ông gật", teamWait: "chờ chúng nó", off: "về quê", ready: "Mâm đã dọn xong, mời ông xơi", another: "Sai việc khác", room: "Xem cái sân",
+};
+const NIGHT: Workspace = {
+  ...VI, section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
+  approve: (who, parts) => `${who} chia thành ${parts} task. Sếp duyệt không?`, yourYes: "chờ sếp duyệt", off: "đang ngủ", ready: "Xong rồi sếp! Đây là bản merge", another: "Giao task khác", room: "Ra xem ruộng",
+};
 
-export const workspace = ({ id, lang }: Look): Workspace => named(id === "farm" ? FARM : id === "night" ? NIGHT : lang === "vi" ? VI : EN);
+export const workspace = (look: Look): Workspace => {
+  const { id, lang } = look;
+  const own = id === "farm" ? FARM : id === "night" ? NIGHT : lang === "vi" ? VI : EN;
+  const words = named(id === "office" ? own : { ...own, title: look.ui.title, intro: look.ui.intro });
+  // The six explanations are the lesson’s, except the one that needs a plainer word here.
+  return { ...words, now: lesson(lang).steps.map(([, why], i) => words.now[i] || why) };
+};

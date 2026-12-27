@@ -42,11 +42,16 @@ export function Office({ director, follow, label, className, onPick }: { directo
     let watching: Role = "lead";
     let drag: { x: number; camera: number } | null = null;
 
+    /** Tiles that must be in view: the desks across and the people up and down. The wall round them may be cut. */
+    const [across, tall] = [16, 7.2];
+    const offset = () => (host.clientHeight - H * T * scale) / (farm ? 4 : 2);
     const size = () => {
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       // Whole pixels only, or the drawing goes soft.
       // The field is shown close up and the camera runs after the developer.
-      scale = Math.max(2, Math.floor((night ? host.clientHeight / (H * T) : Math.min(host.clientWidth / (W * T), host.clientHeight / (H * T))) + 0.01));
+      const fits = (night ? host.clientHeight / (tall * T) : Math.min(host.clientWidth / (across * T), host.clientHeight / (tall * T))) + 0.01;
+      // A phone takes half steps, which its dense screen still draws sharp, so that everyone is in view.
+      scale = host.clientWidth < 640 ? Math.max(1.5, Math.floor(fits * 2) / 2) : Math.max(2, Math.floor(fits));
       canvas.current!.width = Math.round(host.clientWidth * dpr);
       canvas.current!.height = Math.round(host.clientHeight * dpr);
       ink.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -65,7 +70,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       const swing = director.still ? 1 : Math.min(1, (performance.now() - director.crack.at) / 620);
       const hit = night && swing > 0.42 && swing < 0.62;
       const view = host.clientWidth / (T * scale);
-      const whole = view >= W;
+      const whole = view >= across;
       // Where the floor does not fit, look at whoever has something going on.
       const active = (id: Role) => { const who = director.actor(id); return !who.hidden && Boolean(who.busy || who.say || who.paper); };
       if (active("lead") || director.view.phase !== "working") watching = "lead";
@@ -76,7 +81,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       const want = whole ? (W - view) / 2 : drag ? drag.camera : Math.max(0, Math.min(W - view, goal));
       camera = Number.isNaN(camera) || whole || director.still ? want : camera + (want - camera) * (1 - Math.exp(-delta * (night ? 2.6 : 5)));
       const offX = Math.round(-camera * T * scale) + (hit ? (Math.floor(time / 30) % 2 ? 4 : -4) : 0);
-      const offY = Math.round((host.clientHeight - H * T * scale) / 2);
+      const offY = Math.round(offset());
 
       ink.clearRect(0, 0, host.clientWidth, host.clientHeight);
       ink.save();
@@ -191,7 +196,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
 
     const down = (event: PointerEvent) => { drag = { x: event.clientX, camera }; };
     const move = (event: PointerEvent) => {
-      if (!drag || host.clientWidth / (T * scale) >= W) return;
+      if (!drag || host.clientWidth / (T * scale) >= across) return;
       drag.camera = Math.max(0, Math.min(W - host.clientWidth / (T * scale), drag.camera - (event.clientX - drag.x) / (T * scale)));
       drag.x = event.clientX;
       camera = drag.camera;
@@ -204,7 +209,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       if (Math.abs(event.clientX - pressed) > 8) return;
       const box = host.getBoundingClientRect();
       const x = (event.clientX - box.left) / (T * scale) + camera - 0.5;
-      const y = (event.clientY - box.top - (host.clientHeight - H * T * scale) / 2) / (T * scale) - 0.2;
+      const y = (event.clientY - box.top - offset()) / (T * scale) - 0.2;
       const [near] = director.actors.filter((who) => !who.hidden).map((who) => ({ id: who.id, far: Math.hypot(who.x - x, who.y - y) })).sort((a, b) => a.far - b.far);
       if (!near || near.far > 1.1) return;
       if (night) director.hurry(near.id); else pick.current(near.id);

@@ -1,16 +1,18 @@
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
+import { workspace } from "@/content/workspace";
 import { Name } from "./Name";
 
 /** Whatever keeps failing, when it tries again by itself, and a button for the impatient. When room is short the list scrolls and the buttons stay. */
 export function StuckBox({ director, view }: { director: Director; view: View }) {
   const words = lesson(view.look.lang).stuck;
+  const plain = workspace(view.look);
   const { stuck, plan } = view;
   const count = (next: number) => { const left = Math.max(0, Math.ceil((next - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; };
   return (
-    <div role="group" aria-label={words.title} className="flex min-h-0 flex-col border-2 border-dashed border-[#ffdc5e] px-3.5 py-2.5">
-      <p className="font-semibold text-[#ffdc5e]">{words.title}</p>
-      <div tabIndex={0} role="region" aria-label={words.title} className="f6-log mt-1.5 min-h-0 overflow-y-auto">
+    <div role="group" aria-label={plain.stuckTitle} className="flex min-h-0 flex-col border-2 border-dashed border-[#ffdc5e] px-3.5 py-2.5">
+      <p className="font-semibold text-[#ffdc5e]">{plain.stuckTitle}</p>
+      <div tabIndex={0} role="region" aria-label={plain.stuckTitle} className="f6-log mt-1.5 min-h-0 overflow-y-auto">
       <ul className="grid gap-2">
         {stuck.map(({ id, who, part, reason, next }) => {
           const task = plan?.job.tasks.find((item) => item.id === part);
@@ -23,7 +25,7 @@ export function StuckBox({ director, view }: { director: Director; view: View })
           );
         })}
       </ul>
-      <p className="mt-2 text-[15px]">{words.pick}</p>
+      <p className="mt-2 text-[15px]">{plain.stuckHint}</p>
       </div>
       <div className="mt-2 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1">
         <button type="button" disabled={stuck.every(({ next }) => next === 0)} onClick={() => director.retry()} className="min-h-11 bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] enabled:hover:bg-[var(--hot2)] disabled:opacity-60">{words.retry}</button>

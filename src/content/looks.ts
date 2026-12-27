@@ -53,7 +53,7 @@ const OFFICE: Look = {
     apiTitle: "Bring your own API", apiIntro: "With your key the team stops acting and does the work. Add your own data and they read that too.", keyHint: "Kept in this tab only and sent to your own server. It is gone when you reload.", connectIt: "Connect", connected: "Connected. The next job is real and uses your credits.", forget: "Disconnect", noServer: "There is no server behind this page. Get the project, run npm run dev, and connect your key there.",
     dataTitle: "Your data", dataIntro: "An address that answers with JSON or text. The lead decides who reads it. Put {q} where a search word goes.", name: "Name", url: "Address", about: "What is in it", aboutHint: "Orders of the last 30 days", header: "Header, if it needs one", secret: "Its value", add: "Test and add", testing: "Asking it", answers: "It answers:", remove: "Remove", notLocal: "On a public site, add your data in server.ts. The form only works on your own computer.",
     askedTitle: "Asked at the front desk", asked: [
-      ["Can I see what an agent is doing?", "Yes, all of it. Ask the lead how it is going, or open the Log tab and pick a name to read every command they ran."],
+      ["Can I see what an agent is doing?", "Yes, all of it. Ask the lead how it is going, or press Show details, open Log and pick a name to read every command they ran."],
       ["What happens when one gets it wrong?", "{review} sends it back, twice at most. The second time the task gets a bigger model. After that it lands on your list instead of being passed off as good."],
       ["Can I change my mind halfway?", "Yes. Say what should be different. The one who made it changes it, and the others carry on."],
       ["Do they ever act on their own?", "They read, write and draft. They cannot send, delete, post or buy anything."],
@@ -263,7 +263,7 @@ export const OFFICE_VI: Look = {
     staffTitle: "Năm vai, vai nào cũng có điều không được làm", staffIntro: "Bấm vào tên để đổi. Chọn model cho từng vai, không ai dùng model lớn hơn trưởng nhóm. Cho ai nghỉ thì người khác làm thay, trừ người kiểm tra.", off: "Cho nghỉ hôm nay", back: "Gọi đi làm lại", neverOff: "Không nghỉ", before: "Khi bảng việc xong", askMe: "Cho mình xem trước",
     apiIntro: "Có key thì cả đội thôi diễn và làm thật. Thêm dữ liệu của bạn thì họ đọc luôn.", connected: "Nối được rồi. Việc tiếp theo là làm thật và tốn tiền của bạn.", dataIntro: "Một địa chỉ trả về JSON hoặc chữ. Trưởng nhóm chọn ai đọc. Đặt {q} vào chỗ điền từ cần tìm.",
     askedTitle: "Khách hay hỏi", asked: [
-      ["Tôi có xem được từng agent đang làm gì không?", "Được hết. Hỏi trưởng nhóm tới đâu rồi, hoặc mở mục Nhật ký rồi chọn một tên để đọc mọi lệnh người đó đã chạy."],
+      ["Tôi có xem được từng agent đang làm gì không?", "Được hết. Hỏi trưởng nhóm tới đâu rồi, hoặc bấm Xem chi tiết, mở Nhật ký rồi chọn một tên để đọc mọi lệnh người đó đã chạy."],
       ["Có agent làm sai thì sao?", "{review} trả lại, tối đa hai lần. Lần thứ hai phần đó được dùng model lớn hơn. Vẫn sai thì ghi vào danh sách cho bạn xem, không giấu đi."],
       ["Đang làm mà đổi ý được không?", "Được. Bạn nói cần khác chỗ nào, ai làm phần đó sẽ sửa, những người khác vẫn làm tiếp."],
       ["Họ có tự ý làm gì không?", "Họ chỉ đọc, viết và làm nháp. Không gửi, xóa, đăng hay mua gì được."],

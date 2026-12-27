@@ -3,7 +3,7 @@ import type { Director } from "@/team/director";
 
 const SCROLLING = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
 
-/** On a narrow screen the panel is further down. Goes there when asked, and by itself when a job you started is done, unless you have scrolled off since. */
+/** On a narrow screen the panel may be out of view. Goes there when asked, and by itself when a job you started is done, unless you have scrolled off since. */
 export function usePanel(director: Director, wide: boolean, done: boolean) {
   const wandered = useRef(false);
   const go = useCallback(() => {
