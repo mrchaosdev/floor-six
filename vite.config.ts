@@ -4,9 +4,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { agentServer } from "./src/server/server";
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   // GitHub Pages serves the page from a folder named after the repository. The images need the slash at the end.
   base: `${process.env.BASE_PATH ?? ""}/`.replace(/\/+$/, "/"),
   plugins: [react(), tailwindcss(), agentServer()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-});
+  // The program people install brings everything along in one file, so nothing else has to be downloaded.
+  ...(isSsrBuild ? { ssr: { noExternal: true as const }, build: { copyPublicDir: false, minify: "esbuild" as const, target: "node22" } } : {}),
+}));

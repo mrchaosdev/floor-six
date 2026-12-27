@@ -12,6 +12,7 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Watch mistakes get caught.** The poster says Sunday, the checker sends it back. Send the checker home and see what slips through.
 - **Find out when one agent is enough.** Change the number of parts and agents, and compare the time.
 - **Plan a job yourself.** Get advice on your split, let the team run it, then copy it as a prompt.
+- **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
@@ -24,6 +25,8 @@ The page plays a scripted demo, and its costs are estimates. Run it yourself to 
 npm install
 npm run dev
 ```
+
+For a version without the development tools, about 2.4 MB in all and with nothing else to install, run `npm run build:app` and then `node app/start.js`. It needs Node 22 or newer, only answers your own computer, and opens the page by itself. The models run at their makers, so the number of agents hardly matters to your computer.
 
 ## Live AI
 
@@ -63,9 +66,11 @@ Parts that only one component uses live in its folder, such as `components/Termi
 - `src/team/director.ts`: runs a job and moves the people; `src/team/crew.ts` is what does the thinking
 - `src/components/Guide`, `src/components/Flow`: the step by step explanation and the live map
 - `src/components/Bill`, `src/team/cost.ts`: what every agent costs, with the price list of each maker
+- `src/server/start.ts`: the small program made by `npm run build:app`
 - `src/server/engines.ts`: how the server talks to Claude, GPT and Gemini
 - `src/components/Enough`, `src/team/schedule.ts`: one agent or a team, as arithmetic
 - `src/components/PlanYourOwn`, `src/team/own.ts`: plan a job yourself, with advice
+- `src/team/share.ts`, `src/components/PlanCard`: a plan as a link, and what the link opens
 - `src/content/lesson.ts`: every explanation, in English and Vietnamese
 
 `npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the three APIs, including what happens when they fail. What comes next is in `TODO.md`.
