@@ -46,16 +46,21 @@ function now(id: Role, director: Director, view: View): Now {
 
 /** Progress at a glance. Pick someone to follow them. */
 export function Team({ director, view, followed, onPick }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void }) {
+  // Before there is a job a card has nothing to open.
+  const idle = !view.plan;
   return (
-    <ul aria-label={workspace(view.look).team} className="grid grid-cols-2 gap-1.5 border-t-[3px] border-[var(--ink)] bg-[var(--t1)] p-1.5 text-[var(--t4)] [grid-area:team] sm:grid-cols-3 xl:grid-cols-6">
+    <ul aria-label={workspace(view.look).team} className="f6-dark grid grid-cols-2 gap-1.5 border-t-[3px] border-[var(--ink)] bg-[var(--t1)] p-1.5 text-[var(--t4)] [grid-area:team] sm:grid-cols-3 xl:grid-cols-6">
       {STAFF.map(({ id }) => {
         const { icon: Icon, state, doing, done } = now(id, director, view);
         return (
           <li key={id} className="min-w-0">
-            <button type="button" disabled={view.away.includes(id)} aria-pressed={followed === id} onClick={() => onPick(id)} title={[state, doing].filter(Boolean).join(". ")} className="flex h-full w-full flex-col border-2 border-[var(--t2)] bg-[var(--t0)] px-1.5 py-1 text-left text-[14px] leading-[1.3] enabled:hover:border-[var(--t4)] disabled:border-dashed aria-pressed:border-white aria-pressed:bg-[var(--t5)]">
-              <span className="flex min-w-0 items-center gap-1.5"><Portrait id={id} size={2} off={view.away.includes(id)} /><span className="truncate text-[16px]"><Name id={id} /></span></span>
-              <span className="mt-0.5 flex min-w-0 items-center gap-1 font-semibold text-white"><Icon aria-hidden size={14} strokeWidth={3} className="shrink-0" /><span className="truncate">{state}</span></span>
-              <span className="block h-[1.3em] w-full truncate">{doing}</span>
+            <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={[state, doing].filter(Boolean).join(". ")} className="flex h-full w-full flex-col border-2 border-[var(--t2)] bg-[var(--t0)] px-1.5 py-1 text-left text-[14px] leading-[1.3] enabled:hover:border-[var(--t4)] aria-disabled:cursor-default aria-disabled:hover:border-[var(--t2)] disabled:border-dashed aria-pressed:border-white aria-pressed:bg-[var(--t5)]">
+              <span className="flex min-w-0 items-center gap-1.5"><Portrait id={id} size={2} off={view.away.includes(id)} /><span className="line-clamp-2 min-w-0 text-[15px] leading-4 [overflow-wrap:anywhere] [&>b]:whitespace-normal"><Name id={id} /></span></span>
+              {/* Two lines for both. A long wait takes them both, so the card never grows and the room keeps its size. */}
+              <span className="mt-0.5 block h-[2.6em] w-full overflow-hidden">
+                <span className="line-clamp-2 font-semibold text-white [overflow-wrap:anywhere]"><Icon aria-hidden size={14} strokeWidth={3} className="mr-1 inline align-[-2px]" />{state}</span>
+                <span className="block truncate">{doing}</span>
+              </span>
               <span aria-hidden className={done === undefined ? "invisible mt-0.5 block h-1.5 w-full" : "mt-0.5 block h-1.5 w-full bg-[var(--t2)]"}><i className="block h-full origin-left" style={{ background: person(id).ink, transform: `scaleX(${done ?? 0})` }} /></span>
             </button>
           </li>

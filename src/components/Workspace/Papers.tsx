@@ -35,7 +35,7 @@ export function Papers({ director, view, plan }: { director: Director; view: Vie
     <>
       <div className="flex h-full min-h-0 flex-col">
       {ready ? (
-        <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[#1c1e2c]">
+        <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[#1c1e2c] [&_button:focus-visible]:!outline-offset-2 [&_button:focus-visible]:!outline-[#1c1e2c]">
           <p className="mr-auto flex min-h-11 items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
           <button type="button" onClick={() => save(director, plan)} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Download size={18} />{ui.download}</button>
           {own ? <SharePlan view={view} plan={own} className="f6-key plain min-h-11" /> : null}
@@ -47,7 +47,7 @@ export function Papers({ director, view, plan }: { director: Director; view: Vie
           const missed = director.papers[id]?.missed;
           return (
             <li key={id} className={cn("flex min-h-0 w-[88%] shrink-0 snap-start flex-col sm:w-[45%]", ready && id === FINAL ? "lg:w-[30rem]" : "lg:w-[14.5rem] lg:grow")}>
-              <button type="button" disabled={!content} onClick={() => setOpen(id)} aria-label={`${ui.open} ${file(id)}`} className="flex h-9 w-full shrink-0 items-center gap-2 px-2.5 text-left font-medium text-[#1c1e2c]" style={{ background: person(owner(id)).ink }}>
+              <button type="button" disabled={!content} onClick={() => setOpen(id)} aria-label={`${ui.open} ${file(id)}`} className="flex h-11 w-full shrink-0 items-center gap-2 px-2.5 text-left font-medium text-[#1c1e2c] focus-visible:!outline-[#1c1e2c] lg:h-9" style={{ background: person(owner(id)).ink }}>
                 <span className="min-w-0 truncate">{file(id)}</span><span className="ml-auto shrink-0 text-[15px]">{ui.status[plan.status[id]]}</span>{content ? <Maximize2 size={15} className="shrink-0" /> : null}
               </button>
               {content ? (
@@ -61,7 +61,7 @@ export function Papers({ director, view, plan }: { director: Director; view: Vie
       <dialog ref={dialog} onClose={() => setOpen(null)} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} aria-label={open ? file(open) : undefined} className="f6-term m-auto w-[min(36rem,calc(100vw-2rem))] border-[3px] border-[var(--ink)] p-0 backdrop:bg-[#14151f]/80">
         {open && plan.status[open] ? (
           <div className="flex max-h-[85vh] flex-col">
-            <div className="flex h-12 shrink-0 items-center pl-4 font-medium text-[#1c1e2c]" style={{ background: person(owner(open)).ink }}>
+            <div className="flex h-12 shrink-0 items-center pl-4 font-medium text-[#1c1e2c] [&_button:focus-visible]:!outline-[#1c1e2c]" style={{ background: person(owner(open)).ink }}>
               <span className="mr-auto min-w-0 truncate">{file(open)}, {person(owner(open)).name}</span>
               {open === FINAL && plan.status[FINAL] === "done" ? <button type="button" aria-label={ui.download} title={ui.download} onClick={() => save(director, plan)} className="grid size-12 place-items-center hover:bg-[#1c1e2c] hover:text-white"><Download /></button> : null}
               <button type="button" aria-label={ui.close} onClick={() => dialog.current?.close()} className="grid size-12 place-items-center hover:bg-[#1c1e2c] hover:text-white"><X /></button>

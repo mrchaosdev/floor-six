@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Play } from "lucide-react";
+import { ArrowDown, ArrowUp, Play } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { isStuck, type Director, type Plan, type View } from "@/team/director";
-import { lesson } from "@/content/lesson";
+import type { Director, View } from "@/team/director";
 import { workspace } from "@/content/workspace";
 import { type Server, liveCrew } from "@/team/live";
 import { person } from "@/team/staff";
-import { Name } from "./Name";
-import { Scroll } from "./Scroll";
 import { StuckBox } from "./StuckBox";
 
-/** Where you say what you need, the one thing to press next, and below them the talk with the lead. */
-export function Ask({ director, view, server, held, onSee }: { director: Director; view: View; server: Server | null | undefined; held: boolean; onSee: (() => void) | null }) {
+/** Where you say what you need, and the one thing to press next. */
+export function Ask({ director, view, server, held, onSee, seen }: { director: Director; view: View; server: Server | null | undefined; held: boolean; onSee: () => void; seen: boolean }) {
   const [typed, setTyped] = useState("");
   const touched = useRef(false);
   const { look, phase } = view;
   const { ui } = look;
   const words = workspace(look);
   const free = phase === "idle" || phase === "done";
+  const last = view.chat.length > 1 ? view.chat[view.chat.length - 1] : null;
   const known = useRef(server);
   known.current = server;
   const waiting = useRef(held);
@@ -46,24 +44,9 @@ export function Ask({ director, view, server, held, onSee }: { director: Directo
   }, [director, look]);
   const touch = () => { director.auto = false; if (!touched.current) { touched.current = true; if (view.phase === "idle") setTyped(""); } };
 
-  const board = (plan: Plan) => (
-    <ul className="mt-2 grid gap-1.5">
-      {plan.job.tasks.map((task) => {
-        const now = plan.status[task.id];
-        const stuck = plan === view.plan && isStuck(view, task.id);
-        return (
-          <li key={task.id} className="border-l-[3px] pl-2" style={{ borderColor: person(plan.owner[task.id]).ink }}>
-            <span className="flex justify-between gap-2"><Name id={plan.owner[task.id]} /><span className={cn("flex items-center gap-1", stuck && "text-[#ffdc5e]")}>{now === "done" ? <Check aria-hidden size={14} /> : null}{stuck ? lesson(look.lang).stuck.label : ui.status[now]}</span></span>
-            <span className="block text-white">{task.title}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-
   const switchTo = (live: boolean) => { touched.current = true; if (live !== view.live) director.setCrew(live ? liveCrew : director.script); };
   return (
-    <section aria-label={words.need} onPointerDown={touch} onKeyDown={touch} className="flex min-h-0 min-w-0 flex-col border-[var(--ink)] [grid-area:ask] lg:border-r-[3px]">
+    <section aria-label={words.need} onPointerDown={touch} onKeyDown={touch} className="flex min-h-0 min-w-0 flex-col">
       <div className="shrink-0 bg-[var(--soft)] px-3 pt-2 pb-3 text-[#26283a]">
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3">
           <label htmlFor="f6-ask" className="text-xl font-semibold">{free ? words.need : words.change}</label>
@@ -87,19 +70,11 @@ export function Ask({ director, view, server, held, onSee }: { director: Directo
           </div>
         ) : null}
         {/* On a wide screen the result is already in front of you, unless you went to look at something else. */}
-        {phase === "done" ? <button type="button" onClick={onSee ?? (() => document.getElementById("papers")?.scrollIntoView({ behavior: director.still ? "auto" : "smooth" }))} className={cn("f6-key mt-3 flex min-h-12 w-full items-center justify-center gap-2 text-xl", !onSee && "lg:hidden")}>{words.see}<ArrowDown aria-hidden size={20} strokeWidth={3} /></button> : null}
+        {phase === "done" ? <button type="button" onClick={onSee} className={cn("f6-key mt-3 flex min-h-12 w-full items-center justify-center gap-2 text-xl", seen && "lg:hidden")}>{words.see}<ArrowDown aria-hidden size={20} strokeWidth={3} /></button> : null}
+        {/* On a phone the talk is further down, so what the lead said last shows here too. The log there reads it out. */}
+        {last?.from === "lead" && !view.stuck.length ? <p aria-hidden className="mt-2 line-clamp-3 text-[15px] leading-tight lg:hidden"><b className="font-semibold">{person("lead").name}:</b> {last.text}</p> : null}
       </div>
-      {/* Short on a phone, so the room is not pushed far down. The board you are asked to approve gets more, and a stuck box all it needs. */}
-      <div className={cn("f6-term flex min-h-0 flex-col border-t-[3px] border-[var(--ink)] !text-[15px] lg:h-auto lg:flex-1", view.stuck.length ? "h-auto" : phase === "asking" ? "h-64" : "h-36")}>
-        {view.stuck.length ? <div className="shrink-0 overflow-y-auto p-2 lg:max-h-[75%]"><StuckBox director={director} view={view} /></div> : null}
-        <Scroll mark={`${view.chat.length}${view.phase}${view.stuck.length}`} label={`${ui.chat} ${person("lead").name}`} className={cn("flex flex-col gap-3 px-3 py-2.5", view.stuck.length && "max-lg:h-28 max-lg:flex-none")}>
-          {view.chat.map((item, i) => item.from === "you" ? (
-            <p key={item.id} className="ml-8 shrink-0 self-end border-2 border-[var(--t3)] px-2.5 py-1 text-white">{item.text}</p>
-          ) : (
-            <div key={item.id} className="shrink-0">{view.chat[i - 1]?.from === "lead" ? null : <Name id="lead" />}<p>{item.text}</p>{item.plan ? board(item.plan) : null}</div>
-          ))}
-        </Scroll>
-      </div>
+      {view.stuck.length ? <div className="f6-term flex min-h-0 flex-col p-2"><StuckBox director={director} view={view} /></div> : null}
     </section>
   );
 }

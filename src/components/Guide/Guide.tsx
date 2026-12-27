@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
@@ -36,7 +36,7 @@ export function Guide({ director, view, children }: { director: Director; view: 
   const running = view.phase === "planning" || view.phase === "working" || view.phase === "merging";
 
   return (
-    <section aria-label={words.guide} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b-[3px] border-[var(--ink)] bg-[var(--cool)] px-2 py-1.5 text-[#1c1e2c] [grid-area:guide] lg:min-h-[4.25rem] lg:flex-nowrap">
+    <section aria-label={words.guide} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b-[3px] border-[var(--ink)] bg-[var(--cool)] px-2 py-1.5 text-[#1c1e2c] [grid-area:guide] lg:min-h-[4.25rem] sm:gap-x-4 lg:flex-nowrap">
       {/* Only the step you are at has its name out, so the six of them fit in one short row. A phone has no room even for that, so it goes before the explanation. */}
       <ol className="flex w-full shrink-0 border-2 border-[var(--ink)] sm:w-auto">
         {words.steps.map(([name], i) => (
@@ -48,10 +48,10 @@ export function Guide({ director, view, children }: { director: Director; view: 
           </li>
         ))}
       </ol>
-      <p aria-live="polite" className="min-w-0 flex-1 basis-56 text-[16px] leading-snug font-medium">{shown >= 0 ? <b className="sm:hidden">{words.steps[shown][0]}. </b> : null}{shown < 0 ? words.idle : alone && picked === null && shown === 5 ? words.unchecked : words.steps[shown][1]}</p>
-      <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-        {running || view.paused ? <button type="button" onClick={() => director.pause(!view.paused)} className="f6-key plain mb-1 flex min-h-11 items-center gap-2 px-3">{view.paused ? <Play size={17} /> : <Pause size={17} />}{view.paused ? words.go : words.pause}</button> : null}
-        {view.phase === "done" && !view.live ? <button type="button" onClick={() => director.setHired("review", alone)} className="f6-key plain mb-1 min-h-11 max-w-[15rem] px-3 text-left text-[15px] leading-tight">{alone ? words.again : words.bold}</button> : null}
+      <p aria-live="polite" className="min-w-0 flex-1 basis-40 text-[15px] leading-snug font-medium sm:basis-56 sm:text-[16px]">{shown >= 0 ? <b className="sm:hidden">{words.steps[shown][0]}. </b> : null}{shown < 0 ? words.idle : alone && picked === null && shown === 5 ? words.unchecked : words.steps[shown][1]}</p>
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+        {running || view.paused ? <button type="button" title={view.paused ? words.go : words.pause} onClick={() => director.pause(!view.paused)} className="f6-key plain mb-1 flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 sm:px-3">{view.paused ? <Play size={17} /> : <Pause size={17} />}<span className="max-sm:sr-only">{view.paused ? words.go : words.pause}</span></button> : null}
+        {view.phase === "done" && !view.live ? <button type="button" title={alone ? words.again : words.bold} onClick={() => director.setHired("review", alone)} className="f6-key plain mb-1 grid min-h-11 min-w-11 place-items-center px-2 text-left text-[15px] leading-tight sm:max-w-[15rem] sm:px-3"><RotateCcw aria-hidden size={18} className="sm:hidden" /><span className="max-sm:sr-only">{alone ? words.again : words.bold}</span></button> : null}
         {children}
       </div>
     </section>

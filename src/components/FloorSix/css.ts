@@ -19,4 +19,5 @@ export const CSS = `
 @media (prefers-reduced-motion:reduce){.f6-run{animation:none}}
 .f6-log p{overflow-wrap:anywhere}
 .f6 :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.f6 .f6-dark :is(a,button):focus-visible{outline:3px solid #ffdc5e;outline-offset:-3px}
 `;

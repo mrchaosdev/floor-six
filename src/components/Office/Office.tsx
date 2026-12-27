@@ -154,6 +154,8 @@ export function Office({ director, follow, label, className, onPick }: { directo
         drawBang(ink, "CHÁT!", Math.min(host.clientWidth - 70, Math.max(70, offX + (who.x + 0.5) * T * scale)), Math.max(50, offY + (who.y - 0.5) * T * scale), swing);
       }
 
+      // Where each name ended up, so two people standing close do not print one over the other.
+      const named: { x: number; y: number; half: number }[] = [];
       for (const who of director.actors) {
         const tag = tags.current[who.id];
         if (!tag) continue;
@@ -177,7 +179,12 @@ export function Office({ director, follow, label, className, onPick }: { directo
         badge.hidden = !!hush || !who.mood || !!text || !!who.busy;
         badge.textContent = who.mood === "fixing" ? "!" : director.still ? "..." : ".".repeat(1 + (Math.floor(time / 400) % 3));
         badge.style.background = who.mood === "fixing" ? "#ff8d85" : "#ffdc5e";
-        name.style.transform = `translate(${Math.round(x - inside)}px, ${Math.round(T * scale * 1.12)}px) translateX(-50%)`;
+        const wide = name.offsetWidth / 2;
+        const top = offY + (who.y - 0.42) * T * scale + T * scale * 1.12;
+        let drop = 0;
+        while (named.some((other) => Math.abs(other.x - x) < other.half + wide + 1 && Math.abs(other.y - top - drop) < 16)) drop += 17;
+        named.push({ x, y: top + drop, half: wide });
+        name.style.transform = `translate(${Math.round(x - inside)}px, ${Math.round(T * scale * 1.12 + drop)}px) translateX(-50%)`;
         tag.style.zIndex = text ? "2" : "1";
       }
     };
