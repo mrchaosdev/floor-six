@@ -37,13 +37,15 @@ export function Checker({ lang }: { lang: Lang }) {
   const copy = async () => { try { await navigator.clipboard.writeText(words.prompt); setCopied("yes"); } catch { setCopied("no"); } };
 
   return (
-    <section id="check" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-14 sm:px-8 lg:py-16">
-      <div className="mx-auto max-w-[70rem]">
-        <h2 className="f6-big text-[clamp(2.8rem,5vw,4.6rem)]">{words.title}</h2>
+    <section id="check" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
+      <div className="grid gap-x-12 gap-y-6 xl:grid-cols-[22rem_minmax(0,1fr)] min-[100rem]:grid-cols-[29rem_minmax(0,1fr)]">
+        <div>
+          <h2 className="f6-big text-[clamp(2.8rem,5vw,5.2rem)]">{words.title}</h2>
+          {round ? <p className="mt-5 max-w-[50ch] text-xl">{words.intro}</p> : null}
+        </div>
         {round ? (
-          <>
-            <p className="mt-3 max-w-[70ch] text-xl">{words.intro}</p>
-            <div className="mt-6 flex items-baseline justify-between gap-4">
+          <div>
+            <div className="flex items-baseline justify-between gap-4">
               <h3 ref={heading} tabIndex={-1} className="f6-big text-4xl outline-none">{round.name}</h3>
               <span className="font-semibold whitespace-nowrap">{words.round(at + 1, rounds.length)}</span>
             </div>
@@ -85,9 +87,9 @@ export function Checker({ lang }: { lang: Lang }) {
                     {tried.length ? <button type="button" onClick={() => setShown(true)} className="min-h-11 px-3 text-lg font-semibold underline decoration-2 underline-offset-4 hover:no-underline">{words.show}</button> : null}
                   </>}
             </div>
-          </>
+          </div>
         ) : (
-          <div className="mt-8 grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
+          <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
             <div>
               <h3 ref={heading} tabIndex={-1} className="f6-big text-4xl leading-none outline-none sm:text-5xl">{words.score(score, rounds.length)}</h3>
               <p className="mt-4 text-xl leading-snug">{words.lesson}</p>

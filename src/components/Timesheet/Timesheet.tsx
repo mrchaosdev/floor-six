@@ -18,6 +18,9 @@ export function Timesheet({ view }: { view: View }) {
   }, [running]);
   const time = Math.min(span, live.time + (running ? Math.max(0, now - live.at) / 1000 : 0));
 
+  // An empty sheet tells nobody anything, so it comes with the first job.
+  if (!view.bars.length) return null;
+
   return (
     <section id="timesheet" className="scroll-mt-16 px-5 py-16 sm:px-8 lg:py-24">
       <h2 className="f6-big max-w-[16ch] text-[clamp(2.8rem,6vw,6rem)]">{ui.sheetTitle}</h2>
