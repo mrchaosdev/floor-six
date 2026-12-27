@@ -1,14 +1,24 @@
-import { FINAL, type Director, type Plan } from "@/team/director";
-import { toMarkdown } from "@/team/outputs";
+import { useEffect, useRef, useState } from "react";
+import { toPrompt } from "@/content/lesson";
+import { FINAL, type Director, type Plan, type View } from "@/team/director";
+import { keepJob, type Finished } from "@/team/past";
 
 export const finished = (director: Director, plan: Plan) => plan.job.tasks.flatMap(({ id, file }) => { const output = director.papers[id]?.output; return output ? [{ file, output }] : []; });
 
-export function save(director: Director, plan: Plan) {
-  const final = director.papers[FINAL]?.output;
-  if (!final) return;
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([toMarkdown(final, finished(director, plan))], { type: "text/markdown" }));
-  link.download = "result.md";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+/** The job that just ended, as something to take along. It is kept in this browser too, unless the page was playing the example by itself. */
+export function useFinished(director: Director, view: View): Finished | null {
+  const [job, setJob] = useState<Finished | null>(null);
+  const start = useRef({ job: -1, at: 0 });
+  const { phase, plan, live } = view;
+  const ready = phase === "done" && plan?.status[FINAL] === "done";
+  useEffect(() => {
+    const final = director.papers[FINAL]?.output;
+    if (!ready || !plan || !final) { setJob(null); return; }
+    // A change you ask for afterwards belongs to the same job, so it replaces the first version.
+    if (start.current.job !== view.job) start.current = { job: view.job, at: Date.now() };
+    const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: finished(director, plan), prompt: toPrompt(plan, !view.away.includes("review")), steps: [] };
+    setJob(it);
+    if (!director.auto) keepJob(it);
+  }, [ready, plan]);
+  return job;
 }

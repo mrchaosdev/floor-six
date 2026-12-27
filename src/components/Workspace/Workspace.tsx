@@ -19,6 +19,7 @@ import { Team } from "./Team";
 import { useDemo } from "./useDemo";
 import { useFullScreen } from "./useFullScreen";
 import { usePanel } from "./usePanel";
+import { useFinished } from "./result";
 import { useWide } from "./useWide";
 
 const SPIN = ["|", "/", "-", "\\"];
@@ -46,6 +47,7 @@ export function Workspace({ director, view, server, held }: { director: Director
   const wide = useWide();
   const { typed, type, touch, playing } = useDemo(director, view, server, held, frame);
   const sentence = useSentence(view);
+  const job = useFinished(director, view);
   const { phase, plan, chat } = view;
   const { ui, id } = view.look;
   const words = workspace(view.look);
@@ -112,7 +114,7 @@ export function Workspace({ director, view, server, held }: { director: Director
         {asking && plan ? <div className={cn(top, "flex justify-center bg-[var(--t1)]/70 p-2 lg:items-center lg:p-3")}><Approve director={director} view={view} plan={plan} typed={typed} onType={type} onSend={send} /></div> : null}
         {stuck && !asking ? <div className={cn(top, "flex min-h-0 justify-center p-2 lg:items-center lg:p-3")}><div className="f6-term flex max-h-full min-h-0 w-full flex-col p-1.5 lg:w-[34rem]"><StuckBox director={director} view={view} /></div></div> : null}
         {result && plan ? (
-          <section id="papers" aria-label={words.ready} className={cn(top, "f6-term flex h-[34rem] min-h-0 scroll-mt-20 flex-col lg:h-auto")}><Papers director={director} view={view} plan={plan} onAnother={another} /></section>
+          <section id="papers" aria-label={words.ready} className={cn(top, "f6-term flex h-[34rem] min-h-0 scroll-mt-20 flex-col lg:h-auto")}><Papers director={director} view={view} plan={plan} job={job} onAnother={another} /></section>
         ) : null}
         {details ? <div className={cn(top, "bg-[var(--t0)]")}><Details director={director} view={view} spin={spin} tab={tab} onTab={setTab} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} /></div> : null}
         {/* The room stays where it is, because it is also what keeps the office day going. */}

@@ -3,6 +3,7 @@ import type { Director, View } from "@/team/director";
 import { workspace } from "@/content/workspace";
 import { type Server, liveCrew } from "@/team/live";
 import { person } from "@/team/staff";
+import { Past } from "../Past";
 import { Field } from "./Field";
 
 /** A sign for each job to try, in the order the look lists them. */
@@ -33,6 +34,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note }: { d
               return <li key={item.ask}><button type="button" onClick={() => onSend(item.ask)} className="flex min-h-12 w-full items-center gap-2.5 border-2 border-[var(--ink)] px-2.5 py-1 text-left leading-tight hover:bg-[var(--cool)]"><Sign aria-hidden size={22} className="shrink-0" />{item.ask}</button></li>;
             })}
           </ul>
+          <Past lang={look.lang} className="flex min-h-11 items-center gap-2 text-left font-semibold underline decoration-2 underline-offset-4 hover:no-underline" />
           {note ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
         </>
       )}
