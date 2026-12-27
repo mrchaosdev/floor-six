@@ -1,5 +1,8 @@
 import type { Output } from "./outputs";
 import type { Kind, Role, Tier } from "./staff";
+import { generalJob } from "./library/general";
+import { tongue } from "./library/facts";
+import { kindOfAsk } from "./library/match";
 
 export type Lang = "en" | "vi";
 export type Task = {
@@ -82,32 +85,17 @@ export const JOBS: ScriptedJob[] = [
   },
 ];
 
-type Part = { when: RegExp } & Omit<Scripted, "title" | "goal" | "output"> & Record<"title" | "goal", Record<Lang, string>> & { output: (ask: string, lang: Lang) => Output };
-const PARTS: Part[] = [
-  { when: /./, id: "facts", file: "facts.md", type: "table", needs: [], steps: ["read request.txt", "list open questions", "write facts.md"], who: "gather", title: { en: "What to find out", vi: "Những gì cần tìm hiểu" }, goal: { en: "Every open question is listed", vi: "Không sót câu hỏi nào" }, doing: "Reading up", seconds: 5,
-    output: (_, lang) => (lang === "vi"
-      ? { type: "table", title: "Cần tìm hiểu", columns: ["Câu hỏi", "Trả lời"], rows: [["Làm cho ai?", "Chưa rõ"], ["Khi nào cần?", "Chưa rõ"], ["Ngân sách?", "Chưa rõ"]], note: "Đây là bản demo chạy theo kịch bản. Nối API của bạn để {gather} đi tìm câu trả lời." }
-      : { type: "table", title: "Still to find out", columns: ["Question", "Answer"], rows: [["Who is it for?", "Not known"], ["By when?", "Not known"], ["What may it cost?", "Not known"]], note: "This is the scripted demo. Connect your API and {gather} looks for the answers." }) },
-  { when: /design|logo|poster|slide|deck|brand|draw|picture|photo|wedding|party|menu|site|page|app|shop|store|launch|thiết kế|áp phích|tờ rơi|tiệc|cưới|quán|cửa hàng|trang|khai trương|ra mắt/i, id: "poster", file: "poster.svg", type: "poster", needs: [], steps: ["read request.txt", "draw 3 versions", "delete 2 of them", "write poster.svg"], who: "make1", title: { en: "A first poster", vi: "Bản poster đầu tiên" }, goal: { en: "Readable from across the street", vi: "Đứng bên kia đường vẫn đọc được" }, doing: "Drawing three", seconds: 7,
-    output: (ask, lang) => ({ type: "poster", headline: ask, lines: lang === "vi" ? ["Bản nháp số 3"] : ["Draft, version 3"], picture: "star", background: "#4fd3b0" }), slip: { note: "This is version 2", wrong: "2\"", right: "3\"" } },
-  { when: /code|bug|fix|site|page|app|shop|store|data|number|report|sheet|script|test|build|automate|web|trang|ứng dụng|số liệu|báo cáo|cửa hàng|quán|lỗi|bán/i, id: "page", file: "page.html", type: "page", needs: [], steps: ["read request.txt", "write page.html", "run tests"], who: "make2", title: { en: "A page that works", vi: "Một trang chạy được" }, goal: { en: "The button does something", vi: "Bấm nút là chạy" }, doing: "Running tests", seconds: 6,
-    output: (ask, lang) => (lang === "vi"
-      ? { type: "page", title: ask, intro: "Trang mẫu. Thay các mục dưới đây bằng của bạn.", items: [{ name: "Mục thứ nhất", price: 5 }, { name: "Mục thứ hai", price: 8 }], button: "Gửi", color: "#3f4fb8" }
-      : { type: "page", title: ask, intro: "A sample page. Swap these for your own.", items: [{ name: "First thing", price: 5 }, { name: "Second thing", price: 8 }], button: "Send", color: "#3f4fb8" }) },
-  { when: /./, id: "summary", file: "summary.md", type: "text", needs: ["facts"], steps: ["read facts.md", "write summary.md", "cut it in half"], who: "analyse", title: { en: "What we can say so far", vi: "Rút ra được gì" }, goal: { en: "Says nothing facts.md does not", vi: "Không nói quá những gì có trong facts.md" }, doing: "Cutting it in half", seconds: 5,
-    output: (ask, lang) => ({ type: "text", title: ask, body: lang === "vi" ? "{gather} còn ba câu hỏi chưa có trả lời, nên chưa có gì để hứa.\n\nBản demo này không gọi AI. Khi nối API, {analyse} sẽ phân tích ở đây." : "{gather} has three open questions, so there is nothing to promise yet.\n\nThis demo does not call an AI. Connect your API and this is where {analyse} works." }) },
-];
-
-/** Splits any request by the words in it. With nothing to go on, everybody gets a part. */
-export function scriptedJob(ask: string, lang: Lang, samples: ScriptedJob[] = JOBS): Omit<Job, "tasks"> & { tasks: Scripted[]; final: Final } {
+/** A sample, a worked example of an everyday job, or worksheets for whatever else was asked. The examples are only fetched when somebody needs one. */
+export async function scriptedJob(ask: string, lang: Lang, samples: ScriptedJob[] = JOBS): Promise<Omit<Job, "tasks"> & { tasks: Scripted[]; final: Final }> {
   const sample = samples.find((job) => job.ask.toLowerCase() === ask.toLowerCase());
   if (sample) return { ...sample, lang: /[à-ỹđ]/i.test(sample.ask) ? "vi" : lang };
-  const picked = PARTS.filter((part) => part.when.test(ask));
-  const parts = picked.length > 2 ? picked : PARTS;
-  const plan = lang === "vi" ? `${parts.length} phần. {analyse} chờ {gather}, còn lại làm luôn.` : `${["", "", "", "Three", "Four"][parts.length]} parts. {analyse} waits for {gather}, the rest can start.`;
-  const vi = lang === "vi";
-  return { ask, lang, plan,
-    assumed: [vi ? "Chưa có ngân sách và ngày hẹn, nên chỉ làm bản nháp" : "No budget and no date yet, so everything is a draft"],
-    final: { type: "final", title: ask, summary: vi ? "Bản nháp đầu tiên, gộp từ các phần bên dưới. Đủ để xem hướng đi, chưa đủ để dùng thật." : "A first draft, put together from the parts below. Enough to see where it is going, not enough to use.", review: vi ? ["Làm cho ai, khi nào cần, ngân sách bao nhiêu? Ba câu này chưa có trả lời."] : ["Who is it for, by when, and what may it cost? Nobody has answered these yet."] },
-    tasks: parts.map(({ when: _, title, goal, output, ...part }) => ({ ...part, title: title[lang], goal: goal[lang], output: output(ask, lang) })) };
+  const spoken = tongue(ask, lang);
+  const kind = kindOfAsk(ask);
+  if (kind) {
+    try {
+      const { fromLibrary } = await import("./library");
+      return fromLibrary(kind, ask, spoken);
+    } catch { /* The connection is gone. The worksheets are already here. */ }
+  }
+  return generalJob(ask, spoken);
 }

@@ -8,6 +8,7 @@ const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.
 const load = (path) => vite.ssrLoadModule(path);
 const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
 const [{ fits, jsonOf }, { makerIn }, { total }] = await Promise.all(["/src/server/check.ts", "/src/content/words.ts", "/src/team/cost.ts"].map(load));
+const [{ scriptedJob, JOBS }, { kindOfAsk, LIBRARY }, { readFacts, short }, { partPrompts }, { share, shareMoney }] = await Promise.all(["/src/team/jobs.ts", "/src/team/library/match.ts", "/src/team/library/facts.ts", "/src/content/lesson.ts", "/src/team/library/kit.ts"].map(load));
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** Turns the office clock until something is true. */
@@ -66,7 +67,215 @@ async function live(options, makers, test, times = {}) {
 }
 const office = () => Object.assign(new Director(), { still: true });
 
+/** The same wish in other words. The first five of each are the ones every kind has to know. */
+const SAID = {
+  party: ["Tổ chức sinh nhật cho 20 người", "tiec sinh nhat cho be 5 tuoi", "Lên kế hoạch tiệc tân gia cuối tuần này", "A birthday party for 20 people", "plan a small wedding for 150 guests", "lien hoan cuoi nam cho phong 12 nguoi", "BBQ with friends on Saturday"],
+  move: ["Chuyển nhà vào cuối tháng", "chuyen nha sang quan 7", "Dọn sang phòng trọ mới", "Moving to a new apartment in June", "help me move house", "chuyển văn phòng cho 15 người"],
+  shop: ["Mở quán cà phê nhỏ", "mo quan tra sua 100 trieu", "Khai trương tiệm hoa trước Tết", "Open a small coffee shop", "start a food truck business", "bán bánh mì vỉa hè buổi sáng, mở sạp nhỏ", "I want to open my own bakery"],
+  trip: ["Đi Đà Lạt 3 ngày 2 đêm", "di da lat 3 ngay 4 nguoi", "Lên lịch trình du lịch Huế cho gia đình", "A trip to Rome for 5 days", "plan a weekend in Lisbon", "du lich phu quoc 4n3d", "Family vacation to Japan, 4 people", "đi đà lạt cuối tuần này với bạn gái"],
+  study: ["Ôn thi IELTS trong 3 tháng", "hoc tieng anh moi ngay 30 phut", "Kế hoạch học tiếng Nhật từ đầu", "Study plan for my final exam", "learn Spanish in 6 months", "lộ trình học lập trình cho người mới", "luyen thi dai hoc mon toan"],
+  cv: ["Viết CV xin việc kế toán", "tim viec lam marketing", "Chuẩn bị phỏng vấn vào thứ Hai", "Help me find a job as a nurse", "write my resume", "cover letter for a teaching position"],
+  buy: ["Mua laptop dưới 20 triệu", "mua dien thoai cho me", "Chọn máy ảnh cho người mới", "Which laptop should I buy for $800", "help me choose a phone", "nên mua xe máy nào", "tư vấn điện thoại tầm 5 triệu"],
+  social: ["Lịch đăng bài Facebook cho tiệm bánh 1 tháng", "noi dung tiktok cho quan an", "Viết 12 bài đăng cho fanpage", "A month of Instagram posts for my shop", "social media plan for a gym", "30 instagram posts for my flower shop"],
+  report: ["Viết báo cáo về rác thải nhựa", "thuyet trinh 10 phut ve bien doi khi hau", "Làm slide giới thiệu dự án", "Write a report on electric cars", "a 15 minute presentation about sleep", "tiểu luận 10 trang về thương mại điện tử"],
+  event: ["Tổ chức dã ngoại cho lớp 40 học sinh", "team building cho cong ty 50 nguoi", "Tổ chức hội thảo nhỏ cho 60 người", "Plan a class trip for 28 pupils", "organise a small event for 50 people", "hop lop sau 10 nam", "school trip to the museum"],
+  budget: ["Lập ngân sách gia đình 25 triệu mỗi tháng", "quan ly chi tieu hang thang", "Tiết kiệm 5 triệu mỗi tháng", "Monthly budget for a family of 4", "help me save money", "chi tiêu cho hai vợ chồng lương 20 triệu"],
+  website: ["Làm website cho tiệm hoa", "lam web cho quan ca phe", "Thiết kế trang web giới thiệu phòng khám", "A simple website for my bakery", "build a landing page for a yoga studio", "need a homepage for my business"],
+};
+const UNRELATED = ["Fix the login bug on the website", "Viết bài thơ tặng mẹ", "Write a poem about my birthday", "Dịch bài này sang tiếng Anh", "Mua bảo hiểm xe máy", "Mùa mưa trồng cây gì", "chuyện nhà hàng xóm", "Organise my photo library", "Find out why sales fell", "Trồng rau trên ban công", "mua quà sinh nhật cho mẹ", "case study for a hospital", "Research market size of tea", "Sửa vòi nước bị rò", "event handler does not run", "Teach my dog to sit", "", "???", "Kể tôi nghe về lịch sử Huế"];
+const numberIn = (cell) => (/^[\d.,]+ (triệu|tỷ)$/.test(cell) ? Math.round(Number(cell.replace(/ .*/, "").replace(".", "").replace(",", ".")) * (cell.endsWith("tỷ") ? 1e9 : 1e6)) : /^[$€£]?[\d.,]+ ?(?:đ|%)?$/.test(cell) ? Number(cell.replace(/[^\d.,]/g, "").replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".")) : null);
+/** Wherever a table has a total, the lines above it have to add up to it. */
+function sumsOf(output, from) {
+  if (output.type !== "table") return 0;
+  const last = output.rows.at(-1);
+  if (!/^(Tổng|Total)$/.test(last[0])) return 0;
+  let seen = 0;
+  last.forEach((cell, x) => {
+    const values = output.rows.slice(0, -1).map((row) => numberIn(row[x]));
+    if (!x || numberIn(cell) === null || values.some((value) => value === null) || /ví dụ|example/.test(output.title)) return;
+    seen++;
+    assert.ok(Math.abs(values.reduce((all, one) => all + one, 0) - numberIn(cell)) < 0.05, `${from}: ${values} is not ${cell}`);
+  });
+  return seen;
+}
+/** Everything that has to be true of a prepared job before anyone plays it. */
+async function sound(ask, lang) {
+  const job = await scriptedJob(ask, lang);
+  const from = `${ask.slice(0, 60)} (${lang})`;
+  assert.ok(job.tasks.length >= 3 && job.tasks.length <= 5, from);
+  assert.equal(new Set(job.tasks.map(({ id }) => id)).size, job.tasks.length);
+  assert.equal(new Set(job.tasks.map(({ file }) => file)).size, job.tasks.length);
+  job.tasks.forEach((task, i) => task.needs.forEach((need) => assert.ok(job.tasks.slice(0, i).some(({ id }) => id === need), `${from}: ${task.id} needs ${need}`)));
+  assert.ok(job.tasks.filter(({ needs }) => !needs.length).length >= 2, `${from}: nobody works side by side`);
+  const kinds = { make1: "make", make2: "make" };
+  assert.deepEqual(coach({ ask: ask.trim() || "x", parts: job.tasks.map(({ id, title, goal, who, needs }) => ({ id, title, goal, needs, kind: kinds[who] ?? who, type: "text" })) }, job.lang === "vi"), [], from);
+  const slips = job.tasks.filter(({ slip }) => slip);
+  assert.equal(slips.length, 1, from);
+  const [{ slip, output }] = slips;
+  const written = JSON.stringify(output);
+  assert.ok(slip.note && slip.wrong !== slip.right && written.includes(slip.right) && !written.includes(slip.wrong), `${from}: ${slip.wrong} / ${slip.right}`);
+  JSON.parse(written.replaceAll(slip.right, () => slip.wrong));
+  assert.doesNotMatch(JSON.stringify(job), /undefined|NaN|Infinity|\[object|Not known|"Chưa rõ"|\bAPI\b|\u0000/, from);
+  for (const { output: it } of job.tasks) if (it.type === "table") assert.ok(it.columns.length <= 4 && it.rows.every((row) => row.length === it.columns.length && row.every((cell) => typeof cell === "string")), `${from}: ${it.title}`);
+  return job;
+}
+async function play(ask, setUp = () => {}) {
+  const director = office();
+  director.askFirst = false;
+  setUp(director);
+  void director.listen(ask);
+  await until(director, () => director.view.phase === "done");
+  return director;
+}
+
 const tests = {
+  "each kind is found however it is put, and nothing else is taken for one"() {
+    for (const [kind, asks] of Object.entries(SAID)) for (const ask of asks) assert.equal(kindOfAsk(ask), kind, ask);
+    assert.deepEqual(Object.keys(SAID).sort(), [...LIBRARY].sort());
+    for (const ask of UNRELATED) assert.equal(kindOfAsk(ask), null, ask);
+    for (const [ask, kind] of [["làm website bán hàng cho quán cafe mới mở", "website"], ["học tiếng Anh để xin việc", "study"], ["kế hoạch chi tiêu cho chuyến đi Đà Lạt", "trip"], ["Tiệc khai trương quán", "party"], ["mua laptop để học tiếng Anh", "buy"], ["slides about opening a shop", "report"], ["báo cáo về du lịch Huế", "report"]]) assert.equal(kindOfAsk(ask), kind, ask);
+  },
+  async "numbers, money and dates are read the way they were meant"() {
+    const read = (ask, lang = /[à-ỹđ]/i.test(ask) ? "vi" : "en") => readFacts(ask, lang);
+    for (const [ask, people] of [["tiệc cho 20 người", 20], ["hai mươi lăm khách", 25], ["mười người", 10], ["một trăm năm mươi khách", 150], ["20-30 người", 30], ["1.000 người", 1000], ["10 người lớn và 5 trẻ em", 15], ["2 adults and 3 kids", 5], ["a family of four", 4], ["twenty five guests", 25], ["10 bàn tiệc", undefined], ["một số khách", undefined], ["5 triệu mỗi người", undefined], ["sinh nhật 5 tuổi", undefined], ["mời 12 bạn", 12], ["12 close friends", 12]]) assert.equal(read(ask).people, people, ask);
+    for (const [ask, value, sign, each = false] of [["10 triệu", 1e7, "đ"], ["1,5 triệu", 1.5e6, "đ"], ["1tr5", 1.5e6, "đ"], ["500k/người", 5e5, "đ", true], ["mỗi người 300k", 3e5, "đ", true], ["2 tỷ", 2e9, "đ"], ["5.000.000đ", 5e6, "đ"], ["$1,500", 1500, "$"], ["$2.5k", 2500, "$"], ["800 dollars", 800, "$"], ["€300 each", 300, "€", true], ["£40 per person", 40, "£", true], ["ngân sách 5 trieu", 5e6, "đ"], ["budget of 600", 600, ""]]) assert.deepEqual(read(ask).money, { value, sign, each }, ask);
+    for (const ask of ["5 người", "a 5k run", "24/7", "budget for 4 people"]) assert.equal(read(ask).money, undefined, ask);
+    for (const [ask, date] of [["thứ Bảy 18h", "thứ Bảy"], ["thứ ba này", "thứ ba"], ["ngày 20 tháng 11", "ngày 20 tháng 11"], ["thứ Bảy 20/12", "thứ Bảy 20/12"], ["on 5 May", "5 May"], ["next Saturday evening", "next Saturday evening"], ["support 24/7", undefined], ["mỗi ngày 2 giờ", undefined], ["trong 3 tháng", undefined]]) assert.equal(read(ask).date, date, ask);
+    for (const [ask, time] of [["thứ Bảy 18h", "18h"], ["7 giờ tối", "7 giờ tối"], ["at 6:30 pm", "6:30 pm"], ["học 2h mỗi ngày", undefined], ["trong 3 giờ", undefined]]) assert.equal(read(ask).time, time, ask);
+    for (const [ask, days] of [["3 ngày 2 đêm", 3], ["4n3d", 4], ["2 nights", 3], ["ba ngày", 3]]) assert.equal(read(ask).days, days, ask);
+    assert.deepEqual(read("đám cưới 200 khách ngày 12/12 ngân sách 150 triệu").money, { value: 15e7, sign: "đ", each: false });
+    const dates = (await scriptedJob("Chuyển nhà ngày 1/3/2095", "vi")).tasks[1].output.rows.map(([when]) => when);
+    assert.deepEqual([dates[0], dates[1], dates[6]], ["Trước 4 tuần (1/2)", "Trước 3 tuần (8/2)", "Sau 1 ngày (2/3)"]);
+    assert.match((await scriptedJob("Moving to a new flat on 5 May", "en")).tasks[1].output.rows[4][0], /\(4 May\)/);
+    assert.equal(read("moving house on 6/5").day, undefined);
+    assert.equal(read("ngày 31/2").day, undefined);
+    assert.match((await scriptedJob("Viết CV xin việc kế toán", "vi")).tasks[2].goal, /vị trí kế toán,/);
+    assert.deepEqual([read("6 tuần").weeks, read("in 3 months").weeks, read("mỗi ngày 30 phút").hours, read("2 hours a day").hours], [6, 12, 0.5, 2]);
+  },
+  "money and minutes are shared out without losing any"() {
+    for (const total of [1, 7, 10, 99, 100, 150, 12.5, 333.33, 5e6, 1234567, 2e9]) assert.ok(Math.abs(shareMoney(total, [55, 15, 15, 15]).reduce((a, b) => a + b, 0) - total) < 1e-6, String(total));
+    for (const total of [1, 2, 3, 7, 12, 30, 199]) assert.equal(share(total, [40, 30, 20, 10]).reduce((a, b) => a + b, 0), total);
+  },
+  async "every prepared job is sound in both languages, and its sums are right"() {
+    for (const [kind, asks] of Object.entries(SAID)) {
+      let sums = 0;
+      for (const ask of asks) for (const lang of ["en", "vi"]) for (const { output } of (await sound(ask, lang)).tasks) sums += sumsOf(output, ask);
+      for (const n of [1, 7, 20, 150]) for (const money of ["", ", 10 triệu", ", 333k mỗi người", ", $75", ", $12.5 each"]) for (const [ask, lang] of [[`${asks[0]} ${n} người ${n} ngày ${n} phút ${n} trang${money}`, "vi"], [`${asks[3]}, ${n} people, ${n} days, ${n} posts, ${n} minutes${money}`, "en"]]) {
+        assert.equal(kindOfAsk(ask), kind, ask);
+        for (const { output } of (await sound(ask, lang)).tasks) sums += sumsOf(output, ask);
+      }
+      if (["party", "trip", "budget", "report", "social", "study", "shop", "buy", "event"].includes(kind)) assert.ok(sums > 10, `${kind} has no sums`);
+    }
+    for (const n of [7, 20, 150]) {
+      const cells = (job, id) => job.tasks.find((task) => task.id === id).output.rows.map((row) => row.map((cell) => numberIn(cell)));
+      assert.deepEqual(cells(await scriptedJob(`Birthday party for ${n} people`, "en"), "shopping").map((row) => row[2]), [n, n * 4, n * 3, n, Math.ceil((n * 11) / 10)]);
+      const adults = Math.ceil(n / 10);
+      assert.deepEqual(cells(await scriptedJob(`Dã ngoại cho ${n} học sinh`, "vi"), "groups").map((row) => row[2]), [adults, adults, n + adults, Math.ceil(((n + adults) * 11) / 10)]);
+      const trip = await scriptedJob(`A trip to Rome for 5 days, ${n} people`, "en");
+      assert.deepEqual(trip.tasks.find(({ id }) => id === "cost").output.rows.slice(0, 3).map((row) => numberIn(row[1].split("= ")[1])), [n * 2, 4 * Math.ceil(n / 2), 5 * n * 3]);
+    }
+  },
+  async "every prepared job runs to the end, and the slip is caught and put right"() {
+    for (const [kind, asks] of Object.entries(SAID)) for (const [ask, lang] of [[asks[0], "vi"], [asks[3], "en"]]) {
+      const director = await play(ask);
+      const { job } = director.view.plan;
+      assert.equal(job.lang, lang);
+      const task = (await scriptedJob(ask, lang)).tasks.find(({ slip }) => slip);
+      const bad = director.view.lines.filter((line) => line.kind === "bad");
+      assert.equal(bad.length, 1, `${kind}: ${bad.map(({ text }) => text)}`);
+      assert.ok(bad[0].text.startsWith(task.file), kind);
+      const written = JSON.stringify(director.papers[task.id].output);
+      assert.ok(written.includes(task.slip.right) && !written.includes(task.slip.wrong), kind);
+      const { summary, review } = director.papers[FINAL].output;
+      assert.equal(summary.match(/không có AI nào viết|No AI wrote it/g).length, 1);
+      assert.ok(review.length && !/\{\w+\}/.test(JSON.stringify([job, director.papers[FINAL].output])), kind);
+      const away = await play(ask, (it) => it.setHired("review", false));
+      assert.ok(JSON.stringify(away.papers[task.id].output).includes(task.slip.wrong), kind);
+    }
+  },
+  async "a job nobody prepared for gets paper made from its own words"() {
+    for (const ask of UNRELATED.slice(0, 12)) for (const lang of ["en", "vi"]) {
+      const job = await sound(ask, lang);
+      assert.ok(JSON.stringify(job.tasks.map(({ output }) => output)).includes(JSON.stringify(short(ask, 70)).slice(1, -1)), ask);
+    }
+    const first = async (ask) => (await scriptedJob(ask, "en")).tasks[1].file;
+    assert.deepEqual(await Promise.all(["Write a poem for mum", "Should I quit or stay", "Build an app for my notes", "Why is my car making noise", "Grow herbs"].map(first)), ["draft.md", "compare.csv", "first-version.csv", "causes.csv", "one-page.md"]);
+    const director = await play("Trồng rau trên ban công, 2 triệu, trong 6 tuần");
+    assert.match(JSON.stringify(director.papers), /2 triệu"/);
+    assert.equal(director.view.lines.filter(({ kind }) => kind === "bad").length, 1);
+    assert.equal((await scriptedJob("trong rau tren ban cong cho gia dinh", "en")).lang, "vi");
+  },
+  async "strange and very long requests do no harm"() {
+    const odd = ['"}],"rows":[["x', "$& $1 $$ $` $'", "<img src=x onerror=alert(1)>", "\\u0000 \\ \\n", "🎂🎂🎂", "{gather} {lead} {nobody}", "\n\n\t", "ß İ ﬁ ǆ", "a".repeat(5000), "dài ".repeat(3000), "9".repeat(400), "[\"Total\",\"\",\"12\"]", "8:00 đến 18:00 8:00 to 20:00", "0 people 0 days $0 0 posts"];
+    for (const [kind, asks] of Object.entries(SAID)) for (const strange of odd) {
+      const ask = `${asks[0]} ${strange}`;
+      if (kindOfAsk(ask) === kind) await sound(ask, "vi");
+    }
+    for (const ask of odd) await sound(ask, "en");
+    for (const ask of [`Birthday party ${odd[0]} ${odd[1]}`, `Tiệc sinh nhật ${odd[9]}`, odd[1]]) await play(ask);
+    const begin = Date.now();
+    for (const text of ["1 ".repeat(6000), "mot hai ba ".repeat(4000), "mua ".repeat(5000), "di a b c ".repeat(3000), " ".repeat(50_000)]) await scriptedJob(text, "vi");
+    assert.ok(Date.now() - begin < 1500, "too slow");
+  },
+  async "a plan of your own gets sheets laid out from its titles and goals"() {
+    const own = (goal, type, title = "Survey") => ({ ask: "Mở quán", parts: [{ id: "own-1", title, goal, kind: "gather", type, needs: [] }, { id: "own-2", title: "Other", goal: "3 lines", kind: "make", type: "text", needs: ["own-1"] }] });
+    const run = async (plan, lang) => { const director = office(); void director.lead(toJob(plan, lang), true); await until(director, () => director.view.phase === "done"); return director; };
+    let director = await run(own("5 places, with price and size", "table"), "en");
+    assert.deepEqual(director.papers["own-1"].output.columns, ["#", "Item", "Where", "Price", "Size"].slice(0, 5));
+    assert.equal(director.papers["own-1"].output.rows.length, 5);
+    assert.match(director.papers["own-2"].output.body, /survey\.csv/);
+    director = await run(own("Đủ 20 tên, ghi rõ ai kiêng món gì", "table", "Danh sách khách"), "vi");
+    assert.deepEqual([director.papers["own-1"].output.columns, director.papers["own-1"].output.rows.length], [["#", "Tên", "Kiêng gì"], 20]);
+    for (const type of ["text", "table", "poster", "page"]) for (const [goal, lang] of [["Looks nice", "en"], ["Phải đẹp", "vi"]]) {
+      director = await run(own(goal, type), lang);
+      const bad = director.view.lines.filter(({ kind }) => kind === "bad");
+      assert.equal(bad.length, 1, `${type} ${goal}`);
+      assert.match(bad[0].text, /Try: “.+”|Thử: “.+”/);
+      assert.ok(director.papers[FINAL].output.review.length === 1);
+      assert.doesNotMatch(JSON.stringify(director.papers), /\bAPI\b|undefined/);
+    }
+    for (const type of ["text", "table", "poster", "page"]) {
+      director = await run(own("", type), "en");
+      assert.match(director.papers[FINAL].output.review[0], /No goal to check it against\. Try: “.+”/);
+    }
+    for (const strange of ['"}] $& $1', "<b>", "🎂".repeat(60), "…"]) await run(own(strange, "table", strange), "vi");
+  },
+  async "the copied plan works in one chat, in many chats and with agents"() {
+    for (const [ask, lang] of [["Tổ chức sinh nhật cho 20 người", "vi"], ["A trip to Rome for 5 days", "en"]]) {
+      const { tasks, ...rest } = await scriptedJob(ask, lang);
+      const job = { ...rest, tasks };
+      const whole = toPrompt({ job }, true);
+      for (const { title, goal, file } of tasks) for (const part of [title, goal, file]) assert.ok(whole.includes(part), part);
+      for (const part of [ask, ...job.assumed]) assert.ok(whole.includes(part));
+      assert.match(whole, /KIỂM TRA PHẦN 1|CHECK OF PART 1/);
+      assert.doesNotMatch(toPrompt({ job }, false), /KIỂM TRA PHẦN|CHECK OF PART|Bước 4|Step 4/);
+      const prompts = partPrompts({ job });
+      assert.deepEqual(prompts.map(({ kind }) => kind), [...tasks.map(() => "part"), "check", "merge"]);
+      tasks.forEach((task, i) => {
+        const { text, needs } = prompts[i];
+        assert.deepEqual(needs, task.needs.map((id) => tasks.find((other) => other.id === id).file));
+        assert.ok(text.includes(ask) && text.includes(task.goal));
+        for (const other of tasks) assert.equal(text.includes(`--- ${other.file}:`), needs.includes(other.file));
+      });
+      for (const { text } of prompts.slice(-2)) for (const { file } of tasks) assert.ok(text.includes(`--- ${file}:`));
+    }
+    for (const lang of ["en", "vi"]) {
+      const job = toJob(lesson(lang).own.sample, lang);
+      assert.match(toPrompt({ job }, true), /a matter of taste|khó kiểm tra/);
+      assert.match(partPrompts({ job })[2].text, /not given|chưa ghi/);
+    }
+  },
+  async "a new job after an old one is a new job, a change is still a change"() {
+    const director = await play("Tổ chức sinh nhật cho 20 người");
+    const first = director.view.job;
+    void director.listen("đổi thiệp thành màu xanh lá");
+    await until(director, () => director.view.phase === "done" && director.papers.invite.output.background === "#2f9d5c");
+    assert.equal(director.view.job, first);
+    void director.listen("Make a simple website for my bakery");
+    await until(director, () => director.view.job > first && director.view.phase === "done");
+    assert.ok(director.papers.page);
+    assert.ok(JOBS.length === 3);
+  },
   "a chain gains nothing, separate parts do"() {
     assert.equal(schedule([[]], 1).total, 8);
     assert.equal(schedule([[], [0], [1], [2]], 3).total, 23);

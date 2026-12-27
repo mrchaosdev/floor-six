@@ -6,6 +6,7 @@ import type { Draft, Output } from "./outputs";
 import { readPartial } from "./outputs";
 import { WORDS } from "../content/words";
 import { noGoal, placeholder, placeholderFinal } from "./own";
+import { kindOfAsk } from "./library/match";
 
 export type Brief = Model & {
   job: Job; task: Task;
@@ -79,6 +80,9 @@ function edit(output: Output, note: string): Output | null {
   return hit ? next : null;
 }
 
+/** Said once, at the end. */
+const PREPARED = { vi: "Nội dung này được soạn sẵn làm ví dụ, không có AI nào viết.", en: "This is an example prepared beforehand. No AI wrote it." };
+
 /** The sample jobs, played at office speed. No model, no network. */
 export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () => number, samples: () => ScriptedJob[]): Crew {
   const scripts = new Map<string, Scripted>();
@@ -103,8 +107,10 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   };
   return {
     live: false,
-    async plan(ask, lang, { tier, maker }, _signal, meter) {
-      const job = named(scriptedJob(ask, lang, samples()));
+    async plan(ask, lang, { tier, maker }, signal, meter) {
+      const job = named(await scriptedJob(ask, lang, samples()));
+      // Fetching the examples takes a moment, and another job may have come in since.
+      if (signal.aborted) return job;
       final = job.final;
       scripts.clear();
       for (const task of job.tasks) scripts.set(task.id, task);
@@ -115,15 +121,15 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
       const bill = (output: Output) => { meter("0", guess({ tier, maker }, { ask: job.ask, title: task.title, goal: task.goal, inputs, previous, note }, output)); return output; };
       const part = script(job, task);
       const { slip } = part;
-      if (!previous) return bill(await type(slip ? JSON.parse(JSON.stringify(part.output).replaceAll(slip.right, slip.wrong)) : part.output, part.seconds, part.steps, desk));
-      const fixed = slip && note === slip.note ? (JSON.parse(JSON.stringify(previous).replaceAll(slip.wrong, slip.right)) as Output) : edit(previous, note ?? "") ?? previous;
+      if (!previous) return bill(await type(slip ? JSON.parse(JSON.stringify(part.output).replaceAll(slip.right, () => slip.wrong)) : part.output, part.seconds, part.steps, desk));
+      const fixed = slip && note === slip.note ? (JSON.parse(JSON.stringify(previous).replaceAll(slip.wrong, () => slip.right)) as Output) : edit(previous, note ?? "") ?? previous;
       return bill(await type(fixed, 3, [`open ${task.file}`, `edit ${task.file}`, `write ${task.file}`], desk));
     },
     async check({ job, task, tier, maker, inputs, wishes }, output, _signal, meter) {
       const vi = job.lang === "vi";
       await sleep(1.7);
       meter("0", guess({ tier, maker }, { ask: job.ask, title: task.title, goal: task.goal, inputs, wishes, output }, { seen: "", problem: task.goal }));
-      if (!task.goal) return { problem: noGoal(job.lang), seen: "" };
+      if (!task.goal) return { problem: noGoal(job.lang, task), seen: "" };
       const { slip } = script(job, task);
       const from = task.needs.map((id) => job.tasks.find((other) => other.id === id)!.file).join(vi ? " và " : " and ");
       const seen = task.needs.length ? (vi ? `mọi con số, so với ${from}` : `every number, against ${from}`) : vi ? "mọi con số, ngày và tên" : "every number, date and name";
@@ -133,7 +139,7 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
     },
     async merge(job, parts, { tier, maker, known, note }, draft, _signal, meter) {
       const base = job.tasks.every((task) => scripts.has(task.id)) ? final : placeholderFinal(job);
-      const output = { ...base, review: [...known, ...base.review] };
+      const output = { ...base, summary: `${base.summary}\n\n${PREPARED[job.lang]}`, review: [...known, ...base.review] };
       meter("0", guess({ tier, maker }, { ask: job.ask, parts, known, note }, output));
       return (await type(output, 4, [], { step: () => {}, progress: () => {}, draft })) as Final;
     },
@@ -152,6 +158,8 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
       const called = mentioned(text).map(({ id }) => id);
       const meant = job.tasks.filter((task) => called.includes(task.who) || text.includes(task.file) || KINDS[task.type].test(text));
       const task = meant.find((item) => able.includes(item)) ?? (meant.length && !swap ? undefined : able[0]);
+      const kind = kindOfAsk(text);
+      if (!task && !swap && !called.length && kind && kind !== kindOfAsk(job.ask)) return { kind: "job" };
       if (task) return { kind: "change", task: task.id, note: text };
       // “Make a website” is a new job; “make it louder” is a change nobody can do.
       return meant.length || /\b(it|this|that|them)\b|\bnó\b|cái này|màu/i.test(text) || swap ? { kind: "answer", text: WORDS[job.lang].cannot } : { kind: "job" };
