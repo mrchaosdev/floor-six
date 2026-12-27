@@ -5,3 +5,4 @@ app
 *.local
 .env
 *.tsbuildinfo
+server/target

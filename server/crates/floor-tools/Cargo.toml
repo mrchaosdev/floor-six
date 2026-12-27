@@ -1,0 +1,13 @@
+[package]
+name = "floor-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+floor-core = { version = "0.1.0", path = "../floor-core" }
+floor-repo = { version = "0.1.0", path = "../floor-repo" }

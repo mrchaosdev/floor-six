@@ -1,0 +1,39 @@
+# Checks the Rust server on the three systems it runs on. The page is published by pages.yml and does not wait for this.
+name: Check the server
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "test/sample-repo/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "test/sample-repo/**", ".github/workflows/server.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            server/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+        shell: bash
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
