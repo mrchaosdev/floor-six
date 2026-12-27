@@ -12,7 +12,8 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 - [x] Văn phòng mới: gạch bông, cửa chớp, khay trà. Cả trang dùng chung một tông màu
 - [x] Khu làm việc ba bước: giao việc, bạn duyệt, nhận kết quả. Phần kỹ thuật nằm sau "Xem chi tiết"
 - [x] Khoảng 12 loại việc hay gặp, kết quả dùng được mà không cần key
-- [ ] Gộp lại, cho một người mới tinh dùng thử, đẩy lên `main`, chụp trang thật
+- [x] Gộp lại, cho Bờm đóng vai người mới dùng thử, đẩy lên `main`
+- [ ] Nhờ một người thật chưa biết gì dùng thử, ngồi xem họ kẹt ở đâu
 - [x] Làm lại ảnh xem trước, icon và GIF trong README theo giao diện mới
 
 ### B. Tính năng mới
