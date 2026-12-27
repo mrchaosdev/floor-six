@@ -17,7 +17,7 @@ Most agent tools show you the answer. Floor Six shows you the work:
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
 
-The page plays a scripted demo, and its costs are estimates. Run it yourself to put real Claude, GPT and Gemini models to work. That part is new: so far it has been tested against a stand-in for the three APIs, not the real ones.
+The page plays a scripted demo, and its costs are estimates. Run it yourself to put real models to work: Claude, GPT, Gemini, DeepSeek, GLM, or any API that talks like OpenAI, such as [Ollama](https://ollama.com) on your own computer. That part is new. It has run with a real Ollama model; the paid APIs have so far been tested against a stand-in, not the real ones.
 
 ## Run it yourself
 
@@ -36,9 +36,11 @@ Without credentials the page plays a scripted demo. To let real models do the wo
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
-Keys can also go in `.env.local` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GEMINI_API_KEY`. They stay on the server. Or paste them into the form on the page: they are kept in that tab only. With more than one maker connected, pick a model for each agent; every agent sends its material to the company that makes its model.
+Keys can also go in `.env.local` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` and `ZAI_API_KEY` (GLM). They stay on the server. Or paste them into the form on the page: they are kept in that tab only. With more than one maker connected, pick a model for each agent; every agent sends its material to the company that makes its model.
 
-Your own data: add an address in the same form, or in `ownSources` in `src/server/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE` and `FLOOR_SIX_GEMINI_SMALL`, `_MEDIUM`, `_LARGE`. Add the price of a new model in `src/team/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
+**Free, on your own computer:** start Ollama, open “Your API”, choose Other and press Ollama. Small models make more mistakes, and one computer does one or two parts at a time. An address typed into the page only works when the page runs on your own computer. On a server, use `FLOOR_SIX_OTHER_URL`, `FLOOR_SIX_OTHER_MODEL` and `FLOOR_SIX_OTHER_KEY`.
+
+Your own data: add an address in the same form, or in `ownSources` in `src/server/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE`, and the same three with `GEMINI`, `DEEPSEEK` or `GLM` in place of `GPT`. Add the price of a new model in `src/team/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
 
 When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reloading the page still loses the job.
 
@@ -57,23 +59,23 @@ src/
   content/      every text on the page, and the three looks
   lib/          small helpers
   styles/       tokens, animations and global CSS
-test/           the checks, and a stand-in for the three APIs
+test/           the checks, and a stand-in for the APIs
 ```
 
-Parts that only one component uses live in its folder, such as `components/Terminal/Chat.tsx`. Import a component from its folder: `@/components/Terminal`.
+Parts that only one component uses live in its folder, such as `components/Workspace/Log.tsx`. Import a component from its folder: `@/components/Workspace`.
 
-- `src/components/FloorSix`: the page
+- `src/components/FloorSix`: the page; `src/components/Workspace`: the part where the team works, with its texts in `src/content/workspace.ts`
 - `src/team/director.ts`: runs a job and moves the people; `src/team/crew.ts` is what does the thinking
 - `src/components/Guide`, `src/components/Flow`: the step by step explanation and the live map
 - `src/components/Bill`, `src/team/cost.ts`: what every agent costs, with the price list of each maker
 - `src/server/start.ts`: the small program made by `npm run build:app`
-- `src/server/engines.ts`: how the server talks to Claude, GPT and Gemini
+- `src/server/engines.ts`: how the server talks to each maker; `src/server/check.ts` checks the answers of those that only promise JSON
 - `src/components/Enough`, `src/team/schedule.ts`: one agent or a team, as arithmetic
 - `src/components/PlanYourOwn`, `src/team/own.ts`: plan a job yourself, with advice
 - `src/team/share.ts`, `src/components/PlanCard`: a plan as a link, and what the link opens
 - `src/content/lesson.ts`: every explanation, in English and Vietnamese
 
-`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the three APIs, including what happens when they fail. What comes next is in `TODO.md`.
+`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the APIs, including what happens when they fail. What comes next is in `TODO.md`.
 
 ## License
 
