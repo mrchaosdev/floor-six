@@ -12,7 +12,7 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Watch mistakes get caught.** The poster says Sunday, the checker sends it back. Send the checker home and see what slips through.
 - **Do the checking yourself.** Four short drafts, some with a slip. Then take a checking prompt home.
 - **Find out when one agent is enough.** Change the number of parts and agents, and compare the time.
-- **Plan a job yourself.** Get advice on your split, then let the team run it.
+- **Plan a job yourself.** Start from one of ten ready-made plans or from nothing, get advice on your split, then let the team run it. Keep plans and teams by name.
 - **Fill it in on the page.** Names, dates and prices the team cannot know are yellow gaps. Press one and type; Enter goes to the next.
 - **Take it home for free.** Print the result, paste it into a document, or copy a prompt that makes any free AI chat split, do and check your job the same way.
 - **Take the file.** Word, Excel with working sums, or a calendar file, all made on your own computer.

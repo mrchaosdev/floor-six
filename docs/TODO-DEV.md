@@ -75,7 +75,7 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
 
 ## Đợt 1: nền Rust
 
-- [ ] **R1-1 Máy chủ HTTP.** Phục vụ trang web và `/api/dev/*`, tắt êm, chọn cổng khác khi bị chiếm.
+- [x] **R1-1 Máy chủ HTTP.** Phục vụ trang web và `/api/dev/*`, tắt êm, chọn cổng khác khi bị chiếm.
   - Vùng: `floor-server/src/http/`
   - Chờ: D0-2
   - Xong khi: trang con như `/learn/` mở được, địa chỉ lạ trả 404, Ctrl+C không để lại tiến trình con.
@@ -115,7 +115,7 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
   - Vùng: `floor-repo/src/watch.rs`
   - Chờ: R1-3, R1-5
   - Xong khi: chạy `npm install` hay đổi nhánh không làm ngập sự kiện.
-- [ ] **R1-12 Terminal thật.** Mở, gõ, đổi cỡ, đóng.
+- [x] **R1-12 Terminal thật.** Mở, gõ, đổi cỡ, đóng.
   - Vùng: `floor-tools/src/pty.rs`
   - Chờ: R1-3
   - Xong khi: PowerShell, Git Bash và shell trên macOS, Linux đều dùng được. Đóng tab là hết tiến trình con. Terminal của người dùng tách khỏi lệnh của agent.
@@ -304,7 +304,6 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-core/src/budget.rs`
   - Chờ: M3-6
   - Xong khi: không gọi thêm lượt nào khi đã chạm mức. Có nói rõ lượt đang chạy vẫn có thể vượt một chút.
-  - Còn: mức mỗi ngày mới có ở máy chủ (`/api/dev/limit`), chưa có chỗ đặt trên trang.
 - [x] **M3-8 Công cụ đọc và tìm.**
   - Vùng: `floor-tools/src/read.rs`
   - Chờ: R1-5

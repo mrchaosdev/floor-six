@@ -124,10 +124,10 @@ Chỉ sang chặng sau khi người mới tự làm xong việc đầu mà khôn
 
 Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent rồi duyệt từng bản sửa. 104 việc nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md).
 
-- [ ] Đợt 0: hợp đồng và khung
-- [ ] Đợt 1 và 2: nền Rust, giao diện
-- [ ] Đợt 3 và 4: bộ não, nhiều agent
-- [ ] Đợt 5: an toàn
+- [x] Đợt 0: hợp đồng và khung
+- [ ] Đợt 1 và 2: nền Rust xong; giao diện xong 21 trên 29 việc
+- [ ] Đợt 3 và 4: bộ não, nhiều agent, xong 15 trên 28 việc. Mới chạy trên bản sao để tập, với model giả
+- [ ] Đợt 5: an toàn, xong 3 trên 7 việc. Chưa nhốt được agent nên chưa dùng cho code thật
 - [ ] Đợt 6 tới 8: dạy, đóng gói, thử thật
 
 ## Đợt này
