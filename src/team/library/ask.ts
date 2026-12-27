@@ -26,6 +26,10 @@ const ASKED: Partial<Record<LibraryKind, Pick[]>> = {
   study: [WEEKS, HOURS],
   budget: [["money", ["Mỗi tháng có bao nhiêu tiền?", "8 triệu", "12 triệu", "20 triệu"], ["How much comes in each month?", "$2,000", "$3,000", "$5,000"]]],
   shop: [money(["20 triệu", "80 triệu", "200 triệu"], ["$2,000", "$10,000", "$40,000"])],
+  menu: [people(2, 4, 6)],
+  tet: [people(5, 10, 20), money(["2 triệu", "5 triệu", "10 triệu"], ["$100", "$300", "$800"])],
+  rent: [["money", ["Mỗi tháng trả được bao nhiêu?", "3 triệu", "6 triệu", "10 triệu"], ["How much a month?", "$600", "$1,200", "$2,000"]]],
+  debt: [["money", ["Đang nợ khoảng bao nhiêu?", "10 triệu", "50 triệu", "200 triệu"], ["How much do you owe?", "$1,000", "$5,000", "$20,000"]]],
 };
 const PRICES: [RegExp, vi: string[], en: string[]][] = [
   [/laptop|may tinh|macbook|computer|camera|may anh|tv|tivi|tu lanh|fridge|refrigerator|may giat|washing|may lanh|dieu hoa/, ["dưới 10 triệu", "dưới 15 triệu", "dưới 25 triệu"], ["under $400", "under $700", "under $1,200"]],

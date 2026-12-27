@@ -63,7 +63,7 @@ const FIRST_EN = {
     title: "Changes", all: "Everyone", whose: "Made by", files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`, side: "Side by side", one: "One column", next: "Next change (n)", before: "Previous change (p)", none: "No changes yet.", binary: "Not a text file.", open: "Open the file",
     take: (name: string) => `Take ${name} along`, accept: (n: number) => `Put ${n} ${n === 1 ? "file" : "files"} into the project`, lines: (path: string) => `Changes in ${path}. n and p go from change to change.`, kinds: { same: "", add: "added", del: "removed" } as Record<LineKind, string>, disk: "On disk", mine: "Yours", part: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`),
   },
-  terminal: { title: "Terminal", add: "New terminal", close: (name: string) => `Close ${name}`, label: "Terminal", demo: "Try: ls, cat README.md, git status", ended: "This terminal has ended.", none: "No terminal is open.", copied: "Copied" },
+  terminal: { title: "Terminal", add: "New terminal", close: (name: string) => `Close ${name}`, label: "Terminal", demo: "Try: npm test, ls, cat README.md, git status", ended: "This terminal has ended.", none: "No terminal is open.", copied: "Copied" },
   output: { title: "Commands and tests", none: "What the agents run shows up here.", states: { running: "running", passed: "passed", failed: "failed", stopped: "stopped" }, test: "test" },
   log: {
     title: "Log", none: "Every step of the team shows up here.", tools: { read: "reads", search: "searches", edit: "changes", run: "runs", say: "says" } as Record<string, string>, plan: "The plan is there", approve: "Waits for you", files: (n: number) => `hands in ${n} ${n === 1 ? "file" : "files"}`, asks: "asks to run", yes: (name: string) => `You let ${name} run it`, no: (name: string) => `You said no to ${name}`,
@@ -159,7 +159,7 @@ const FIRST_VI: typeof FIRST_EN = {
     title: "Bản sửa", all: "Cả đội", whose: "Của", files: (n) => `${n} file`, side: "Cạnh nhau", one: "Một cột", next: "Chỗ sửa sau (n)", before: "Chỗ sửa trước (p)", none: "Chưa sửa gì.", binary: "Không phải file chữ.", open: "Mở file",
     take: (name) => `Nhận cả ${name}`, accept: (n) => `Đưa ${n} file vào dự án`, lines: (path) => `Bản sửa của ${path}. Phím n và p để nhảy qua từng chỗ sửa.`, kinds: { same: "", add: "thêm", del: "bỏ" }, disk: "Trên đĩa", mine: "Của bạn", part: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`),
   },
-  terminal: { title: "Terminal", add: "Thêm terminal", close: (name) => `Đóng ${name}`, label: "Terminal", demo: "Thử: ls, cat README.md, git status", ended: "Terminal này đã đóng.", none: "Chưa mở terminal nào.", copied: "Đã chép" },
+  terminal: { title: "Terminal", add: "Thêm terminal", close: (name) => `Đóng ${name}`, label: "Terminal", demo: "Thử: npm test, ls, cat README.md, git status", ended: "Terminal này đã đóng.", none: "Chưa mở terminal nào.", copied: "Đã chép" },
   output: { title: "Lệnh và test", none: "Agent chạy lệnh gì sẽ hiện ở đây.", states: { running: "đang chạy", passed: "đạt", failed: "hỏng", stopped: "đã dừng" }, test: "test" },
   log: {
     title: "Nhật ký", none: "Từng bước của cả đội hiện ở đây.", tools: { read: "đọc", search: "tìm", edit: "sửa", run: "chạy", say: "nói" }, plan: "Có kế hoạch", approve: "Chờ bạn duyệt", files: (n) => `nộp ${n} file`, asks: "xin chạy", yes: (name) => `Bạn cho ${name} chạy`, no: (name) => `Bạn từ chối ${name}`,

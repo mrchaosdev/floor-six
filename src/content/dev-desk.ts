@@ -1,16 +1,17 @@
 import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
 import type { Paper, Trust } from "@/dev/wire";
+import { TERMS } from "./dev-terms";
 
 export type HintId = "git" | "diff" | "tests" | "trust";
 
 /** The words of the parts that came after the first ones: git, search, papers, settings and the like. */
 export const DESK_EN = {
   hints: { title: "What do these words mean?", terms: {
-    git: [["Git", "Remembers every earlier version of your project, so you can always go back."], ["Commit", "One saved version, with a line about what changed."], ["Branch", "A line of versions next to the main one, to try something out."], ["Push", "Sends your commits to a site such as GitHub. Agents never do it."]],
-    diff: [["Changes (diff)", "The old and the new text together. Red lines with − go out, green lines with + come in."], ["Merge", "Puts the work of several agents together."], ["Your files", "They only change once you put the result into the project."]],
-    tests: [["Command", "A line that starts a program on the computer."], ["Test", "A small program that checks whether the code does what it should. Passed is good, failed means something is wrong."]],
-    trust: [["Copy (worktree)", "Each agent gets the project in a folder of its own. Yours stays as it is until you accept the result."], ["Command", "A line that starts a program on the computer."], ["Push", "Sends work to a site such as GitHub."]],
+    git: [["Git", "Remembers every earlier version of your project, so you can always go back."], ["Commit", "One saved version, with a line about what changed."], TERMS.en.branch, ["Push", "Sends your commits to a site such as GitHub. Agents never do it."]],
+    diff: [TERMS.en.diff, TERMS.en.merge, ["Your files", "They only change once you put the result into the project."]],
+    tests: [["Command", "A line that starts a program on the computer."], TERMS.en.test],
+    trust: [TERMS.en.worktree, ["Command", "A line that starts a program on the computer."], ["Push", "Sends work to a site such as GitHub."]],
   } as Record<HintId, [string, string][]> },
   panes: { names: { left: "left side", right: "right side", below: "lower part", team: "team", git: "Git", terminal: "terminal", log: "log" } as Record<PaneId, string>, grip: (name: string) => `Size of the ${name}`, usual: "usual size", how: "Pull to resize. Double click for the usual size.", reset: "Usual layout" },
   scene: {
@@ -61,7 +62,8 @@ type Desk = typeof DESK_EN;
 /** A few more words for the parts that were there before. */
 export const MORE_EN = {
   notes: { line: "Write a note on this line (c)", cancel: "Cancel", pin: "Add the note", unsent: "not sent yet", drop: "Take it back", sendAll: (n: number) => `Send ${n} ${n === 1 ? "note" : "notes"}`, on: (paper: string, name: string) => `Note on the ${paper.toLowerCase()}, for ${name}`, papers: { plan: "Plan", steps: "Steps", diff: "Changes", tests: "Tests", picture: "Picture", summary: "Summary" } as Record<Paper, string> },
-  output: { bad: "Only lines with errors", everything: "All lines" },
+  output: { bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
+  log: { wrote: "You saved" },
   brief: { dropFile: (name: string) => `Leave out ${name}`, dirty: (n: number) => `Agents do not see ${n} ${n === 1 ? "file" : "files"} you have not committed.`, toGit: "Commit" },
   terminal: { which: "Choose a shell" },
   top: { change: "Open another project", keys: "Commands" },
@@ -69,7 +71,8 @@ export const MORE_EN = {
 };
 export const MORE_VI: typeof MORE_EN = {
   notes: { line: "Góp ý cho dòng này (c)", cancel: "Thôi", pin: "Ghi lại", unsent: "chưa gửi", drop: "Bỏ góp ý này", sendAll: (n) => `Gửi ${n} góp ý`, on: (paper, name) => `Góp ý cho ${paper.toLowerCase()}, gửi ${name}`, papers: { plan: "Kế hoạch", steps: "Các bước", diff: "Bản sửa", tests: "Test", picture: "Ảnh", summary: "Tóm tắt" } },
-  output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết" },
+  output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
+  log: { wrote: "Bạn lưu" },
   brief: { dropFile: (name) => `Bỏ ${name}`, dirty: (n) => `Agent chưa thấy ${n} file bạn chưa commit.`, toGit: "Commit" },
   terminal: { which: "Chọn loại terminal" },
   top: { change: "Mở dự án khác", keys: "Bảng lệnh" },
@@ -78,10 +81,10 @@ export const MORE_VI: typeof MORE_EN = {
 
 export const DESK_VI: Desk = {
   hints: { title: "Mấy chữ này là gì?", terms: {
-    git: [["Git", "Nhớ mọi bản cũ của dự án, nên lúc nào cũng quay lại được."], ["Commit", "Một bản đã lưu, kèm một câu nói đã sửa gì."], ["Nhánh (branch)", "Một dòng phiên bản riêng để thử, không đụng tới bản chính."], ["Push", "Gửi các commit lên trang như GitHub. Agent không bao giờ tự làm."]],
-    diff: [["Bản sửa (diff)", "Chữ cũ và chữ mới đặt cùng nhau. Dòng đỏ có dấu − bị bỏ, dòng xanh có dấu + được thêm."], ["Gộp (merge)", "Ghép phần làm của nhiều agent lại với nhau."], ["File của bạn", "Chỉ đổi khi bạn đưa kết quả vào dự án."]],
-    tests: [["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Test", "Chương trình nhỏ kiểm tra xem code chạy đúng chưa. Đạt là đúng, hỏng là còn chỗ sai."]],
-    trust: [["Bản sao (worktree)", "Mỗi agent có một bản của dự án trong thư mục riêng. Bản của bạn giữ nguyên tới khi bạn nhận kết quả."], ["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Push", "Gửi phần đã làm lên trang như GitHub."]],
+    git: [["Git", "Nhớ mọi bản cũ của dự án, nên lúc nào cũng quay lại được."], ["Commit", "Một bản đã lưu, kèm một câu nói đã sửa gì."], TERMS.vi.branch, ["Push", "Gửi các commit lên trang như GitHub. Agent không bao giờ tự làm."]],
+    diff: [TERMS.vi.diff, TERMS.vi.merge, ["File của bạn", "Chỉ đổi khi bạn đưa kết quả vào dự án."]],
+    tests: [["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], TERMS.vi.test],
+    trust: [TERMS.vi.worktree, ["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Push", "Gửi phần đã làm lên trang như GitHub."]],
   } },
   panes: { names: { left: "cột trái", right: "cột phải", below: "phần dưới", team: "đội", git: "Git", terminal: "terminal", log: "nhật ký" }, grip: (name) => `Kích thước ${name}`, usual: "cỡ mặc định", how: "Kéo để đổi cỡ. Nhấp đúp để về mặc định.", reset: "Về bố cục mặc định" },
   scene: {

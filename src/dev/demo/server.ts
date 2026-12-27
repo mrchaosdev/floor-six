@@ -1,5 +1,6 @@
 import type { Agent, ApiError, Approve, Control, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, NewJob, NewNotes, Note, Project, Terminal } from "../wire.ts";
 import { diffOf, eolOf } from "../diff.ts";
+import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
 
 type Text = Record<string, string>;
@@ -30,7 +31,14 @@ export class DemoServer {
   private index: Text;
   private disk: Text;
   private folders = new Set<string>();
-  private commits = [{ id: "a1b2c3d4", subject: "Open the shop", author: "An", at: Date.now() - 864e5 }];
+  private first: Text;
+  private commits = [
+    { id: "9c41e7b2", subject: "Test that tax is rounded to the nearest cent", author: "An", at: Date.now() - 3 * 36e5 },
+    { id: "5e0f63ad", subject: "Print the receipt", author: "An", at: Date.now() - 26 * 36e5 },
+    { id: "c27d90f8", subject: "Let two coupons be used together", author: "Bình", at: Date.now() - 50 * 36e5 },
+    { id: "a1b2c3d4", subject: "Open the shop", author: "An", at: Date.now() - 74 * 36e5 },
+  ];
+  private readonly pushed = this.commits.length;
   private branch = "main";
   private branches = ["main"];
   private project: Project;
@@ -54,7 +62,7 @@ export class DemoServer {
 
   constructor({ files, lang = "en", name = "corner-shop", rate = 1, badKey = false }: Options) {
     this.lang = lang; this.rate = rate; this.badKey = badKey;
-    this.head = { ...files }; this.index = { ...files }; this.disk = { ...files };
+    this.first = { ...files }; this.head = { ...files }; this.index = { ...files }; this.disk = { ...files };
     this.project = { id: "p1", name, path: `/demo/${name}`, languages: ["JavaScript"], test: "npm test", git: { branch: "main", dirty: 0 } };
   }
 
@@ -225,7 +233,7 @@ export class DemoServer {
       const unstaged = mark === "added" ? "untracked" : mark;
       return staged || unstaged ? [{ path, from: null, staged, unstaged }] : [];
     });
-    return { branch: this.branch, branches: [...this.branches], ahead: this.commits.length - 1, behind: 0, files };
+    return { branch: this.branch, branches: [...this.branches], ahead: this.commits.length - this.pushed, behind: 0, files };
   }
 
   private git(what: string, given: { paths?: string[]; message?: string; branch?: string; create?: boolean; path?: string | null; staged?: boolean; limit?: number }): unknown {
@@ -276,8 +284,9 @@ export class DemoServer {
       ? (this.inProject("GET", "tree", undefined, new URLSearchParams({ path: rest[0] ?? "" }), null) as { entries: Entry[] }).entries.map(({ name, kind }) => (kind === "folder" ? `\x1b[34m${name}/\x1b[0m` : name)).join("  ") : `ls: ${rest[0]}?`;
     if (command === "cat" || command === "type") return this.disk[rest[0]]?.replace(/\n$/, "") ?? `cat: ${rest[0] ?? ""}?`;
     if (line.trim() === "git status") return [`On branch ${this.branch}`, ...this.status().files.map(({ path, staged, unstaged }) => `  ${unstaged ? "\x1b[31m" : "\x1b[32m"}${unstaged ?? staged}: ${path}\x1b[0m`)].join("\n");
-    if (command === "help") return "ls, cat, git status, help";
-    return vi ? `Đây là bản diễn thử, lệnh "${command}" không chạy được. Thử: ls, cat README.md, git status` : `This is a demo, so "${command}" does not run. Try: ls, cat README.md, git status`;
+    if (command === "help") return "npm test, ls, cat, git status, help";
+    if (/^(npm (run )?test|npm t|node --test)$/.test(line.trim().replace(/\s+/g, " "))) return recordedTests(this.disk, this.first, this.project.name) ?? (vi ? "Bản diễn thử chỉ phát lại kết quả đã ghi, và chưa ai chạy test cho cách sửa này. Cài về máy thì chạy được thật." : "The demo plays recorded results, and nobody has run the tests on this version of the files. With the app on your computer they really run.");
+    return vi ? `Đây là bản diễn thử, lệnh "${command}" không chạy được. Thử: npm test, ls, cat README.md, git status` : `This is a demo, so "${command}" does not run. Try: npm test, ls, cat README.md, git status`;
   }
 
   // ---- the job ----

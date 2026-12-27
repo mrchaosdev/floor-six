@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { DevWords } from "@/content/dev";
 import { PANES, mostOf, sizePane, usePanes, type PaneId } from "@/dev/panes";
+import { zoomNow } from "@/dev/zoom";
 import { cn } from "@/lib/cn";
 
 const STEP = 16;
@@ -12,8 +13,8 @@ export function DevPanes({ id, words, className }: { id: PaneId; words: DevWords
   const from = useRef<{ at: number; size: number } | null>(null);
   const { sizes } = usePanes();
   const across = along === "x";
-  const size = () => { const { width, height } = grip.current!.parentElement!.getBoundingClientRect(); return across ? width : height; };
-  const at = (event: PointerEvent) => (across ? event.clientX : event.clientY);
+  const size = () => { const { width, height } = grip.current!.parentElement!.getBoundingClientRect(); return (across ? width : height) / zoomNow(); };
+  const at = (event: PointerEvent) => (across ? event.clientX : event.clientY) / zoomNow();
   const key = (event: KeyboardEvent) => {
     const way = { [across ? "ArrowRight" : "ArrowDown"]: 1, [across ? "ArrowLeft" : "ArrowUp"]: -1 }[event.key];
     if (way) { event.preventDefault(); sizePane(id, size() + way * sign * STEP); }

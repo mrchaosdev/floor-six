@@ -11,7 +11,7 @@ export type Facts = {
 };
 
 /** Words that mean something else once the accents are gone. */
-const LOOKALIKES = /chuyện|chuyển đi|mưa|múa|mùa|tiếc|bàn|bản|bẩn|quần|quân|quận|thủ|thư/gi;
+const LOOKALIKES = /chuyện|chuyển đi|mưa|múa|mùa|tiếc|bàn|bản|bẩn|quần|quân|quận|thủ|thư|thuế/gi;
 export const plain = (text: string) => text.replace(/[^\x00-\x7f]/g, (c) => (c === "đ" || c === "Đ" ? "d" : c.normalize("NFD")[0])).toLowerCase().replace(/[^\x00-\x7f]/g, (c) => c[0]);
 export const tidy = (ask: string) => ask.normalize("NFC").replace(/\s+/g, " ").trim();
 export const bare = (raw: string) => plain(raw.replace(LOOKALIKES, (word) => "_".repeat(word.length)));
@@ -92,7 +92,8 @@ function dayOf(date: string, vi: boolean, today = new Date()): Date | undefined 
   return found.getMonth() === month && found >= begin ? found : undefined;
 }
 
-export function readFacts(ask: string, lang: Lang): Facts {
+/** `today` is the day it was asked, for a job that is opened again later. */
+export function readFacts(ask: string, lang: Lang, today?: Date): Facts {
   // Nobody describes a job in more than this, and the patterns below stay quick.
   const raw = tidy(ask).slice(0, 1200);
   const text = bare(raw);
@@ -128,11 +129,11 @@ export function readFacts(ask: string, lang: Lang): Facts {
   const date = cut(DATES);
   return {
     raw, text, lang, people: whole(people), weeks: whole(weeks), days: whole(days), hours: hours && hours >= 0.25 && hours <= 12 ? hours : undefined,
-    money: moneyOf(text, vi), date, day: date ? dayOf(date, vi) : undefined, time: cut(TIMES),
+    money: moneyOf(text, vi), date, day: date ? dayOf(date, vi, today) : undefined, time: cut(TIMES),
   };
 }
 
-const STOP = /\s*(?:\b(?:cho|voi|trong|vao|luc|cung|bang|tu|khoang|duoi|tren|hon|cua|de|nhe|nha|gia|tam|toi da|o|di|tai|ngan sach|tiet kiem|sap toi|cuoi|hom|dip|for|with|in|on|at|from|under|by|around|before|next|this|about|during|and|please|within|that|which|using|to|up|budget|as|website|web)\b|[\d,.;:!?$€£()<>{}[\]"“”\n/]|$)/;
+const STOP = /\s*(?:\b(?:cho|voi|trong|vao|luc|cung|bang|tu|khoang|duoi|tren|hon|cua|de|nhe|nha|gia|tam|toi da|o|di|tai|ngan sach|tiet kiem|sap toi|cuoi|hom|dip|for|with|in|on|at|from|under|by|around|before|next|this|about|during|and|please|within|that|which|using|to|up|budget|as|website|web|von)\b|[\d,.;:!?$€£()<>{}[\]"“”\n/]|$)/;
 /** What comes after a word, up to where something else starts: “đi [Đà Lạt] 3 ngày”. */
 export function after(facts: Facts, word: RegExp, not?: RegExp, max = 5): string {
   for (const hit of facts.text.matchAll(new RegExp(word.source, "g"))) {

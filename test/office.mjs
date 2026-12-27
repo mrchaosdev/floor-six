@@ -34,6 +34,149 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.deepEqual([director.view.phase, director.view.plan, director.view.back?.kind], ["idle", null, "none"], `${ask}: nobody acts as if`);
     }
   },
+  async "a result becomes a Word and an Excel file that open, count and stay safe"() {
+    const [{ toDocx }, { toXlsx, numberIn }, { fileName }, { unzipSync, strFromU8 }] = [await load("/src/team/export/docx.ts"), await load("/src/team/export/xlsx.ts"), await load("/src/team/export/save.ts"), await import("fflate")];
+    for (const [cell, lang, value, sign] of [["250.000 đ", "vi", 250000, "đ"], ["1,5 triệu", "vi", 1.5e6, "đ"], ["2 tỷ", "vi", 2e9, "đ"], ["55%", "vi", 0.55, "%"], ["0,75", "vi", 0.75, ""], ["$1,040", "en", 1040, "$"], ["$12.50", "en", 12.5, "$"], ["1,050", "en", 1050, ""]]) assert.deepEqual(numberIn(cell, lang), { value, sign }, cell);
+    for (const cell of ["0901234567", "+84 901", "3,5 kg", "…", "", "=1+1", "20/12", "1-2", "12.34.56"]) assert.equal(numberIn(cell, "vi"), null, cell);
+    /** Every tag that opens closes again, in the right order. */
+    const whole = (text, from) => {
+      const open = [];
+      for (const [, end, name, own] of text.replace(/^<\?.*?\?>/, "").matchAll(/<(\/)?([\w:]+)(?:\s[^<>]*?)?(\/)?>/g)) if (end) assert.equal(open.pop(), name, from); else if (!own) open.push(name);
+      assert.deepEqual(open, [], from);
+      assert.doesNotMatch(text, /&(?!amp;|lt;|gt;|quot;|#\d+;)|undefined|NaN|[\u0000-\u0008]/, from);
+    };
+    const done = async (ask, lang) => { const job = await scriptedJob(ask, lang); return { ask, lang, real: false, at: 1, final: job.final, parts: job.tasks.map(({ file, output }) => ({ file, output })), prompt: "", steps: [] }; };
+    for (const [ask, lang] of [["Tổ chức sinh nhật cho 20 người, 5 triệu", "vi"], ["Buy a laptop under $700", "en"], ["So sánh 3 báo giá", "vi"], ["Rent an apartment for 2, $1,200 a month", "en"]]) {
+      const job = await done(ask, lang);
+      const evil = '=HYPERLINK("http://x") <b>&\u0007\ud800';
+      const first = job.parts.find(({ output }) => output.type === "table");
+      first.output = { ...first.output, rows: [[evil, "+84 901", "0901234567", "@x"].slice(0, first.output.columns.length), ...first.output.rows] };
+      const [word, excel] = [toDocx(job), toXlsx(job)].map((file) => Object.fromEntries(Object.entries(unzipSync(file)).map(([name, data]) => [name, strFromU8(data)])));
+      for (const files of [word, excel]) for (const [name, text] of Object.entries(files)) whole(text, `${ask} ${name}`);
+      const doc = word["word/document.xml"];
+      assert.ok(/mẫu|sample/i.test(doc) && doc.includes("&lt;b&gt;&amp;") && (doc.match(/<w:tbl>/g) ?? []).length === job.parts.filter(({ output }) => output.type === "table").length, ask);
+      const sheets = Object.entries(excel).filter(([name]) => name.includes("sheets/")).map(([, text]) => text).join("");
+      assert.doesNotMatch(sheets, /<f>[^<]*HYPERLINK/, "what somebody typed is never worked out");
+      assert.ok(sheets.includes("=HYPERLINK(") && sheets.includes("0901234567</t>") === (first.output.columns.length > 2));
+      const sums = [...sheets.matchAll(/<f>SUM\((\w)(\d+):\w(\d+)\)<\/f><v>([\d.]+)<\/v>/g)];
+      assert.ok(sums.length, `${ask} has totals`);
+      assert.match(fileName(job, "docx"), lang === "vi" ? /^[a-z0-9-]+-ban-mau\.docx$/ : /^[a-z0-9-]+-sample\.docx$/);
+    }
+  },
+  async "what is ticked off is kept for its own job, and rubbish does no harm"() {
+    const { readTicks, withTick, isTodo } = await load("/src/components/Todo/ticks.ts");
+    let ticks = withTick(withTick({}, 5, "a"), 5, "b");
+    assert.deepEqual(readTicks(JSON.stringify(ticks)), { 5: ["a", "b"] });
+    assert.deepEqual(withTick(ticks, 5, "a"), { 5: ["b"] });
+    assert.deepEqual(withTick({ 5: ["a"] }, 5, "a"), {});
+    for (let job = 1; job <= 60; job++) ticks = withTick(ticks, job, "x");
+    assert.equal(Object.keys(ticks).length, 50);
+    assert.ok(ticks[60] && !ticks[1]);
+    for (const text of [null, "", "[]", "null", "{", '{"5":"a"}', '{"__proto__":["a"]}', '{"5":[1]}']) assert.deepEqual(readTicks(text), {}, String(text));
+    assert.deepEqual([["Khi nào", "Làm gì"], ["To buy", "Each"], ["Step", "Done when"], ["Step", "Days"], ["Tuần", "Mức chi"]].map(isTodo), [true, true, true, false, false]);
+  },
+  async "a job of every kind is two presses away, and starts at once"() {
+    const [{ examples }, { kindOfAsk, LIBRARY }, { askBack }, { workspace }] = await Promise.all(["/src/content/examples.ts", "/src/team/library/match.ts", "/src/team/library/ask.ts", "/src/content/workspace.ts"].map(load));
+    for (const look of looks) {
+      const all = examples(look.lang);
+      assert.equal(all.length, workspace(look).groups.length);
+      assert.deepEqual(all.flat().map(([kind]) => kind).sort(), [...LIBRARY].sort());
+      for (const [kind, ask] of all.flat()) { assert.equal(kindOfAsk(ask), kind, ask); assert.equal(askBack(ask, look.lang), null, ask); }
+    }
+  },
+  async "what is said about health, money and law keeps to its limits"() {
+    for (const [ask, lang, says] of [["Đi khám sức khỏe định kỳ", "vi", /không nói bạn cần khám mục nào/], ["A yearly check-up", "en", /does not say which tests you need/], ["Trả hết nợ 50 triệu trong 12 tháng", "vi", /chưa tính lãi/], ["Pay off my $5,000 debt in 12 months", "en", /before interest/], ["Thuê nhà cho 3 người, 6 triệu mỗi tháng", "vi", /không phải tư vấn pháp lý/], ["Rent an apartment for 2, $1,200 a month", "en", /not legal advice/], ["Tuyển nhân viên bán hàng", "vi", /cơ quan lao động/], ["Hire a shop assistant", "en", /labour office/]]) {
+      const written = JSON.stringify(await scriptedJob(ask, lang));
+      assert.match(written, says, ask);
+      assert.doesNotMatch(written, /\d ?(?:mg|ml|viên|tablets?|pills?)\b|(?:chắc chắn|cam kết|guaranteed?) (?:lãi|lời|profit|return)|(?:theo|điều) (?:luật|\d+)|by law/i, ask);
+    }
+    const { rows } = (await scriptedJob("Trả hết nợ 50 triệu trong 10 tháng", "vi")).tasks.find(({ id }) => id === "pace").output;
+    assert.deepEqual(rows.map((row) => row.slice(0, 2)), [["5 tháng", "10 triệu"], ["10 tháng", "5 triệu"], ["20 tháng", "2,5 triệu"]]);
+  },
+  async "the lessons are the same in both languages, and each has something to find"() {
+    const { course } = await load("/src/content/course.ts");
+    const shape = (lang) => course(lang).drills.map(({ id, lines, start }) => [id, Boolean(start), lines.map(([, fits]) => fits)]);
+    assert.deepEqual(shape("vi"), shape("en"));
+    for (const lang of ["vi", "en"]) for (const { lines, end, task } of course(lang).drills) {
+      assert.ok(lines.length === 6 && lines.filter(([, fits]) => fits).length >= 3 && lines.some(([, fits]) => !fits));
+      assert.equal(new Set(lines.map(([text]) => text)).size, 6);
+      // Under three minutes, also for a slow reader.
+      assert.ok([task, end, ...lines.flat()].join(" ").split(/\s+/).length < 200);
+    }
+  },
+  async "the calendar file has the right days, and the clock of Vietnam"() {
+    const { datesOf, toIcs, minuteOf } = await load("/src/team/export/ics.ts");
+    for (const [time, minute] of [["18h", 1080], ["18h30", 1110], ["7 giờ tối", 1140], ["7 giờ rưỡi tối", 1170], ["2 giờ chiều", 840], ["6:30 pm", 1110], ["8 am", 480], ["12 am", 0], ["12 giờ trưa", 720], ["8 giờ sáng", 480]]) assert.equal(minuteOf(time), minute, time);
+    const file = async (ask, lang, at = Date.UTC(2095, 0, 10)) => { const job = await scriptedJob(ask, lang); return { ask, lang, real: false, at, final: job.final, parts: job.tasks.map(({ file, output }) => ({ file, output })), prompt: "", steps: [] }; };
+    const read = (job) => new TextDecoder().decode(toIcs(job));
+    const party = await file("Tiệc sinh nhật cho 20 người ngày 20/3/2095 18h", "vi");
+    const text = read(party);
+    assert.ok(text.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75), "no line is too long");
+    const lines = text.replaceAll("\r\n ", "").split("\r\n");
+    assert.deepEqual([lines[0], lines.at(-2), lines.at(-1)], ["BEGIN:VCALENDAR", "END:VCALENDAR", ""]);
+    // 18:00 in Vietnam is 11:00 in UTC, and three hours before that is 8:00.
+    for (const line of ["DTSTART:20950320T110000Z", "DTSTART:20950320T080000Z", "DTSTART;VALUE=DATE:20950313", "DTEND;VALUE=DATE:20950314", "DTSTART;VALUE=DATE:20950319"]) assert.ok(lines.includes(line), line);
+    assert.equal(lines.filter((line) => line === "BEGIN:VEVENT").length, datesOf(party).length);
+    assert.equal(new Set(lines.filter((line) => line.startsWith("UID:"))).size, datesOf(party).length);
+    assert.ok(lines.includes("SUMMARY:Chốt số khách\\, đặt bánh"), "commas do not end the text");
+    assert.match(read(await file("Birthday party for 20 people on 5 May 2095 at 6:30 pm", "en")), /DTSTART:20950505T183000\r/);
+    assert.match(read(await file("Đi Đà Lạt 3 ngày 20/3/2095, 2 người", "vi")), /DATE:20950320\r\nDTEND;VALUE=DATE:20950323/);
+    assert.deepEqual(datesOf(await file("Tiệc sinh nhật cho 20 người", "vi")), [], "no date, no calendar");
+    // Around New Year the days before are in the year before.
+    assert.ok(datesOf(await file("Chuyển nhà ngày 5/1/2096", "vi")).some(({ day }) => day.getFullYear() === 2095));
+  },
+  async "two versions are held against each other line by line"() {
+    const { compare, changesIn, marked } = await load("/src/team/compare.ts");
+    assert.deepEqual(changesIn(["a", "b", "c"], ["a", "x", "c", "d"]), [{ before: "b", after: "x" }, { before: "", after: "d" }]);
+    assert.deepEqual(changesIn(["a"], ["a"]), []);
+    assert.deepEqual(changesIn([], ["a"]), [{ before: "", after: "a" }]);
+    assert.deepEqual(marked({ before: "Bánh, 15%, 750.000 đ", after: "Bánh, 15%, 600.000 đ" }).map((side) => side.filter(({ changed }) => changed).map(({ text }) => text)), [["750.000"], ["600.000"]]);
+    const version = async (ask) => { const job = await scriptedJob(ask, "vi"); return { ask, final: job.final, parts: job.tasks.map(({ file, output }) => ({ file, output })) }; };
+    const [old, now] = [await version("Tiệc sinh nhật cho 20 người, 5 triệu"), await version("Tiệc sinh nhật cho 20 người, 4 triệu")];
+    assert.deepEqual(compare(old, old, "Kết quả"), []);
+    const found = compare(old, now, "Kết quả");
+    assert.ok(found.some(({ file }) => file === "tien.csv") && !found.some(({ file }) => file === "di-cho.csv"));
+    assert.equal(compare(old, { ...now, parts: now.parts.slice(1) }, "Kết quả").find(({ file }) => file === now.parts[0].file).changes.every(({ after }) => after === ""), true);
+    // Through the whole team: the version before a change is kept with the job.
+    const { isFinished } = await load("/src/team/past.ts");
+    const job = { ...now, lang: "vi", real: false, at: 1, prompt: "", steps: [], before: old };
+    assert.ok(isFinished(job));
+    for (const before of [null, 3, {}, { ask: "x", final: {}, parts: [] }, { ...old, parts: [1] }]) assert.equal(isFinished({ ...job, before }), false);
+  },
+  async "a result goes through a link and back, and a bad link does no harm"() {
+    const { toResultLink, toCode, fromResultHash, LONGEST } = await load("/src/team/shareResult.ts");
+    const { examples } = await load("/src/content/examples.ts");
+    const { deflateSync } = await import("fflate");
+    const here = { hostname: "x.org", origin: "https://x.org", pathname: "/floor-six/" };
+    const of = async (ask, lang) => { const job = await scriptedJob(ask, lang); return { ask, lang, real: false, at: 5, final: job.final, parts: job.tasks.map(({ file, output }) => ({ file, output })), prompt: "secret", steps: [] }; };
+    for (const lang of ["vi", "en"]) for (const [, ask] of examples(lang).flat()) {
+      const job = await of(ask, lang);
+      const link = toResultLink(job, here);
+      assert.ok(link && link.length <= LONGEST && /^https:\/\/x\.org\/floor-six\/#result=[\w-]+z$/.test(link), `${ask}: ${link?.length}`);
+      assert.deepEqual(fromResultHash(new URL(link).hash, 5), { ...job, prompt: "" }, ask);
+    }
+    const job = await of("Tổ chức sinh nhật cho 20 người", "vi");
+    // Nothing in here repeats, so it does not get shorter.
+    let seed = 7;
+    const noise = Array.from({ length: 9000 }, () => { seed = (seed * 48271) % 2147483647; return String.fromCharCode(97 + (seed >> 8) % 26); }).join("");
+    assert.equal(toResultLink({ ...job, parts: [{ file: "a.md", output: { type: "text", title: "a", body: noise } }] }, here), null, "too long for a link");
+    const pack = (value) => `#result=${Buffer.from(deflateSync(new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value)))).toString("base64url")}z`;
+    const good = [1, "vi", 0, 0, job.ask, job.final, [["a.md", { type: "text", title: "t", body: "b" }]]];
+    assert.equal(fromResultHash(pack(good)).parts.length, 1);
+    const put = (at, value) => good.map((one, i) => (i === at ? value : one));
+    const table = (rows, columns = ["a", "b"]) => [["a.csv", { type: "table", title: "t", columns, rows, note: "" }]];
+    for (const bad of ["", "null", "[]", "{", '{"0":1}', put(0, 2), put(1, "fr"), put(4, ""), put(4, 7), put(5, null), put(5, good[6][0][1]), put(6, null), put(6, [["a.md"]]), put(6, [["a.md", { type: "script" }]]), put(6, [["a.md", job.final]]), put(6, [good[6][0], good[6][0]]), put(6, Array(13).fill(good[6][0])), put(6, table([["1"]])), put(6, table([[1, 2]])), put(6, table(Array(401).fill(["1", "2"]))), put(6, table("x")), put(6, [["p", { type: "page", title: "", intro: "", items: [{ name: "x", price: "1" }], button: "", color: "" }]])]) assert.equal(fromResultHash(pack(bad)), "broken", JSON.stringify(bad).slice(0, 80));
+    const code = `#result=${toCode(job)}`;
+    for (const hash of ["#result=", "#result=z", "#result=!!!z", code.slice(0, -1), `${code.slice(0, 200)}z`, `#result=${"A".repeat(20_000)}z`]) assert.equal(fromResultHash(hash), "broken", hash.slice(0, 30));
+    for (const hash of ["", "#plan=x", "#api"]) assert.equal(fromResultHash(hash), null);
+    // A small link that unpacks into a hundred megabytes is stopped on the way.
+    const begin = Date.now();
+    assert.equal(fromResultHash(pack(`[1,"vi",0,0,"${"a".repeat(5e6)}"]`)), "broken");
+    assert.ok(Date.now() - begin < 1500);
+    const odd = fromResultHash(pack([1, "vi", 9, 0, "a\u202eb\u0000<img src=x onerror=alert(1)>", { ...job.final, evil: 1, __proto__: { x: 1 } }, [["../../a<b>.md", { type: "poster", headline: "h", lines: [], picture: "constructor", background: "red;}body{display:none" }]]]));
+    assert.equal(odd.ask, "ab<img src=x onerror=alert(1)>", "shown as text, without signs that turn it around");
+    assert.deepEqual([odd.real, odd.final.evil, odd.parts[0].file, odd.parts[0].output.picture, odd.parts[0].output.background], [false, undefined, "..-..-a-b-.md", "none", "#f2b33d"]);
+  },
   async "a vague request asks back with things to press, and only then"() {
     const { askBack } = await load("/src/team/library/ask.ts");
     const { workspace } = await load("/src/content/workspace.ts");

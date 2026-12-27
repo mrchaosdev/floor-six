@@ -64,6 +64,24 @@ export function Welcome({ view, onDone }: { view: View; onDone: () => void }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  // The keyboard lands on the heading of what is new. From there Tab goes to the card first, and from the card back to where it was.
+  const from = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const on = document.activeElement;
+      const buttons = [...(card.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+      if (event.key !== "Tab" || !at || !buttons.length || !(on instanceof HTMLElement)) return;
+      if (!event.shiftKey && on.tabIndex === -1 && on !== document.body && !card.current?.contains(on)) { event.preventDefault(); from.current = on; buttons[0].focus({ preventScroll: true }); }
+      else if (from.current?.isConnected && (event.shiftKey ? on === buttons[0] : on === buttons.at(-1))) {
+        const next = [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex='0']")].find((it) => !card.current?.contains(it) && it.offsetParent !== null && !(it as HTMLButtonElement).disabled && from.current!.compareDocumentPosition(it) & Node.DOCUMENT_POSITION_FOLLOWING);
+        event.preventDefault();
+        (event.shiftKey ? from.current : next)?.focus();
+        from.current = null;
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [at]);
   if (phase === "planning" || hidden === step) return null;
   const last = step === 4;
   const { target, place } = at ?? {};

@@ -2,8 +2,8 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } 
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Annotation, Compartment, EditorState, Text, Transaction, type Extension } from "@codemirror/state";
-import { EditorView, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from "@codemirror/view";
+import { Annotation, Compartment, EditorState, StateEffect, StateField, Text, Transaction, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
 import type { Docs } from "@/dev/docs";
 import { COLORS } from "@/dev/paint";
 
@@ -21,6 +21,8 @@ const THEME = EditorView.theme({
   ".cm-gutters": { backgroundColor: "var(--t0)", color: "#7d88ba", border: "none" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--sun)" },
   ".cm-activeLine": { backgroundColor: "#ffffff08" },
+  ".cm-wrong": { backgroundColor: "#ff938b1f" },
+  ".cm-wrong-why": { paddingLeft: "2ch", color: "var(--red)", fontFamily: "\"Bai Jamjuree\", sans-serif", fontStyle: "italic" },
   ".cm-foldGutter .cm-gutterElement": { color: "#7d88ba" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--t5)", border: "none", color: "var(--t4)", padding: "0 6px" },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "#54609c80", outline: "none" },
@@ -59,6 +61,27 @@ function saved(docs: Docs, path: string): Text {
   return text;
 }
 
+/** What went wrong in a line, behind the line itself. It moves along while you write. */
+export type Wrong = { line: number; text: string };
+class Why extends WidgetType {
+  readonly text: string;
+  constructor(text: string) { super(); this.text = text; }
+  eq(other: Why) { return other.text === this.text; }
+  toDOM() { const span = document.createElement("span"); span.className = "cm-wrong-why"; span.textContent = this.text; return span; }
+}
+const setWrong = StateEffect.define<Wrong[]>();
+const wrongs = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, change) {
+    for (const effect of change.effects) if (effect.is(setWrong)) {
+      const all = new Map(effect.value.filter(({ line }) => line >= 1 && line <= change.state.doc.lines).map((one) => [one.line, one]));
+      return Decoration.set([...all.values()].sort((a, b) => a.line - b.line).flatMap(({ line, text }) => { const { from, to } = change.state.doc.line(line); return [Decoration.line({ class: "cm-wrong" }).range(from), Decoration.widget({ widget: new Why(text), side: 1 }).range(to)]; }));
+    }
+    return marks.map(change.changes);
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
 /** How this file moves a line in: with tabs, or with so many spaces. */
 function stepOf(text: string) {
   const [, step] = text.match(/^(\t| {2,8})\S/m) ?? [];
@@ -68,7 +91,7 @@ function stepOf(text: string) {
 /** Words to finish come with Ctrl+Space only: by themselves they would take the Enter behind a Vietnamese word. */
 const BASE: Extension = [
   lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(), EditorState.allowMultipleSelections.of(true), indentOnInput(), syntaxHighlighting(COLORS), bracketMatching(), closeBrackets(), autocompletion({ activateOnTyping: false }),
-  rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), THEME,
+  rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), wrongs, THEME,
 ];
 
 type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; wrap: boolean; onSpot: (spot: Spot) => void };
@@ -124,6 +147,7 @@ export function showFile(parent: HTMLElement, { docs, path, label, phrases, wrap
       while (end < old.length - top && end < next.length - top && old[old.length - 1 - end] === next[next.length - 1 - end]) end++;
       view.dispatch({ changes: { from: top, to: old.length - end, insert: next.slice(top, next.length - end) } });
     },
+    mark(all: Wrong[]) { view.dispatch({ effects: setWrong.of(all) }); },
     go(line: number, column = 1) {
       const row = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)));
       const at = Math.min(row.to, row.from + column - 1);

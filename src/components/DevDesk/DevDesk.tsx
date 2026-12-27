@@ -13,6 +13,8 @@ import { goDemo, openSession } from "@/dev/session";
 import { waitsFor } from "@/dev/store";
 import { EMPTY, closeTab, aboutOf, comparedOf, dropTabs, fileOf, openBeside, openTab, readLayout, renameTabs, split, type Layout, type TabId } from "@/dev/tabs";
 import { nameOf } from "@/dev/tree";
+import { testsIn, type Tested } from "@/dev/tests";
+import { useZoom } from "@/dev/zoom";
 import type { Found, NewNote, Plan, Project } from "@/dev/wire";
 import type { Director } from "@/team/director";
 import type { Lang } from "@/team/jobs";
@@ -50,6 +52,16 @@ function firstLayout(text: string | null, jobs: boolean) {
   return left?.groups.some(({ tabs }) => tabs.length) ? left : null;
 }
 
+/** The demo opens with the mistake next to the test that it breaks, or behind it when there is no room for both. */
+function demoLayout(): Layout {
+  const all = openTab(openTab(EMPTY, "file:src/tax.js"), "file:README.md", { quiet: true });
+  return innerWidth >= 1440 ? openBeside(all, "file:test/tax.test.js") : openTab(all, "file:test/tax.test.js", { quiet: true });
+}
+/** What the tests said last time, for the next time the page opens. */
+const readTested = (text: string | null): Tested | null => { try { const { at, tests } = JSON.parse(text ?? "") as Tested; return Number.isFinite(at) && Array.isArray(tests) && tests.length ? { at, tests } : null; } catch { return null; } };
+/** Demos that played their tests already, so coming back to the desk does not do it again. */
+const played = new WeakSet<object>();
+
 /** The desk of the developer mode. It fills the window. */
 export function DevDesk({ director, look }: { director: Director; look: Look }) {
   const [lang, setLang] = useState<Lang>(firstDevLang);
@@ -61,6 +73,7 @@ export function DevDesk({ director, look }: { director: Director; look: Look }) 
   const [choosing, setChoosing] = useState(false);
   const [keys, setKeys] = useState(false);
   const { text, code, tone } = useSettings();
+  const zoom = useZoom();
   const [error, setError] = useState<{ what: string; how: string; detail: string | null } | null>(null);
 
   useEffect(() => { session.server?.speak(lang); }, [lang, session]);
@@ -85,7 +98,7 @@ export function DevDesk({ director, look }: { director: Director; look: Look }) 
   }, [session]);
 
   return (
-    <div lang={lang} data-tone={tone} style={{ "--code-size": `${code}px`, ...(text ? { fontSize: text } : {}) } as CSSProperties} className="dev-desk flex h-dvh flex-col overflow-hidden bg-[var(--t0)] text-[var(--t4)]">
+    <div lang={lang} data-tone={tone} style={{ "--zoom": zoom, "--code-size": `${code}px`, ...(text ? { fontSize: text } : {}) } as CSSProperties} className="dev-desk flex flex-col overflow-hidden bg-[var(--t0)] text-[var(--t4)]">
       <style>{CSS}</style>
       <DevTop director={director} look={look} lang={lang} words={words} store={session.store} project={project} book={book} onKeys={project ? () => setKeys(true) : undefined} onChange={session.server ? undefined : () => { setChosen(null); setChoosing(true); }} onLang={() => { const next = lang === "vi" ? "en" : "vi"; keepDevLang(next); setLang(next); }} />
       {line.state === "no" ? (
@@ -113,7 +126,7 @@ const PLACES: Record<Part, string> = { team: ".dev-agents", files: ".dev-tree-li
 function Work({ lang, words, session, project, book, books, jobs, chooseJob, tell, say, keys, setKeys }: Work) {
   const { docs, tree } = session.room(project.id);
   const memory = `floor-six-dev-tabs:${project.path}`;
-  const [layout, setLayout] = useState<Layout>(() => firstLayout(kept(memory), !session.server || session.store.get().data.jobs.length > 0) ?? (session.server ? openTab(openTab(EMPTY, "file:src/cart.js"), "file:README.md", { quiet: true }) : EMPTY));
+  const [layout, setLayout] = useState<Layout>(() => firstLayout(kept(memory), !session.server || session.store.get().data.jobs.length > 0) ?? (session.server ? demoLayout() : EMPTY));
   useEffect(() => keep(memory, JSON.stringify(layout)), [memory, layout]);
   const [panel, setPanel] = useState<Panel>(session.server && !book ? "you" : "code");
   const [below, setBelow] = useState<Below>("log");
@@ -124,6 +137,12 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   const [diffAt, setDiffAt] = useState<Desk["diffAt"]>(null);
   const [wish, setWish] = useState<Desk["wish"]>({ text: "", files: [] });
   const [heard, setHeard] = useState<Record<string, string>>({});
+  const results = `floor-six-dev-tests:${project.path}`;
+  const [tested, setTested] = useState<Tested | null>(() => (session.server ? null : readTested(kept(results))));
+  useEffect(() => { if (tested && !session.server) keep(results, JSON.stringify({ ...tested, tests: tested.tests.slice(0, 500) })); }, [tested]);
+  const [typed, setTyped] = useState<Desk["typed"]>(null);
+  const runTests = useCallback(() => { const { test } = project; if (test) setTyped((old) => ({ text: test, turn: (old?.turn ?? 0) + 1 })); }, [project.test]);
+  useEffect(() => { if (session.server && !played.has(session.server)) { played.add(session.server); runTests(); } }, [session, runTests]);
   const panes = usePanes();
   // Two scenes would be one too many, so the corner is only drawn where it can be seen.
   const wide = useSyncExternalStore(watchWide, () => WIDE.matches);
@@ -154,9 +173,13 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   const openFile = useCallback<Desk["openFile"]>((path, place) => { if (place) setTarget((old) => ({ path, place, turn: (old?.turn ?? 0) + 1 })); show(`file:${path}`); }, [show]);
 
   const desk: Desk = {
-    lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, wish, setWish, problems, addresses, pinned, open: show, openFile,
+    lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
-    heard(terminal, text) { setHeard((old) => { if (text === null) { const { [terminal]: _, ...rest } = old; return rest; } return old[terminal] === text ? old : { ...old, [terminal]: text }; }); },
+    heard(terminal, text) {
+      const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));
+      if (tests.length) setTested({ at: Date.now(), tests });
+      setHeard((old) => { if (text === null) { const { [terminal]: _, ...rest } = old; return rest; } return old[terminal] === text ? old : { ...old, [terminal]: text }; });
+    },
     async openNamed(name, place) {
       const inside = name.replace(`${project.path.replaceAll("\\", "/").replace(/\/$/, "")}/`, "");
       try {
@@ -198,9 +221,11 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   const before = useRef<string | null>(null);
   useEffect(() => {
     if (state === before.current) return;
-    const first = before.current === null;
+    const was = before.current, first = was === null;
     before.current = state;
     if (book?.job.state === "approval") { setDraft(null); show("plan", { quiet: first || docs.dirty().length > 0 }); setBelow("log"); }
+    // The files are others now, and in the demo the tests cost nothing.
+    if (session.server && !first && (book?.job.state === "accepted" || was?.endsWith(":accepted"))) runTests();
     if (book?.job.state === "ready") { setWhose(null); show("diff", { quiet: first || docs.dirty().length > 0 }); }
     if (book?.job.state === "approval" || book?.job.state === "ready" || (book?.job.state === "accepted" && !first)) setPanel("you");
   }, [state]);

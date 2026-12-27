@@ -22,21 +22,21 @@ export const COUPONS = {
 export function applyCoupons(cents, codes) {
 `;
 /** The first try only hides the mistake: the total stops at zero, but the second coupon is still taken from the full price. */
-const COUPONS_1 = `${HEAD}  let left = cents;
+export const COUPONS_1 = `${HEAD}  let left = cents;
   for (const code of codes) {
     left -= Math.round(cents * COUPONS[code].off);
   }
   return Math.max(left, 0);
 }
 `;
-const COUPONS_2 = `${HEAD}  let left = cents;
+export const COUPONS_2 = `${HEAD}  let left = cents;
   for (const code of codes) {
     left -= Math.round(left * COUPONS[code].off);
   }
   return left;
 }
 `;
-const TEST_1 = `import assert from "node:assert/strict";
+export const TEST_1 = `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyCoupons } from "../src/coupons.js";
 
@@ -44,7 +44,7 @@ test("two coupons never go below zero", () => {
   assert.ok(applyCoupons(1000, ["STAFF", "FRIEND"]) >= 0);
 });
 `;
-const TEST_2 = `${TEST_1}
+export const TEST_2 = `${TEST_1}
 test("the second coupon counts from what is left", () => {
   assert.equal(applyCoupons(1000, ["STAFF", "FRIEND"]), 200);
 });
@@ -56,12 +56,12 @@ export function taxOf(cents) {
   return Math.round(cents * RATE);
 }
 `;
-const MONEY_1 = `/** 1250 becomes "$12.50". */
+export const MONEY_1 = `/** 1250 becomes "$12.50". */
 export function money(cents) {
   return \`$\${Math.floor(cents / 100)}.\${String(cents % 100).padStart(2, "0")}\`;
 }
 `;
-const MONEY_TEST_1 = `import assert from "node:assert/strict";
+export const MONEY_TEST_1 = `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { money } from "../src/money.js";
 

@@ -31,9 +31,10 @@ export function problemsIn(output: string): Found[] {
     const under = file && line.match(UNDER);
     if (under) { found.push({ path: file, line: Number(under[1]), column: Number(under[2]), level: level(under[3]), text: under[4] }); continue; }
     file = clean(line.trim().match(ALONE)?.[1] ?? (line.trim() ? "" : file));
-    const red = line.match(RED);
+    // Node says this above the ones that failed, and it is not the name of one.
+    const red = /^\s*✖ failing tests:/.test(line) ? null : line.match(RED);
     if (red) { test = red[1]; continue; }
-    const trace = test && !/node_modules|node:internal/.test(line) ? line.match(TRACE) : null;
+    const trace = test && !/node_modules|node:internal|^test at /.test(line) ? line.match(TRACE) : null;
     if (trace) { found.push({ path: clean(trace[1]), line: Number(trace[2] ?? trace[4] ?? 1), column: Number(trace[3]) || null, level: "error", text: test }); test = ""; }
   }
   const seen = new Set<string>();

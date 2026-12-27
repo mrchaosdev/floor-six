@@ -13,7 +13,7 @@ import { useSentence } from "../Guide/useSentence";
 import { Office } from "../Office";
 import { isNew } from "../Welcome/seen";
 import { Ask } from "./Ask";
-import { DESK, PAST, WELCOME } from "./desk";
+import { DESK, PAST, SHARED, WELCOME } from "./desk";
 import type { Tab } from "./Details";
 import { Field } from "./Field";
 import { Steps } from "./Steps";
@@ -21,6 +21,7 @@ import { useDemo } from "./useDemo";
 import { useFullScreen } from "./useFullScreen";
 import { usePanel } from "./usePanel";
 import { useFinished, wrote } from "./useFinished";
+import { useSharedResult } from "./useSharedResult";
 import { useOpenJob } from "./useOpenJob";
 import { useWide } from "./useWide";
 import { useZoom } from "./useZoom";
@@ -31,7 +32,9 @@ const SPIN = ["|", "/", "-", "\\"];
  * The place where a job is done, one thing at a time: a question, then the split to say yes to, then the room at work,
  * then the result. The rest waits behind one button.
  */
-export function Workspace({ director, view, server, held, shown }: { director: Director; view: View; server: Server | null | undefined; held: boolean; shown: boolean }) {
+export function Workspace({ director, view, server, held: waits, shown }: { director: Director; view: View; server: Server | null | undefined; held: boolean; shown: boolean }) {
+  const [linked, sent, closeSent] = useSharedResult();
+  const held = waits || linked;
   const [beat, setBeat] = useState(0);
   const [fast, setFast] = useState(false);
   const [sound, setSound] = useState(true);
@@ -216,6 +219,7 @@ export function Workspace({ director, view, server, held, shown }: { director: D
         {wide ? (before ? [header, body] : [header, desk]) : asking || done ? [header, body, bar, team] : [header, bar, body, team]}
       </section>
       {desks && taking && job && plan ? <desks.Card title={desks.takeaway(job.lang).take} close={ui.close} onClose={() => setTaking("")}><desks.TakeHome job={job} filling={taking === "fill"} onEdit={(next) => wrote(director, plan, next)} /></desks.Card> : null}
+      {sent && SHARED.now ? <SHARED.now.SharedResult job={sent} lang={view.look.lang} onKeep={() => setPast(pastJobs().length)} onClose={closeSent} /> : null}
       {before && past && !view.back && history && !full ? <history.History key={view.look.lang} lang={view.look.lang} onRedo={(ask) => { send(ask); see(); }} onGone={() => setPast(0)} /> : null}
     </div>
   );

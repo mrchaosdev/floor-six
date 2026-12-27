@@ -4,6 +4,7 @@ import type { DevWords } from "@/content/dev";
 import { callOf, faceOf } from "@/dev/faces";
 import { setSettings, useSettings } from "@/dev/settings";
 import { isOver, type Book } from "@/dev/store";
+import { zoomNow } from "@/dev/zoom";
 import { painted } from "@/lib/painted";
 import { useStill } from "@/lib/still";
 import { SHEETS } from "@/scene/world";
@@ -13,6 +14,9 @@ const CREW = ["hai", "ti", "teo", "tun", "bom"];
 /** Milliseconds somebody may wait before he comes over. */
 const LONG = 20_000;
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = src; });
+
+/** Pixels of the screen for each pixel of the desk. */
+const sharp = () => Math.min(4, (devicePixelRatio || 1) * zoomNow());
 
 const handsOf = (book: Book | null): Hand[] => (book?.agents.length
   ? book.agents.slice(0, 6).map((agent) => ({ id: agent.id, face: faceOf(agent), name: agent.name, state: agent.state }))
@@ -45,7 +49,7 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
     const shout = (text: string, time: number, ms = 2600) => { says = { text, until: time + ms }; };
 
     const size = (hands: number) => {
-      const dpr = Math.min(3, devicePixelRatio || 1);
+      const dpr = sharp();
       const [w, h] = [host.clientWidth, host.clientHeight];
       if (!w || !h) return;
       [canvas.current!.width, canvas.current!.height] = [Math.round(w * dpr), Math.round(h * dpr)];
@@ -87,7 +91,7 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
       if (!seen || !art || document.hidden) { last = time; return; }
       const { book, still, sound } = now.current;
       const hands = handsOf(book);
-      if (drawn !== `${host.clientWidth} ${host.clientHeight} ${Math.min(3, devicePixelRatio || 1)} ${hands.length}`) size(hands.length);
+      if (drawn !== `${host.clientWidth} ${host.clientHeight} ${sharp()} ${hands.length}`) size(hands.length);
       if (!shape || !ground) return;
       listen(time, hands);
       // Without movement four pictures a second are plenty.
@@ -115,7 +119,8 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
     const click = (event: MouseEvent) => {
       if (!shape) return;
       const { left, top } = host.getBoundingClientRect();
-      const [x, y] = [(event.clientX - left) / (16 * shape.scale) - 0.5, (event.clientY - top) / (16 * shape.scale)];
+      const cell = 16 * shape.scale * zoomNow();
+      const [x, y] = [(event.clientX - left) / cell - 0.5, (event.clientY - top) / cell];
       const n = shape.spots.findIndex((spot) => Math.hypot(spot.x - x, spot.y - y) < 1.2);
       const hand = handsOf(now.current.book)[n];
       if (!hand) return;

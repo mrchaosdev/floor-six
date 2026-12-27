@@ -3,10 +3,15 @@ import type { Output } from "./outputs";
 
 /** A prompt for one part of a job, to paste into a chat of its own. */
 export type Step = { title: string; file: string; text: string };
+/** What a job looked like before it was changed. */
+export type Version = { ask: string; final: Output; parts: { file: string; output: Output }[] };
 /** A finished job, with all it takes to show it again or do it elsewhere. No keys and no chat. */
 export type Finished = { ask: string; lang: Lang; real: boolean; at: number; final: Output; parts: { file: string; output: Output }[]; prompt: string; steps: Step[];
   /** You wrote on it. */
-  edited?: boolean };
+  edited?: boolean;
+  /** The version before the last change you asked for, or before you wrote on it. */
+  before?: Version };
+export const versionOf = ({ ask, final, parts }: Finished): Version => ({ ask, final, parts });
 
 const KEY = "floor-six:done";
 export const PAST_LIMIT = 50;
@@ -14,11 +19,12 @@ const TYPES: Output["type"][] = ["text", "table", "poster", "chart", "page", "fl
 
 const isText = (value: unknown): value is string => typeof value === "string";
 export const isOutput = (value: unknown): value is Output => Boolean(value) && typeof value === "object" && TYPES.includes((value as Output).type);
+const areParts = (parts: unknown) => Array.isArray(parts) && parts.every((part) => part && isText(part.file) && isOutput(part.output));
 /** What is kept may be from an older version, or changed by hand. */
 export function isFinished(value: unknown): value is Finished {
   const it = value as Finished | null;
   return Boolean(it) && typeof it === "object" && isText(it!.ask) && (it!.lang === "vi" || it!.lang === "en") && typeof it!.real === "boolean" && Number.isFinite(it!.at) && isOutput(it!.final) && isText(it!.prompt)
-    && Array.isArray(it!.parts) && it!.parts.every((part) => part && isText(part.file) && isOutput(part.output))
+    && areParts(it!.parts) && (it!.before === undefined || (Boolean(it!.before) && isText(it!.before!.ask) && isOutput(it!.before!.final) && areParts(it!.before!.parts)))
     && Array.isArray(it!.steps) && it!.steps.every((step) => step && isText(step.title) && isText(step.file) && isText(step.text));
 }
 

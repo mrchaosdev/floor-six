@@ -10,6 +10,7 @@ import { KEYS, keyName, type KeyId } from "@/dev/keys";
 import { placesIn } from "@/dev/places";
 import { settings, useSettings } from "@/dev/settings";
 import type { Health, Terminal } from "@/dev/wire";
+import { useZoom, zoomNow } from "@/dev/zoom";
 
 const BACK = { night: "#0b0f22", black: "#070810" };
 const THEME = {
@@ -26,7 +27,7 @@ const OURS: KeyId[] = ["palette", "search", "terminal"];
 /** The terminals of this project. */
 export default function DevTerminal({ shown }: { shown: boolean }) {
   const desk = useDesk();
-  const { link, project, words, tell, store } = desk;
+  const { link, project, words, tell, store, typed } = desk;
   const { terminal: say } = words;
   const [open, setOpen] = useState<Terminal[] | null>(null);
   const [at, setAt] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const add = async (shell: string | null = null) => {
     if (menu.current) menu.current.open = false;
-    try { const one = await link.call<Terminal>("POST", "/terminals", { project: project.id, shell, cols: 80, rows: 24 }); setOpen((all) => [...(all ?? []).filter(({ id }) => id !== one.id), one]); setAt(one.id); } catch (error) { tell(error); }
+    try { const one = await link.call<Terminal>("POST", "/terminals", { project: project.id, shell, cols: 80, rows: 24 }); setOpen((all) => [...(all ?? []).filter(({ id }) => id !== one.id), one]); setAt(one.id); return one.id; } catch (error) { tell(error); return null; }
   };
   // The ones that were open before a reload are still there.
   const asked = useRef("");
@@ -47,6 +48,31 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
     link.call<Terminal[]>("GET", "/terminals").then((all) => { const mine = all.filter((one) => one.project === project.id); if (!mine.length) return add(); setOpen(mine); setAt(mine[0].id); }, tell);
   }, [link, project.id]);
   useEffect(() => store.hear(({ body }) => { if (body.kind === "terminalClosed") setEnded((old) => new Set(old).add(body.id)); }), [store]);
+
+  // What a button types. On a real computer it gets a terminal of its own with the shell in use, because in the others something may be running.
+  const hands = useRef(new Map<string, (text: string) => void>());
+  const late = useRef(new Map<string, string>());
+  const own = useRef<string | null>(null);
+  const did = useRef(0);
+  useEffect(() => {
+    if (!typed || !open || did.current === typed.turn) return;
+    did.current = typed.turn;
+    void (async () => {
+      const there = link.demo ? at : own.current;
+      const id = there && !ended.has(there) && open.some((one) => one.id === there) ? there : await add(open.find((one) => one.id === at)?.shell);
+      if (!id) return;
+      if (!link.demo) own.current = id;
+      setAt(id);
+      const type = hands.current.get(id);
+      if (type) type(`${typed.text}\r`); else late.current.set(id, `${typed.text}\r`);
+    })();
+  }, [typed, open]);
+  const onHand = (id: string, type: ((text: string) => void) | null) => {
+    if (!type) { hands.current.delete(id); return; }
+    hands.current.set(id, type);
+    const text = late.current.get(id);
+    if (text) { late.current.delete(id); type(text); }
+  };
 
   const close = async (id: string) => {
     const rest = (open ?? []).filter((one) => one.id !== id);
@@ -76,7 +102,7 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
         ) : null}
       </div>
       <div className="dev-terminal-body relative min-h-0 flex-1">
-        {(open ?? []).map((one) => <One key={one.id} terminal={one} desk={desk} shown={shown && one.id === at} onEnd={() => setEnded((old) => new Set(old).add(one.id))} />)}
+        {(open ?? []).map((one) => <One key={one.id} terminal={one} desk={desk} shown={shown && one.id === at} onEnd={() => setEnded((old) => new Set(old).add(one.id))} onHand={(type) => onHand(one.id, type)} />)}
         {open && !open.length ? <p className="p-3 text-[var(--dim)]">{say.none}</p> : null}
         {at && ended.has(at) ? <p role="status" className="absolute inset-x-0 bottom-0 bg-[var(--t5)] px-3 py-1">{say.ended}</p> : null}
       </div>
@@ -84,18 +110,20 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
   );
 }
 
-function One({ terminal, desk, shown, onEnd }: { terminal: Terminal; desk: Desk; shown: boolean; onEnd: () => void }) {
+function One({ terminal, desk, shown, onEnd, onHand }: { terminal: Terminal; desk: Desk; shown: boolean; onEnd: () => void; onHand: (type: ((text: string) => void) | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const screen = useRef<{ term: Screen; fit: () => void } | null>(null);
   const { code, tone } = useSettings();
-  const now = useRef({ desk, onEnd });
-  now.current = { desk, onEnd };
+  // The letters are measured in pixels of the screen, so they grow by their own size and not with the rest.
+  const zoom = useZoom(), size = (code - 0.5) * zoom;
+  const now = useRef({ desk, onEnd, onHand });
+  now.current = { desk, onEnd, onHand };
   useEffect(() => {
     if (!host.current) return;
     const { link, words } = now.current.desk;
-    const term = new Screen({ fontFamily: '"JetBrains Mono","M PLUS 1 Code",ui-monospace,Consolas,monospace', fontSize: settings().code - 0.5, lineHeight: 1.25, theme: { ...THEME, background: BACK[settings().tone] }, cursorBlink: true, scrollback: 10_000, allowProposedApi: true, minimumContrastRatio: 4.5, linkHandler: null });
-    const size = new FitAddon();
-    term.loadAddon(size);
+    const term = new Screen({ fontFamily: '"JetBrains Mono","M PLUS 1 Code",ui-monospace,Consolas,monospace', fontSize: (settings().code - 0.5) * zoomNow(), lineHeight: 1.25, theme: { ...THEME, background: BACK[settings().tone] }, cursorBlink: true, scrollback: 10_000, allowProposedApi: true, minimumContrastRatio: 4.5, linkHandler: null });
+    const room = new FitAddon();
+    term.loadAddon(room);
     term.loadAddon(new WebLinksAddon((event, address) => { event.preventDefault(); window.open(address, "_blank", "noopener,noreferrer"); }));
     term.open(host.current);
     term.textarea?.setAttribute("aria-label", words.terminal.label);
@@ -133,16 +161,17 @@ function One({ terminal, desk, shown, onEnd }: { terminal: Terminal; desk: Desk;
         give(placesIn(text).map(({ from, to, path, place }) => ({ range: { start: { x: cells[from], y }, end: { x: cells[to - 1], y } }, text: path, activate: () => now.current.desk.openNamed(path, place) })));
       },
     });
-    const fit = () => { if (host.current?.clientWidth && host.current.clientHeight > 20) try { size.fit(); } catch { /* not on the screen yet */ } };
+    now.current.onHand((text) => term.input(text));
+    const fit = () => { if (host.current?.clientWidth && host.current.clientHeight > 20) try { room.fit(); } catch { /* not on the screen yet */ } };
     screen.current = { term, fit };
     const watch = new ResizeObserver(fit);
     watch.observe(host.current);
     // Letters are measured once, so they have to be there first.
     void document.fonts.load('12.5px "M PLUS 1 Code"').then(() => { term.options.fontFamily = `${term.options.fontFamily} `; fit(); });
-    return () => { clearTimeout(timer); watch.disconnect(); socket.close(); term.dispose(); screen.current = null; };
+    return () => { now.current.onHand(null); clearTimeout(timer); watch.disconnect(); socket.close(); term.dispose(); screen.current = null; };
   }, [terminal]);
   useEffect(() => { if (shown) screen.current?.fit(); }, [shown]);
-  useEffect(() => { const one = screen.current; if (one) { one.term.options.fontSize = code - 0.5; one.fit(); } }, [code]);
+  useEffect(() => { const one = screen.current; if (one) { one.term.options.fontSize = size; one.fit(); } }, [size]);
   useEffect(() => { if (screen.current) screen.current.term.options.theme = { ...THEME, background: BACK[tone] }; }, [tone]);
-  return <div ref={host} hidden={!shown} className="dev-terminal-screen absolute inset-0 overflow-hidden pl-3 [&_.xterm]:h-full [&_.xterm-viewport]:bg-transparent!" />;
+  return <div ref={host} hidden={!shown} style={{ zoom: 1 / zoom }} className="dev-terminal-screen absolute inset-0 overflow-hidden pl-3 [&_.xterm]:h-full [&_.xterm-viewport]:bg-transparent!" />;
 }

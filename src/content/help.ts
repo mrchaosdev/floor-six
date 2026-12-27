@@ -1,4 +1,5 @@
 import type { Lang } from "@/team/jobs";
+import { TERMS } from "./dev-terms";
 
 type Help = { words: string; wordsIntro: string; list: [word: string, meaning: string][]; own: string; ownIntro: string; steps: [what: string, command?: string][]; copy: string; copied: string; copyFailed: string };
 
@@ -11,6 +12,7 @@ const EN: Help = {
     ["Token", "A piece of a word. Makers count what an AI reads and writes in tokens, and charge for them."],
     ["API", "A door through which one program uses another. Here it lets this page use a real AI."],
     ["Key", "Your password for an API. Whoever has it spends your money, so never send it to anyone."],
+    ...Object.values(TERMS.en),
   ],
   own: "Run it on your own computer", ownIntro: "Needed only for real AI. The free version works right here.",
   steps: [["Install Node 22 or newer from nodejs.org."], ["Get the project.", "git clone https://github.com/mrchaosdev/floor-six"], ["Install and start it.", "cd floor-six && npm install && npm run dev"], ["Open the address it shows, then connect your key there."]],
@@ -25,6 +27,7 @@ const VI: Help = {
     ["Token", "Một mẩu chữ. Các hãng đếm số token AI đọc và viết để tính tiền."],
     ["API", "Cánh cửa để chương trình này dùng chương trình khác. Ở đây là để trang này dùng AI thật."],
     ["Key", "Mật khẩu của bạn khi dùng API. Ai có key là tiêu được tiền của bạn, nên đừng gửi cho ai."],
+    ...Object.values(TERMS.vi),
   ],
   own: "Chạy trên máy của bạn", ownIntro: "Chỉ cần khi muốn dùng AI thật. Bản miễn phí dùng ngay tại đây được.",
   steps: [["Cài Node 22 trở lên, tải ở nodejs.org."], ["Tải dự án về.", "git clone https://github.com/mrchaosdev/floor-six"], ["Cài rồi chạy.", "cd floor-six && npm install && npm run dev"], ["Mở địa chỉ hiện ra, rồi nối key ở đó."]],

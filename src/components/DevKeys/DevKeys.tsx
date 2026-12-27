@@ -48,8 +48,8 @@ export function DevKeys({ onClose }: { onClose: () => void }) {
     if (event.key === "Enter") { event.preventDefault(); go(items[now]); }
   };
   return (
-    <dialog ref={box} aria-label={say.title} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="dev-keys mx-auto mt-[8vh] mb-auto max-h-[70vh] w-[min(40rem,calc(100vw-1.5rem))] overflow-hidden border border-[var(--t3)] bg-[var(--t0)] text-[var(--t4)] shadow-2xl backdrop:bg-black/40">
-      <div className="dev-keys-box flex max-h-[70vh] flex-col">
+    <dialog ref={box} aria-label={say.title} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="dev-keys mx-auto mt-[8vh] mb-auto max-h-[calc(70vh/var(--zoom))] w-[min(40rem,calc(100vw-1.5rem))] overflow-hidden border border-[var(--t3)] bg-[var(--t0)] text-[var(--t4)] shadow-2xl backdrop:bg-black/40">
+      <div className="dev-keys-box flex max-h-[calc(70vh/var(--zoom))] flex-col">
         <div className="dev-keys-find relative flex-none border-b"><Search size={14} aria-hidden className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--dim)]" /><input autoFocus value={text} onChange={(event) => setText(event.target.value)} onKeyDown={key} role="combobox" aria-expanded aria-controls="dev-keys-list" aria-activedescendant={items[now] ? `dev-keys-${now}` : undefined} aria-label={say.find} placeholder={say.find} spellCheck={false} className="h-10 w-full bg-transparent pr-3 pl-9 text-[14px] text-white outline-none! placeholder:text-[var(--dim)]" /></div>
         <ul ref={list} id="dev-keys-list" role="listbox" aria-label={say.title} className="min-h-0 flex-1 overflow-auto py-1">
           {items.map((item, n) => (

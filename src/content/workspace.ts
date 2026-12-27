@@ -8,7 +8,7 @@ export type Workspace = {
   /** What happens at each step, for the first visit. */
   how: [string, string, string];
   section: string; title: string; intro: string; go: string;
-  question: string; give: string; type: string; orTry: string; ideas: string[]; /** The kind of each idea, for its sign. The test holds them against each other. */ ideaKinds: LibraryKind[]; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
+  question: string; give: string; type: string; orTry: string; /** The kinds of life the jobs belong to. What is in each is in examples.ts. */ groups: string[]; ideas: string[]; /** The kind of each idea, for its sign. The test holds them against each other. */ ideaKinds: LibraryKind[]; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
   asks: (who: string) => string; reply: (who: string) => string; send: string;
   playing: string;
   open: string; openDone: (done: number, all: number) => string; openAsked: string; past: string; openReal: string; onward: string; drop: string;

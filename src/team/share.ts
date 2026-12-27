@@ -17,9 +17,10 @@ export function toHash({ ask, parts }: OwnPlan): string {
   return MARK + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + END;
 }
 
-export function toLink(plan: OwnPlan, { hostname, origin, pathname }: Pick<Location, "hostname" | "origin" | "pathname"> = location): string {
-  return (/^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(hostname) ? PUBLIC : origin + pathname) + toHash(plan);
-}
+type Place = Pick<Location, "hostname" | "origin" | "pathname">;
+/** The page a link should open. */
+export const placeOf = ({ hostname, origin, pathname }: Place) => (/^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(hostname) ? PUBLIC : origin + pathname);
+export const toLink = (plan: OwnPlan, at: Place = location): string => placeOf(at) + toHash(plan);
 
 const text = (value: unknown, most: number) => { if (typeof value !== "string") throw new TypeError("not a text"); return value.trim().slice(0, most); };
 

@@ -9,6 +9,10 @@ function party(k: Kit): Built {
   const guests = f.people ?? 15;
   const total = purse(f, guests);
   const what = /cuoi|wedding/.test(f.text) ? t("Đám cưới", "The wedding") : /sinh nhat|birthday/.test(f.text) ? t("Tiệc sinh nhật", "Birthday party") : /tan gia|warming/.test(f.text) ? t("Tiệc tân gia", "Housewarming") : /tat nien/.test(f.text) ? t("Tiệc tất niên", "Year-end party") : t("Bữa tiệc", "The party");
+  const wedding = /cuoi|wedding/.test(f.text);
+  /** More than a kitchen at home can feed. */
+  const big = wedding || guests > 40;
+  const kids = /(?:\d|\b(?:cho|for|may|nhieu)) ?(?:be|chau|tre|kids|children)\b|\b(?:be|con|chau|son|daughter|kid|child)\b[^,]{0,12}\d{1,2} ?(?:tuoi|years?)|\bday thang|thoi noi/.test(f.text);
   const shown = Math.min(guests, 30);
   const drinks = t(["Nước uống", "3 ly", n(guests * 3)], ["Drinks", "3 cups", n(guests * 3)]);
   const wrong = [drinks[0], drinks[1], n(guests * 2)];
@@ -19,15 +23,21 @@ function party(k: Kit): Built {
         [...Array.from({ length: shown }, (_, i) => [String(i + 1), "…", "…", "…"]), ...(guests > shown ? [[`${shown + 1}–${n(guests)}`, t("chép thêm dòng", "copy the row"), "", ""]] : [])],
         t("Hỏi món kiêng ngay lúc mời: “Bạn có dị ứng hay kiêng món gì không?”", "Ask when you invite them: “Is there anything you cannot eat?”")) },
     { id: "shopping", who: "analyse", needs: ["guests"], file: t("di-cho.csv", "shopping.csv"), title: t("Mua bao nhiêu là đủ", "How much to buy"), goal: t(`Dòng nào cũng bằng phần mỗi người nhân với ${n(guests)}`, `Every line is the amount for one person times ${n(guests)}`),
-      out: table(t(`Đi chợ cho ${n(guests)} người`, `Shopping for ${n(guests)}`), t(["Thứ cần mua", "Mỗi người", "Tất cả"], ["What", "Each", "Together"]), [
+      out: table(t(`Đi chợ cho ${n(guests)} người`, `Shopping for ${n(guests)}`), t(["Thứ cần mua", "Mỗi người", "Tất cả"], ["To buy", "Each", "Together"]), [
         t(["Món chính", "1 phần", n(guests)], ["Main dish", "1 plate", n(guests)]), t(["Món ăn chơi", "4 miếng", n(guests * 4)], ["Finger food", "4 pieces", n(guests * 4)]), drinks,
         t(["Bánh", "1 miếng", n(guests)], ["Cake", "1 slice", n(guests)]), t(["Đĩa, ly, khăn giấy", "1 bộ, dư 10%", n(Math.ceil((guests * 11) / 10))], ["Plates, cups, napkins", "1 set, 10% spare", n(Math.ceil((guests * 11) / 10))]),
-      ], t("Phần mỗi người là mức tạm tính. Tiệc trưa hay nhiều trẻ em thì giảm món chính.", "The amounts for one person are a starting guess. With many children, take fewer main dishes.")),
+      ], kids ? t("Trẻ nhỏ ăn ít hơn: món chính lấy nửa phần. Đếm thêm người lớn đi cùng bé.", "Small children eat less: half a main dish will do. Count the adults who come along too.") : t("Phần mỗi người là mức tạm tính. Tiệc trưa thì giảm món chính.", "The amounts for one person are a starting guess. At noon, take fewer main dishes.")),
       slip: [t(`${n(guests)} khách × 3 ly là ${n(guests * 3)}, đang ghi ${n(guests * 2)}`, `${n(guests)} guests × 3 cups is ${n(guests * 3)}, it says ${n(guests * 2)}`), wrong, drinks] },
     { id: "invite", who: "make1", file: "invitation.svg", title: t("Thiệp mời", "Invitation"), goal: t("Có đủ ngày, giờ, địa chỉ và hạn trả lời", "Has the day, the time, the address and a date to reply by"),
       out: { type: "poster", headline: what, lines: [`${date}, ${time}`, t("… ghi địa chỉ", "… add the address"), t("Nhắn lại giúp mình trước … nhé", "Please let us know before …")], picture: /cuoi|wedding/.test(f.text) ? "heart" : "star", background: "#f49ab5" } },
     { id: "day", who: "make2", file: t("lich-chay.csv", "run-sheet.csv"), title: t("Việc theo giờ", "Who does what, when"), goal: t("Đủ 8 mốc, mốc nào cũng có chỗ ghi tên một người", "8 moments, each with room for one name"),
-      out: table(t("Từ một tuần trước đến lúc dọn", "From a week before to the washing-up"), t(["Khi nào", "Việc", "Ai lo"], ["When", "What", "Who"]), t([
+      out: table(big ? t("Từ ba tháng trước đến lúc khách về", "From three months before to the last guest") : t("Từ một tuần trước đến lúc dọn", "From a week before to the washing-up"), t(["Khi nào", "Việc", "Ai lo"], ["When", "What", "Who"]), big ? t([
+        [at("Trước 12 tuần", -84), "Chốt ngày, chỗ tổ chức, đặt cọc có giấy", "…"], [at("Trước 8 tuần", -56), "Ăn thử 2 nơi nấu, chọn 1", "…"], [at("Trước 4 tuần", -28), "Gửi thiệp, hỏi món kiêng", "…"], [at("Trước 1 tuần", -7), "Chốt số khách với bên nấu, xếp bàn", "…"],
+        [at("Trước 1 ngày", -1), "Gọi lại từng bên, thử loa đèn", "…"], ["Trước 3 giờ", "Bày bàn, treo sơ đồ chỗ ngồi", "…"], ["Giờ đón khách", "Đón, dẫn chỗ, mời nước", "…"], ["Khi khách về", "Đếm đồ thuê, trả tiền theo giấy", "…"],
+      ], [
+        [at("12 weeks before", -84), "Fix the day and the place, pay the deposit against a receipt", "…"], [at("8 weeks before", -56), "Taste the food of 2 caterers, choose 1", "…"], [at("4 weeks before", -28), "Send invitations, ask what they cannot eat", "…"], [at("1 week before", -7), "Give the caterer the final number, seat the tables", "…"],
+        [at("1 day before", -1), "Call everyone again, test sound and lights", "…"], ["3 hours before", "Lay the tables, hang the seating plan", "…"], ["Doors open", "Welcome people, show them their seats, drinks", "…"], ["When they leave", "Count what was hired, settle the bills", "…"],
+      ]) : t([
         [at("Trước 7 ngày", -7), "Chốt số khách, đặt bánh", "…"], [at("Trước 2 ngày", -2), "Mua đồ khô, nước, đồ trang trí", "…"], [at("Trước 1 ngày", -1), "Mua đồ tươi, làm đá", "…"], ["Trước 3 giờ", "Nấu, bày bàn, thử loa", "…"],
         ["Giờ đón khách", "Mời nước, món ăn chơi", "…"], ["Sau 45 phút", "Lên món chính", "…"], ["Sau 2 giờ", "Cắt bánh, chụp ảnh chung", "…"], ["Sau 3 giờ", "Gói đồ thừa, dọn dẹp", "…"],
       ], [
@@ -36,15 +46,15 @@ function party(k: Kit): Built {
       ]), t("Mỗi việc ghi đúng một tên. Ghi “cả nhà” thì thường không ai làm.", "Write one name on each line. “Everybody” usually means nobody.")) },
     { id: "money", who: "make1", file: t("tien.csv", "money.csv"), title: t("Chia tiền", "Where the money goes"), goal: total ? t(`Bốn khoản cộng lại đúng ${m(total)}`, `The four amounts add up to ${m(total)}`) : t("Bốn khoản cộng lại đúng 100%", "The four shares add up to 100%"),
       out: table(t("Chia tiền", "Where the money goes"), t(["Khoản", "Phần", "Số tiền"], ["For", "Share", "Amount"]), [
-        [t("Đồ ăn, nước uống", "Food and drinks"), "55%", money[0]], [t("Bánh", "Cake"), "15%", money[1]], [t("Trang trí, trò chơi", "Decorations, games"), "15%", money[2]], [t("Để dành phát sinh", "Kept for surprises"), "15%", money[3]], [t("Tổng", "Total"), "100%", total ? m(total) : "…"],
+        [t("Đồ ăn, nước uống", "Food and drinks"), "55%", money[0]], [wedding ? t("Trang phục, ảnh, thiệp", "Clothes, photos, cards") : t("Bánh", "Cake"), "15%", money[1]], [wedding ? t("Hoa, bánh, âm nhạc", "Flowers, cake, music") : t("Trang trí, trò chơi", "Decorations, games"), "15%", money[2]], [t("Để dành phát sinh", "Kept for surprises"), "15%", money[3]], [t("Tổng", "Total"), "100%", total ? m(total) : "…"],
       ], t("Cách chia này là gợi ý để bắt đầu, bạn đổi thoải mái.", "This split is a place to start. Change it as you like.")) },
   ];
   return {
     parts,
-    assumed: [f.people ? "" : t("Chưa có số khách nên tính thử cho 15 người", "No number of guests given, so this counts with 15"), total ? "" : t("Chưa có số tiền nên chỉ chia theo phần trăm", "No budget given, so the money is split in per cent"), t("Mỗi người 1 phần món chính, 4 miếng ăn chơi, 3 ly nước", "One main dish, 4 bites and 3 drinks for each person")],
+    assumed: [f.people ? "" : t("Chưa có số khách nên tính thử cho 15 người", "No number of guests given, so this counts with 15"), total ? "" : t("Chưa có số tiền nên chỉ chia theo phần trăm", "No budget given, so the money is split in per cent"), t("Mỗi người 1 phần món chính, 4 miếng ăn chơi, 3 ly nước", "One main dish, 4 bites and 3 drinks for each person"), kids && f.people ? t(`${n(guests)} là số bé, chưa tính người lớn đi cùng`, `${n(guests)} is the children, not the adults who come along`) : ""],
     summary: p(t(`Làm theo thứ tự này: mời khách, chốt số người, rồi mới đi chợ. ${n(guests)} khách thì cần ${n(guests)} phần món chính và ${n(guests * 3)} ly nước.`, `Do it in this order: invite, settle the number, then go shopping. For ${n(guests)} guests that is ${n(guests)} main dishes and ${n(guests * 3)} drinks.`),
       total ? t(`Có ${m(total)}, tức khoảng ${m(Math.floor(total / guests))} mỗi khách. Giữ lại ${money[3]} cho việc phát sinh.`, `You have ${m(total)}, about ${m(Math.floor(total / guests))} for each guest. Keep ${money[3]} for surprises.`) : ""),
-    todo: [t(`Ghi ${f.date ? "" : "ngày, "}${f.time ? "" : "giờ, "}địa chỉ vào thiệp trước khi gửi.`, `Add ${f.date ? "" : "the day, "}${f.time ? "" : "the time, "}the address to the invitation before you send it.`), t("Số khách đổi thì tính lại bảng đi chợ.", "When the number of guests changes, count the shopping again.")],
+    todo: [t(`Ghi ${f.date ? "" : "ngày, "}${f.time ? "" : "giờ, "}địa chỉ vào thiệp trước khi gửi.`, `Add ${f.date ? "" : "the day, "}${f.time ? "" : "the time "}${f.date && f.time ? "" : "and "}the address to the invitation before you send it.`), t("Số khách đổi thì tính lại bảng đi chợ.", "When the number of guests changes, count the shopping again.")],
   };
 }
 
@@ -131,7 +141,7 @@ function trip(k: Kit): Built {
         t(`${total ? "Mức chi là gợi ý chia. " : ""}Lấy giá trong can-tra.csv nhân với số lượng.`, `${total ? "The limits are a suggested split. " : ""}Multiply the count by the price in look-up.csv.`)),
       slip: [nights ? t(`Đi ${days} ngày chỉ ngủ ${nights} đêm, đang tính ${days}`, `${days} days is ${s(nights, "", "night")}, not ${days}`) : t("Ghi 3 bữa mà nhân có 2", "It says 3 meals but counts 2"), wrong, right] },
     { id: "bag", who: "make2", file: t("hanh-ly.csv", "packing.csv"), title: t("Đồ mang theo", "Packing list"), goal: t(`Có số lượng cho một người và cho cả ${n(people)} người`, `Has the count for one person and for all ${n(people)}`),
-      out: table(t("Xếp đồ", "Packing"), t(["Món", "Một người", "Cả nhóm"], ["What", "One person", "Everyone"]), [
+      out: table(t("Xếp đồ", "Packing"), t(["Mang theo", "Một người", "Cả nhóm"], ["To pack", "One person", "Everyone"]), [
         [t("Áo", "Tops"), n(Math.min(days, 7)), n(Math.min(days, 7) * people)], [t("Đồ lót, tất", "Underwear, socks"), n(Math.min(days, 7) + 1), n((Math.min(days, 7) + 1) * people)], [t("Quần", "Trousers"), n(Math.ceil(Math.min(days, 7) / 2)), n(Math.ceil(Math.min(days, 7) / 2) * people)], [t("Áo khoác", "Jacket"), "1", n(people)], [t("Giấy tờ tùy thân", "ID"), "1", n(people)], [t("Sạc, pin dự phòng", "Charger, power bank"), t("chung", "shared"), n(Math.ceil(people / 2))], [t("Túi thuốc", "First-aid kit"), t("chung", "shared"), "1"],
       ], days > 7 ? t("Đi hơn 7 ngày thì mang đồ cho 7 ngày rồi giặt.", "Longer than a week: pack for 7 days and do laundry.") : t("Chụp ảnh giấy tờ, gửi cho một người ở nhà.", "Photograph your papers and send them to someone at home.")) },
   ];

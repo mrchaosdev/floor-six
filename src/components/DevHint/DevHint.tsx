@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { CircleHelp } from "lucide-react";
+import { zoomNow } from "@/dev/zoom";
 import type { DevWords, HintId } from "@/content/dev";
 
 /** Plain words for the terms that a part of the desk cannot do without. */
@@ -12,8 +13,9 @@ export function DevHint({ about, words }: { about: HintId; words: DevWords }) {
   const place = () => {
     const from = button.current!.getBoundingClientRect(), own = box.current!;
     const { width, height } = own.getBoundingClientRect();
-    own.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, from.left - 12))}px`;
-    own.style.top = `${from.bottom + 4 + height > innerHeight ? Math.max(8, from.top - height - 4) : from.bottom + 4}px`;
+    const zoom = zoomNow();
+    own.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, from.left - 12)) / zoom}px`;
+    own.style.top = `${(from.bottom + 4 + height > innerHeight ? Math.max(8, from.top - height - 4) : from.bottom + 4) / zoom}px`;
   };
   return (
     <>

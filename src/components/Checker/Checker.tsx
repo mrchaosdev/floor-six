@@ -76,8 +76,8 @@ export function Checker({ lang }: { lang: Lang }) {
                 </ul>
               </div>
             </div>
-            <div className="checker-foot mt-4 flex flex-col gap-x-6 gap-y-3 lg:min-h-14 lg:flex-row-reverse lg:items-center lg:justify-end">
-            <div role="status" className="checker-answer min-h-7 max-w-[62ch] text-lg leading-snug">
+            <div className="checker-foot mt-4 flex flex-col gap-x-6 gap-y-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-5 max-md:border-t-[3px] max-md:border-[var(--ink)] max-md:bg-[var(--cool)] max-md:px-5 max-md:py-3 lg:min-h-14 lg:flex-row-reverse lg:items-center lg:justify-end">
+            <div role="status" className="checker-answer empty:hidden md:min-h-7 md:empty:block max-w-[62ch] text-lg leading-snug">
               {open ? <p><b className="font-semibold">{found ? words.right : words.shown}</b> {round.why}</p> : last !== undefined ? <p>{last === null ? words.slipThere : words.matches}</p> : null}
             </div>
             <div className="checker-buttons flex shrink-0 flex-wrap gap-3">

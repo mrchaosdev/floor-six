@@ -62,6 +62,8 @@ function study(k: Kit): Built {
   const known = /\b(ielts|toeic|toefl|hsk ?\d?|jlpt(?: n\d)?)\b/.exec(f.text)?.[0];
   const subject = known ? known.toUpperCase() : (vi ? /(?:học|thi) (tiếng \p{L}+)/iu.exec(f.raw)?.[1] : "") || after(f, /\b(?:luyen thi|on thi|on tap|thi|hoc|learn(?:ing)?(?: to)?|study(?:ing)?(?: plan)? for|exam in|pass|speak)\b/, SOMEBODY) || t("môn này", "this subject");
   const topic = short(subject[0].toUpperCase() + subject.slice(1), 30);
+  const topicIn = known ? topic : short(subject, 30);
+  const driving = /\b(?:lai xe|bang lai|driv(?:e|ing))\b/.test(f.text);
   const language = !!known || /tieng (?!on)|english|spanish|french|german|japanese|chinese|mandarin|korean|italian|portuguese|vietnamese|ngoai ngu/.test(f.text);
   const time = (value: number) => n(Math.round((value / 60) * 10) / 10);
   const total = weeks * 5 * minutes;
@@ -77,7 +79,7 @@ function study(k: Kit): Built {
   const right = [t("Tổng", "Total"), `${weeks} × 5 × ${n(hours)}`, time(total)];
   const parts: Piece[] = [
     { id: "level", who: "gather", file: t("suc-hien-tai.csv", "level.csv"), title: t("Đang ở mức nào", "Where you are now"), goal: t("Phần nào cũng có điểm bây giờ và điểm cần, lấy từ một bài thử", "Every part has a mark now and a mark needed, from one test paper"),
-      out: table(t(`${topic}: đo trước khi học`, `${topic}: measure first`), t(["Phần", "Bây giờ", "Cần đạt", "Hay sai ở"], ["Part", "Now", "Needed", "Usual mistake"]), [...(language ? t(["Nghe", "Nói", "Đọc", "Viết", "Từ vựng"], ["Listening", "Speaking", "Reading", "Writing", "Words"]) : t(["Chương 1: …", "Chương 2: …", "Chương 3: …", "Chương 4: …", "Chương 5: …"], ["Topic 1: …", "Topic 2: …", "Topic 3: …", "Topic 4: …", "Topic 5: …"])).map((one) => [one, "…", "…", "…"])],
+      out: table(t(`${topic}: đo trước khi học`, `${topic}: measure first`), t(["Phần", "Bây giờ", "Cần đạt", "Hay sai ở"], ["Part", "Now", "Needed", "Usual mistake"]), [...(language ? t(["Nghe", "Nói", "Đọc", "Viết", "Từ vựng"], ["Listening", "Speaking", "Reading", "Writing", "Words"]) : driving ? t(["Luật và biển báo", "Khởi hành, dừng, lùi", "Đỗ xe", "Đi trong phố", "Tình huống bất ngờ"], ["Rules and signs", "Starting, stopping, reversing", "Parking", "Driving in town", "Sudden trouble on the road"]) : t(["Chương 1: …", "Chương 2: …", "Chương 3: …", "Chương 4: …", "Chương 5: …"], ["Topic 1: …", "Topic 2: …", "Topic 3: …", "Topic 4: …", "Topic 5: …"])).map((one) => [one, "…", "…", "…"])],
         t("Làm một đề thử, có bấm giờ, trong ngày đầu tiên. Đừng bỏ qua dù điểm thấp.", "Do one test paper against the clock on day one, even if the mark is low.")) },
     { id: "hours", who: "analyse", needs: ["level"], file: t("gio-hoc.csv", "hours.csv"), title: t("Có bao nhiêu giờ, chia vào đâu", "Hours, and where they go"), goal: t(`Các dòng cộng lại đúng ${weeks} tuần × 5 ngày × ${n(hours)} giờ`, `The lines add up to ${weeks} weeks × 5 days × ${n(hours)} h`),
       out: table(t(`${s(weeks, "tuần", "week")}, mỗi ngày ${n(hours)} giờ`, `${s(weeks, "", "week")}, ${n(hours)} h a day`), t(["Dành cho", "Vì sao", "Giờ"], ["For", "Why", "Hours"]), [[t("Phần yếu nhất", "Weakest part"), t("Lên điểm nhanh nhất", "Gains the most"), time(slices[0])], [t("Làm bài, bấm giờ", "Practice, timed"), t("Quen dạng, kịp giờ", "Speed and habit"), time(slices[1])], [t("Ôn lại lỗi cũ", "Old mistakes"), t("Khỏi sai lần nữa", "Not twice"), time(slices[2])], right],
@@ -92,8 +94,8 @@ function study(k: Kit): Built {
   return {
     parts,
     assumed: [left > 0 ? t(`Từ hôm nay tới ${f.date} còn ${weeks} tuần`, `${s(weeks, "", "week")} from today until ${f.date}`) : f.weeks || f.days ? "" : t("Chưa có thời hạn nên tính thử 8 tuần", "No date given, so this counts with 8 weeks"), f.hours ? "" : t("Mỗi ngày học 1 giờ", "One hour a day"), t("Mỗi tuần học 5 ngày, nghỉ 2 ngày", "5 days a week, 2 days off")],
-    summary: p(t(`Bạn có ${time(total)} giờ để học ${topic}. Một nửa dành cho phần yếu nhất, nên việc đầu tiên là làm một đề thử để biết phần nào yếu.`, `You have ${time(total)} hours for ${topic}. Half of them go to your weakest part, so start with a test paper to find it.`), t(`Mỗi buổi ${minutes} phút, lúc nào cũng bắt đầu bằng nhớ lại bài hôm qua.`, `Each session is ${minutes} minutes and starts with remembering yesterday’s work.`)),
-    todo: [t("Làm đề thử rồi điền suc-hien-tai.csv.", "Do the test paper and fill in level.csv."), t(language || known ? "Cấu trúc đề và ngày thi: xem ở trang chính thức của kỳ thi." : "Thay “Chương 1, 2…” bằng tên bài của bạn.", language || known ? "Exam format and dates: check the official site." : "Replace “Topic 1, 2…” with your own.")],
+    summary: p(t(`Bạn có ${time(total)} giờ để học ${topicIn}. Một nửa dành cho phần yếu nhất, nên việc đầu tiên là làm một đề thử để biết phần nào yếu.`, `You have ${time(total)} hours for ${topicIn}. Half of them go to your weakest part, so start with a test paper to find it.`), t(`Mỗi buổi ${minutes} phút, lúc nào cũng bắt đầu bằng nhớ lại bài hôm qua.`, `Each session is ${minutes} minutes and starts with remembering yesterday’s work.`)),
+    todo: [t("Làm đề thử rồi điền suc-hien-tai.csv.", "Do the test paper and fill in level.csv."), t(language || known || driving ? "Cấu trúc đề và ngày thi: xem ở trang chính thức của kỳ thi." : "Thay “Chương 1, 2…” bằng tên bài của bạn.", language || known || driving ? "Exam format and dates: check the official site." : "Replace “Topic 1, 2…” with your own.")],
   };
 }
 
@@ -169,7 +171,7 @@ function report(k: Kit): Built {
   const pages = /(?<![\d.,])(\d{1,3}) ?(?:trang|pages?)\b/.exec(f.text);
   const slides = /(?<![\d.,])(\d{1,3}) ?slides?\b/.exec(f.text);
   const size = Math.min(Math.max(Number((talk ? said ?? slides : pages)?.[1] ?? (talk ? 10 : 5)), 3), 200);
-  const unit = talk ? (said || !slides ? t("phút", "min") : "slide") : t("trang", "pages");
+  const unit = talk ? (said || !slides ? t("phút", "minutes") : "slides") : t("trang", "pages");
   const hit = /\b(?:ve|about|on|chu de|de tai)\b:? /.exec(f.text);
   const topic = short(hit ? f.raw.slice(hit.index + hit[0].length).split(/[,;.(]| trong \d| dài \d| cho (?:lớp|sếp)| in \d| for (?:my|the|our|class)| \d+ (?:slide|phút|trang|min|page)/i)[0] : "", 60) || t("… chủ đề", "… your topic");
   // Whole pages when there are enough of them, halves when there are not.
@@ -188,13 +190,13 @@ function report(k: Kit): Built {
       out: table(topic[0].toUpperCase() + topic.slice(1), t(["Phần", "Nói gì", unit[0].toUpperCase() + unit.slice(1)], ["Section", "What it says", unit[0].toUpperCase() + unit.slice(1)]), [...sections.map(([a, b], i) => [a, b, n(parted[i])]), right], talk ? t("Mỗi slide một ý, tiêu đề slide là một câu trọn. Tập nói có bấm giờ 2 lần.", "One idea a slide, with a full sentence as its title. Rehearse twice with a clock.") : t("Đọc riêng 5 dòng đầu của 5 phần. Vẫn hiểu là dàn bài tốt.", "Read only the first line of each section. If it still makes sense, the outline works.")),
       slip: [t(`Cộng lại là ${n(size + over)}, chỉ được ${n(size)} ${unit}`, `That adds up to ${n(size + over)}, the limit is ${n(size)} ${unit}`), [...sections[2], n(parted[2] + over)], [...sections[2], n(parted[2])]] },
     { id: "words", who: "make2", file: t("loi-mo-ket.md", "words.md"), title: talk ? t("Lời mở, lời kết, câu bị hỏi", "First words, last words, questions") : t("Đoạn mở, đoạn kết, trang đầu", "First and last paragraph"), goal: t("Mở và kết đều dưới 60 chữ, có sẵn 4 câu trả lời", "Opening and ending under 60 words each, 4 answers ready"),
-      out: text(talk ? t("Nói gì khi run", "What to say when nervous") : t("Hai đoạn khó viết nhất", "The two hardest paragraphs"), t(`Mở: “${talk ? "Trong … phút tới, tôi" : "Bài này"} trả lời một câu hỏi: … ? Câu trả lời là … . Có ba lý do.”`, `Opening: “${talk ? "In the next … minutes I" : "This report"} will answer one question: … ? The answer is … . There are three reasons.”`),
+      out: text(talk ? t("Nói gì khi run", "What to say when nervous") : t("Hai đoạn khó viết nhất", "The two hardest paragraphs"), t(`Mở: “${talk ? `Trong ${said ? n(size) : "…"} phút tới, tôi` : "Bài này"} trả lời một câu hỏi: … ? Câu trả lời là … . Có ba lý do.”`, `Opening: “${talk ? `In the next ${said ? n(size) : "…"} minutes I` : "This report"} will answer one question: … ? The answer is … . There are three reasons.”`),
         t("Kết: “Nếu chỉ nhớ một điều, hãy nhớ … . Việc cần làm là … , trước ngày … , người lo là … .”", "Ending: “If you remember one thing, make it … . The next step is … , by … , and … will do it.”"), t("Bốn câu dễ bị hỏi:", "Four questions to expect:"), t("Số này ở đâu ra? … nguồn, ngày.", "Where is that number from? … source, date."), t("Tốn bao nhiêu? … hoặc “tôi chưa có số, tôi gửi trước ngày …”.", "What does it cost? … or “I do not have it yet, I will send it by …”."), t("Không làm gì thì sao? …", "What if we do nothing? …"), t("Sao không chọn cách khác? …", "Why not another way? …")) },
   ];
   return {
     parts,
     assumed: [(talk ? said ?? slides : pages) ? "" : talk ? t("Chưa có thời lượng nên tính thử 10 phút", "No length given, so this counts with 10 minutes") : t("Chưa có độ dài nên tính thử 5 trang", "No length given, so this counts with 5 pages"), t("Người nghe chưa biết gì về chủ đề", "The audience is new to the topic")],
-    summary: p(t(`Viết câu trả lời trước, dàn bài sau. ${n(size)} ${unit} thì ba lý do được ${n(parted[2])}, phần còn lại càng gọn càng tốt.`, `Write the answer first and the outline second. Of ${n(size)} ${unit}, the three reasons get ${n(parted[2])}. Keep the rest short.`), t("Lời mở và lời kết đã có khung, điền xong là dùng được.", "The opening and the ending are ready: fill in the blanks and use them.")),
+    summary: p(t(`Viết câu trả lời trước, dàn bài sau. ${n(size)} ${unit} thì ba lý do được ${n(parted[2])}, phần còn lại càng gọn càng tốt.`, `Write the answer first and the outline second. Of ${n(size)} ${unit}, ${n(parted[2])} go to the three reasons. Keep the rest short.`), t("Lời mở và lời kết đã có khung, điền xong là dùng được.", "The opening and the ending are ready: fill in the blanks and use them.")),
     todo: [t("Tìm số và nguồn thật cho nguon.csv. Ở đây chưa có số nào.", "Find real numbers and sources for sources.csv. There are none here."), f.date ? t(`Hạn là ${f.date}: để ra một ngày cuối chỉ để đọc lại.`, `It is due ${f.date}: keep the last day for reading it again.`) : t("Ghi ngày nộp, để ra một ngày cuối chỉ để đọc lại.", "Note the due date and keep the last day for reading it again.")],
   };
 }

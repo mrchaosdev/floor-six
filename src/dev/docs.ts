@@ -38,6 +38,8 @@ export class Docs {
   get = (path: string) => this.docs.get(path);
   dirty = () => [...this.docs.values()].filter((doc) => doc.dirty).map(({ path }) => path);
   savedAt = (path: string) => this.saves.get(path) ?? null;
+  /** What the person saved, and when. */
+  saved = () => [...this.saves].map(([path, at]) => ({ path, at }));
   /** What you have now, saved or not. */
   now = (path: string) => this.live.get(path)?.() ?? this.docs.get(path)?.text ?? "";
 

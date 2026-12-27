@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, FileText, PencilLine, Printer, type LucideIcon } from "lucide-react";
+import { CalendarPlus, Check, Copy, FileSpreadsheet, FileText, FileType, GitCompareArrows, Link, PencilLine, Printer, type LucideIcon } from "lucide-react";
 import { takeaway } from "@/content/takeaway";
 import { toMarkdown } from "@/team/outputs";
 import { blanks, tidy, write, type Path } from "@/team/fill";
-import { keepJob, pastJobs, type Finished } from "@/team/past";
+import { keepJob, pastJobs, versionOf, type Finished } from "@/team/past";
+import { datesOf, toIcs } from "@/team/export/ics";
+import { fileName, save } from "@/team/export/save";
+import { Compare } from "../Compare";
 import { Origin, Sheet } from "../Sheet";
+import { Ticking } from "../Todo";
 import { Words } from "../Word";
 import { Fill } from "./Fill";
 
@@ -15,7 +19,8 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   const [job, setJob] = useState(() => pastJobs().find(({ at, edited, ask }) => at === given.at && edited && ask === given.ask) ?? tidy(given));
   const [fill, setFill] = useState(filling);
   const latest = useRef(job);
-  const put = (path: Path, text: string, para?: number) => { latest.current = write(latest.current, path, text, para); keepJob(latest.current); setJob(latest.current); onEdit?.(latest.current); };
+  const put = (path: Path, text: string, para?: number) => { if (!latest.current.edited) latest.current = { ...latest.current, before: versionOf(latest.current) }; latest.current = write(latest.current, path, text, para); keepJob(latest.current); setJob(latest.current); onEdit?.(latest.current); };
+  const [comparing, setComparing] = useState(false);
   const words = takeaway(job.lang);
   const paper = useRef<HTMLDivElement>(null);
   /** What was copied last, or "failed". */
@@ -36,12 +41,25 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
     const kinds = { "text/plain": new Blob([text()], { type: "text/plain" }), "text/html": new Blob([paper.current?.innerHTML ?? ""], { type: "text/html" }) };
     try { await navigator.clipboard.write([new ClipboardItem(kinds)]); } catch { await navigator.clipboard.writeText(text()); }
   });
-  const download = () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([text()], { type: "text/markdown" }));
-    link.download = job.real ? "result.md" : job.lang === "vi" ? "ban-mau.md" : "sample.md";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  const download = () => save(fileName(job, "md"), text(), "text/markdown");
+  /** Whatever writes the file is fetched now, because most people never need it. */
+  const make = async (what: string, end: string, type: string, get: () => Promise<(job: Finished) => Uint8Array>) => {
+    try { save(fileName(job, end), (await get())(job), `application/vnd.openxmlformats-officedocument.${type}`); setCopied(what); } catch { setCopied("nofile"); }
+  };
+  const word = () => make("word", "docx", "wordprocessingml.document", async () => (await import("@/team/export/docx")).toDocx);
+  const excel = () => make("excel", "xlsx", "spreadsheetml.sheet", async () => (await import("@/team/export/xlsx")).toXlsx);
+  const calendar = () => { save(fileName(job, "ics"), toIcs(job), "text/calendar"); setCopied("calendar"); };
+  /** On a phone the share sheet opens. Anywhere else the link is copied. */
+  const link = async () => {
+    try {
+      const url = (await import("@/team/shareResult")).toResultLink(job);
+      if (!url) return setCopied("long");
+      if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
+        try { return await navigator.share({ title: job.ask, url }); } catch (error) { if ((error as Error).name === "AbortError") return; }
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied("link");
+    } catch { setCopied("failed"); }
   };
   const print = () => {
     // The title of the page becomes the name of the PDF.
@@ -50,17 +68,18 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
     window.addEventListener("afterprint", () => { document.title = old; }, { once: true });
     window.print();
   };
-  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(""), 4000); return () => clearTimeout(timer); }, [copied]);
+  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(""), copied === "long" || copied === "link" ? 12_000 : 4000); return () => clearTimeout(timer); }, [copied]);
 
-  const row = (Sign: LucideIcon, name: string, why: string, act: () => void, just = false) => (
+  const row = (Sign: LucideIcon, name: string, why: string, act: () => void, just = "") => (
     <li><button type="button" onClick={act} className="flex h-full min-h-14 w-full items-center gap-3 border-2 border-[var(--ink)] px-3 py-2 text-left leading-tight hover:bg-[var(--soft)]">
       {just ? <Check aria-hidden className="shrink-0" /> : <Sign aria-hidden className="shrink-0" />}
-      <span><b className="block font-semibold">{just ? words.copied : name}</b><span className="text-base">{why}</span></span>
+      <span><b className="block font-semibold">{just || name}</b><span className="text-base">{why}</span></span>
     </button></li>
   );
 
   const gaps = blanks(job);
   if (fill) return <Fill job={job} onWrite={put} onDone={() => setFill(false)} />;
+  if (comparing && job.before) return <Compare job={job} before={job.before} onDone={() => setComparing(false)} />;
   return (
     <div className="take-home grid gap-6">
       <section className="take-home-keep">
@@ -69,11 +88,19 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {row(PencilLine, gaps ? words.fill : words.edit, words.editWhy, () => { latest.current = tidy(latest.current); setJob(latest.current); setFill(true); })}
           {row(Printer, words.print, words.printWhy, print)}
-          {row(Copy, words.text, words.textWhy, () => void copyAll(), copied === "all")}
+          {row(FileType, words.word, words.wordWhy, () => void word(), copied === "word" ? words.saved : "")}
+          {job.parts.some(({ output }) => output.type === "table" || output.type === "chart") ? row(FileSpreadsheet, words.excel, words.excelWhy, () => void excel(), copied === "excel" ? words.saved : "") : null}
+          {row(Copy, words.text, words.textWhy, () => void copyAll(), copied === "all" ? words.copied : "")}
           {row(FileText, words.file, words.fileWhy, download)}
+          {row(Link, words.link, words.linkWhy, () => void link(), copied === "link" ? words.copied : "")}
+          {datesOf(job).length ? row(CalendarPlus, words.calendar, words.calendarWhy, calendar, copied === "calendar" ? words.saved : "") : null}
+          {job.before ? row(GitCompareArrows, words.compare, words.compareWhy, () => setComparing(true)) : null}
         </ul>
+        {copied === "link" || copied === "long" ? <p role="status" className="mt-3 font-semibold">{copied === "link" ? words.linkCopied : words.tooLong}</p> : null}
+        {copied === "nofile" ? <p role="alert" className="mt-3 font-semibold">{words.noFile}</p> : null}
+        {copied === "failed" && !job.prompt ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
       </section>
-      <section className="take-home-redo -mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
+      {job.prompt ? <section className="take-home-redo -mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
         <h3 className="text-xl font-semibold">{words.redo}</h3>
         <p className="mt-1 leading-snug"><Words lang={job.lang}>{words.redoWhy}</Words></p>
         <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(prompt()))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
@@ -92,10 +119,10 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
             </ol>
           </details>
         ) : null}
-        <p role="status" className="sr-only">{copied && copied !== "failed" ? words.copied : ""}</p>
+        <p role="status" className="sr-only">{["word", "excel", "calendar"].includes(copied) ? words.saved : copied && !["failed", "nofile", "link", "long"].includes(copied) ? words.copied : ""}</p>
         {copied === "failed" ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
-      </section>
-      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="take-home-print f6-print f6-paper"><Origin lang={job.lang} real={job.real} edited={job.edited} /><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
+      </section> : null}
+      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="take-home-print f6-print f6-paper"><Origin lang={job.lang} real={job.real} edited={job.edited} /><Ticking value={job.at}><Sheet output={job.final} parts={job.parts} review={words.check} /></Ticking></div>, document.body)}
     </div>
   );
 }

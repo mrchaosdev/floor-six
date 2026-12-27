@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FINAL, type Director, type Plan, type View } from "@/team/director";
-import { keepJob, pastJobs, type Finished } from "@/team/past";
+import { keepJob, pastJobs, versionOf, type Finished } from "@/team/past";
 import { DESK } from "./desk";
 
 /** What you wrote on the papers belongs on the table too, so a later change builds on it. */
@@ -26,6 +26,9 @@ export function useFinished(director: Director, view: View, desks: typeof DESK.n
     const mine = Boolean(old?.edited && old.ask === plan.job.ask && director.papers[FINAL]?.mine);
     if (old?.edited && !mine) start.current = { job: view.job, at: Date.now() };
     const it: Finished = { ask: plan.job.ask, lang: plan.job.lang, real: live, at: start.current.at, final, parts: desks.finished(director, plan), prompt: desks.toPrompt(plan, !view.away.includes("review")), steps: desks.partPrompts(plan), ...(mine ? { edited: true } : {}) };
+    // Changed by a sentence: the version before it stays, to hold the two next to each other.
+    const first = old && JSON.stringify(versionOf(old)) !== JSON.stringify(versionOf(it)) ? versionOf(old) : old?.before;
+    if (first) it.before = first;
     setJob(it);
     if (!director.auto) keepJob(it);
   }, [ready, plan, desks]);

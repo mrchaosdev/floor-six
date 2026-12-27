@@ -879,6 +879,8 @@ export class Director {
       lead.say = "";
       this.say("lead", this.words.go);
     }
+    // Your yes is seen at once: handing out the slips takes a moment longer.
+    this.tell({ phase: "working" });
     const left = job.tasks.filter(({ id }) => !had[id]);
     for (const task of left) {
       if (owner[task.id] === "lead") this.print("note", "lead", this.look.said.takes(task.file));
@@ -886,7 +888,6 @@ export class Director {
       await this.sleep(0.45);
     }
     lead.paper = false;
-    this.tell({ phase: "working" });
 
     // Everybody at once, except where one piece needs another
     const finish = new Map<string, () => void>();

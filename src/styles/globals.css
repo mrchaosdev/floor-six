@@ -2,6 +2,8 @@
 @import "tailwindcss" source("..");
 @import "./shared.css";
 @source not "../components/Dev*";
+@source "../components/DevChecker/*.tsx";
+@source "../components/DevLessons/*.tsx";
 @source not "../dev";
 @source not "../server";
 @source not "../content/dev*";

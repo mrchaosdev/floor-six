@@ -12,7 +12,7 @@ type Shown = ReturnType<typeof showFile>;
 
 /** One file to write in. */
 export default function DevEditor({ path, active }: { path: string; active: boolean }) {
-  const { docs, words, target, tell, open, ask } = useDesk();
+  const { docs, words, target, tell, open, ask, problems, tested } = useDesk();
   const { editor: say } = words;
   const doc = useDoc(docs, path);
   const host = useRef<HTMLDivElement>(null);
@@ -35,6 +35,9 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   }, [docs, path, ready, say]);
 
   useEffect(() => { shown.current?.follow(); }, [doc?.turn]);
+  // Only what the terminal of the person said: the team works on copies, where the lines may be others.
+  const wrong = JSON.stringify(problems.filter((one) => one.from === "terminal" && (one.path === path || one.path.endsWith(`/${path}`))).map(({ line, text }) => { const got = tested?.tests.find(({ name }) => name === text)?.got; return { line, text: got ? words.output.got(...got) : text }; }));
+  useEffect(() => { if (ready) shown.current?.mark(JSON.parse(wrong)); }, [wrong, ready, say]);
   // Only where the person asked to go, and only once.
   const went = useRef(0);
   useEffect(() => { if (active && ready && target?.path === path && went.current !== target.turn) { went.current = target.turn; shown.current?.go(target.place.line, target.place.column); } }, [target, path, ready, active]);

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Briefcase, Cake, CalendarDays, Croissant, FileText, Globe, GraduationCap, History, Laptop, Megaphone, Mountain, Play, Rocket, Store, TrendingDown, Truck, Wallet, PartyPopper, type LucideIcon } from "lucide-react";
+import { Briefcase, Cake, CalendarDays, Croissant, Globe, GraduationCap, History, Laptop, Megaphone, Mountain, PartyPopper, Play, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
 import type { Director, View } from "@/team/director";
 import { to } from "@/lib/address";
 import { workspace } from "@/content/workspace";
@@ -9,19 +9,24 @@ import type { LibraryKind } from "@/team/library/match";
 import { person } from "@/team/staff";
 import type { Kept } from "@/team/kept";
 import { useLater } from "@/lib/later";
-import { WORDS } from "./desk";
+import { EXAMPLES, WORDS } from "./desk";
 import { Field } from "./Field";
 
 /** A sign for each job to try, in the order the look lists them. */
 const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, TrendingDown, Truck], farm: [PartyPopper], night: [Rocket] };
 
-const KINDS: Record<LibraryKind, LucideIcon> = { party: Cake, move: Truck, shop: Store, trip: Mountain, study: GraduationCap, cv: Briefcase, buy: Laptop, social: Megaphone, report: FileText, event: CalendarDays, budget: Wallet, website: Globe };
+/** Those that are there from the start. The rest comes with the examples. */
+const KINDS: Partial<Record<LibraryKind, LucideIcon>> = { party: Cake, move: Truck, trip: Mountain, study: GraduationCap, cv: Briefcase, buy: Laptop, social: Megaphone, event: CalendarDays, budget: Wallet, website: Globe };
 
 /** Before a job there is one question, a few jobs to try and nothing else. `note` is what the lead said last, when that was to you. */
 export function Ask({ director, view, server, typed, onType, onSend, note, open, onOpen, onDrop, full, past, onPast, back }: { /** What the lead says about your request, instead of everything else here. */ back: ReactNode; full: boolean; /** How many jobs you did before. */ past: number; onPast: () => void; director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string; open: Kept | null; onOpen: () => void; onDrop: () => void }) {
   const { look } = view;
   const words = workspace(look);
   const hard = useLater(WORDS, true);
+  const kinds = useLater(EXAMPLES, true);
+  const [group, setGroup] = useState<number | null>(null);
+  const picked = group === null ? undefined : kinds?.examples(look.lang)[group];
+  const tries: (readonly [string, LucideIcon])[] = picked?.map(([kind, ask]) => [ask, KINDS[kind] ?? kinds!.MORE[kind] ?? Rocket] as const) ?? [...look.jobs.map((ask, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, KINDS[words.ideaKinds[i]] ?? Rocket] as const)];
   const free = view.live ? words.liveCosts : words.demoFree;
   const lead = person("lead").name;
   // A question from the lead is the thing to answer now, so the jobs to try step aside.
@@ -54,8 +59,11 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
       {asked ? null : (
         <div className="ask-examples flex min-w-0 flex-col gap-2 md:row-span-2">
           <h3 className="mt-1 font-semibold">{words.orTry}</h3>
+          <ul className="flex flex-wrap gap-1.5">
+            {words.groups.map((name, i) => <li key={name}><button type="button" aria-pressed={group === i} onClick={() => setGroup(group === i ? null : i)} className="min-h-11 border-2 border-[var(--ink)] px-3 leading-tight hover:bg-[var(--cool)] aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--soft)] lg:min-h-9">{name}</button></li>)}
+          </ul>
           <ul className="grid gap-1.5 lg:grid-cols-2 lg:gap-2.5">
-            {[...look.jobs.map((ask, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, KINDS[words.ideaKinds[i]]] as const)].map(([ask, Sign]) => {
+            {tries.map(([ask, Sign]) => {
               return <li key={ask}><button type="button" onClick={() => onSend(ask)} className="flex h-full min-h-12 w-full items-center gap-2.5 border-2 border-[var(--ink)] px-2.5 py-1 text-left leading-tight hover:bg-[var(--cool)] lg:min-h-15 xl:gap-3.5 xl:px-4 xl:text-[19px]"><Sign aria-hidden size={22} className="shrink-0" />{ask}</button></li>;
             })}
           </ul>

@@ -5,6 +5,7 @@ import { takeaway } from "@/content/takeaway";
 import type { Lang } from "@/team/jobs";
 import { dropJob, lostJobs, pastJobs } from "@/team/past";
 import { Origin, Sheet } from "../Sheet";
+import { Ticking } from "../Todo";
 import { TakeHome } from "../TakeHome";
 import { findJobs } from "./find";
 
@@ -49,7 +50,7 @@ export function History({ lang, onRedo, onGone }: { lang: Lang; onRedo: (ask: st
         </ul>
         {open ? (
           <>
-            <div key={`paper${open.at}`} id="f6-past-open" className="history-paper f6-paper min-h-0 scroll-mt-[67px] border-[var(--ink)] max-lg:border-b-[3px] lg:overflow-y-auto lg:border-r-[3px]"><Origin lang={open.lang} real={open.real} edited={open.edited} /><Sheet output={open.final} parts={open.parts} review={takeaway(open.lang).check} /></div>
+            <div key={`paper${open.at}`} id="f6-past-open" className="history-paper f6-paper min-h-0 scroll-mt-[67px] border-[var(--ink)] max-lg:border-b-[3px] lg:overflow-y-auto lg:border-r-[3px]"><Origin lang={open.lang} real={open.real} edited={open.edited} /><Ticking value={open.at}><Sheet output={open.final} parts={open.parts} review={takeaway(open.lang).check} /></Ticking></div>
             <div key={open.at} className="history-use relative min-h-0 bg-white p-5 text-[var(--ink)] lg:overflow-y-auto">
               <form className="history-again mb-6" onSubmit={(event) => { event.preventDefault(); if (again.trim()) onRedo(again.trim()); }}>
                 <label className="block text-xl font-semibold">{words.again}<textarea value={again} rows={2} maxLength={600} onChange={(event) => setAsk({ at: open.at, text: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="mt-2 block field-sizing-content min-h-12 w-full resize-none border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[17px] leading-snug font-normal" /></label>

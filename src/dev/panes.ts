@@ -1,10 +1,11 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
+import { zoomNow } from "./zoom";
 
 /** What can be made larger: across or up and down, which way makes it larger, and how small and how large it may be, as a share of the window. */
 export const PANES = {
-  left: { along: "x", sign: 1, least: 180, most: 0.4, usual: "clamp(14.5rem,16vw,22rem)" },
-  right: { along: "x", sign: -1, least: 240, most: 0.45, usual: "clamp(18rem,21vw,28rem)" },
-  below: { along: "y", sign: -1, least: 110, most: 0.7, usual: "clamp(11.5rem,29vh,24rem)" },
+  left: { along: "x", sign: 1, least: 180, most: 0.4, usual: "clamp(14.5rem,calc(16vw / var(--zoom)),22rem)" },
+  right: { along: "x", sign: -1, least: 240, most: 0.45, usual: "clamp(18rem,calc(21vw / var(--zoom)),28rem)" },
+  below: { along: "y", sign: -1, least: 110, most: 0.7, usual: "clamp(11.5rem,calc(29vh / var(--zoom)),24rem)" },
   team: { along: "y", sign: 1, least: 60, most: 0.6, usual: "55%" },
   git: { along: "y", sign: -1, least: 60, most: 0.6, usual: "34%" },
   terminal: { along: "x", sign: 1, least: 200, most: 0.6, usual: "minmax(0,1.1fr)" },
@@ -31,7 +32,7 @@ function set(next: Kept) {
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const usePanes = () => useSyncExternalStore(subscribe, () => now);
 
-export const mostOf = (id: PaneId) => Math.round((PANES[id].along === "x" ? innerWidth : innerHeight) * PANES[id].most);
+export const mostOf = (id: PaneId) => Math.round((PANES[id].along === "x" ? innerWidth : innerHeight) / zoomNow() * PANES[id].most);
 /** Nothing takes the usual size again. */
 export function sizePane(id: PaneId, size: number | null) {
   const { [id]: _, ...rest } = now.sizes;
@@ -44,5 +45,5 @@ export const usualPanes = () => set({ sizes: {}, hidden: [] });
 export const paneStyle = ({ sizes, hidden }: Kept) => Object.fromEntries((Object.keys(PANES) as PaneId[]).map((id) => {
   const size = sizes[id];
   const { along, most, usual } = PANES[id];
-  return [`--pane-${id}`, (hidden as string[]).includes(id) ? "0px" : size === undefined ? usual : `min(${size}px,${most * 100}${along === "x" ? "vw" : "vh"})`];
+  return [`--pane-${id}`, (hidden as string[]).includes(id) ? "0px" : size === undefined ? usual : `min(${size}px,calc(${most * 100}${along === "x" ? "vw" : "vh"} / var(--zoom)))`];
 })) as CSSProperties;

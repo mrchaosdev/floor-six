@@ -8,6 +8,7 @@ import type { Doc, Docs } from "./docs";
 import type { TabId } from "./tabs";
 import type { TreeModel } from "./tree";
 import type { Problem } from "./problems";
+import type { Tested } from "./tests";
 
 export type Question = { title: string; text: string; /** Shown whole, in the font of code. */ code?: string; answers: { id: string; label: string; look?: "main" | "danger" }[] };
 export type Place = { line: number; column?: number };
@@ -59,6 +60,12 @@ export type Desk = {
   addresses: string[];
   /** What a terminal of the person printed since the last command. */
   heard(terminal: string, text: string | null): void;
+  /** The tests of the project when the person last ran them. */
+  tested: Tested | null;
+  /** Types the test command of the project into a terminal of the person. */
+  runTests(): void;
+  /** A line that somebody pressed a button for, for the terminal to type. */
+  typed: { text: string; turn: number } | null;
   moved(from: string, to: string): void;
   trashed(path: string): void;
 };

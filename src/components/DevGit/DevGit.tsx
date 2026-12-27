@@ -15,7 +15,7 @@ type Whose = { file: GitFile; agent: Agent | null; me: boolean };
 
 /** What changed in the project and is not committed yet: yours, and what came from agents. */
 export function DevGit() {
-  const { link, project, store, books, docs, words, lang, tell, open, tree } = useDesk();
+  const { link, project, store, book, books, docs, words, lang, tell, open, tree } = useDesk();
   const { git: say } = words;
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [log, setLog] = useState<GitLog | null>(null);
@@ -118,7 +118,8 @@ export function DevGit() {
               </div>
             ) : null))}
             {log?.commits.length ? <h3 className="px-3 pt-2 pb-0.5 text-[12px] text-[var(--dim)]">{files.length ? say.before : say.clean}</h3> : null}
-            <ul>{log?.commits.map(({ id, subject, author, at }) => <li key={id} title={`${id.slice(0, 8)} · ${author}`} className="flex items-baseline gap-2 px-3 py-0.5"><span className="code text-[11px] text-[var(--dim)]">{id.slice(0, 7)}</span><span className="min-w-0 flex-1 truncate">{subject}</span><span className="shrink-0 text-[11px] text-[var(--dim)]">{ago(at, lang)}</span></li>)}</ul>
+            {/* Before the first job the log tells the rest of the story. */}
+            <ul>{(book ? log?.commits : log?.commits.slice(0, 1))?.map(({ id, subject, author, at }) => <li key={id} title={`${id.slice(0, 8)} · ${author}`} className="flex items-baseline gap-2 px-3 py-0.5"><span className="code text-[11px] text-[var(--dim)]">{id.slice(0, 7)}</span><span className="min-w-0 flex-1 truncate">{subject}</span><span className="shrink-0 text-[11px] text-[var(--dim)]">{ago(at, lang)}</span></li>)}</ul>
           </div>
         </>
       )}

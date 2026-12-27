@@ -1,5 +1,6 @@
 /** The developer mode: the stand-in server follows docs/dev-api.md, and one job runs from start to end. */
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request as plain } from "node:http";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
+import { isTest, testsIn } from "../src/dev/tests.ts";
 import { TreeModel } from "../src/dev/tree.ts";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
@@ -215,6 +217,23 @@ const tests = {
       "✖ adds tax (1.2ms)", "    at TestContext.<anonymous> (file:///C:/x/test/tax.test.js:9:10)", "see http://localhost:5173/ and note: 12:30",
     ].join("\n"));
     assert.deepEqual(found.map(({ path, line, level }) => [path, line, level]), [["src/a.ts", 3, "error"], ["src/b.c", 7, "warning"], ["src/main.rs", 4, "error"], ["C:/x/src/c.js", 3, "error"], ["C:/x/test/tax.test.js", 9, "error"]]);
+  },
+  async "the demo prints for its tests what they really print, before and after the repair"() {
+    const demo = new DemoServer({ files: await sampleFiles() });
+    const really = await new Promise((done) => execFile(process.execPath, ["--test", "--test-reporter=spec"], { cwd: SAMPLE, env: { ...process.env, NODE_TEST_CONTEXT: undefined } }, (_, out) => done(out)));
+    const known = (text) => testsIn(text).map(({ name, passed, got, line }) => [name, passed, got?.join() ?? "", line ?? 0].join("|")).sort();
+    assert.deepEqual(known(demo.shell("npm test")), known(really));
+    assert.deepEqual(problemsIn(demo.shell("npm test")).map(({ path, line }) => [path, line]), [["demo/corner-shop/test/tax.test.js", 10]]);
+    const write = (path, change) => { const { body } = demo.handle("GET", `/projects/p1/file?path=${path}`); demo.handle("PUT", "/projects/p1/file", { path, stamp: body.stamp, text: change(body.text) }); };
+    write("src/tax.js", (text) => text.replace("Math.floor", "Math.round"));
+    assert.ok(testsIn(demo.shell("npm test")).every(({ passed }) => passed));
+    write("src/tax.js", () => "export const taxOf = () => 115;\n");
+    assert.equal(testsIn(demo.shell("npm test")).length, 0, "nobody has run this one, so it says nothing about it");
+  },
+  async "tests are found in what other tools print"() {
+    const found = testsIn(["test money::rounds ... ok", "test money::adds ... FAILED", "ok 1 - adds up", "not ok 2 - takes off", "tests/a_test.py::test_x PASSED  [ 50%]", "--- FAIL: TestSum (0.00s)", " \x1b[32m✓\x1b[0m writes (3 ms)"].join("\n"));
+    assert.deepEqual(Object.fromEntries(found.map(({ name, passed }) => [name, passed])), { "money::rounds": true, "money::adds": false, "adds up": true, "takes off": false, "tests/a_test.py::test_x": true, TestSum: false, writes: true });
+    assert.deepEqual(["test/a.js", "src/a.test.ts", "a_test.go", "tests/x.py", "src/latest.js", "contest/a.js"].map(isTest), [true, true, true, true, false, false]);
   },
   async "words are replaced only where they were found"() {
     const how = { q: "(\\w+)Tax", into: "$1Duty", regex: true, case: true };

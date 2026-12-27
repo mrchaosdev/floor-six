@@ -3,9 +3,11 @@ import { readFacts, short } from "./facts";
 import { describe, kitOf, toTasks, type Built, type Kit } from "./kit";
 import type { LibraryKind } from "./match";
 import { LIFE } from "./life";
+import { HOME } from "./home";
+import { OFFICE } from "./office";
 import { WORK } from "./work";
 
-const ALL: Record<LibraryKind, (k: Kit) => Built> = { ...LIFE, ...WORK };
+const ALL: Record<LibraryKind, (k: Kit) => Built> = { ...LIFE, ...WORK, ...HOME, ...OFFICE };
 
 /** A worked example for an everyday job, filled in with whatever numbers the visitor gave. */
 export function fromLibrary(kind: LibraryKind, ask: string, lang: Lang): ScriptedJob & { lang: Lang } {
