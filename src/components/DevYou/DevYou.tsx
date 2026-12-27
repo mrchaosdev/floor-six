@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, LayoutDashboard, Settings, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { money, useDesk } from "@/dev/desk";
+import { money, useDesk, useOnce } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import { isOver, openAsks } from "@/dev/store";
 import { DevAllow } from "../DevAllow";
@@ -16,12 +15,12 @@ export function DevYou() {
   const desk = useDesk();
   const { book, words, lang, draft, link, tell, open, openFile, showDiff } = desk;
   const { you: say } = words;
-  const [busy, setBusy] = useState(false);
+  const [busy, once] = useOnce();
   const plan = draft ?? book?.plan;
   const asks = book ? openAsks(book) : [];
   const over = !book || isOver(book);
   const called = (id: string | null) => callOf(id ?? "", book?.agents);
-  const call = async (what: string, body?: unknown) => { setBusy(true); try { await link.call("POST", `/jobs/${book!.job.id}/${what}`, body); } catch (error) { tell(error); } setBusy(false); };
+  const call = (what: string, body?: unknown) => once(async () => { try { await link.call("POST", `/jobs/${book!.job.id}/${what}`, body); } catch (error) { tell(error); } });
   // A part that came back is news until its writer has handed in something newer.
   const back = over ? [] : book.reviews.filter(({ part, passed, round }) => !passed && !book.reviews.some((one) => one.part === part && one.round > round));
   const clashes = book?.merges.filter(({ state }) => state === "conflict") ?? [];
@@ -38,7 +37,7 @@ export function DevYou() {
           {state === "approval" && plan ? (
             <div className={cn("dev-you-plan", CARD, "border-[var(--sun)]")}>
               <h3 className="flex items-center gap-2 font-semibold text-white"><ClipboardList size={14} aria-hidden className="text-[var(--sun)]" />{say.planTitle}</h3>
-              <p className="mt-1">{say.planText(plan.parts.length, money(usd, lang))}</p>
+              <p className="mt-1">{say.planText(plan.parts.length, usd === null ? null : money(usd, lang))}</p>
               {draft ? <p className="mt-1 text-[var(--sun)]">{words.plan.changed}</p> : null}
               <ol className="mt-2 grid gap-0.5">{plan.parts.map((part) => <li key={part.id} className="flex gap-2"><span className="flex-1 truncate text-white">{part.title}</span><span style={{ color: inkOf({ id: part.agent, role: "coder" }) }}>{called(part.agent)}</span></li>)}</ol>
               <div className="dev-you-plan-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap"><button type="button" onClick={() => open("plan")} className="soft">{say.planOpen}</button><button type="button" disabled={!plan.parts.length} onClick={() => void approvePlan(desk)} className="key"><Check size={14} aria-hidden />{say.approve}</button></div>
@@ -67,6 +66,8 @@ export function DevYou() {
         {over ? <DevBrief again={Boolean(book)} /> : null}
         {book && !over && state !== "approval" && state !== "ready" ? <div className={cn("dev-you-job px-3 pb-3", (asks.length || back.length || clashes.length || book.troubles.length) && "pt-3")}><p className="text-white">{book.job.text}</p><Parts openFile={openFile} /></div> : null}
         {over ? null : <DevNote />}
+        {/* Whoever does not want the result leaves it and goes on with something else. */}
+        {state === "ready" ? <div className="dev-you-next border-t"><DevBrief again /></div> : null}
       </div>
     </section>
   );

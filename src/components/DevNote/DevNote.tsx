@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CornerDownRight, Send, X } from "lucide-react";
-import { useDesk } from "@/dev/desk";
+import { useDesk, useOnce } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import { nameOf } from "@/dev/tree";
 import type { NewNote, Note } from "@/dev/wire";
@@ -8,12 +8,11 @@ import type { NewNote, Note } from "@/dev/wire";
 /** Sends notes to the team, and says which ones did not go. */
 export function useSendNotes() {
   const { book, link, tell, setPinned } = useDesk();
-  const [busy, setBusy] = useState(false);
-  return { busy, async send(notes: NewNote[]) {
-    if (!book || !notes.length || busy) return false;
-    setBusy(true);
-    try { await link.call<Note[]>("POST", `/jobs/${book.job.id}/notes`, { notes }); setPinned((old) => old.filter((one) => !notes.includes(one))); return true; } catch (error) { tell(error); return false; } finally { setBusy(false); }
-  } };
+  const [busy, once] = useOnce();
+  return { busy, send: (notes: NewNote[]) => once(async () => {
+    if (!book || !notes.length) return false;
+    try { await link.call<Note[]>("POST", `/jobs/${book.job.id}/notes`, { notes }); setPinned((old) => old.filter((one) => !notes.includes(one))); return true; } catch (error) { tell(error); return false; }
+  }) };
 }
 
 /** What you told the team, what came back, what is still in your pocket, and a line to say more. All of it goes out at once. */

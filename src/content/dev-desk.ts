@@ -8,8 +8,8 @@ export type HintId = "git" | "diff" | "tests" | "trust";
 /** The words of the parts that came after the first ones: git, search, papers, settings and the like. */
 export const DESK_EN = {
   hints: { title: "What do these words mean?", terms: {
-    git: [["Git", "Remembers every earlier version of your project, so you can always go back."], ["Commit", "One saved version, with a line about what changed."], TERMS.en.branch, ["Push", "Sends your commits to a site such as GitHub. Agents never do it."]],
-    diff: [TERMS.en.diff, TERMS.en.merge, ["Your files", "They only change once you put the result into the project."]],
+    git: [["Git", "Remembers every earlier version of your project, so you can always go back."], ["Commit", "One saved version, with a line about what changed."], TERMS.en.branch, ["Push", "Sends your commits to a site such as GitHub. The server refuses it to agents."]],
+    diff: [TERMS.en.diff, TERMS.en.merge, ["Your files", "The result only goes into them when you accept it."]],
     tests: [["Command", "A line that starts a program on the computer."], TERMS.en.test],
     trust: [TERMS.en.worktree, ["Command", "A line that starts a program on the computer."], ["Push", "Sends work to a site such as GitHub."]],
   } as Record<HintId, [string, string][]> },
@@ -24,11 +24,11 @@ export const DESK_EN = {
     message: "What changed?", pickFirst: "Tick files first", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Tick all", pick: (name: string) => `${name} goes into the commit`, before: "Earlier commits", clean: "Everything is committed", same: "Nothing changed here any more.", staged: "In the next commit", unstaged: "Not in the commit",
   },
   trust: {
-    title: "How free is the team?", alone: "By itself", asks: "Asks you", never: "Never", neverText: "Push, or delete anything outside of its own copy",
+    title: "How free is the team?", alone: "By itself", asks: "Asks you", never: "Refused", neverText: "Commands that push, or delete outside of its copy",
     levels: {
       askAll: { name: "Ask it all", alone: "Reads files, edits its own copy", asks: "Before every command" },
       askSome: { name: "Ask if unsure", alone: "Reads, edits its copy, runs tests", asks: "Before any other command" },
-      inFolder: { name: "Its own copy", alone: "Everything inside its own copy", asks: "To go outside, such as to the internet" },
+      inFolder: { name: "Its own copy", alone: "Commands that stay in its own copy", asks: "Before commands that go outside, such as to the internet" },
     } as Record<Trust, { name: string; alone: string; asks: string }>,
   },
   status: { git: "To Git", problems: "To the problems", agents: "To the team", working: (n: number) => `${n} at work`, you: "To what waits for you", waiting: (n: number) => `${n} waiting for you`, money: "All jobs of today", today: "Today", board: "All jobs", side: (name: string, hidden: boolean) => `${hidden ? "Show" : "Hide"} the ${name}` },
@@ -52,9 +52,9 @@ export const DESK_EN = {
   open: {
     title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", first: "Nothing yet.", how: "In Explorer: go into the folder, press Ctrl+L, copy, and paste it here.", howMac: "In Finder: choose the folder, press Option+Command+C, and paste it here.",
     dirty: (n: number) => `${n} changed ${n === 1 ? "file is" : "files are"} not committed. Agents start from the last commit, so they do not see ${n === 1 ? "it" : "them"}. Commit first if they should.`, noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Run git init and make a first commit.",
-    anyway: "Open it anyway", other: "Another folder", what: "Agents never work in your folder. Each gets a copy of its own, and your files change only when you accept the result.",
-    alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "Never", neverList: ["Write into your folder", "Push, or rewrite git history", "Read your keys"],
-    server: "Server", version: "Version", address: "Address", locked: "Agents are locked into their copy by the operating system.", unlocked: "The operating system does not lock agents in yet. The server checks every step instead.", local: "It runs on this computer and talks to nobody else.", terminal: "opens in this folder",
+    anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: the tests it runs are programs, and nothing locks them in yet.",
+    alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "The server refuses", neverList: ["Edits outside of the copy", "Commands such as git push", "Opening files such as .env"],
+    server: "Server", version: "Version", address: "Address", locked: "Agents are locked into their copy by the operating system.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.", terminal: "opens in this folder",
   },
 };
 
@@ -64,7 +64,7 @@ export const MORE_EN = {
   notes: { line: "Write a note on this line (c)", cancel: "Cancel", pin: "Add the note", unsent: "not sent yet", drop: "Take it back", sendAll: (n: number) => `Send ${n} ${n === 1 ? "note" : "notes"}`, on: (paper: string, name: string) => `Note on the ${paper.toLowerCase()}, for ${name}`, papers: { plan: "Plan", steps: "Steps", diff: "Changes", tests: "Tests", picture: "Picture", summary: "Summary" } as Record<Paper, string> },
   output: { bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
   log: { wrote: "You saved" },
-  brief: { dropFile: (name: string) => `Leave out ${name}`, dirty: (n: number) => `Agents do not see ${n} ${n === 1 ? "file" : "files"} you have not committed.`, toGit: "Commit" },
+  brief: { dropFile: (name: string) => `Leave out ${name}`, dirty: (n: number) => `Agents do not see ${n} ${n === 1 ? "file" : "files"} you have not committed.`, toGit: "Commit", practice: "For now the team only works on a practice copy. Start the server with --practice to get one." },
   terminal: { which: "Choose a shell" },
   top: { change: "Open another project", keys: "Commands" },
   middle: { change: (name: string) => `${name}: not committed` },
@@ -73,7 +73,7 @@ export const MORE_VI: typeof MORE_EN = {
   notes: { line: "Góp ý cho dòng này (c)", cancel: "Thôi", pin: "Ghi lại", unsent: "chưa gửi", drop: "Bỏ góp ý này", sendAll: (n) => `Gửi ${n} góp ý`, on: (paper, name) => `Góp ý cho ${paper.toLowerCase()}, gửi ${name}`, papers: { plan: "Kế hoạch", steps: "Các bước", diff: "Bản sửa", tests: "Test", picture: "Ảnh", summary: "Tóm tắt" } },
   output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
   log: { wrote: "Bạn lưu" },
-  brief: { dropFile: (name) => `Bỏ ${name}`, dirty: (n) => `Agent chưa thấy ${n} file bạn chưa commit.`, toGit: "Commit" },
+  brief: { dropFile: (name) => `Bỏ ${name}`, dirty: (n) => `Agent chưa thấy ${n} file bạn chưa commit.`, toGit: "Commit", practice: "Hiện đội chỉ làm trên bản tập. Chạy máy chủ với --practice để có một bản." },
   terminal: { which: "Chọn loại terminal" },
   top: { change: "Mở dự án khác", keys: "Bảng lệnh" },
   middle: { change: (name) => `${name}: chưa commit` },
@@ -81,8 +81,8 @@ export const MORE_VI: typeof MORE_EN = {
 
 export const DESK_VI: Desk = {
   hints: { title: "Mấy chữ này là gì?", terms: {
-    git: [["Git", "Nhớ mọi bản cũ của dự án, nên lúc nào cũng quay lại được."], ["Commit", "Một bản đã lưu, kèm một câu nói đã sửa gì."], TERMS.vi.branch, ["Push", "Gửi các commit lên trang như GitHub. Agent không bao giờ tự làm."]],
-    diff: [TERMS.vi.diff, TERMS.vi.merge, ["File của bạn", "Chỉ đổi khi bạn đưa kết quả vào dự án."]],
+    git: [["Git", "Nhớ mọi bản cũ của dự án, nên lúc nào cũng quay lại được."], ["Commit", "Một bản đã lưu, kèm một câu nói đã sửa gì."], TERMS.vi.branch, ["Push", "Gửi các commit lên trang như GitHub. Máy chủ không cho agent làm việc này."]],
+    diff: [TERMS.vi.diff, TERMS.vi.merge, ["File của bạn", "Kết quả chỉ vào đó khi bạn nhận."]],
     tests: [["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], TERMS.vi.test],
     trust: [TERMS.vi.worktree, ["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Push", "Gửi phần đã làm lên trang như GitHub."]],
   } },
@@ -97,11 +97,11 @@ export const DESK_VI: Desk = {
     message: "Đã sửa gì?", pickFirst: "Đánh dấu file trước", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Chọn hết", pick: (name) => `Đưa ${name} vào commit`, before: "Các commit trước", clean: "Đã commit hết", same: "Chỗ này không còn gì khác.", staged: "Sẽ vào commit", unstaged: "Chưa vào commit",
   },
   trust: {
-    title: "Đội được tự làm tới đâu?", alone: "Tự làm", asks: "Phải hỏi bạn", never: "Không bao giờ", neverText: "Push, hay xóa gì ngoài bản sao của mình",
+    title: "Đội được tự làm tới đâu?", alone: "Tự làm", asks: "Phải hỏi bạn", never: "Bị từ chối", neverText: "Lệnh push, hay xóa thứ ngoài bản sao",
     levels: {
       askAll: { name: "Hỏi mọi thứ", alone: "Đọc file, sửa trên bản sao", asks: "Trước mọi lệnh" },
       askSome: { name: "Hỏi khi cần", alone: "Đọc file, sửa trên bản sao, chạy test", asks: "Trước mọi lệnh khác" },
-      inFolder: { name: "Tự làm", alone: "Mọi thứ trong bản sao của mình", asks: "Khi cần ra ngoài, như tải từ internet" },
+      inFolder: { name: "Tự làm", alone: "Chạy lệnh trong bản sao của mình", asks: "Trước lệnh ra ngoài, như tải từ internet" },
     },
   },
   status: { git: "Tới Git", problems: "Tới bảng lỗi", agents: "Tới đội", working: (n) => `${n} đang làm`, you: "Tới chỗ chờ bạn", waiting: (n) => `${n} việc chờ bạn`, money: "Mọi việc hôm nay", today: "Hôm nay", board: "Mọi việc", side: (name, hidden) => `${hidden ? "Hiện" : "Ẩn"} ${name}` },
@@ -125,8 +125,8 @@ export const DESK_VI: Desk = {
   open: {
     title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", first: "Chưa có dự án nào.", how: "Trong Explorer: vào thư mục, bấm Ctrl+L, chép rồi dán vào đây.", howMac: "Trong Finder: chọn thư mục, bấm Option+Command+C, rồi dán vào đây.",
     dirty: (n) => `Còn ${n} file đã đổi mà chưa commit. Agent bắt đầu từ commit cuối nên không thấy phần đó. Muốn agent thấy thì commit trước.`, noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Chạy git init rồi commit lần đầu.",
-    anyway: "Vẫn mở", other: "Thư mục khác", what: "Agent không làm trong thư mục của bạn. Mỗi agent có một bản sao riêng, file của bạn chỉ đổi khi bạn nhận kết quả.",
-    alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Không bao giờ", neverList: ["Ghi vào thư mục của bạn", "Push, hay sửa lịch sử git", "Đọc key của bạn"],
-    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành khóa agent trong bản sao.", unlocked: "Hệ điều hành chưa khóa agent lại. Máy chủ soát từng bước thay cho nó.", local: "Chạy ngay trên máy này, không gửi gì đi đâu.", terminal: "mở ngay trong thư mục này",
+    anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: test cũng là chương trình, và chưa có gì khóa nó lại.",
+    alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Máy chủ từ chối", neverList: ["Sửa file ngoài bản sao", "Lệnh như git push", "Mở file như .env"],
+    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành khóa agent trong bản sao.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.", terminal: "mở ngay trong thư mục này",
   },
 };

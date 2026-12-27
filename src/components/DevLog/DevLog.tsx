@@ -17,6 +17,8 @@ function news(log: LogLine[]) {
     if (body.kind === "agent" || body.kind === "checkpoint") return false;
     if (body.kind === "files") return body.files.length > 0;
     if (body.kind === "job") { const same = body.job.state === state; state = body.job.state; return !same; }
+    // The command says itself how it went, and the plan and the verdict have a line of their own.
+    if (body.kind === "step" && (body.step.tool === "run" || (body.step.tool === "say" && ["plan", "verdict"].includes(body.step.title)))) return false;
     if (body.kind === "step") { const id = `${agent} ${body.step.n}`; if (steps.has(id)) return false; steps.add(id); if (body.step.tool === "say") said = body.step.title; }
     if (body.kind === "summary") return !said || !body.text.startsWith(said);
     return true;
@@ -36,7 +38,7 @@ export function DevLog({ head }: { head: ReactNode }) {
       case "job": return body.job.state === "approval" ? null : words.you.states[body.job.state];
       case "plan": return `${say.plan}, ${words.plan.version(body.plan.version)}`;
       case "step": return <>{say.tools[body.step.tool] ?? body.step.tool} {/[\\/.]/.test(body.step.title) && !body.step.title.includes(" ") ? file(body.step.title) : body.step.title}</>;
-      case "run": return body.run.state === "running" ? null : <><span className="code text-[12px]">{body.run.command}</span> <span className={body.run.state === "passed" ? "text-[var(--green)]" : "text-[var(--red)]"}>{words.output.states[body.run.state]}</span></>;
+      case "run": if (body.run.state === "running") return book?.runs.find(({ id }) => id === body.run.id)?.state === "running" ? <>{say.tools.run} <span className="code text-[12px]">{body.run.command}</span></> : null; return <><span className="code text-[12px]">{body.run.command}</span> <span className={body.run.state === "passed" ? "text-[var(--green)]" : "text-[var(--red)]"}>{words.output.states[body.run.state]}</span></>;
       case "files": return <>{say.files(body.files.length)}: {body.files.map(({ path }, n) => <span key={path}>{n ? ", " : ""}{file(path)}</span>)}</>;
       case "ask": return <>{say.asks} <span className="code text-[12px]">{body.ask.command}</span></>;
       case "answered": return (body.answer === "no" ? say.no : say.yes)(callOf(agent ?? "", book?.agents));

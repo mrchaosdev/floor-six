@@ -432,15 +432,15 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/dev/demo/`
   - Chờ: U2-1 tới U2-9, U2-13, U2-14
   - Xong khi: chạy trên GitHub Pages, ghi rõ là diễn thử, duyệt và góp ý vẫn bấm được.
-- [ ] **L6-2 Năm bài học.** Giao việc cho rõ, đọc bản sửa, khi nào nên chạy song song, khi nào nên từ chối quyền, một agent hay cả đội.
+- [x] **L6-2 Năm bài học.** Giao việc cho rõ, đọc bản sửa, khi nào nên chạy song song, khi nào nên từ chối quyền, một agent hay cả đội.
   - Vùng: `src/content/dev-lessons.ts`, trang `/learn`
   - Chờ: L6-1
   - Xong khi: mỗi bài dưới ba phút và kết thúc bằng một việc tự làm.
-- [ ] **L6-3 Tìm lỗi trong code.** Như trò tìm lỗi hiện có, nhưng là bản sửa.
+- [x] **L6-3 Tìm lỗi trong code.** Như trò tìm lỗi hiện có, nhưng là bản sửa.
   - Vùng: `src/content/checker-dev.ts`, `src/components/Checker/`
   - Chờ: U2-5
   - Xong khi: sáu bản sửa, có bản không có lỗi nào.
-- [ ] **L6-4 Từ khó.** Worktree, nhánh, diff, test, merge, thêm vào trang Hỏi đáp.
+- [x] **L6-4 Từ khó.** Worktree, nhánh, diff, test, merge, thêm vào trang Hỏi đáp.
   - Vùng: `src/content/help.ts`
   - Xong khi: mỗi từ một hai câu, không giải thích bằng từ khó khác.
 - [ ] **L6-5 Lần đầu mở chương trình.** Nối AI, mở dự án mẫu, chạy một việc nhỏ.

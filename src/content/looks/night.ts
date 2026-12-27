@@ -57,7 +57,7 @@ export const NIGHT: Look = {
       ["Dev quất theo tiêu chí nào?", "Ai bị trả bài thì quất trước, rồi tới ai đứng chờ, rồi tới ai lâu chưa bị quất. Bấm vào một agent thì dev chạy tới người đó."],
       ["Có agent nào bị đau không?", "Không. Roi chỉ nổ bên cạnh. Người đau là người trả tiền API."],
       ["Đang chạy mà đổi ý thì sao?", "Cứ nhắn. Ai làm phần đó thì sửa, những agent khác vẫn chạy tiếp."],
-      ["Chúng có tự deploy không?", "Không. Chúng chỉ đọc và viết nháp, không gửi, xóa, đăng hay mua gì được."],
+      ["Chúng có tự deploy không?", "Không. Trên web đây là bản chạy lại, không có gì chạy thật. Chạy với máy chủ thì lệnh đẩy code bị từ chối, lệnh lạ phải hỏi bạn trước."],
       ["Bao giờ thì được ngủ?", "Khi hết việc. Tức là không bao giờ."],
     ],
     foot: "Đi ngủ đi", made: "Chuyện bịa, dựa theo một meme của dân dev. Hình người do",

@@ -38,7 +38,7 @@ export function DevChecker({ lang }: { lang: Lang }) {
   const copy = async () => { try { await navigator.clipboard.writeText(words.prompt); setCopied("yes"); } catch { setCopied("no"); } };
 
   return (
-    <section id="check-code" className="dev-checker scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-10 sm:px-8 lg:py-12">
+    <section id="check-code" lang={lang} className="dev-checker scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-10 sm:px-8 lg:py-12">
       <div className="dev-checker-body grid gap-x-12 gap-y-6 xl:grid-cols-[22rem_minmax(0,1fr)] min-[100rem]:grid-cols-[29rem_minmax(0,1fr)]">
         <div className="dev-checker-intro">
           <h2 className="f6-big text-[clamp(2.3rem,3.2vw,3.2rem)]">{words.title}</h2>

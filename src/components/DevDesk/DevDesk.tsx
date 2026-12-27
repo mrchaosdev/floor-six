@@ -74,11 +74,14 @@ export function DevDesk({ director, look }: { director: Director; look: Look }) 
   const [keys, setKeys] = useState(false);
   const { text, code, tone } = useSettings();
   const zoom = useZoom();
-  const [error, setError] = useState<{ what: string; how: string; detail: string | null } | null>(null);
+  const [error, setError] = useState<{ what: string; how: string; detail: string | null; code?: DevError["code"] } | null>(null);
 
   useEffect(() => { session.server?.speak(lang); }, [lang, session]);
-  const tell = useCallback((problem: unknown) => { const { code, detail } = errorOf(problem) as DevError; const [what, how] = words.errors[code] ?? words.errors.internal; setError({ what, how, detail }); }, [words]);
+  const tell = useCallback((problem: unknown) => { const { code, detail } = errorOf(problem) as DevError; const [what, how] = words.errors[code] ?? words.errors.internal; setError({ what, how, detail, code }); }, [words]);
   const say = useCallback((what: string) => setError({ what, how: "", detail: null }), []);
+
+  // It says "no connection" until there is one.
+  useEffect(() => { if (line.state !== "off") setError((old) => (old?.code === "offline" ? null : old)); }, [line.state]);
 
   // The project you were in last time, or the only one the demo has.
   useEffect(() => { if (!chosen && !choosing) { const id = session.server ? data.projects[0]?.id : kept(LAST); const found = data.projects.find((one) => one.id === id || one.path === id); if (found) setChosen(found); } }, [data.projects, chosen, choosing, session]);
@@ -281,7 +284,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   const names: Record<Below, string> = { runs: words.output.title, problems: words.problems.title, log: words.log.title };
   /** On a wide screen the log has a place of its own, and the other two share one. */
   const heads = (now: Below) => (
-    <span role="group" className="mr-auto flex gap-3">{(["runs", "problems", "log"] as const).map((id) => <button key={id} type="button" aria-pressed={now === id} onClick={() => setBelow(id)} className={cn("flex h-[30px] items-center gap-1 border-b-2 pointer-coarse:h-11", now === id ? "border-[var(--sun)]" : "border-transparent font-normal text-[var(--dim)] hover:text-white", (id === "log") !== (now === "log") && "min-[106.25rem]:hidden", now === "log" && "min-[106.25rem]:border-transparent")}>{names[id]}{id === "problems" && problems.length ? <span className="text-[12px] font-medium text-[var(--red)]">{problems.length}</span> : null}</button>)}</span>
+    <span role="group" aria-label={Object.values(names).join(", ")} className="mr-auto flex gap-3">{(["runs", "problems", "log"] as const).map((id) => <button key={id} type="button" aria-pressed={now === id} onClick={() => setBelow(id)} className={cn("flex h-[30px] items-center gap-1 border-b-2 pointer-coarse:h-11", now === id ? "border-[var(--sun)]" : "border-transparent font-normal text-[var(--dim)] hover:text-white", (id === "log") !== (now === "log") && "min-[106.25rem]:hidden", now === "log" && "min-[106.25rem]:border-transparent")}>{names[id]}{id === "problems" && problems.length ? <span className="text-[12px] font-medium text-[var(--red)]">{problems.length}</span> : null}</button>)}</span>
   );
   const gone = (id: "left" | "right" | "below") => panes.hidden.includes(id) && "lg:hidden";
   const cell = "min-h-0 min-w-0 border-l max-lg:border-t max-lg:border-l-0";
@@ -289,7 +292,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   return (
     <DeskContext.Provider value={desk}>
       <main style={paneStyle(panes)} className="dev-desk-work grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[var(--pane-left)_minmax(0,1fr)_var(--pane-right)] lg:grid-rows-[minmax(0,1fr)_var(--pane-below)]">
-        <aside className={cn("dev-desk-left relative flex min-h-0 flex-col lg:col-start-1 lg:row-start-1 lg:border-r", only("team", "files"), gone("left"))}>
+        <aside aria-label={`${words.agents.title}, ${words.tree.title}`} className={cn("dev-desk-left relative flex min-h-0 flex-col lg:col-start-1 lg:row-start-1 lg:border-r", only("team", "files"), gone("left"))}>
           <DevPanes id="left" words={words} />
           <div style={panes.sizes.team ? { height: "var(--pane-team)" } : undefined} className={cn("dev-desk-team relative flex min-h-0 flex-none flex-col border-b lg:max-h-[max(var(--pane-team),0px)] max-lg:flex-1 max-lg:border-b-0", only("team"))}>
             <DevPanes id="team" words={words} />
@@ -300,7 +303,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
           {panel === "team" ? <div className="dev-desk-scene h-52 flex-none lg:hidden"><DevScene book={book} words={words} onPick={desk.showDiff} /></div> : null}
         </aside>
         <div className={cn("dev-desk-middle min-h-0 min-w-0 lg:col-start-2 lg:row-start-1", only("code"))}><DevTabs layout={layout} onChoose={(group, id) => setLayout((old) => openTab(old, id, { group }))} onClose={(group, id) => void close(group, id)} onSplit={() => setLayout(split)} onEnter={(group) => setLayout((old) => (old.on === group ? old : { ...old, on: group }))} /></div>
-        <aside className={cn("dev-desk-right relative flex min-h-0 min-w-0 flex-col lg:col-start-3 lg:row-start-1 lg:border-l", only("you"), gone("right"))}><DevPanes id="right" words={words} /><DevYou /><DevGit /></aside>
+        <aside aria-label={`${words.you.title}, ${words.git.title}`} className={cn("dev-desk-right relative flex min-h-0 min-w-0 flex-col lg:col-start-3 lg:row-start-1 lg:border-l", only("you"), gone("right"))}><DevPanes id="right" words={words} /><DevYou /><DevGit /></aside>
         <div className={cn("dev-desk-corner min-h-0 border-t border-r max-lg:hidden lg:col-start-1 lg:row-start-2", gone("left"), gone("below"))}>{wide ? <DevScene book={book} words={words} onPick={desk.showDiff} /> : null}</div>
         <div className={cn("dev-desk-below relative grid min-h-0 min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:grid-cols-[var(--pane-terminal)_minmax(0,1fr)] lg:border-t min-[106.25rem]:grid-cols-[var(--pane-terminal)_minmax(0,1.1fr)_var(--pane-log)] lg:grid-rows-[minmax(0,1fr)] max-lg:grid-rows-2", only("terminal"), gone("below"))}>
           <DevPanes id="below" words={words} />

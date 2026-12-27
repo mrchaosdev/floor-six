@@ -261,6 +261,25 @@ const tests = {
     assert.match((await call("GET", "/projects/p1/file?path=src/tax.js")).body.text, /Math\.floor/);
     await server.close();
   },
+  async "taking a result out leaves alone what you did since"() {
+    const { server, call, job } = await wholeJob({});
+    const read = async (path) => (await call("GET", `/projects/p1/file?path=${path}`)).body;
+    const write = async (path, text) => call("PUT", "/projects/p1/file", { path, text, stamp: (await read(path)).stamp });
+    await call("POST", `/jobs/${job.id}/accept`, { files: null });
+    await write("README.md", "mine");
+    const good = (await read("src/tax.js")).text;
+    await write("src/tax.js", `${good}// mine\n`);
+    assert.equal((await call("POST", `/jobs/${job.id}/undo`)).body.code, "changed");
+    assert.match((await read("src/tax.js")).text, /mine/);
+    await write("src/tax.js", good);
+    assert.equal((await call("POST", `/jobs/${job.id}/undo`)).status, 204);
+    assert.equal((await read("README.md")).text, "mine");
+    assert.match((await read("src/tax.js")).text, /Math\.floor/);
+    // Nobody has to take a result: the next job may begin right away.
+    assert.equal((await call("POST", "/jobs", NEW)).status, 200);
+    assert.equal(server.demo.events.findLast(({ body }) => body.kind === "job" && body.job.id === job.id).body.job.state, "stopped");
+    await server.close();
+  },
   async "a tree of 50,000 files opens, and follows what changes"() {
     const files = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`many/${n % 50}/f${n}.js`, ""]));
     const demo = new DemoServer({ files });

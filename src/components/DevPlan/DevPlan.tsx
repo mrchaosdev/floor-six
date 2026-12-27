@@ -41,7 +41,7 @@ export function DevPlan() {
     <div className="dev-plan flex h-full min-h-0 flex-col">
       <div className="dev-plan-top flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2">
         <p className="min-w-0 flex-1 basis-72 text-[14px] text-white">{plan.why}</p>
-        <span className="text-[var(--dim)]">{say.version(plan.version)} · {say.estimate} {money(total, lang)}</span>
+        <span className="text-[var(--dim)]">{say.version(plan.version)} {total === null ? null : <> · {say.estimate} {money(total, lang)}</>}</span>
         {draft ? <button type="button" onClick={() => setDraft(null)} className="soft"><Undo2 size={13} aria-hidden />{say.back}</button> : null}
         {open ? <button type="button" disabled={!plan.parts.length} onClick={() => void approvePlan(desk)} className="key"><Check size={14} aria-hidden />{words.you.approve}</button> : null}
       </div>
@@ -52,14 +52,14 @@ export function DevPlan() {
             {n ? <ArrowRight aria-hidden size={18} className="mx-1 mt-16 shrink-0 text-[var(--dim)] max-lg:hidden" /> : null}
             <div className="dev-plan-column min-w-0 flex-1">
               <p className="mb-1.5 text-[12px] font-medium text-[var(--dim)]">{n ? say.then(wave.length) : say.together(wave.length)}</p>
-              <ul className={cn("grid gap-2", wave.length > 1 && "2xl:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]")}>
+              <ul className={cn("grid gap-2", wave.length > 1 && "2xl:grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))]")}>
                 {wave.map((part) => {
                   const agent = book.agents.find((one) => one.part === part.id && one.role !== "lead");
                   return (
                     <li key={part.id} className="border border-l-[3px] bg-[var(--t1)] p-3" style={{ borderLeftColor: inkFor(part.agent) }}>
                       <div className="dev-plan-title flex items-center gap-2">
                         {open ? <Words value={part.title} label={say.name} onChange={(title) => change(part.id, { title })} className="flex-1 font-semibold text-white" /> : <b className="flex-1 font-semibold text-white">{part.title}</b>}
-                        <span className="text-[12px] text-[var(--dim)] tabular-nums">{money(part.estimate, lang)}</span>
+                        {part.estimate === null ? null : <span className="text-[12px] text-[var(--dim)] tabular-nums">{money(part.estimate, lang)}</span>}
                         {open ? <button type="button" onClick={() => drop(part.id)} title={say.remove(part.title)} aria-label={say.remove(part.title)} className="icon hover:text-[var(--red)]"><Trash2 size={13} /></button> : <span className="text-[12px]">{agent ? words.agents.states[agent.state] : ""}</span>}
                       </div>
                       {open ? <Words value={part.brief} label={say.brief} onChange={(brief) => change(part.id, { brief })} className="mt-1 w-full" /> : <p className="mt-1">{part.brief}</p>}

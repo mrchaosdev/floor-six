@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, Check, Columns2, FileCode2, MessageSquare, Rows2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useDesk, useDoc } from "@/dev/desk";
+import { useDesk, useDoc, useOnce } from "@/dev/desk";
 import { diffOf } from "@/dev/diff";
 import { callOf, inkOf } from "@/dev/faces";
 import { nameOf, parentOf } from "@/dev/tree";
@@ -19,7 +19,7 @@ export default function DevDiff() {
   const [at, setAt] = useState("");
   const [left, setLeft] = useState<Set<string>>(new Set());
   const [side, setSide] = useState(wantsSide);
-  const [busy, setBusy] = useState(false);
+  const [busy, once] = useOnce();
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const job = book?.job.id;
@@ -53,7 +53,7 @@ export default function DevDiff() {
   // Somebody who was sent home cannot answer any more.
   const hears = maker && !["accepted", "stopped", "failed"].includes(book!.job.state);
   const count = (path: string) => (book?.notes ?? []).filter(({ note }) => note.path === path).length + pinned.filter((note) => note.path === path).length;
-  const accept = async () => { setBusy(true); try { await link.call("POST", `/jobs/${job}/accept`, { files: left.size ? taken.map(({ path }) => path) : null }); } catch (error) { tell(error); } setBusy(false); };
+  const accept = () => once(async () => { try { await link.call("POST", `/jobs/${job}/accept`, { files: left.size ? taken.map(({ path }) => path) : null }); } catch (error) { tell(error); } });
   const press = (name: "n" | "p") => { box.current?.focus({ preventScroll: true }); box.current?.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: name, bubbles: true })); };
   const step = (event: KeyboardEvent, n: number) => { const next = { ArrowDown: n + 1, ArrowUp: n - 1 }[event.key]; if (next === undefined || !files[next]) return; event.preventDefault(); setAt(files[next].path); list.current?.querySelectorAll<HTMLElement>("[data-file]")[next]?.focus(); };
 

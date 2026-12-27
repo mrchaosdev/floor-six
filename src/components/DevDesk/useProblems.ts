@@ -16,7 +16,8 @@ export function useProblems(book: Book | null, heard: Record<string, string>, ca
   const kept = useRef(new Map<string, { text: string; found: ReturnType<typeof problemsIn> }>());
   const runs = book?.runs, reviews = book?.reviews, state = book?.job.state;
   return useMemo(() => {
-    const last = new Map((state === "accepted" ? [] : runs ?? []).filter(({ state }) => state !== "running").map((run) => [`${run.agent} ${run.command}`, run]));
+    // Once everything is put together the last run counts, whoever ran it. What was red in one copy before that is over.
+    const last = new Map((state === "accepted" ? [] : runs ?? []).filter(({ state }) => state !== "running").map((run) => [state === "ready" ? run.command : `${run.agent} ${run.command}`, run]));
     const all: Problem[] = [
       ...(state === "accepted" ? [] : reviews ?? []).filter(({ part, passed, round }) => !passed && !reviews!.some((one) => one.part === part && one.round > round)).flatMap(({ notes }) => notes.flatMap(({ path, line, text }): Problem[] => (path ? [{ path, line: line ?? 1, column: null, text, level: "error", from: called("bom") }] : []))),
       ...Object.entries(heard).flatMap(([id, text]) => read(kept.current, id, text).map((one): Problem => ({ ...one, from: "terminal" }))),

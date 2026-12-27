@@ -76,7 +76,8 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
           </div>
         ) : null}
         <div className="dev-open-rules flex-none px-5 py-4">
-          <p className="max-w-[75ch] text-[14px] text-white">{say.what}</p>
+          <p className="max-w-[110ch] text-[14px] text-white">{say.what}</p>
+          {health && !health.sandbox.available ? <p className="mt-1.5 flex max-w-[110ch] gap-2 text-[#ffe3a1]"><ShieldAlert size={14} aria-hidden className="mt-1 shrink-0" /><span>{say.practice}</span></p> : null}
           <div className="dev-open-three mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-3">
             {rule(Check, "text-[var(--green)]", say.alone, say.aloneList)}
             {rule(Hand, "text-[var(--sun)]", say.asks, say.asksList)}

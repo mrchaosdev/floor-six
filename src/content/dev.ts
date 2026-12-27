@@ -41,7 +41,7 @@ const FIRST_EN = {
   },
   you: {
     title: "For you", quiet: "Nothing is waiting for you.",
-    planTitle: "The plan waits for you", planText: (parts: number, usd: string) => `${parts} parts, about ${usd}. No command runs until you approve.`, planOpen: "Read and change", approve: "Approve the plan",
+    planTitle: "The plan waits for you", planText: (parts: number, usd: string | null) => `${parts} ${parts === 1 ? "part" : "parts"}${usd ? `, about ${usd}` : ""}. No command runs until you approve.`, planOpen: "Read and change", approve: "Approve the plan",
     sentBack: (part: string) => `Sent back: ${part}`, trouble: (name: string) => `${name} is stuck`, retry: (seconds: number) => `Tries again in ${seconds} s`,
     ready: "Ready for your project", readyOpen: "See the changes", accept: "Put into the project", accepted: "In your project", undo: "Take it out again", stopped: "The job was stopped.", failed: "The job failed.",
     conflict: (path: string, names: string[]) => `${list(names, "and")} both changed ${path}`,
@@ -91,7 +91,7 @@ const FIRST_EN = {
     offline: ["No connection.", "Check that the server is still running. It goes on by itself once it is back."],
     budget: ["The limit for this job is reached.", "Raise the limit and hand the job out again, or make the job smaller."],
     notAllowed: ["That is not allowed here.", "Nobody can allow this from the page. Do it yourself in the terminal if you are sure."],
-    internal: ["Something broke in the server.", "Try again. If it stays, start the server again: your files are safe."],
+    internal: ["Something broke in the server.", "Try again. If it stays, start the server again."],
   } as Record<ErrorCode, [string, string]>,
 };
 
@@ -137,7 +137,7 @@ const FIRST_VI: typeof FIRST_EN = {
   },
   you: {
     title: "Chờ bạn", quiet: "Không có gì chờ bạn.",
-    planTitle: "Kế hoạch chờ bạn duyệt", planText: (parts, usd) => `${parts} phần, khoảng ${usd}. Bạn chưa duyệt thì chưa lệnh nào chạy.`, planOpen: "Đọc và sửa", approve: "Duyệt kế hoạch",
+    planTitle: "Kế hoạch chờ bạn duyệt", planText: (parts, usd) => `${parts} phần${usd ? `, khoảng ${usd}` : ""}. Bạn chưa duyệt thì chưa lệnh nào chạy.`, planOpen: "Đọc và sửa", approve: "Duyệt kế hoạch",
     sentBack: (part) => `Bị trả lại: ${part}`, trouble: (name) => `${name} bị kẹt`, retry: (seconds) => `Thử lại sau ${seconds} giây`,
     ready: "Xong, chờ bạn nhận", readyOpen: "Xem bản sửa", accept: "Đưa vào dự án", accepted: "Đã vào dự án", undo: "Lấy ra lại", stopped: "Việc này đã dừng.", failed: "Việc này hỏng rồi.",
     conflict: (path, names) => `${list(names, "và")} cùng sửa ${path}`,
@@ -186,7 +186,7 @@ const FIRST_VI: typeof FIRST_EN = {
     offline: ["Mất kết nối.", "Xem máy chủ còn chạy không. Có lại là tự làm tiếp."],
     budget: ["Đã chạm mức tiền của việc này.", "Tăng mức rồi giao lại, hoặc chia việc nhỏ hơn."],
     notAllowed: ["Việc này không được phép.", "Không cho phép từ trang này được. Nếu chắc chắn, tự làm trong terminal."],
-    internal: ["Máy chủ gặp lỗi.", "Thử lại. Vẫn vậy thì mở lại máy chủ, file của bạn vẫn an toàn."],
+    internal: ["Máy chủ gặp lỗi.", "Thử lại. Vẫn vậy thì mở lại máy chủ."],
   },
 };
 

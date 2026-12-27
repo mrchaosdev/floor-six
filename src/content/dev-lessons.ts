@@ -38,7 +38,7 @@ const EN: Words = {
     { id: "refuse", title: "When to say no", text: ["Agents may read, change their own copy and run the tests. For anything else they ask you. No is a normal answer: they look for another way.", "Say no when a command sends something out, deletes outside of the copy, or installs something that the job does not need."],
       show: { kind: "two", sides: [["Ask yourself", ["Does the job need this?", "Does it stay inside the copy?", "Could I undo it?"]], ["One no is enough", ["Then say no, and write why.", "The agent reads it and tries something else."]]] },
       task: { kind: "sort", ask: "The job: round the tax to the nearest cent. What do you say?", sides: ["Allow", "Refuse"], rows: [
-        { text: "node --test test/tax.test.js", code: true, side: 0, answer: "It only runs one test, and that is what you want to see." },
+        { text: "node --test test/tax.test.js", code: true, side: 0, answer: "You want to see this test. But a test is a program too, so read the ones an agent wrote." },
         { text: "npm install round-money", code: true, side: 1, answer: "New software from the internet, for something that one line can do." },
         { text: "git push --force", code: true, side: 1, answer: "It writes over the history that everybody shares. No job needs that." },
         { text: "git diff", code: true, side: 0, answer: "It only shows what changed. Nothing is written." } ] } },
@@ -76,7 +76,7 @@ const VI: Words = {
     { id: "refuse", title: "Khi nào nên từ chối", text: ["Agent được đọc, được sửa bản sao của mình và chạy test. Ngoài ra nó phải hỏi bạn. Từ chối là chuyện bình thường, nó sẽ tìm cách khác.", "Hãy từ chối khi lệnh gửi thứ gì ra ngoài, xóa thứ gì ngoài bản sao, hoặc cài thứ mà việc này không cần."],
       show: { kind: "two", sides: [["Tự hỏi mình", ["Việc này có cần lệnh đó không?", "Nó có ở trong bản sao không?", "Lỡ sai thì quay lại được không?"]], ["Có một chữ \"không\" là đủ", ["Từ chối, rồi ghi lý do.", "Agent đọc được và thử cách khác."]]] },
       task: { kind: "sort", ask: "Việc được giao: làm tròn thuế tới xu gần nhất. Bạn trả lời sao?", sides: ["Cho chạy", "Từ chối"], rows: [
-        { text: "node --test test/tax.test.js", code: true, side: 0, answer: "Chỉ chạy một test, đúng thứ bạn đang muốn xem." },
+        { text: "node --test test/tax.test.js", code: true, side: 0, answer: "Đúng test bạn đang muốn xem. Nhưng test cũng là chương trình, nên hãy đọc test mà agent viết." },
         { text: "npm install round-money", code: true, side: 1, answer: "Tải phần mềm lạ từ internet, chỉ để làm việc mà một dòng code làm được." },
         { text: "git push --force", code: true, side: 1, answer: "Lệnh này ghi đè lịch sử chung của mọi người. Không việc nào cần tới nó." },
         { text: "git diff", code: true, side: 0, answer: "Chỉ xem đã đổi gì, không ghi gì cả." } ] } },

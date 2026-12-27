@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileCode2, Play, Send, TriangleAlert, X } from "lucide-react";
-import { useDesk } from "@/dev/desk";
+import { useDesk, useOnce } from "@/dev/desk";
+import { errorOf } from "@/dev/client";
 import { task } from "@/dev/demo/story";
 import { nameOf } from "@/dev/tree";
 import { useSettings } from "@/dev/settings";
@@ -8,22 +9,20 @@ import { DevTrust } from "../DevTrust";
 
 /** A job for the team, how much it may cost and what it may do by itself. */
 export function DevBrief({ again }: { again: boolean }) {
-  const { words, lang, link, project, tell, wish, setWish, goTo } = useDesk();
+  const { words, lang, link, project, tell, say: speak, wish, setWish, goTo } = useDesk();
   const { brief: say } = words;
   const usual = useSettings();
   const [budget, setBudget] = useState(() => usual.budget.toFixed(2));
   const [trust, setTrust] = useState(usual.trust);
-  const [busy, setBusy] = useState(false);
+  const [busy, once] = useOnce();
   // The demo plays one job, so it does not act as if it could do another.
   const wanted = link.demo ? task(lang) : wish.text;
   const most = Number(budget.replace(",", "."));
   const dirty = project.git?.dirty ?? 0;
-  const send = async () => {
-    if (!wanted.trim() || busy) return;
-    setBusy(true);
-    try { await link.call("POST", "/jobs", { project: project.id, text: wanted.trim(), budget: budget.trim() && most > 0 ? most : null, trust, files: wish.files }); setWish({ text: "", files: [] }); } catch (error) { tell(error); }
-    setBusy(false);
-  };
+  const send = () => once(async () => {
+    if (!wanted.trim()) return;
+    try { await link.call("POST", "/jobs", { project: project.id, text: wanted.trim(), budget: budget.trim() && most > 0 ? most : null, trust, files: wish.files }); setWish({ text: "", files: [] }); } catch (error) { if (errorOf(error).code === "notAllowed") speak(say.practice); else tell(error); }
+  });
   // The demo starts with one press, so its button comes before the finer points.
   const end = (
     <div className="dev-brief-end flex items-center gap-2">

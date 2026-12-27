@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { DevWords } from "@/content/dev";
 import type { Lang } from "@/team/jobs";
 import type { NewNote, Plan, Project } from "./wire";
@@ -74,6 +74,19 @@ export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;
 
 export const useDoc = (docs: Docs, path: string): Doc | undefined => useSyncExternalStore(docs.subscribe, () => docs.get(path));
+
+/** Whether something is on its way to the server, and a way to send that lets nothing else through until it is back. Two presses in a row come before the page is drawn again. */
+export function useOnce() {
+  const going = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const once = async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
+    if (going.current) return undefined;
+    going.current = true;
+    setBusy(true);
+    try { return await work(); } finally { going.current = false; setBusy(false); }
+  };
+  return [busy, once] as const;
+}
 
 /** Only the rows that can be seen, for lists that are too long to draw. Every row is as tall as the next. */
 export function useRows(box: RefObject<HTMLElement | null>, count: number, tall: number) {

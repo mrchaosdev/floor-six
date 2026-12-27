@@ -49,6 +49,8 @@ export class DemoServer {
   private work: Record<string, Record<string, string | null>> = {};
   private kept: Text = {};
   private accepted: Text | null = null;
+  /** The files that were accepted with it. */
+  private taken: string[] = [];
   /** The changes of jobs that are over, to look at again. */
   private past = new Map<string, Diff>();
   private whose = new Map<string, Record<string, string[]>>();
@@ -308,6 +310,8 @@ export class DemoServer {
   }
 
   private start(given: NewJob): Job {
+    // A result that nobody wanted.
+    if (this.job?.state === "ready") this.set("stopped");
     if (this.job && !["accepted", "stopped", "failed"].includes(this.job.state)) throw new Refused("notNow", "Another job is still going.");
     if (this.job) {
       this.past.set(this.job.id, this.changes(null));
@@ -406,7 +410,7 @@ export class DemoServer {
       if (job.state !== "ready") throw new Refused("notNow", "It is not ready yet.");
       const made = this.made(null), wanted = (body as { files: string[] | null }).files ?? Object.keys(made);
       if (wanted.some((path) => this.disk[path] !== this.kept[path])) throw new Refused("changed", "The project changed in the meantime.");
-      this.accepted = { ...this.disk };
+      this.accepted = { ...this.disk }; this.taken = wanted;
       for (const path of wanted) { const text = made[path]; if (text === null) delete this.disk[path]; else if (text !== undefined) this.disk[path] = text; }
       this.touched(...wanted);
       this.set("accepted");
@@ -414,8 +418,12 @@ export class DemoServer {
     }
     if (sub === "undo") {
       if (!this.accepted || job.state !== "accepted") throw new Refused("notNow", "There is nothing to take back.");
-      this.disk = this.accepted; this.accepted = null;
-      this.touched(...Object.keys(this.made(null)));
+      const before = this.accepted, made = Object.entries(this.made(null)).filter(([path]) => this.taken.includes(path));
+      if (made.some(([path, text]) => this.disk[path] !== (text ?? undefined))) throw new Refused("changed", "The project changed in the meantime.");
+      // Only what came in goes out. Whatever else was done since then stays.
+      for (const [path] of made) { if (before[path] === undefined) delete this.disk[path]; else this.disk[path] = before[path]; }
+      this.accepted = null;
+      this.touched(...made.map(([path]) => path));
       this.set("ready");
       return undefined;
     }

@@ -39,6 +39,8 @@ export function openSession(lang: Lang): Session {
   const rooms = new Map<string, Room>();
   if (server) server.handle("POST", "/projects", { path: "/demo" });
   store.open();
+  // A new address in the same tab only changes what comes after the #, and the browser does not load the page again for that.
+  window.addEventListener("hashchange", () => { if (new URLSearchParams(location.hash.slice(1)).get("token")) { takeToken(); location.reload(); } });
   session = {
     link, store, server,
     room(project) {
