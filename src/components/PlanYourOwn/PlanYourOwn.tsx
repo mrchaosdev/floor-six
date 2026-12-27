@@ -7,6 +7,7 @@ import { KINDS, OWN_LIMIT, TYPES, coach, toJob, type OwnPart, type OwnPlan, type
 import { PAINT } from "@/lib/paint";
 import { alone, schedule } from "@/team/schedule";
 import { person, type Kind, type Role } from "@/team/staff";
+import { PlanMap } from "../PlanCard";
 import { SharePlan } from "../SharePlan";
 import { hasAside, save, saved, swapBack } from "./saved";
 
@@ -16,7 +17,7 @@ const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
 const box = "block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[var(--ink)] placeholder:text-[#5d6078]";
 
 /** You split the job yourself. The coach tells you what will go wrong, and the floor lets you find out. `given` came with a link, for browsers that save nothing. */
-export function PlanYourOwn({ director, view, given }: { director: Director; view: View; given?: OwnPlan }) {
+export function PlanYourOwn({ director, view, given, onRun }: { director: Director; view: View; given?: OwnPlan; onRun: () => void }) {
   const { lang } = view.look;
   const vi = lang === "vi";
   const words = lesson(lang).own;
@@ -38,7 +39,7 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
 
   const run = () => {
     void director.lead(toJob(plan, lang));
-    document.getElementById("floor")?.scrollIntoView({ behavior: director.still ? "auto" : "smooth" });
+    onRun();
   };
   const copy = async () => {
     const job = toJob(plan, lang);
@@ -49,10 +50,10 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
   };
 
   return (
-    <section id="plan" className="plan-your-own scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--wall)] px-5 py-10 text-[var(--ink)] sm:px-8 lg:py-12">
-      <div className="plan-your-own-body grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
+    <section id="plan" className="plan-your-own bg-[var(--wall)] px-5 py-6 text-[var(--ink)] sm:px-8 lg:py-8">
+      <div className="plan-your-own-body grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_25rem] min-[100rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_25rem]">
         <div className="plan-your-own-form min-w-0">
-          <h2 className="f6-big text-[clamp(2.3rem,3.2vw,3.2rem)]">{words.title}</h2>
+          <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{words.title}</h1>
           <p className="mt-2 max-w-[80ch]">{words.intro}</p>
           <label className="mt-4 block font-semibold">{words.ask}<input value={plan.ask} maxLength={300} onChange={(event) => keep({ ...plan, ask: event.target.value })} className={cn(box, "mt-1 text-lg font-normal")} /></label>
           <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2.5">
@@ -90,8 +91,10 @@ export function PlanYourOwn({ director, view, given }: { director: Director; vie
           {parts.length < OWN_LIMIT ? <button type="button" onClick={() => { const id = fresh(); setOpen(id); keep({ ...plan, parts: [...parts, { id, title: "", goal: "", kind: "make", type: "text", needs: [] }] }); }} className="f6-key plain mt-3 flex items-center gap-2 px-4 py-1.5"><Plus size={18} />{words.add}</button> : <p className="mt-5 font-semibold">{words.full}</p>}
         </div>
 
-        <aside aria-label={words.coach} className="plan-your-own-coach border-[3px] border-[var(--ink)] bg-[var(--t0)] px-4 py-3.5 text-white xl:sticky xl:top-20">
-          <h3 className="f6-big text-3xl">{words.coach}</h3>
+        <div className="plan-your-own-map border-[3px] border-[var(--ink)] bg-white p-5 max-xl:order-last"><PlanMap view={view} plan={plan} /></div>
+
+        <aside aria-label={words.coach} className="plan-your-own-coach xl:max-[100rem]:col-start-2 xl:max-[100rem]:row-start-1 xl:max-[100rem]:row-span-2 border-[3px] border-[var(--ink)] bg-[var(--t0)] px-4 py-3.5 text-white xl:sticky xl:top-20">
+          <h2 className="f6-big text-3xl">{words.coach}</h2>
           <ul aria-live="polite" className="mt-2 grid gap-2 text-[16px] leading-snug">
             {tips.length ? tips.map((tip) => <li key={tip.id} className="flex gap-2.5"><TriangleAlert size={20} aria-hidden className={cn("mt-0.5 shrink-0", tip.bad ? "text-[#ff8d85]" : "text-[#ffdc5e]")} />{tip.text}</li>) : <li className="flex gap-2.5"><Check size={20} aria-hidden className="mt-0.5 shrink-0 text-[#7be3a2]" />{words.fine}</li>}
           </ul>

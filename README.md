@@ -18,6 +18,8 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
 
+Six pages: [work](https://mrchaosdev.github.io/floor-six/), [learn](https://mrchaosdev.github.io/floor-six/learn/), [plan](https://mrchaosdev.github.io/floor-six/plan/), [team](https://mrchaosdev.github.io/floor-six/team/), [connect](https://mrchaosdev.github.io/floor-six/connect/) and [help](https://mrchaosdev.github.io/floor-six/help/). A job goes on while you look at another one.
+
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
 
 Type your own job and you get prepared material for it: a party, a trip, a CV, a budget and eight more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last six jobs stay in your browser.
@@ -69,7 +71,8 @@ test/           the checks, and a stand-in for the APIs
 
 Parts that only one component uses live in its folder, such as `components/Workspace/Log.tsx`. Import a component from its folder: `@/components/Workspace`.
 
-- `src/components/FloorSix`: the page; `src/components/Workspace`: the part where the team works, with its texts in `src/content/workspace.ts`
+- `src/content/pages.ts`: the pages, their addresses and titles; `src/components/FloorSix/usePage.ts` moves between them, and `vite.config.ts` writes a file for each
+- `src/components/FloorSix`: what every page shares; `src/components/Workspace`: the part where the team works, with its texts in `src/content/workspace.ts`
 - `src/team/director.ts`: runs a job and moves the people; `src/team/crew.ts` is what does the thinking
 - `src/components/Guide`, `src/components/Flow`: the step by step explanation and the live map
 - `src/components/Bill`, `src/team/cost.ts`: what every agent costs, with the price list of each maker

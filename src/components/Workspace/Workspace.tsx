@@ -19,6 +19,7 @@ import { Field } from "./Field";
 import { Log } from "./Log";
 import { Talk } from "./Talk";
 import { Papers } from "./Papers";
+import { Steps } from "./Steps";
 import { StuckBox } from "./StuckBox";
 import { Team } from "./Team";
 import { useDemo } from "./useDemo";
@@ -35,7 +36,7 @@ const SPIN = ["|", "/", "-", "\\"];
  * The place where a job is done, one thing at a time: a question, then the split to say yes to, then the room at work,
  * then the result. The rest waits behind one button.
  */
-export function Workspace({ director, view, server, held }: { director: Director; view: View; server: Server | null | undefined; held: boolean }) {
+export function Workspace({ director, view, server, held, shown }: { director: Director; view: View; server: Server | null | undefined; held: boolean; shown: boolean }) {
   const [beat, setBeat] = useState(0);
   const [fast, setFast] = useState(false);
   const [sound, setSound] = useState(true);
@@ -55,6 +56,8 @@ export function Workspace({ director, view, server, held }: { director: Director
   const outer = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLElement>(null);
   const [full, toggleFull, leaveFull] = useFullScreen(outer);
+  // Another page is not to be opened behind a room that covers it.
+  useEffect(() => { if (!shown) leaveFull(); }, [shown, leaveFull]);
   const wide = useWide();
   const [openJob, dropOpen] = useOpenJob(director, view);
   const { typed, type, touch, playing } = useDemo(director, view, server, held || openJob !== null, frame);
@@ -160,10 +163,11 @@ export function Workspace({ director, view, server, held }: { director: Director
         ) : null}
         {details ? <div className={cn("workspace-details", top, "bg-[var(--t0)]")}><Details director={director} view={view} spin={spin} tab={tab} onTab={setTab} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} /></div> : null}
         {/* The room stays where it is, because it is also what keeps the office day going. */}
-        <div className={cn("workspace-room", "f6-dark relative isolate z-0 h-[14rem] min-w-0 shrink-0 lg:h-auto lg:min-h-0 lg:flex-1", (details || result) && "max-lg:hidden lg:invisible")}>
+        <div className={cn("workspace-room", "f6-dark relative isolate z-0 h-[14rem] min-w-0 shrink-0 lg:min-h-0", before ? "lg:h-[17rem]" : "lg:h-auto lg:flex-1", (details || result) && "max-lg:hidden lg:invisible")}>
           {room}
           {before ? <div className="workspace-full absolute top-2 left-2">{fill}</div> : null}
         </div>
+        {before ? <Steps look={view.look} /> : null}
       </div>
     </div>
   );
@@ -198,10 +202,9 @@ export function Workspace({ director, view, server, held }: { director: Director
   );
 
   return (
-    <div id="floor" ref={outer} className={cn("workspace", "flex scroll-mt-[67px] flex-col", full && "fixed inset-0 z-50 overflow-y-auto bg-[var(--wall)] p-1 lg:p-3" )}
-      onClick={(event) => { if ((event.target as Element).closest('a[href^="#"]')) leaveFull(); }}>
+    <div id="floor" ref={outer} className={cn("workspace", "flex scroll-mt-[67px] flex-col", full && "fixed inset-0 z-50 overflow-y-auto bg-[var(--wall)] p-1 lg:p-3")}>
       <section ref={frame} aria-label={words.section} onPointerDown={touch} onKeyDown={touch}
-        className={cn("workspace-frame", "flex min-h-0 w-full flex-col border-y-[3px] border-[var(--ink)] [&>*]:[zoom:var(--zoom)]", beside && "md:grid md:grid-cols-[26rem_minmax(0,1fr)] md:[&>*]:col-span-2", full ? "lg:flex-1 lg:border-x-[3px]" : before ? "lg:min-h-[26rem]" : "lg:h-[clamp(40rem,calc(100svh-9.75rem),62rem)]")}
+        className={cn("workspace-frame", "flex min-h-0 w-full flex-col border-y-[3px] border-[var(--ink)] [&>*]:[zoom:var(--zoom)]", beside && "md:grid md:grid-cols-[26rem_minmax(0,1fr)] md:[&>*]:col-span-2", full ? "lg:flex-1 lg:border-x-[3px]" : before ? "lg:min-h-[clamp(28rem,calc(100svh-14.2rem),52rem)]" : "lg:h-[clamp(40rem,calc(100svh-9.75rem),62rem)]")}
         style={{ "--who": `${Math.max(7, ...STAFF.map(({ name }) => name.length)) + 0.5}ch`, "--zoom": zoom } as CSSProperties}>
         {playing ? <button type="button" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onClick={another} className="min-h-11 shrink-0 bg-[var(--wall)] px-3 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline">{words.playing}</button> : null}
         {/* Read in the order it is seen: on a narrow screen what you can do comes before the room. */}

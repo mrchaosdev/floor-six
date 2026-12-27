@@ -22,11 +22,11 @@ export function Staff({ director, view }: { director: Director; view: View }) {
   };
 
   return (
-    <section id="staff" className="staff scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-10 sm:px-8 lg:py-12">
-      <h2 className="f6-big text-[clamp(2.3rem,3.2vw,3.2rem)]">{ui.staffTitle}</h2>
+    <section id="staff" className="staff bg-[var(--cool)] px-5 py-6 sm:px-8 lg:py-8">
+      <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{ui.staffTitle}</h1>
       <p className="mt-2 max-w-[80ch]">{ui.staffIntro}</p>
       <div className="staff-makers mt-5 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-4 py-3 text-[var(--ink)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
-        <div className="staff-makers-intro"><h3 className="f6-big text-2xl">{words.makers.title}</h3><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
+        <div className="staff-makers-intro"><h2 className="f6-big text-2xl">{words.makers.title}</h2><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
         <div role="group" aria-label={words.makers.title} className="staff-makers-buttons flex flex-wrap gap-3 pb-1">
           {teamsFor(view.live ? view.ready : []).map(({ id, makers: team }) => {
             const needs = [...new Set(Object.values(team))].filter((maker) => !view.ready.includes(maker));

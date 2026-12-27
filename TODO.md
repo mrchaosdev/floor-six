@@ -10,18 +10,19 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 
 | Đường dẫn | Trang | Có gì |
 |---|---|---|
-| `/` | Làm việc | Ô giao việc, cảnh văn phòng, cả đội, nhật ký, kết quả. Không còn mục nào khác bên dưới |
+| `/` | Làm việc | Ô giao việc, việc mẫu, ba bước, cảnh văn phòng, cả đội, nhật ký, kết quả |
 | `/learn` | Học thử | Một agent hay cả đội, thử tìm lỗi trước Bờm, làm lần lượt hay cùng lúc |
 | `/plan` | Tự chia việc | Các phần của kế hoạch, link chia sẻ |
 | `/team` | Cả đội | Sáu vai, chọn model cho từng vai |
 | `/connect` | Nối API | Từng hãng, key, giá |
-| `/help` | Hỏi đáp | Câu hỏi, cách cài về máy |
+| `/help` | Hỏi đáp | Câu hỏi, mấy từ khó, cách cài về máy |
 
-- [ ] Tách sáu trang, menu đánh dấu trang đang mở, nút lùi của trình duyệt chạy đúng
-- [ ] Đổi trang thì việc đang chạy vẫn chạy, có một thanh nhỏ báo tiến độ để bấm quay lại
-- [ ] Mở thẳng hoặc tải lại một trang con không bị 404, cả trên GitHub Pages lẫn bản cài về máy
-- [ ] Link cũ (`#plan=...`, `#api`, `?look=...`) vẫn mở đúng chỗ
-- [ ] Mỗi trang có tiêu đề và ảnh xem trước riêng khi gửi link
+- [x] Tách sáu trang, menu đánh dấu trang đang mở, nút lùi của trình duyệt chạy đúng
+- [x] Đổi trang thì việc đang chạy vẫn chạy, có một thanh nhỏ báo tiến độ để bấm quay lại
+- [x] Mở thẳng hoặc tải lại một trang con không bị 404, cả trên GitHub Pages lẫn bản cài về máy
+- [x] Link cũ (`#plan=...`, `#api`, `?look=...`) vẫn mở đúng chỗ
+- [x] Mỗi trang có tiêu đề và lời giới thiệu riêng khi gửi link
+- [ ] Mỗi trang có ảnh xem trước riêng khi gửi link
 
 ### 2. Một phút đầu tiên
 

@@ -1,5 +1,6 @@
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
+import { to } from "@/lib/address";
 import { workspace } from "@/content/workspace";
 import { Name } from "./Name";
 
@@ -29,7 +30,7 @@ export function StuckBox({ director, view }: { director: Director; view: View })
       </div>
       <div className="stuck-box-buttons mt-2 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1">
         <button type="button" disabled={stuck.every(({ next }) => next === 0)} onClick={() => director.retry()} className="min-h-11 bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] enabled:hover:bg-[var(--hot2)] disabled:opacity-60">{words.retry}</button>
-        <a href="#api" className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:text-white lg:min-h-0">{view.look.ui.connect}</a>
+        <a href={to("connect")} className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:text-white lg:min-h-0">{view.look.ui.connect}</a>
         <button type="button" onClick={() => void director.listen(view.look.lang === "vi" ? "Dừng" : "Stop")} className="min-h-11 underline decoration-2 underline-offset-4 hover:text-white lg:min-h-0">{words.stop}</button>
       </div>
     </div>
