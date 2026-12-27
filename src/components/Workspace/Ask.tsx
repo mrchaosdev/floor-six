@@ -1,4 +1,4 @@
-import { Croissant, PartyPopper, Rocket, TrendingDown, Truck, type LucideIcon } from "lucide-react";
+import { Cake, Croissant, Mountain, PartyPopper, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
 import type { Director, View } from "@/team/director";
 import { workspace } from "@/content/workspace";
 import { type Server, liveCrew } from "@/team/live";
@@ -8,6 +8,8 @@ import { Field } from "./Field";
 
 /** A sign for each job to try, in the order the look lists them. */
 const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, TrendingDown, Truck], farm: [PartyPopper], night: [Rocket] };
+
+const IDEAS: Record<View["look"]["lang"], LucideIcon[]> = { en: [Cake], vi: [Cake, Mountain, Wallet] };
 
 /** Before a job there is one question, a few jobs to try and nothing else. `note` is what the lead said last, when that was to you. */
 export function Ask({ director, view, server, typed, onType, onSend, note }: { director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string }) {
@@ -29,9 +31,8 @@ export function Ask({ director, view, server, typed, onType, onSend, note }: { d
         <>
           <h3 className="mt-1 font-semibold">{words.orTry}</h3>
           <ul className="grid gap-1.5">
-            {look.jobs.map((item, i) => {
-              const Sign = SIGNS[look.id][i] ?? Rocket;
-              return <li key={item.ask}><button type="button" onClick={() => onSend(item.ask)} className="flex min-h-12 w-full items-center gap-2.5 border-2 border-[var(--ink)] px-2.5 py-1 text-left leading-tight hover:bg-[var(--cool)]"><Sign aria-hidden size={22} className="shrink-0" />{item.ask}</button></li>;
+            {[...look.jobs.map(({ ask }, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, IDEAS[look.lang][i] ?? Rocket] as const)].map(([ask, Sign]) => {
+              return <li key={ask}><button type="button" onClick={() => onSend(ask)} className="flex min-h-12 w-full items-center gap-2.5 border-2 border-[var(--ink)] px-2.5 py-1 text-left leading-tight hover:bg-[var(--cool)]"><Sign aria-hidden size={22} className="shrink-0" />{ask}</button></li>;
             })}
           </ul>
           <Past lang={look.lang} className="flex min-h-11 items-center gap-2 text-left font-semibold underline decoration-2 underline-offset-4 hover:no-underline" />

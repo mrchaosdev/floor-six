@@ -3,7 +3,7 @@ import { mentioned, type Maker, type Role, type Tier } from "../team/staff";
 
 /** No accents needed: “sao roi” counts too. */
 export const langOf = (text: string): Lang =>
-  /[ăâđêôơưàảãạáằẳẵặắầẩẫậấèẻẽẹéềểễệếìỉĩịíòỏõọóồổỗộốờởỡợớùủũụúừửữựứỳỷỹỵý]/i.test(text) || /\b(cho minh|giup|lam sao|sao roi|toi dau|xong chua|dung lai|chay di|chay luon|tiet kiem|khong|duoc roi)\b/i.test(text) ? "vi" : "en";
+  /[ăâđêôơưàảãạáằẳẵặắầẩẫậấèẻẽẹéềểễệếìỉĩịíòỏõọóồổỗộốờởỡợớùủũụúừửữựứỳỷỹỵý]/i.test(text) || /\b(cho minh|giup|lam sao|sao roi|toi dau|xong chua|dung lai|chay di|chay luon|tiet kiem|khong|duoc roi|nguoi|ngay|trieu|sinh nhat|to chuc|ke hoach|chuyen nha|don nha|du lich|di choi|khai truong|mo (?:quan|tiem|shop)|chi tieu|on thi|xin viec|viet (?:bai|cv|thu|email)|lam (?:bai|web|poster|bao cao)|dang bai|bao cao|mua (?:dien thoai|laptop|xe|may))\b/i.test(text) ? "vi" : "en";
 
 const list = (names: string[], and: string) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}` : names[0]);
 const low = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -37,7 +37,7 @@ export const WORDS: Record<Lang, Words> = {
     renamed: (old, name) => `${old} goes by ${name} from now on.`,
     taken: (name) => `We already have a ${name}. Pick another name.`,
     splitting: "One second, I am still splitting it up.",
-    cannot: "I run from a script here. I can change a colour, swap one word for another or make a text shorter. With your API connected, ask for anything.",
+    cannot: "I run from a script here. I can change a colour, swap one word for another or make a text shorter. For any other change, take the prompt home and ask a free AI chat.",
     report: (done: number, all: number, busy: string[], waits: [string, string][]) =>
       `${done} of ${all} parts are done. ${busy.length ? `${list(busy, "and")} ${busy.length > 1 ? "are" : "is"} working.` : ""} ${waits.map(([who, on]) => `${who} is waiting for ${on}.`).join(" ")}`.trim(),
     failed: (reason: string) => `Something broke and I stopped the job: ${reason}`,
@@ -73,7 +73,7 @@ export const WORDS: Record<Lang, Words> = {
     renamed: (old, name) => `Từ giờ ${old} tên là ${name}.`,
     taken: (name) => `Có người tên ${name} rồi, chọn tên khác nhé.`,
     splitting: "Chờ chút, mình đang chia việc.",
-    cannot: "Ở đây mình chạy theo kịch bản: đổi được màu, thay từ này bằng từ khác, hoặc rút ngắn bài viết. Nối API vào thì muốn sửa gì cũng được.",
+    cannot: "Ở đây mình chạy theo kịch bản: đổi được màu, thay từ này bằng từ khác, hoặc rút ngắn bài viết. Muốn sửa kiểu khác thì bấm “Mang về dùng”, chép câu lệnh rồi nhờ một chat AI miễn phí.",
     report: (done, all, busy, waits) =>
       `Xong ${done}/${all} phần. ${busy.length ? `${list(busy, "và")} đang làm.` : ""} ${waits.map(([who, on]) => `${who} đang chờ ${on.replace(" and ", " và ")}.`).join(" ")}`.trim(),
     failed: (reason) => `Có lỗi nên mình dừng việc: ${reason}`,

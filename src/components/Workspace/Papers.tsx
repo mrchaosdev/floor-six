@@ -21,7 +21,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
   const paper = (id: string) => { const it = director.papers[id]; return it?.draft ?? it?.output ?? null; };
   const sheet = (id: string) => <Sheet output={paper(id)!} review={ui.review} parts={id === FINAL && plan.status[FINAL] === "done" ? finished(director, plan) : []} />;
-  const file = (id: string) => (id === FINAL ? ui.result : plan.job.tasks.find((task) => task.id === id)?.file ?? "");
+  const file = (id: string) => (id === FINAL ? ui.result : plan.job.tasks.find((task) => task.id === id)?.title ?? "");
   const owner = (id: string): Role => (id === FINAL ? "lead" : plan.owner[id]);
   const waits = (id: string) => {
     const task = plan.job.tasks.find((item) => item.id === id);
@@ -51,7 +51,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
           const content = paper(id);
           const missed = director.papers[id]?.missed;
           return (
-            <li key={id} className={cn("flex min-h-0 w-[88%] shrink-0 snap-start flex-col sm:w-[45%]", ready && id === FINAL ? "lg:w-[30rem]" : "lg:w-[14.5rem] lg:grow")}>
+            <li key={id} className={cn("flex min-h-0 w-[88%] shrink-0 snap-start flex-col sm:w-[45%]", ready && id === FINAL ? "lg:w-[30rem]" : "lg:w-[20rem] lg:grow")}>
               <button type="button" disabled={!content} onClick={() => setOpen(id)} aria-label={`${ui.open} ${file(id)}`} className="flex h-11 w-full shrink-0 items-center gap-2 px-2.5 text-left font-medium text-[var(--ink)] focus-visible:!outline-[var(--ink)] lg:h-9" style={{ background: person(owner(id)).ink }}>
                 <span className="min-w-0 truncate">{file(id)}</span><span className="ml-auto shrink-0 text-[15px]">{ui.status[plan.status[id]]}</span>{content ? <Maximize2 size={15} className="shrink-0" /> : null}
               </button>

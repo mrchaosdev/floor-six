@@ -51,6 +51,9 @@ export function inkOn(color: string) {
 }
 export const isColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
+/** Prices come without a currency. Thousands on a Vietnamese page are dong. */
+export const money = (price: number, vi: boolean) => (vi && price >= 1000 ? `${price.toLocaleString("vi-VN")} đ` : `$${price}`);
+
 /** The whole job as one text file. */
 export function toMarkdown(final: Output, parts: { file: string; output: Output }[], check = "To check yourself"): string {
   const cell = (value: unknown) => String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
@@ -61,7 +64,7 @@ export function toMarkdown(final: Output, parts: { file: string; output: Output 
     if (it.type === "table") return `### ${it.title}\n\n${table(it.columns, it.rows)}\n\n${it.note}`;
     if (it.type === "chart") return `### ${it.title}\n\n${table(["", ...it.labels], it.series.map(({ name, values }) => [name, ...values]))}\n\n${it.note}`;
     if (it.type === "poster") return `### ${it.headline}\n\n${it.lines.join("\n\n")}\n\nBackground ${it.background}, picture: ${it.picture}`;
-    if (it.type === "page") return `### ${it.title}\n\n${it.intro}\n\n${it.items.map(({ name, price }) => `- ${name}${price ? `, $${price}` : ""}`).join("\n")}\n\nButton: ${it.button}`;
+    if (it.type === "page") return `### ${it.title}\n\n${it.intro}\n\n${it.items.map(({ name, price }) => `- ${name}${price ? `, ${money(price, /[ăâđêôơưạảấầẩậắặếềểệốồổộớờợứừựị]/i.test(it.title + it.intro))}` : ""}`).join("\n")}\n\nButton: ${it.button}`;
     return `### ${it.title}\n\n${it.desks} desks, ${it.rooms.join(", ")}`;
   };
   return `${[write(final), ...parts.map(({ file, output }) => `## ${file}\n\n${write(output)}`)].join("\n\n")}\n`;

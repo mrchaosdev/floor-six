@@ -742,6 +742,48 @@ const tests = {
       assert.equal(director.now > 1, live);
     }
   },
+  async "each round of the checking game can be won"() {
+    const { checker } = await load("/src/content/checker.ts");
+    for (const lang of ["en", "vi"]) {
+      const { rounds } = checker(lang);
+      assert.ok(rounds.some(({ wrong }) => wrong === null), "sometimes nothing is wrong");
+      for (const { wrong, proof, source, draft } of rounds) {
+        assert.ok(wrong === null || draft[1][wrong]);
+        assert.ok(proof === null || source[1][proof]);
+      }
+    }
+  },
+  async "past jobs keep the newest six, one of each, and nothing broken"() {
+    const store = new Map();
+    const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (value.length > 4000) throw Error("full"); store.set(key, value); } } });
+    try {
+      const { keepJob, pastJobs, dropJob } = await load("/src/team/past.ts");
+      const job = (at, more) => ({ ask: `Job ${at}`, lang: "vi", real: false, at, final: { type: "final", title: "T", summary: "S", review: [] }, parts: [], prompt: "P", steps: [], ...more });
+      for (let at = 1; at <= 8; at++) keepJob(job(at));
+      keepJob(job(8, { ask: "Changed" }));
+      assert.deepEqual(pastJobs().map(({ at }) => at), [8, 7, 6, 5, 4, 3]);
+      assert.equal(pastJobs()[0].ask, "Changed");
+      dropJob(8);
+      assert.equal(pastJobs()[0].at, 7);
+      keepJob(job(9, { prompt: "x".repeat(3000) }));
+      assert.equal(pastJobs()[0].at, 9, "a full store drops the oldest, not the new one");
+      assert.ok(pastJobs().length < 6);
+      const [key] = store.keys();
+      store.set(key, JSON.stringify([null, { ask: 1 }, job(1, { parts: [{ file: "a" }] }), job(2)]));
+      assert.deepEqual(pastJobs().map(({ at }) => at), [2]);
+      store.set(key, "{oops");
+      assert.deepEqual(pastJobs(), []);
+    } finally { if (old) Object.defineProperty(globalThis, "localStorage", old); else delete globalThis.localStorage; }
+  },
+  async "Vietnamese is heard without its accents, and prices follow"() {
+    const { langOf } = await load("/src/content/words.ts");
+    const { money } = await load("/src/team/outputs.ts");
+    for (const text of ["to chuc sinh nhat cho 20 nguoi", "viet cv xin viec", "di du lich Da Lat 3 ngay", "mo quan ca phe"]) assert.equal(langOf(text), "vi", text);
+    for (const text of ["Plan a birthday for 20 people", "Open my bakery on Saturday", "Write my CV", "Move the team to a new office"]) assert.equal(langOf(text), "en", text);
+    assert.equal(money(15000, true), "15.000 đ");
+    assert.equal(money(1200, false), "$1200");
+  },
 };
 
 let failed = 0;

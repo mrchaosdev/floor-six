@@ -5,7 +5,7 @@ import { named } from "../team/staff";
 /** What the work section says. Written for someone who has never heard of agents, so no trade words until the details are opened. */
 type Workspace = {
   section: string; title: string; intro: string; go: string;
-  question: string; give: string; type: string; orTry: string; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
+  question: string; give: string; type: string; orTry: string; ideas: string[]; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
   asks: (who: string) => string; reply: (who: string) => string; send: string;
   playing: string;
   steps: [string, string, string]; now: string[]; stop: string; full: string; leave: string;
@@ -18,7 +18,7 @@ type Workspace = {
 
 const EN: Workspace = {
   section: "Work", title: "One job, six helpers", intro: "Say what you need. {lead} splits the work, the team does it, and you get one result.", go: "Start working",
-  question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
+  question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", ideas: ["Plan a birthday for 20 people with $300"], demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
   asks: (who) => `${who} asks you`, reply: (who) => `Answer ${who}`, send: "Send",
   playing: "Playing an example by itself. Press here to give your own job.",
   steps: ["Give the job", "You approve", "Get the result"], now: [], stop: "Stop", full: "Fill the screen", leave: "Leave full screen",
@@ -31,7 +31,7 @@ const EN: Workspace = {
 
 const VI: Workspace = {
   section: "Chỗ làm việc", title: "Một việc, sáu người giúp", intro: "Bạn nói cần gì. {lead} chia việc, cả đội cùng làm, bạn nhận một kết quả.", go: "Vào làm việc",
-  question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
+  question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", ideas: ["Tổ chức sinh nhật cho 20 người, 5 triệu", "Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "Chia lương 12 triệu cho cả tháng"], demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
   asks: (who) => `${who} hỏi bạn`, reply: (who) => `Trả lời ${who}`, send: "Gửi",
   playing: "Đang tự chạy ví dụ. Bấm vào đây để tự giao việc.",
   steps: ["Giao việc", "Bạn duyệt", "Nhận kết quả"], now: ["", "", "Những phần không cần nhau thì làm cùng lúc. Cả đội làm nhanh là nhờ chỗ này."], stop: "Dừng", full: "Phóng to toàn màn hình", leave: "Thu nhỏ lại",
@@ -44,11 +44,11 @@ const VI: Workspace = {
 
 /** The yard and the night talk to you their own way. Their title and first lines stay their own jokes, from looks.ts. */
 const FARM: Workspace = {
-  ...VI, section: "Sân nhà", go: "Ra sân sai việc", question: "Ông muốn sai việc gì ạ?", give: "Sai việc", ok: "Gật đầu", orChange: "Muốn sửa gì ông cứ phán vào đây", change: "Ông đổi ý ạ?",
+  ...VI, ideas: [], section: "Sân nhà", go: "Ra sân sai việc", question: "Ông muốn sai việc gì ạ?", give: "Sai việc", ok: "Gật đầu", orChange: "Muốn sửa gì ông cứ phán vào đây", change: "Ông đổi ý ạ?",
   approve: (who, parts) => `${who} chia thành ${parts} mâm việc. Ông gật chứ ạ?`, yourYes: "chờ ông gật", teamWait: "chờ chúng nó", off: "về quê", ready: "Mâm đã dọn xong, mời ông xơi", another: "Sai việc khác", room: "Xem cái sân",
 };
 const NIGHT: Workspace = {
-  ...VI, section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
+  ...VI, ideas: [], section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
   approve: (who, parts) => `${who} chia thành ${parts} task. Sếp duyệt không?`, yourYes: "chờ sếp duyệt", off: "đang ngủ", ready: "Xong rồi sếp! Đây là bản merge", another: "Giao task khác", room: "Ra xem ruộng",
 };
 
