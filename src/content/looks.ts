@@ -1,6 +1,7 @@
 import { JOBS, type Lang, type ScriptedJob } from "../team/jobs";
 import { person, type Role, type Tier } from "../team/staff";
 import type { Status } from "../team/director";
+import type { PageId } from "./pages";
 import { WORDS, type Words } from "./words";
 
 /**
@@ -22,7 +23,7 @@ export type Look = {
   tier: Record<Tier, string>;
   people: Record<Role, { job: string; body: string; never: string }>;
   ui: {
-    links: [string, string][]; hire: string; title: string; intro: string; chat: string; scripted: string; live: string; script: string; connect: string; room: string;
+    links: [PageId, string][]; title: string; intro: string; chat: string; scripted: string; live: string; script: string; connect: string; room: string;
     placeholder: string; busyPlaceholder: string; run: string; download: string; try: string; all: string; idle: string; hurry: string; treat: string;
     board: string; papers: string; head: [string, string, string, string, string, string]; check: string; checkGoal: string; merge: string; mergeGoal: string; last: string; lastGoal: string; assumed: string; every: string;
     empty: string; status: Record<Status, string>; reading: string; notStarted: string; waitsFor: string; unchecked: string; review: string; result: string; open: string; close: string;
@@ -41,8 +42,8 @@ const OFFICE: Look = {
   tier: { haiku: "haiku", sonnet: "sonnet", opus: "opus" },
   people: Object.fromEntries((["lead", "gather", "analyse", "make1", "make2", "review"] as Role[]).map((id) => [id, person(id)])) as unknown as Look["people"],
   ui: {
-    links: [["floor", "The team"], ["enough", "One or a team?"], ["staff", "Roles and models"], ["api", "Your API"], ["questions", "Questions"]],
-    hire: "Plan your own", title: "One chat, six agents", intro: "Tell {lead} what you need, then watch how agents split a job, share the work and check each other.",
+    links: [["work", "Work"], ["learn", "Learn"], ["plan", "Plan your own"], ["team", "The team"], ["connect", "Your API"], ["help", "Questions"]],
+    title: "One chat, six agents", intro: "Tell {lead} what you need, then watch how agents split a job, share the work and check each other.",
     chat: "chat with", scripted: "scripted demo", live: "live AI", script: "script", connect: "connect your API", room: "An office from above. Six small people walk between their desks, a meeting table and the coffee. A dotted line shows each message.",
     placeholder: "What do you need?", busyPlaceholder: "Try: make the poster blue", run: "Yes, run it", download: "Download the result", try: "Jobs to try", all: "all", idle: "$ waiting for a job", hurry: "Walk faster", treat: "",
     board: "Task board", papers: "Files", head: ["", "Task", "Who", "Model", "Waits for", "Done when"], check: "Check each part", checkGoal: "Every number, date and name matches", merge: "Put it together", mergeGoal: "One result, nothing left out", last: "Check the result", lastGoal: "Fresh eyes, against the approved parts", assumed: "Assumed", every: "each part",
@@ -127,8 +128,8 @@ const FARM: Look = {
     review: { job: "Chê", body: "Ba bò chín trâu không lấy, ao sâu cá mè cũng không. Việc phải đúng thì mới gật.", never: "Không sửa hộ ai" },
   },
   ui: {
-    links: [["floor", "Sân nhà"], ["enough", "Một hay cả nhà?"], ["staff", "Gia nhân"], ["api", "Nối API"], ["questions", "Hỏi đáp"]],
-    hire: "Tự chia việc", title: "Một Phú Ông, sáu đứa cãi", intro: "Ông chỉ việc phán. {lead} chia việc, cả nhà cùng làm, {review} soi hai lần mới cho qua.",
+    links: [["work", "Sai việc"], ["learn", "Học thử"], ["plan", "Tự chia việc"], ["team", "Gia nhân"], ["connect", "Nối API"], ["help", "Hỏi đáp"]],
+    title: "Một Phú Ông, sáu đứa cãi", intro: "Ông chỉ việc phán. {lead} chia việc, cả nhà cùng làm, {review} soi hai lần mới cho qua.",
     chat: "hầu chuyện", scripted: "diễn thử", live: "AI thật", script: "diễn thử", connect: "nối API", room: "Sân nhà Phú Ông nhìn từ trên xuống. Sáu người đội nón đi lại giữa các thửa ruộng, chõng tre và chum nước. Phú Ông ngồi quạt, con trâu đứng nhai.",
     placeholder: "Ông phán đi ạ", busyPlaceholder: "Thử: đổi áp phích sang màu xanh", run: "Gật đầu", download: "Tải kết quả về", try: "Việc sai thử", all: "cả nhà", idle: "$ ngồi chờ ông phán", hurry: "Giục", treat: "Thưởng xôi",
     board: "Bảng chia việc", papers: "Thành phẩm", head: ["", "Việc", "Ai", "Khẩu phần", "Chờ", "Xong khi"], check: "{review} soi từng phần", checkGoal: "Con số, ngày giờ, tên người đều khớp", merge: "Dọn lên một mâm", mergeGoal: "Gộp đủ, không sót", last: "{review} soi lại cả mâm", lastGoal: "Coi như chưa thấy bao giờ", assumed: "Con tự đoán", every: "từng phần",
@@ -199,8 +200,8 @@ const NIGHT: Look = {
     review: { job: "Review", body: "So từng phần với nguồn, rồi so cả bản merge. Chê tối đa hai lần.", never: "Không sửa hộ" },
   },
   ui: { ...FARM.ui,
-    links: [["floor", "Ngoài ruộng"], ["enough", "Một hay cả đội?"], ["staff", "Vai và model"], ["api", "Nối API"], ["questions", "Hỏi đáp"]],
-    hire: "Tự chia task", title: "Dev và AI lúc 3 giờ sáng", intro: "Giao một câu rồi ngồi xem. Ai đứng chơi, ai làm sai là bị quất. Hết token thì dev tự quẹt thẻ.",
+    links: [["work", "Ra ruộng"], ["learn", "Học thử"], ["plan", "Tự chia task"], ["team", "Cả đội"], ["connect", "Nối API"], ["help", "Hỏi đáp"]],
+    title: "Dev và AI lúc 3 giờ sáng", intro: "Giao một câu rồi ngồi xem. Ai đứng chơi, ai làm sai là bị quất. Hết token thì dev tự quẹt thẻ.",
     chat: "chat với", room: "Ruộng ngô ban đêm nhìn từ trên xuống. Một developer áo trắng cầm roi đứng giữa, sáu agent đầu màn hình làm việc quanh các luống ngô.",
     placeholder: "Đêm nay ship gì?", busyPlaceholder: "Thử: đổi poster sang màu xanh", run: "Duyệt, chạy đi", all: "tất cả", idle: "$ chờ sếp giao việc", hurry: "Quất", treat: "Nạp token",
     board: "Bảng task", papers: "File", head: ["", "Task", "Ai", "Model", "Chờ", "Đạt khi"], check: "Review từng phần", checkGoal: "Số, ngày, tên đều khớp nguồn", merge: "Merge", mergeGoal: "Đủ các phần, không sót", last: "Review bản merge", lastGoal: "Mắt mới, so với bản đã duyệt", assumed: "Tự giả định",
@@ -252,7 +253,7 @@ export const OFFICE_VI: Look = {
     review: { job: "Kiểm tra", body: "So từng phần với nguồn, rồi so bản cuối với các phần.", never: "Không sửa hộ" },
   },
   ui: { ...NIGHT.ui,
-    links: [["floor", "Cả đội"], ["enough", "Một hay cả đội?"], ["staff", "Vai và model"], ["api", "Nối API"], ["questions", "Hỏi đáp"]], hire: "Tự chia việc",
+    links: [["work", "Làm việc"], ["learn", "Học thử"], ["plan", "Tự chia việc"], ["team", "Cả đội"], ["connect", "Nối API"], ["help", "Hỏi đáp"]],
     title: "Một câu chat, sáu agent", intro: "Giao việc cho {lead}, rồi xem các agent chia việc, làm cùng lúc và kiểm tra nhau ra sao.",
     room: "Văn phòng nhìn từ trên xuống. Sáu người đi lại giữa bàn làm việc, bàn họp và quầy cà phê. Đường chấm là tin nhắn họ gửi nhau.",
     placeholder: "Bạn cần làm gì?", busyPlaceholder: "Thử: đổi poster sang màu xanh", run: "Duyệt, chạy đi", idle: "$ chờ giao việc", hurry: "Đi nhanh hơn", treat: "",

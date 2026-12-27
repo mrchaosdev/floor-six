@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
 import { LOOKS } from "@/content/looks";
+import { aboutPage } from "@/content/pages";
 import { connected, liveCrew, liveReady, type Server } from "@/team/live";
 import { MODELS } from "@/team/cost";
 import { toJob, type OwnPlan } from "@/team/own";
 import { MAKERS } from "@/team/staff";
 import { Page } from "../Page";
-import { Checker } from "../Checker";
 import { Connect } from "../Connect";
-import { Enough } from "../Enough";
+import { Help } from "../Help";
 import { Intro } from "../Intro";
+import { JobBar } from "../JobBar";
+import { Lessons } from "../Lessons";
+import { Onward } from "../Onward";
 import { SharedPlan } from "../PlanCard";
 import { PlanYourOwn, swapIn } from "../PlanYourOwn";
 import { Workspace } from "../Workspace";
 import { Header } from "../Header";
-import { Timesheet } from "../Timesheet";
 import { Staff } from "../Staff";
-import { Questions } from "../Questions";
 import { Footer } from "../Footer";
 import { CSS } from "./css";
 import { useDirector } from "./useDirector";
+import { usePage } from "./usePage";
 import { useSharedPlan } from "./useSharedPlan";
 
-/** You talk to the lead, the lead makes a task board, and you watch the others do it. */
+/** Six pages and one team. The room is always there, also behind another page, so a job goes on while you look around. */
 export function FloorSix() {
   const [server, setServer] = useState<Server | null | undefined>(undefined);
   const [director, view] = useDirector();
+  const [page, go] = usePage();
   const [shared, closeShared] = useSharedPlan();
   const [given, setGiven] = useState<{ plan?: OwnPlan; count: number }>({ count: 0 });
   const { look } = view;
   const { ui } = look;
+  useEffect(() => { document.title = aboutPage(page, look.lang).title; }, [page, look.lang]);
 
   const ask = useCallback(async () => {
     const answer = await liveReady(director.look.lang);
@@ -59,13 +63,12 @@ export function FloorSix() {
     return () => window.removeEventListener("beforeunload", stay);
   }, [paid]);
 
-  const take = (plan: OwnPlan, to: "floor" | "plan") => {
+  const take = (plan: OwnPlan, next: "work" | "plan") => {
     swapIn(plan);
     setGiven({ plan, count: given.count + 1 });
     closeShared();
-    if (to === "floor") void director.lead(toJob(plan, look.lang), true);
-    // Closing the card hands the page back first.
-    requestAnimationFrame(() => document.getElementById(to)?.scrollIntoView({ behavior: director.still ? "auto" : "smooth" }));
+    if (next === "work") void director.lead(toJob(plan, look.lang), true);
+    if (next !== page) go(next);
   };
 
   return (
@@ -78,31 +81,25 @@ export function FloorSix() {
       }}
     >
       <style>{CSS}</style>
-      <div className="floor-six" lang={look.lang}>
-      <Header director={director} look={look} />
+      <div className="floor-six flex min-h-screen flex-col" lang={look.lang}>
+      <Header director={director} look={look} page={page} />
 
-      <main className="floor-six-main">
-        <Intro director={director} look={look} />
-
-        <Workspace director={director} view={view} server={server} held={shared !== null} />
-
-        <Timesheet view={view} />
-
-        <Checker key={`check${look.lang}`} lang={look.lang} />
-
-        <Enough look={look} />
-
-        <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} />
-
-        <Staff director={director} view={view} />
-
-        <Connect look={look} server={server} onChange={ask} />
-
-        <Questions ui={ui} />
+      <main className="floor-six-main flex-1">
+        <div className="floor-six-work" hidden={page !== "work"}>
+          <Intro director={director} look={look} />
+          <Workspace director={director} view={view} server={server} held={shared !== null} shown={page === "work"} />
+        </div>
+        {page === "learn" ? <Lessons view={view} /> : null}
+        {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
+        {page === "team" ? <Staff director={director} view={view} /> : null}
+        {page === "connect" ? <Connect look={look} server={server} onChange={ask} /> : null}
+        {page === "help" ? <Help look={look} /> : null}
       </main>
 
+      <Onward page={page} lang={look.lang} />
       <Footer ui={ui} />
-      {shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "floor")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}
+      {page !== "work" && view.phase !== "idle" && !director.auto ? <JobBar view={view} /> : null}
+      {shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "work")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}
       </div>
     </Page>
   );

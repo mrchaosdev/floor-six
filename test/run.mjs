@@ -966,6 +966,32 @@ const tests = {
     assert.doesNotMatch(JSON.stringify([own.papers, own.view.plan.job]), /(?<!\d)20 (?:người|tên)|người người/);
     assert.match(own.view.plan.job.ask, /30 người/);
   },
+  async "every job to try is one the free version has material for"() {
+    const { workspace } = await load("/src/content/workspace.ts");
+    const { LOOKS, OFFICE_VI } = await load("/src/content/looks.ts");
+    for (const look of [...Object.values(LOOKS), OFFICE_VI]) {
+      const kinds = workspace(look).ideas.map((ask) => kindOfAsk(ask));
+      assert.ok(kinds.length && kinds.every(Boolean), `${look.id}: ${kinds}`);
+      assert.equal(new Set(kinds).size, kinds.length, "each shows something else");
+    }
+  },
+  async "every page has an address, and links from the time of the one long page still arrive"() {
+    const { PAGES, aboutPage, addressOf, pageAt, pageOfPart } = await load("/src/content/pages.ts");
+    const { LOOKS, OFFICE_VI } = await load("/src/content/looks.ts");
+    for (const base of ["/", "/floor-six/"]) {
+      for (const page of PAGES) {
+        const address = addressOf(page, base);
+        for (const typed of [address, address.replace(/.\/$/, (end) => end[0]), `${address}index.html`]) assert.equal(pageAt(typed, base), page, typed);
+      }
+      assert.equal(pageAt(`${base}nowhere/`, base), null);
+    }
+    assert.equal(pageAt("/learn/", "/floor-six/"), null, "not under our folder");
+    for (const [part, page] of Object.entries({ floor: "work", check: "learn", enough: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" })) assert.equal(pageOfPart(`#${part}`), page);
+    for (const other of ["", "#plan=abcz", "#papers", "#constructor"]) assert.equal(pageOfPart(other), null, other);
+    for (const look of [...Object.values(LOOKS), OFFICE_VI]) assert.deepEqual(look.ui.links.map(([id]) => id), [...PAGES], look.id);
+    const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    for (const text of [aboutPage("work", "en").title, aboutPage("work", "en").about]) assert.ok(html.includes(text), "the build looks for this text to replace it");
+  },
   async "every box on the page has a name of its own, after its file"() {
     const root = fileURLToPath(new URL("../src/components", import.meta.url));
     const seen = new Map();

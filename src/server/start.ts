@@ -20,7 +20,7 @@ const server = createServer((request, response) => {
   const { pathname } = new URL(request.url ?? "/", "http://localhost");
   if (pathname === PATH) return void handle(request, response);
   let file: string;
-  try { file = join(PAGE, decodeURIComponent(pathname === "/" ? "/index.html" : pathname)); } catch { return refuse(400); }
+  try { file = join(PAGE, decodeURIComponent(extname(pathname) ? pathname : `${pathname}/index.html`)); } catch { return refuse(400); }
   const type = TYPES[extname(file)];
   if (!file.startsWith(PAGE + sep) || !type) return refuse(404);
   readFile(file).then((body) => response.writeHead(200, { "content-type": type, "cache-control": "no-cache" }).end(body), () => refuse(404));

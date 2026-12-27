@@ -4,6 +4,8 @@ import { named } from "../team/staff";
 
 /** What the work section says. Written for someone who has never heard of agents, so no trade words until the details are opened. */
 type Workspace = {
+  /** What happens at each step, for the first visit. */
+  how: [string, string, string];
   section: string; title: string; intro: string; go: string;
   question: string; give: string; type: string; orTry: string; ideas: string[]; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
   asks: (who: string) => string; reply: (who: string) => string; send: string;
@@ -18,8 +20,9 @@ type Workspace = {
 };
 
 const EN: Workspace = {
+  how: ["Say what you need in your own words, or press an example.", "{lead} shows who does what. Nothing starts before you say yes.", "The parts are checked and put together. Print it, change it or take it along."],
   section: "Work", title: "One job, six helpers", intro: "Say what you need. {lead} splits the work, the team does it, and you get one result.", go: "Start working",
-  question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", ideas: ["Plan a birthday for 20 people with $300"], demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
+  question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", ideas: ["Plan a birthday for 20 people with $300", "A trip to Rome for 2, 4 days, $900", "Find a job as an office assistant", "Buy a laptop under $700", "Study for a driving test in 3 weeks"], demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
   asks: (who) => `${who} asks you`, reply: (who) => `Answer ${who}`, send: "Send",
   open: "You left this unfinished", openDone: (done, all) => `${done} of ${all} parts are done`, openAsked: "Waiting for your approval", openReal: "It uses real AI. Connect your API again to go on.", onward: "Continue", drop: "Drop it",
   playing: "Playing an example by itself. Press here to give your own job.",
@@ -32,8 +35,9 @@ const EN: Workspace = {
 };
 
 const VI: Workspace = {
+  how: ["Nói bạn cần gì, gõ sao cũng được. Hoặc bấm một việc mẫu.", "{lead} cho xem ai làm phần nào. Bạn chưa đồng ý thì chưa ai bắt đầu.", "Từng phần được kiểm tra rồi gộp lại. Bạn sửa, in hoặc mang về dùng."],
   section: "Chỗ làm việc", title: "Một việc, sáu người giúp", intro: "Bạn nói cần gì. {lead} chia việc, cả đội cùng làm, bạn nhận một kết quả.", go: "Vào làm việc",
-  question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", ideas: ["Tổ chức sinh nhật cho 20 người, 5 triệu", "Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "Chia lương 12 triệu cho cả tháng"], demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
+  question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", ideas: ["Tổ chức sinh nhật cho 20 người, 5 triệu", "Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "Chia lương 12 triệu cho cả tháng", "Ôn thi IELTS trong 2 tháng", "Xin việc nhân viên văn phòng", "Mua laptop dưới 15 triệu", "Lịch đăng Facebook cho tiệm hoa"], demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
   asks: (who) => `${who} hỏi bạn`, reply: (who) => `Trả lời ${who}`, send: "Gửi",
   open: "Việc này đang làm dở", openDone: (done, all) => `Đã xong ${done}/${all} phần`, openAsked: "Đang chờ bạn duyệt", openReal: "Việc này dùng AI thật. Bạn nối lại API rồi làm tiếp nhé.", onward: "Làm tiếp", drop: "Bỏ",
   playing: "Đang tự chạy ví dụ. Bấm vào đây để tự giao việc.",
@@ -47,11 +51,11 @@ const VI: Workspace = {
 
 /** The yard and the night talk to you their own way. Their title and first lines stay their own jokes, from looks.ts. */
 const FARM: Workspace = {
-  ...VI, ideas: [], section: "Sân nhà", go: "Ra sân sai việc", question: "Ông muốn sai việc gì ạ?", give: "Sai việc", ok: "Gật đầu", orChange: "Muốn sửa gì ông cứ phán vào đây", change: "Ông đổi ý ạ?",
+  ...VI, how: ["Ông phán một câu, hoặc bấm một việc bên cạnh.", "{lead} trình ai làm phần nào. Ông chưa gật thì chưa đứa nào dám làm.", "{review} soi xong mới dâng lên. Ông sửa, in hay cất đi đều được."], ideas: ["Tiệc tân gia cho 30 người, 10 triệu", "Đi Huế 4 ngày, 3 người, 9 triệu", "Mua điện thoại dưới 8 triệu", "Chuyển nhà cuối tháng này"], section: "Sân nhà", go: "Ra sân sai việc", question: "Ông muốn sai việc gì ạ?", give: "Sai việc", ok: "Gật đầu", orChange: "Muốn sửa gì ông cứ phán vào đây", change: "Ông đổi ý ạ?",
   approve: (who, parts) => `${who} chia thành ${parts} mâm việc. Ông gật chứ ạ?`, yourYes: "chờ ông gật", teamWait: "chờ chúng nó", off: "về quê", ready: "Mâm đã dọn xong, mời ông xơi", another: "Sai việc khác", room: "Xem cái sân",
 };
 const NIGHT: Workspace = {
-  ...VI, ideas: [], section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
+  ...VI, how: ["Gõ một câu như nhắn đồng nghiệp, hoặc bấm một task mẫu.", "{lead} chia task cho sếp xem. Chưa duyệt thì chưa ai chạy.", "Review xong mới merge. Sếp sửa, in hoặc mang đi dùng."], ideas: ["Làm website cho quán cà phê", "Xin việc lập trình viên", "Mua laptop dưới 25 triệu", "Team building cho 15 người"], section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
   approve: (who, parts) => `${who} chia thành ${parts} task. Sếp duyệt không?`, yourYes: "chờ sếp duyệt", off: "đang ngủ", ready: "Xong rồi sếp! Đây là bản merge", another: "Giao task khác", room: "Ra xem ruộng",
 };
 

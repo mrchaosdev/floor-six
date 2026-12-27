@@ -15,7 +15,7 @@ export function Rename({ name, label, taken, onRename }: { name: string; label: 
     setTyped(name);
   };
   return (
-    <h3>
+    <h2>
       <span className="sr-only">{name}</span>
       <label className="group flex w-full max-w-[13rem] cursor-text items-center gap-2 border-b-[3px] border-dashed border-[var(--ink)]/40 focus-within:border-solid focus-within:border-[var(--ink)] hover:border-[var(--ink)]">
         <input aria-label={`${label} ${name}`} value={typed} maxLength={NAME_LENGTH} spellCheck={false} autoComplete="off" onChange={(event) => { setTyped(event.target.value); setProblem(""); }} onBlur={keep}
@@ -23,6 +23,6 @@ export function Rename({ name, label, taken, onRename }: { name: string; label: 
         <Pencil size={18} aria-hidden className="shrink-0" />
       </label>
       <span role="status" className="block text-base font-normal">{problem}</span>
-    </h3>
+    </h2>
   );
 }

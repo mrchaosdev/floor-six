@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 import { connected, connection, trySource, type Server, type Source } from "@/team/live";
 import { lesson } from "@/content/lesson";
 import type { Look } from "@/content/looks";
 import { Field } from "./Field";
 import { Makers } from "./Makers";
+import { Prices } from "./Prices";
 
 /** Your own key and your own data. Both stay in this tab and go to your own server, nowhere else. */
 export function Connect({ look, server, onChange }: { look: Look; server: Server | null | undefined; onChange: () => Promise<Server | null> }) {
@@ -32,19 +34,23 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
   };
 
   return (
-    <section id="api" className="connect scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-16 sm:px-8 lg:py-24">
-      <h2 className="f6-big text-[clamp(2.8rem,6vw,6rem)]">{ui.apiTitle}</h2>
-      <p className="mt-4 max-w-[54ch] text-xl">{ui.apiIntro}</p>
-      {none && server !== undefined ? <p className="mt-6 max-w-[60ch] border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4 font-semibold">{ui.noServer}</p> : null}
-      <div className="connect-body mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.4fr]">
-        <div className="connect-makers grid content-start gap-6">
+    <section id="api" className="connect bg-[var(--soft)] px-5 py-6 sm:px-8 lg:py-8">
+      <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{ui.apiTitle}</h1>
+      <p className="mt-2 max-w-[80ch]">{ui.apiIntro}</p>
+      {none && server !== undefined ? <p className="mt-4 w-fit max-w-full border-[3px] border-[var(--ink)] bg-[var(--wall)] px-4 py-2.5 font-semibold">{ui.noServer}</p> : null}
+      <div className="connect-body mt-5 grid gap-x-12 gap-y-6">
+        <div className="connect-makers grid content-start gap-4">
           <Makers look={look} server={server} onChange={onChange} />
-          <p className="max-w-[50ch] text-base">{ui.keyHint} {words.reads}</p>
+          <p className="max-w-[80ch] text-[15px]">{ui.keyHint} {words.reads}</p>
           {server?.live ? <p className="font-semibold">{only ? (here ? words.connectedHere : words.connectedOwn) : ui.connected}</p> : null}
         </div>
         <div className="connect-data">
-          <h3 className="f6-big text-4xl">{ui.dataTitle}</h3>
-          <p className="mt-2 max-w-[58ch]">{ui.dataIntro}</p>
+          <details open={sources.length > 0 || undefined} className="group border-[3px] border-[var(--ink)]">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-4 py-3 hover:bg-[var(--wall)] [&::-webkit-details-marker]:hidden">
+            <span><span role="heading" aria-level={2} className="f6-big block text-2xl">{ui.dataTitle}</span><span className="mt-1 block leading-snug">{ui.dataIntro}</span></span>
+            <Plus aria-hidden className="shrink-0 transition-transform group-open:rotate-45" />
+          </summary>
+          <div className="connect-fold px-4 pb-4">
           {sources.length || server?.sources.length ? (
             <ul className="mt-5 border-t-2 border-[var(--ink)]">
               {server?.sources.map((name) => <li key={name} className="border-b-2 border-[var(--ink)]/30 py-2 font-semibold">{name} (server.ts)</li>)}
@@ -52,7 +58,7 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
             </ul>
           ) : null}
           {server && !server.local ? <p className="mt-5 font-semibold">{ui.notLocal}</p> : (
-            <form onSubmit={(event) => void add(event)} className="connect-form mt-6 grid gap-4 sm:grid-cols-2">
+            <form onSubmit={(event) => void add(event)} className="connect-form mt-2 grid gap-4 sm:grid-cols-2">
               <Field label={ui.name} name="name" required maxLength={40} disabled={none} placeholder="orders" />
               <Field label={ui.about} name="about" required maxLength={200} disabled={none} placeholder={ui.aboutHint} />
               <div className="connect-address sm:col-span-2"><Field label={ui.url} name="url" type="url" required disabled={none} placeholder="https://example.com/api/orders?search={q}" /></div>
@@ -61,9 +67,12 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
               <button type="submit" disabled={none || asking} className="f6-key plain justify-self-start px-5 py-1.5 disabled:pointer-events-none disabled:opacity-50">{asking ? ui.testing : ui.add}</button>
             </form>
           )}
-          <div role="status" className="connect-answer mt-4">{answer?.error ? <p className="font-semibold">{answer.error}</p> : answer?.sample !== undefined ? <><p className="font-semibold">{ui.answers}</p><pre className="mt-1 max-h-40 overflow-auto bg-[var(--t0)] p-3 font-[M_PLUS_1_Code] text-[15px] whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{answer.sample}</pre></> : null}</div>
+          <div role="status" className="connect-answer">{answer?.error ? <p className="font-semibold">{answer.error}</p> : answer?.sample !== undefined ? <><p className="font-semibold">{ui.answers}</p><pre className="mt-1 max-h-40 overflow-auto bg-[var(--t0)] p-3 font-[M_PLUS_1_Code] text-[15px] whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{answer.sample}</pre></> : null}</div>
+          </div>
+          </details>
         </div>
       </div>
+      <Prices look={look} />
     </section>
   );
 }

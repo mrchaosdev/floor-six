@@ -58,7 +58,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
     const ready = own ? other.url.trim() && other.model.trim() : typed[maker]?.trim();
     const key = <Field onBlur={own ? () => void lookUp(other.url) : undefined} label={own ? words.optionalKey : words.key(name)} type="password" value={typed[maker] ?? ""} disabled={off} autoFocus={!own} onChange={(event) => setTyped({ ...typed, [maker]: event.target.value })} placeholder={MAKER[maker].key} />;
     return (
-      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="makers-form grid gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
+      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="makers-form grid max-w-[60rem] gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
         {own ? (
           <>
             {blocked ? <p className="font-semibold">{words.onlyLocal}</p> : null}
@@ -84,9 +84,9 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
   };
 
   return (
-    <div className="makers grid gap-4">
+    <div className="makers grid gap-2.5">
       <p className="font-semibold">{words.pick}</p>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {MAKERS.map((maker) => {
           const live = server?.makers?.[maker].live;
           return (
