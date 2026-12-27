@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
+import { Words } from "../Word";
 import { lesson } from "@/content/lesson";
+import { speech } from "@/content/speech";
 import { MODELS, listed, rateOf } from "@/team/cost";
 import { STAFF, makerName, type Role } from "@/team/staff";
 import { Portrait } from "../Portrait";
@@ -24,9 +26,9 @@ export function Staff({ director, view }: { director: Director; view: View }) {
   return (
     <section id="staff" className="staff bg-[var(--cool)] px-5 py-6 sm:px-8 lg:py-8">
       <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{ui.staffTitle}</h1>
-      <p className="mt-2 max-w-[80ch]">{ui.staffIntro}</p>
+      <p className="mt-2 max-w-[80ch]"><Words lang={look.lang}>{ui.staffIntro}</Words></p>
       <div className="staff-makers mt-5 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-4 py-3 text-[var(--ink)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
-        <div className="staff-makers-intro"><h2 className="f6-big text-2xl">{words.makers.title}</h2><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
+        <div className="staff-makers-intro"><h2 className="f6-big text-2xl">{words.makers.title}</h2><p className="mt-1 max-w-[62ch]"><Words lang={look.lang}>{words.makers.intro}</Words></p></div>
         <div role="group" aria-label={words.makers.title} className="staff-makers-buttons flex flex-wrap gap-3 pb-1">
           {teamsFor(view.live ? view.ready : []).map(({ id, makers: team }) => {
             const needs = [...new Set(Object.values(team))].filter((maker) => !view.ready.includes(maker));
@@ -43,7 +45,7 @@ export function Staff({ director, view }: { director: Director; view: View }) {
             <li key={id} className="flex flex-col gap-2 border-[3px] border-[var(--ink)] bg-white p-3.5 text-[var(--ink)]">
               <div className="staff-person flex items-center gap-4">
                 <Portrait id={id} size={4} off={off} />
-                <div className="staff-name min-w-0 flex-1"><Rename key={name} name={name} label={ui.rename} taken={look.words[look.lang].taken} onRename={(next) => director.rename(id, next)} /><p className="font-semibold">{job}</p></div>
+                <div className="staff-name min-w-0 flex-1"><Rename key={name} name={name} label={ui.rename} taken={look.words?.taken ?? speech(look.lang).words.taken} onRename={(next) => director.rename(id, next)} /><p className="font-semibold">{job}</p></div>
               </div>
               <p className="leading-snug">{body} <b className="font-semibold">{never}.</b></p>
               <div className="staff-model mt-auto flex items-center gap-4 pt-1">

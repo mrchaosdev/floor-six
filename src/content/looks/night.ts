@@ -1,0 +1,65 @@
+import type { Look } from "../looks";
+import { BASE } from "./base";
+import { COMMON } from "./common";
+
+/** The meme: a developer, a whip, and a field full of agents at 3 am, with its own jokes. */
+export const NIGHT: Look = {
+  id: "night",
+  name: "3AM",
+  brand: "3 giờ sáng",
+  hello: "3 giờ sáng rồi sếp. Cả team vẫn ngoài ruộng. Hôm nay ship gì?",
+  grumbles: ["Bạn hoàn toàn đúng!", "Đang suy nghĩ...", "Xin lỗi vì nhầm lẫn", "Chạy ngon trên máy em", "Context còn 3%", "Sửa xong rồi (chưa)"],
+  patience: 4,
+  strike: ["Sếp ơi...", "429!"],
+  thanks: ["Test xanh!", "Có token!"],
+  people: {
+    lead: { job: "Tech lead", body: "Nghe sếp nói, chia task, rồi merge tất cả thành một bản.", never: "Không tự approve PR của mình" },
+    gather: { job: "Đọc log", body: "Đọc hết tài liệu và dữ liệu, ghi rõ lấy ở đâu.", never: "Không bịa thư viện không tồn tại" },
+    analyse: { job: "Tìm nguyên nhân", body: "So số, tính toán, rồi nói thẳng lỗi ở đâu.", never: "Không sửa số cho đẹp" },
+    make1: { job: "Code", body: "Nhận một task, làm đúng một task.", never: "Không push lên main" },
+    make2: { job: "Cũng code", body: "Chạy song song với {make1}, khác file.", never: "Không sửa file của {make1}" },
+    review: { job: "Review", body: "So từng phần với nguồn, rồi so cả bản merge. Chê tối đa hai lần.", never: "Không sửa hộ" },
+  },
+  colors: { "--ink": "#0e1330", "--wall": "#9fb4f0", "--hot": "#f5c93b", "--hot2": "#ffdc6b", "--on-hot": "#14182f", "--cool": "#6fbf5a", "--soft": "#e9eeff", "--t0": "#11162f", "--t1": "#0b0f22", "--t2": "#333c6b", "--t3": "#54609c", "--t4": "#c0c9ef", "--t5": "#232b55" },
+  lang: "vi", tier: BASE.tier, jobs: ["Ship app trước 9 giờ sáng"],
+  words: {
+    start: "Rõ. Để em chia task, sếp uống cà phê đi.", board: (n) => (n > 1 ? "Sếp duyệt thì tụi nó mới chạy. Tiếc tiền thì đổi model ở tab “Bảng việc”." : "Việc này một agent là đủ. Chạy luôn nhé?"), go: "Chạy! Sếp hứa ngủ sớm đi.",
+    merging: "Đủ rồi. Em đang merge, cầu trời không conflict.", ready: (left) => `Xong, trên máy em chạy ngon.${left ? ` Có ${left} chỗ sếp phải tự xem lại.` : ""}`,
+    back: (file, note, who) => `{review} không approve ${file}: “${note}”. ${who ?? "Em"} đang sửa.`, passed: (who, file) => (who ? `Em báo ${who} rồi. “Bạn hoàn toàn đúng”, nó bảo thế.` : `Để em tự sửa ${file}.`),
+    strike: "Sếp quất hăng quá. Cả ruộng dính rate limit rồi.", treated: "Token về rồi. Cả ruộng sống lại.", stopped: "Ctrl+C. Mọi người về luống.",
+    hello: "Em đây. Sếp giao một câu là được, đổi ý giữa chừng cũng được, tụi em quen rồi.", me: "Em mà nghỉ thì ai merge?", nothing: "Không có gì đang chờ duyệt.", splitting: "Chờ em chia task đã.",
+    unchecked: "{review} nghỉ. Đêm nay push thẳng lên main.", cannot: "Em note lại rồi. Em chỉ biết đổi màu, thay chữ, còn ý này nằm sẵn trong câu lệnh ở “Mang về dùng” cho AI khác làm.",
+    goes: (who, again) => `${who} đi ngủ.${again ? " Em chia lại task." : ""}`, comes: (who, again) => `${who} dậy rồi.${again ? " Em chia lại task." : ""}`,
+    off: (who, to) => (to ? `${who} đang ngủ, ${to} ôm luôn phần đó.` : "Không còn ai thức, em tự làm."), stepsIn: (from, to) => `${from} sập rồi, em chuyển sang ${to}.`,
+    held: (who, reason, auto) => `Phần của ${who ?? "em"} đang kẹt: ${reason} Mấy phần kia vẫn chạy, phần xong rồi vẫn còn. ${auto ? "Em sẽ tự retry." : "Chỗ này cần sếp."}`, retrying: "Em retry ngay.",
+  },
+  desk: {
+    how: ["Gõ một câu như nhắn đồng nghiệp, hoặc bấm một task mẫu.", "{lead} chia task cho sếp xem. Chưa duyệt thì chưa ai chạy.", "Review xong mới merge. Sếp sửa, in hoặc mang đi dùng."], ideas: ["Làm website cho quán cà phê", "Xin việc lập trình viên", "Mua laptop dưới 25 triệu", "Team building cho 15 người"], ideaKinds: ["website", "cv", "buy", "event"], section: "Ngoài ruộng", go: "Ra ruộng", question: "Đêm nay ship gì, sếp?", give: "Giao task", ok: "Duyệt, chạy đi", orChange: "Muốn sửa gì sếp gõ vào đây", change: "Sếp đổi ý?",
+    approve: (who, parts) => `${who} chia thành ${parts} task. Sếp duyệt không?`, yourYes: "chờ sếp duyệt", off: "đang ngủ", ready: "Xong rồi sếp! Đây là bản merge", another: "Giao task khác", room: "Ra xem ruộng",
+  },
+  said: {
+    ok: "Chạy nhé sếp?", good: "LGTM", notYet: "Request changes", fixed: "Fix rồi!", here: "Ship thôi!", waiting: (who) => `Chờ ${who}, sạc pin`, doing: (doing) => doing, checking: "Đọc từng dòng diff", merging: "Đang merge",
+    changing: "Bạn hoàn toàn đúng...", waits: (files) => `ngồi chờ ${files.join(" và ")}`, takes: (file) => `tự làm ${file}, nhà hết người`, up: (tier) => `được lên ${tier}`, fresh: "xóa context, đọc lại từ đầu", result: "bản merge",
+  },
+  ui: { ...COMMON,
+    links: [["work", "Ra ruộng"], ["learn", "Học thử"], ["plan", "Tự chia task"], ["team", "Cả đội"], ["connect", "Nối API"], ["help", "Hỏi đáp"]], title: "Dev và AI lúc 3 giờ sáng",
+    intro: "Giao một câu rồi ngồi xem. Ai đứng chơi, ai làm sai là bị quất. Hết token thì dev tự quẹt thẻ.",
+    room: "Ruộng ngô ban đêm nhìn từ trên xuống. Một developer áo trắng cầm roi đứng giữa, sáu agent đầu màn hình làm việc quanh các luống ngô.", placeholder: "Đêm nay ship gì?", busyPlaceholder: "Thử: đổi poster sang màu xanh",
+    run: "Duyệt, chạy đi", idle: "$ chờ sếp giao việc", hurry: "Quất", treat: "Nạp token", board: "Bảng task", head: ["", "Task", "Ai", "Model", "Chờ", "Đạt khi"], check: "Review từng phần", merge: "Merge", last: "Review bản merge",
+    lastGoal: "Mắt mới, so với bản đã duyệt", empty: "Bảng task hiện ở đây. Bạn chưa duyệt thì chưa ai chạy.", status: { todo: "", waiting: "chờ", doing: "đang làm", checking: "đang review", fixing: "trả lại", done: "xong" },
+    unchecked: "Chưa ai review:", result: "bản merge", sheetTitle: "Ai cày, ai chờ", sheetIntro: "Tự ghi trong lúc chạy. Chỗ kẻ sọc là agent đang chờ agent khác.",
+    kinds: { plan: "Chia task", work: "Làm", check: "Review", fix: "Sửa", wait: "Chờ" }, liveNote: "AI thật đang làm việc. Cái roi thì vẫn chỉ để diễn.", scriptNote: "Bản diễn thử, chưa gọi AI nào.",
+    staffTitle: "Sáu agent, không ai được push main",
+    staffIntro: "Bấm vào tên để đổi, gọi là Claude, Codex hay gì cũng được. Chọn model cho từng vai, không ai dùng model lớn hơn tech lead. Cho ai đi ngủ thì người khác ôm việc, riêng {review} thì không ai thay.", off: "Cho đi ngủ",
+    back: "Gọi dậy", neverOff: "Không ngủ", before: "Khi bảng task xong", askMe: "Chờ mình duyệt", apiIntro: "Có key thì cả ruộng làm thật. Thêm dữ liệu của bạn thì chúng đọc luôn.",
+    connected: "Nối được rồi. Task sau là làm thật và tốn tiền của bạn.", dataIntro: "Một địa chỉ trả về JSON hoặc chữ. Tech lead chọn ai đọc. Đặt {q} vào chỗ điền từ cần tìm.", askedTitle: "Hỏi lúc 3 giờ sáng",
+    asked: [
+      ["Dev quất theo tiêu chí nào?", "Ai bị trả bài thì quất trước, rồi tới ai đứng chờ, rồi tới ai lâu chưa bị quất. Bấm vào một agent thì dev chạy tới người đó."],
+      ["Có agent nào bị đau không?", "Không. Roi chỉ nổ bên cạnh. Người đau là người trả tiền API."],
+      ["Đang chạy mà đổi ý thì sao?", "Cứ nhắn. Ai làm phần đó thì sửa, những agent khác vẫn chạy tiếp."],
+      ["Chúng có tự deploy không?", "Không. Chúng chỉ đọc và viết nháp, không gửi, xóa, đăng hay mua gì được."],
+      ["Bao giờ thì được ngủ?", "Khi hết việc. Tức là không bao giờ."],
+    ],
+    foot: "Đi ngủ đi", made: "Chuyện bịa, dựa theo một meme của dân dev. Hình người do",
+  },
+};

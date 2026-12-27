@@ -1,0 +1,14 @@
+export { Card, TakeHome } from "../TakeHome";
+export { Guide } from "../Guide/Guide";
+export { Approve } from "./Approve";
+export { Back } from "./Back";
+export { Bar } from "./Bar";
+export { Details } from "./Details";
+export { Log } from "./Log";
+export { Papers } from "./Papers";
+export { StuckBox } from "./StuckBox";
+export { Talk } from "./Talk";
+export { Team } from "./Team";
+export { finished } from "./result";
+export { takeaway } from "@/content/takeaway";
+export { partPrompts, toPrompt } from "@/content/prompts";

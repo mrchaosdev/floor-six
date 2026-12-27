@@ -143,7 +143,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 └──────────┴─────────────────────────────────┘
 ```
 
-- [ ] **U2-1 Khung màn hình dev.** Thay phần làm việc khi chọn 3AM.
+- [x] **U2-1 Khung màn hình dev.** Thay phần làm việc khi chọn 3AM.
   - Vùng: `src/components/DevDesk/`, chỗ nối trong `FloorSix.tsx`
   - Chờ: D0-4
   - Xong khi: đẹp ở 1366, 1920, 2560. Trên điện thoại là từng tab. Đổi sang Văn phòng rồi quay lại không mất việc.
@@ -202,7 +202,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevEditor/`
   - Chờ: U2-2
   - Xong khi: tô màu ít nhất 15 ngôn ngữ, tìm và thay, nhiều con trỏ, gõ tiếng Việt không lỗi, Ctrl+S lưu.
-- [ ] **U2-15 Tab và chia đôi màn hình.** Xem code cạnh bản sửa của agent.
+- [x] **U2-15 Tab và chia đôi màn hình.** Xem code cạnh bản sửa của agent.
   - Vùng: `src/components/DevTabs/`
   - Chờ: U2-14
   - Xong khi: chưa lưu có dấu riêng, đóng tab thì hỏi, mở lại chương trình vẫn còn các tab cũ.
@@ -214,7 +214,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevGit/`
   - Chờ: U2-5
   - Xong khi: phân biệt rõ việc mình sửa và việc agent sửa.
-- [ ] **U2-18 Terminal.** Nhiều tab, chép, dán, bấm tên file trong kết quả là mở.
+- [x] **U2-18 Terminal.** Nhiều tab, chép, dán, bấm tên file trong kết quả là mở.
   - Vùng: `src/components/DevTerminal/`
   - Chờ: U2-2
   - Xong khi: màu đúng, tiếng Việt đúng, chương trình toàn màn hình như `less` chạy được.

@@ -4,7 +4,7 @@ import { checker } from "@/content/checker";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/team/jobs";
 
-const paper = "border-[3px] border-[var(--ink)] bg-white p-4 sm:p-5";
+const paper = "border-[3px] border-[var(--ink)] p-4 sm:p-5";
 
 /** Four drafts to check against their source, so the checker's job makes sense from the inside. */
 export function Checker({ lang }: { lang: Lang }) {
@@ -57,7 +57,7 @@ export function Checker({ lang }: { lang: Lang }) {
                   {round.source[1].map((line, i) => <li key={line} className={cn("flex min-h-11 items-center px-3 text-lg", open && i === round.proof && "bg-[var(--ink)] font-semibold text-white")}>{line}</li>)}
                 </ul>
               </div>
-              <div className={cn("checker-draft", paper)}>
+              <div className={cn("checker-draft", paper, "bg-white")}>
                 <p className="font-semibold">{words.draft}</p>
                 <h4 className="f6-big text-2xl">{round.draft[0]}</h4>
                 <ul aria-label={words.tap} className="mt-2 grid gap-1">
@@ -66,7 +66,7 @@ export function Checker({ lang }: { lang: Lang }) {
                     const fine = tried.includes(i) && !slip;
                     return (
                       <li key={line}>
-                        <button type="button" disabled={open || fine} onClick={() => guess(i)} className={cn("flex min-h-11 w-full items-center justify-between gap-3 border-2 border-transparent px-3 py-1 text-left text-lg", !open && !fine && "border-[var(--ink)]/30 hover:border-[var(--ink)] hover:bg-[var(--soft)]", slip && "border-[var(--ink)] bg-[var(--hot)] font-semibold text-[var(--on-hot)]")}>
+                        <button type="button" disabled={open || fine} onClick={() => guess(i)} className={cn("flex min-h-11 w-full items-center justify-between gap-3 border-2 px-3 py-1 text-left text-lg", slip ? "border-[var(--ink)] bg-[var(--hot)] font-semibold text-[var(--on-hot)]" : open || fine ? "border-transparent" : "border-[var(--ink)]/30 hover:border-[var(--ink)] hover:bg-[var(--soft)]")}>
                           <span className="min-w-0">{line}</span>
                           {slip ? <X size={22} aria-hidden className="shrink-0" /> : fine || open ? <Check size={20} aria-hidden className="shrink-0" /> : null}
                         </button>
@@ -101,7 +101,7 @@ export function Checker({ lang }: { lang: Lang }) {
               </div>
               <p role="status" className="mt-4 min-h-7 font-semibold">{copied === "yes" ? words.copied : copied === "no" ? words.copyFailed : null}</p>
             </div>
-            <pre tabIndex={0} className={cn(paper, "max-h-96 overflow-y-auto font-[inherit] text-lg leading-snug whitespace-pre-wrap")}>{words.prompt}</pre>
+            <pre tabIndex={0} className={cn(paper, "max-h-96 bg-white overflow-y-auto font-[inherit] text-lg leading-snug whitespace-pre-wrap")}>{words.prompt}</pre>
           </div>
         )}
       </div>

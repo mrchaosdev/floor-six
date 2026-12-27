@@ -4,7 +4,8 @@ import { cn } from "@/lib/cn";
 import { FINAL, isStuck, type Director, type Plan, type Status, type View } from "@/team/director";
 import type { Task } from "@/team/jobs";
 import { modelId, sum, total } from "@/team/cost";
-import { lesson, toPrompt } from "@/content/lesson";
+import { lesson } from "@/content/lesson";
+import { toPrompt } from "@/content/prompts";
 import { person, type Role } from "@/team/staff";
 
 type Point = [number, number];
@@ -37,13 +38,6 @@ function current({ phase, stuck }: View, plan: Plan): string {
   if (phase !== "working") return "lead";
   const at = (status: Status) => plan.job.tasks.find((task) => plan.status[task.id] === status)?.id;
   return at("fixing") ?? at("waiting") ?? at("doing") ?? "review";
-}
-
-/** What to open for a person: the part they are on, else their first one. */
-export function partOf(plan: Plan, who: Role): string {
-  if (who === "review") return "review";
-  const own = plan.job.tasks.filter((task) => plan.owner[task.id] === who);
-  return (own.find((task) => !["todo", "done"].includes(plan.status[task.id])) ?? own[0])?.id ?? "lead";
 }
 
 /** The job as a map that lights up while it runs. Pick anyone to see what they were given, and what they were not. */

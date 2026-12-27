@@ -28,7 +28,7 @@ export function Details({ director, view, spin, tab, onTab, picked, onPick, foll
   ];
   const needsPlan = !plan && (tab === "files" || tab === "map" || tab === "board");
   const again = view.phase === "done" && !view.live ? (
-    <button type="button" onClick={() => director.setHired("review", view.away.includes("review"))} className={cn("flex min-h-11 shrink-0 items-center justify-center gap-2 px-3 font-semibold", slim ? "ml-auto min-h-10 text-[var(--t4)] hover:text-white" : "bg-[var(--soft)] text-[var(--t0)] hover:bg-[var(--cool)]")}><RotateCcw aria-hidden size={18} />{view.away.includes("review") ? lesson(lang).again : lesson(lang).bold}</button>
+    <button type="button" onClick={() => director.setHired("review", view.away.includes("review"))} className={cn("flex shrink-0 items-center justify-center gap-2 px-3 font-semibold", slim ? "ml-auto min-h-10 text-[var(--t4)] hover:text-white" : "min-h-11 bg-[var(--soft)] text-[var(--t0)] hover:bg-[var(--cool)]")}><RotateCcw aria-hidden size={18} />{view.away.includes("review") ? lesson(lang).again : lesson(lang).bold}</button>
   ) : null;
   return (
     <section id="papers" aria-label={words.views} className="details flex h-[36rem] min-h-0 w-full min-w-0 scroll-mt-20 flex-col lg:h-full">

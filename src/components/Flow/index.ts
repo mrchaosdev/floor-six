@@ -1,1 +1,1 @@
-export { Flow, partOf } from "./Flow";
+export { Flow } from "./Flow";

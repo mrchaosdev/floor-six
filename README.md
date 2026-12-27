@@ -22,7 +22,7 @@ Six pages: [work](https://mrchaosdev.github.io/floor-six/), [learn](https://mrch
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
 
-Type your own job and you get prepared material for it: a party, a trip, a CV, a budget and eight more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last six jobs stay in your browser.
+Type your own job and you get prepared material for it: a party, a trip, a CV, a budget and eight more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last fifty jobs stay in your browser.
 
 The page plays a scripted demo, and its costs are estimates. Run it yourself to put real models to work: Claude, GPT, Gemini, DeepSeek, GLM, or any API that talks like OpenAI, such as [Ollama](https://ollama.com) on your own computer. That part is new. It has run with a real Ollama model; the paid APIs have so far been tested against a stand-in, not the real ones.
 
@@ -82,7 +82,7 @@ Parts that only one component uses live in its folder, such as `components/Works
 - `src/components/PlanYourOwn`, `src/team/own.ts`: plan a job yourself, with advice
 - `src/team/share.ts`, `src/components/PlanCard`: a plan as a link, and what the link opens
 - `src/team/library`: the prepared material for everyday jobs, and how a request is matched to it
-- `src/components/TakeHome`, `src/components/Past`, `src/team/past.ts`: taking a result along, and the jobs you did
+- `src/components/TakeHome`, `src/components/History`, `src/team/past.ts`: taking a result along, and the jobs you did
 - `src/components/Checker`, `src/content/checker.ts`: the checking game
 - `src/content/lesson.ts`: every explanation, in English and Vietnamese
 

@@ -1,5 +1,6 @@
+import { describe } from "./library/kit";
 import { kindOfAsk } from "./library/match";
-import type { Lang } from "./jobs";
+import type { Job, Lang } from "./jobs";
 
 const SWAP = /(?:change|swap|replace|đổi|thay|sửa|doi|sua)\s+["“]?(.+?)["”]?\s+(?:to|with|into|for|thành|bằng|sang|thanh|bang)\s+["“]?(.+?)["”]?[.!]?$/iu;
 const NUMBER = "\\d+(?:[.,]\\d+)*";
@@ -16,7 +17,7 @@ const TOTAL = "^(?:(?:tăng|giảm|nâng|hạ|đổi|sửa|thay|tang|giam|doi|su
 const MORE = "^(?:[^\\d\\s]+\\s+){0,2}?(?:thêm|tăng|cộng|them|tang|cong|add|plus|raise|increase)(?=\\s)\\s+(?:by\\s+|another\\s+)?";
 const LESS = "^(?:[^\\d\\s]+\\s+){0,2}?(?:bớt|giảm|trừ|bot|giam|tru|remove|minus|cut|reduce|lower)(?=\\s)\\s+(?:by\\s+)?";
 const parse = (number: string) => (/^\d{1,3}([.,]\d{3})+$/.test(number) ? Number(number.replace(/[.,]/g, "")) : Number(number.replace(",", ".")));
-const unit = (text: string) => text.replace(new RegExp(NUMBER), "").replace(/\s/g, "").toLowerCase();
+const unit = (text: string) => text.replace(new RegExp(NUMBER), "").replace(/\s/g, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
 
 export type Swap = { from: string; to: string };
 /** “Change 20 to 30 guests”. The unit is left out when only the number was named, because it is already there. */
@@ -34,16 +35,72 @@ export function swapIn(text: string, { from, to }: Swap): string | null {
   return next === text ? null : next;
 }
 
+/** The amount in a request, and nothing else that has a number. */
+const MONEY = new RegExp(`${LIMITS[0]}(${COUNTED.at(-1)})${LIMITS[1]}`, "iu");
+const CHEAPER = /^(?:(?:làm|lam|cho|make it|do it|can it be|something|a bit|bit)\s+)*(?:(?:rẻ|re|tiết kiệm|tiet kiem|ít tiền|it tien|bớt tiền|bot tien)(?:\s+(?:hơn|hon|lại|lai|chút|chut|một chút|mot chut|đi|di|nữa|nua))*|cheaper|less money|spend less|lower the budget|cut the budget|save money)(?:\s+(?:please|nhé|nha|được không|duoc khong|chút|chut))*\s*[.!?]*$/iu;
+const DEARER = /^(?:(?:làm|lam|cho|make it)\s+)*(?:(?:sang|xịn|xin|đắt|dat|nhiều tiền|nhieu tien|rộng tay|rong tay)\s+(?:hơn|hon)(?:\s+(?:chút|chut|một chút|mot chut))?|nicer|fancier|more money|spend more|raise the budget)(?:\s+(?:please|nhé|nha))?\s*[.!]*$/iu;
+const PERCENT = /^(?:(giảm|bớt|cắt|giam|bot|cat|cut|lower|reduce)|(?:tăng|thêm|tang|them|raise|increase|add))\b.*?(\d{1,2})\s?%/iu;
+/** By what the money is to be multiplied: “cheaper” takes a fifth off, unless it was said how much. */
+export function factorOf(change: string): number | null {
+  const text = change.trim();
+  const share = PERCENT.exec(text.replace(/^(\p{L}+)/u, "$1 "));
+  if (share) return share[1] ? 1 - Number(share[2]) / 100 : 1 + Number(share[2]) / 100;
+  return CHEAPER.test(text) ? 0.8 : DEARER.test(text) ? 1.2 : null;
+}
+/** The same amount times something, written the way it was. */
+function scaled(money: string, by: number): string {
+  const [number] = new RegExp(NUMBER).exec(money)!;
+  const value = parse(number) * by;
+  const step = 10 ** (Math.floor(Math.log10(value)) - 1);
+  const next = Math.round(Math.round(value / step) * step * 100) / 100;
+  const group = /^\d{1,3}(?:([.,])\d{3})+$/.exec(number)?.[1];
+  const decimal = number.includes(",") || !/^[$€£]|usd|dollar|euro/i.test(money) ? "," : ".";
+  return money.replace(number, group ? String(next).replace(/\B(?=(\d{3})+$)/g, group) : String(next).replace(".", decimal));
+}
+
+const DROP = /^(?:bỏ|bo|bớt|bot|xóa|xoá|xoa|cắt|cat|không cần|khong can|khỏi cần|khoi can|khỏi|skip|drop|remove|delete|leave out|cut|no need for|(?:we |i )?(?:do not|don['’]t) need|without)(?=\s)\s+(?:hẳn |luôn |out )?(?:(?:phần|phan|mục|muc|cái|cai|tờ|to|the|a|any)\s+)*(.+?)(?:\s+(?:đi|di|nữa|nua|luôn|nhé|nha|part|section|please))*\s*[.!]*$/iu;
+/** Without capitals and accents. */
+const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
+/** The part somebody wants gone: “bỏ phần thiệp” means “Thiệp mời”. Null when it is not surely one of them. */
+export function partToDrop<T extends { title: string; file: string }>(tasks: T[], change: string): T | null {
+  const said = DROP.exec(change.trim())?.[1];
+  if (!said || /\d/.test(said) || tasks.length < 2) return null;
+  const words = plain(said).split(/\s+/).filter((word) => word.length > 1);
+  const scores = tasks.map((task) => { const own = `${plain(task.title)} ${plain(task.file).replace(/[-.]/g, " ")}`.split(/\s+/); return words.filter((word) => own.some((it) => it === word || (word.length > 4 && it.startsWith(word.slice(0, -1))))).length; });
+  const best = Math.max(...scores);
+  // At least half of what was said has to be in the name, and in one name only.
+  return best > 0 && best * 2 >= words.length && scores.filter((score) => score === best).length === 1 ? tasks[scores.indexOf(best)] : null;
+}
+/** The job without the parts that were dropped since, which stand under the request on lines of their own. */
+export function withoutDropped<J extends Job & { final?: { review: string[] } }>(job: J): J {
+  return job.ask.split("\n").slice(1).reduce((it, line) => {
+    const gone = partToDrop(it.tasks, line);
+    if (!gone) return it;
+    const words = plain(DROP.exec(line.trim())![1]).split(/\s+/).filter((word) => word.length > 3);
+    const tasks = it.tasks.filter((task) => task !== gone).map((task) => ({ ...task, needs: task.needs.filter((id) => id !== gone.id) }));
+    return { ...it, tasks, plan: describe(tasks, it.lang === "vi"),
+      ...(it.final ? { final: { ...it.final, review: it.final.review.filter((todo) => !words.some((word) => plain(todo).includes(word))) } } : {}) };
+  }, job);
+}
+
 /**
  * What a change does to the request, or null when it is not surely about something in it.
  * Every part is made from the request, so changing it there keeps all of them in step.
  */
 export function revise(ask: string, change: string): { ask: string; swap: Swap | null } | null {
-  const text = change.trim();
+  // “5 fewer people” is “remove 5 people”.
+  const text = change.trim().replace(/^(\d+) (more|fewer|less) (?=\p{L})/iu, (_, count, way) => `${way.toLowerCase() === "more" ? "add" : "remove"} ${count} `);
   const swap = swapOf(text);
   if (swap) {
     const next = swapIn(ask, swap);
     if (next) return { ask: next, swap };
+  }
+  const by = factorOf(text);
+  if (by !== null) {
+    const had = MONEY.exec(ask)?.[1];
+    if (!had) return null;
+    const to = scaled(had, by);
+    return { ask: ask.replace(had, () => to), swap: { from: had, to } };
   }
   for (const one of COUNTED) {
     const thing = `${LIMITS[0]}(${one})${LIMITS[1]}`;

@@ -10,16 +10,16 @@ Ba điều giữ nguyên:
 
 ## 1. Một phút đầu tiên
 
-- [ ] **O1-1 Lời dẫn lần đầu.** Năm câu ngắn chỉ đúng chỗ cần bấm, từ giao việc tới nhận kết quả.
+- [x] **O1-1 Lời dẫn lần đầu.** Năm câu ngắn chỉ đúng chỗ cần bấm, từ giao việc tới nhận kết quả.
   - Vùng: `src/components/Welcome/`
   - Xong khi: bỏ qua được bằng một nút, không hiện lại, không che nút đang chỉ.
 - [ ] **O1-2 Chọn theo nhu cầu.** Nhóm việc mẫu: học, nhà cửa, bán hàng, văn phòng.
   - Vùng: `Workspace/Ask.tsx`, `src/content/workspace.ts`
   - Xong khi: mười hai loại việc đều tìm được trong hai lần bấm.
-- [ ] **O1-3 Hỏi lại cho rõ.** Đề mơ hồ thì hiện hai ba lựa chọn để bấm, không bắt gõ.
+- [x] **O1-3 Hỏi lại cho rõ.** Đề mơ hồ thì hiện hai ba lựa chọn để bấm, không bắt gõ.
   - Vùng: `src/team/library/ask.ts`, `Workspace/Ask.tsx`
   - Xong khi: "tổ chức tiệc" hỏi số người và tiền, bỏ qua vẫn chạy với giả định có ghi rõ.
-- [ ] **O1-4 Nói thẳng khi không làm được.** Việc bản miễn phí không có tài liệu thì nói ngay, đưa việc gần nhất và prompt mang đi.
+- [x] **O1-4 Nói thẳng khi không làm được.** Việc bản miễn phí không có tài liệu thì nói ngay, đưa việc gần nhất và prompt mang đi.
   - Vùng: `src/team/library/`
   - Xong khi: 30 đề lạ trong test đều có câu trả lời hợp lý, không cái nào giả vờ làm được.
 - [ ] **O1-5 Từ khó.** Chạm vào agent, model, token, API, prompt là hiện giải thích một câu.
@@ -43,7 +43,7 @@ Ba điều giữ nguyên:
 - [ ] **O2-4 Danh sách việc cần làm.** Đánh dấu xong ngay trên giấy, nhớ lại lần sau.
   - Vùng: `src/components/Todo/`
   - Xong khi: tải lại trang vẫn còn.
-- [ ] **O2-5 Sửa bằng một câu.** "đổi 20 thành 25 người", "rẻ hơn", "bỏ phần thiệp".
+- [x] **O2-5 Sửa bằng một câu.** "đổi 20 thành 25 người", "rẻ hơn", "bỏ phần thiệp".
   - Vùng: `src/team/revise.ts`
   - Xong khi: 40 câu mẫu tiếng Việt và tiếng Anh trong test, số tiền tính lại đúng.
 - [ ] **O2-6 So hai bản.** Trước và sau khi sửa, chỗ đổi được tô.
@@ -96,7 +96,7 @@ Ba điều giữ nguyên:
 
 ## 5. Đội của riêng bạn
 
-- [ ] **O5-1 Việc đã làm.** Trang riêng: tìm, mở lại, làm lại với đề khác, xóa.
+- [x] **O5-1 Việc đã làm.** Trang riêng: tìm, mở lại, làm lại với đề khác, xóa.
   - Vùng: `src/components/History/`, `src/team/past.ts`
   - Xong khi: giữ 50 việc, đầy bộ nhớ thì báo, việc cũ của bản trước vẫn mở được.
 - [ ] **O5-2 Lưu đội và kế hoạch.** Đặt tên, dùng lại, chia sẻ.
@@ -135,13 +135,13 @@ Ba điều giữ nguyên:
 
 ## 7. Đáng tin và nhanh
 
-- [ ] **O7-1 Mẫu hay AI thật.** Nhãn rõ trên giấy, bản in và file tải về.
+- [x] **O7-1 Mẫu hay AI thật.** Nhãn rõ trên giấy, bản in và file tải về.
   - Vùng: `Sheet/`, `TakeHome/`
   - Xong khi: người chưa biết nhìn là trả lời được.
 - [ ] **O7-2 Xem lại cả lần chạy.** Kéo thanh thời gian, tới chỗ bị trả lại.
   - Vùng: `src/components/Replay/`
   - Xong khi: việc 10 phút tua mượt trên điện thoại.
-- [ ] **O7-3 Trang nhẹ hơn.** Tách code theo trang và chế độ.
+- [x] **O7-3 Trang nhẹ hơn.** Tách code theo trang và chế độ.
   - Vùng: `vite.config.ts`, `FloorSix/`
   - Xong khi: lần mở đầu tải ít hơn 40% so với bây giờ, ghi số trước và sau.
 - [ ] **O7-4 Mở khi mất mạng.** Cài như app trên điện thoại.

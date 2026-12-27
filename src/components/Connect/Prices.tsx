@@ -1,4 +1,5 @@
 import type { Look } from "@/content/looks";
+import { Words } from "../Word";
 import { MODELS, listed, rateOf, shortName } from "@/team/cost";
 import { MAKERS, TIERS, makerName } from "@/team/staff";
 
@@ -13,7 +14,7 @@ export function Prices({ look }: { look: Look }) {
   return (
     <div className="prices mt-8">
       <h2 className="f6-big text-[clamp(2.1rem,3vw,3rem)]">{words.title}</h2>
-      <p className="mt-2 max-w-[90ch]">{words.intro}</p>
+      <p className="mt-2 max-w-[90ch]"><Words lang={look.lang}>{words.intro}</Words></p>
       <table className="mt-4 block w-full border-[3px] border-[var(--ink)] bg-white text-left text-[var(--ink)] md:table">
         <thead className="max-md:sr-only"><tr className="bg-[var(--ink)] text-white"><th scope="col" className="px-4 py-2 font-semibold">{words.maker}</th>{TIERS.map((tier) => <th key={tier} scope="col" className="px-4 py-2 font-semibold">{words.sizes[tier]}</th>)}</tr></thead>
         <tbody className="max-md:block">

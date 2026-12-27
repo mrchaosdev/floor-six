@@ -3,7 +3,7 @@ import { ArrowDown, Check } from "lucide-react";
 import { takeaway } from "@/content/takeaway";
 import type { Path } from "@/team/fill";
 import type { Finished } from "@/team/past";
-import { Sheet } from "../Sheet";
+import { Origin, Sheet } from "../Sheet";
 import { Editable } from "../Sheet/Text";
 
 const OPEN = '[data-gap="open"]';
@@ -39,6 +39,7 @@ export function Fill({ job, onWrite, onDone }: { job: Finished; onWrite: (path: 
       </div>
       <p className="mt-3 leading-snug">{words.fillWhy}</p>
       <div ref={paper} lang={job.lang} className="fill-paper f6-paper mt-3 border-2 border-[var(--ink)]" onInput={count} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); next(); } }}>
+        <Origin lang={job.lang} real={job.real} edited={job.edited} />
         <Editable value={{ base: ["final"], set: onWrite, label: words.gap }}><Sheet output={first.final} parts={first.parts} review={words.check} /></Editable>
       </div>
     </div>

@@ -7,9 +7,12 @@ import { counts, fakeApi, message } from "./fake.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
+const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { toJob }, { lesson, loadLesson }, { Director, FINAL, PREPARED }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
 const [{ fits, jsonOf }, { makerIn }, { total }] = await Promise.all(["/src/server/check.ts", "/src/content/words.ts", "/src/team/cost.ts"].map(load));
-const [{ scriptedJob, JOBS }, { kindOfAsk, LIBRARY }, { readFacts, short }, { partPrompts }, { share, shareMoney }] = await Promise.all(["/src/team/jobs.ts", "/src/team/library/match.ts", "/src/team/library/facts.ts", "/src/content/lesson.ts", "/src/team/library/kit.ts"].map(load));
+const [{ scriptedJob, JOBS, SAMPLES }, { kindOfAsk, LIBRARY }, { readFacts, short }, { partPrompts, toPrompt }, { share, shareMoney }, { coach }, { LOOKS, OFFICE_VI, loadLook }] = await Promise.all(["/src/team/samples.ts", "/src/team/library/match.ts", "/src/team/library/facts.ts", "/src/content/prompts.ts", "/src/team/library/kit.ts", "/src/team/coach.ts", "/src/content/looks.ts"].map(load));
+// The page fetches these a moment after it is drawn. Here they are there from the start.
+const looks = await Promise.all([...Object.values(LOOKS), OFFICE_VI].map(loadLook));
+await Promise.all([PREPARED.load(), loadLesson("en"), loadLesson("vi")]);
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** Turns the office clock until something is true. */
@@ -124,7 +127,8 @@ async function play(ask, setUp = () => {}) {
   const director = office();
   director.askFirst = false;
   setUp(director);
-  void director.listen(ask);
+  // What the lead asks back is skipped, so she goes by what she assumes.
+  void director.listen(ask).then(() => { if (director.view.back) void director.answerBack(); });
   await until(director, () => director.view.phase === "done");
   return director;
 }
@@ -188,7 +192,7 @@ const tests = {
       const written = JSON.stringify(director.papers[task.id].output);
       assert.ok(written.includes(task.slip.right) && !written.includes(task.slip.wrong), kind);
       const { summary, review } = director.papers[FINAL].output;
-      assert.equal(summary.match(/không có AI nào viết|No AI wrote it/g).length, 1);
+      assert.doesNotMatch(summary, /không có AI nào viết|No AI wrote it/, "the label on the paper says so");
       assert.ok(review.length && !/\{\w+\}/.test(JSON.stringify([job, director.papers[FINAL].output])), kind);
       const away = await play(ask, (it) => it.setHired("review", false));
       assert.ok(JSON.stringify(away.papers[task.id].output).includes(task.slip.wrong), kind);
@@ -754,22 +758,26 @@ const tests = {
       }
     }
   },
-  async "past jobs keep the newest six, one of each, and nothing broken"() {
+  async "past jobs keep the newest fifty, one of each, and nothing broken"() {
     const store = new Map();
     const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (value.length > 4000) throw Error("full"); store.set(key, value); } } });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (value.length > 10000) throw Error("full"); store.set(key, value); } } });
     try {
-      const { keepJob, pastJobs, dropJob } = await load("/src/team/past.ts");
+      const { keepJob, pastJobs, dropJob, lostJobs } = await load("/src/team/past.ts");
       const job = (at, more) => ({ ask: `Job ${at}`, lang: "vi", real: false, at, final: { type: "final", title: "T", summary: "S", review: [] }, parts: [], prompt: "P", steps: [], ...more });
-      for (let at = 1; at <= 8; at++) keepJob(job(at));
-      keepJob(job(8, { ask: "Changed" }));
-      assert.deepEqual(pastJobs().map(({ at }) => at), [8, 7, 6, 5, 4, 3]);
+      for (let at = 1; at <= 52; at++) keepJob(job(at));
+      keepJob(job(52, { ask: "Changed" }));
+      assert.deepEqual(pastJobs().map(({ at }) => at), Array.from({ length: 50 }, (_, i) => 52 - i));
+      assert.equal(lostJobs(), 0);
       assert.equal(pastJobs()[0].ask, "Changed");
-      dropJob(8);
-      assert.equal(pastJobs()[0].at, 7);
-      keepJob(job(9, { prompt: "x".repeat(3500) }));
-      assert.equal(pastJobs()[0].at, 9, "a full store drops the oldest, not the new one");
-      assert.ok(pastJobs().length < 6);
+      dropJob(52);
+      assert.equal(pastJobs()[0].at, 51);
+      keepJob(job(53, { prompt: "x".repeat(9000) }));
+      assert.equal(pastJobs()[0].at, 53, "a full store drops the oldest, not the new one");
+      assert.ok(pastJobs().length < 49);
+      assert.equal(lostJobs(), 50 - pastJobs().length, "and it is known how many went");
+      dropJob(53);
+      assert.equal(lostJobs(), 0, "there is room again");
       const [key] = store.keys();
       store.set(key, JSON.stringify([null, { ask: 1 }, job(1, { parts: [{ file: "a" }] }), job(2)]));
       assert.deepEqual(pastJobs().map(({ at }) => at), [2]);
@@ -845,7 +853,8 @@ const tests = {
     try {
       const { chooseLook, firstLook, lookOf } = await load("/src/content/looks.ts");
       const usual = firstLook();
-      for (const look of [lookOf("office", "vi"), lookOf("office", "en"), lookOf("farm", "vi")]) { chooseLook(look); assert.equal(firstLook(), look); }
+      const opens = () => { const { id, lang } = firstLook(); return lookOf(id, lang); };
+      for (const look of [lookOf("office", "vi"), lookOf("office", "en"), lookOf("farm", "vi")]) { chooseLook(look); assert.equal(opens(), look); }
       for (const wrong of ["{", "null", "4", '{"id":"moon","lang":"vi"}', '{"id":"office","lang":"fr"}']) { store.set("floor-six:look", wrong); assert.equal(firstLook(), usual); }
     } finally {
       if (old) Object.defineProperty(globalThis, "localStorage", old); else delete globalThis.localStorage;
@@ -916,7 +925,7 @@ const tests = {
       [nha, "bớt 1 triệu", "Tổ chức sinh nhật cho 30 người, 4 triệu"], [nha, "thêm 1,5 triệu", "Tổ chức sinh nhật cho 30 người, 6,5 triệu"], [nha, "giảm xuống 3 triệu", "Tổ chức sinh nhật cho 30 người, 3 triệu"], [nha, "chỉ 25 người thôi", "Tổ chức sinh nhật cho 25 người, 5 triệu"],
       [nha, "thêm 2 người phục vụ", null], [nha, "mỗi người 100k", null], [nha, "thêm 500k", null], [nha, "bớt 40 người", null], [nha, "Nấu cơm cho 4 người 200k", null], [nha, "trong 3 ngày", null],
       ["Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "ở thêm 1 ngày", "Đi Đà Lạt 4 ngày, 2 người, 4 triệu"], ["Sinh nhật cho mẹ", "20 khách", "Sinh nhật cho mẹ, 20 khách"], ["Sinh nhật cho mẹ", "thêm 20 khách", null],
-      ["Plan a birthday for 20 people with $300", "add $50", "Plan a birthday for 20 people with $350"], ["Plan a birthday for 20 people with $300", "make it 25 people", "Plan a birthday for 25 people with $300"], ["Plan a birthday for 20 people with $300", "5 more guests", null],
+      ["Plan a birthday for 20 people with $300", "add $50", "Plan a birthday for 20 people with $350"], ["Plan a birthday for 20 people with $300", "make it 25 people", "Plan a birthday for 25 people with $300"], ["Plan a birthday for 20 people with $300", "5 more guests", "Plan a birthday for 25 people with $300"],
     ]) assert.equal(revise(from, change)?.ask ?? null, becomes, change);
     for (const [text, kind] of [["Chia lương 12 triệu cho cả tháng", "budget"], ["Lương 15tr, muốn tiết kiệm 3tr", "budget"], ["Đi Nha Trang 2 người lớn 2 trẻ em 10 triệu 4 ngày", "trip"], ["hoc lai xe oto", "study"]]) assert.equal(kindOfAsk(text), kind, text);
     for (const text of ["AI agent là gì?", "Có mất tiền không?", "What is an agent?", "Hôm nay ăn gì?"]) assert.ok(answerTo(text, "vi") && !answerTo(text, "vi").includes("?"), text);
@@ -941,7 +950,9 @@ const tests = {
     assert.match(director.view.plan.job.ask, /30 người/);
     assert.doesNotMatch(JSON.stringify(director.papers), /20 (?:người|khách|phần)/);
     assert.match(JSON.stringify(director.papers), /Kiêng/, "still a party, whatever was wished for");
-    void director.listen("Viết thơ tặng mẹ");
+    await director.listen("Viết thơ tặng mẹ");
+    assert.equal(director.view.back.kind, "none", "nothing is prepared for that");
+    void director.answerBack();
     await until(director, () => director.view.job > first && director.view.phase === "working");
     const second = director.view.job;
     await director.listen("Đi Huế 5 ngày 3 người");
@@ -968,16 +979,16 @@ const tests = {
   },
   async "every job to try is one the free version has material for"() {
     const { workspace } = await load("/src/content/workspace.ts");
-    const { LOOKS, OFFICE_VI } = await load("/src/content/looks.ts");
-    for (const look of [...Object.values(LOOKS), OFFICE_VI]) {
+    for (const look of looks) {
+      assert.ok(look.jobs.length && look.jobs.every((ask) => SAMPLES.some((sample) => sample.ask === ask)), look.id);
       const kinds = workspace(look).ideas.map((ask) => kindOfAsk(ask));
+      assert.deepEqual(kinds, workspace(look).ideaKinds, look.id);
       assert.ok(kinds.length && kinds.every(Boolean), `${look.id}: ${kinds}`);
       assert.equal(new Set(kinds).size, kinds.length, "each shows something else");
     }
   },
   async "every page has an address, and links from the time of the one long page still arrive"() {
     const { PAGES, aboutPage, addressOf, pageAt, pageOfPart } = await load("/src/content/pages.ts");
-    const { LOOKS, OFFICE_VI } = await load("/src/content/looks.ts");
     for (const base of ["/", "/floor-six/"]) {
       for (const page of PAGES) {
         const address = addressOf(page, base);
@@ -988,7 +999,7 @@ const tests = {
     assert.equal(pageAt("/learn/", "/floor-six/"), null, "not under our folder");
     for (const [part, page] of Object.entries({ floor: "work", check: "learn", enough: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" })) assert.equal(pageOfPart(`#${part}`), page);
     for (const other of ["", "#plan=abcz", "#papers", "#constructor"]) assert.equal(pageOfPart(other), null, other);
-    for (const look of [...Object.values(LOOKS), OFFICE_VI]) assert.deepEqual(look.ui.links.map(([id]) => id), [...PAGES], look.id);
+    for (const look of looks) assert.deepEqual(look.ui.links.map(([id]) => id), [...PAGES], look.id);
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
     for (const text of [aboutPage("work", "en").title, aboutPage("work", "en").about]) assert.ok(html.includes(text), "the build looks for this text to replace it");
   },
@@ -1009,6 +1020,8 @@ const tests = {
     assert.ok(seen.size > 100);
   },
 };
+
+Object.assign(tests, (await import("./office.mjs")).default({ load, office, until, play, sumsOf, scriptedJob, SAID, UNRELATED, looks }));
 
 let failed = 0;
 for (const [name, test] of Object.entries(tests)) {

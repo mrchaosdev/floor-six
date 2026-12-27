@@ -9,7 +9,7 @@ export type Finished = { ask: string; lang: Lang; real: boolean; at: number; fin
   edited?: boolean };
 
 const KEY = "floor-six:done";
-export const PAST_LIMIT = 6;
+export const PAST_LIMIT = 50;
 const TYPES: Output["type"][] = ["text", "table", "poster", "chart", "page", "floor", "final"];
 
 const isText = (value: unknown): value is string => typeof value === "string";
@@ -28,11 +28,14 @@ export const withJob = (list: Finished[], job: Finished) => [job, ...list.filter
 export function pastJobs(): Finished[] {
   try { const list: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(list) ? list.filter(isFinished) : []; } catch { return []; }
 }
+let lost = 0;
+/** How many old ones had to go because the browser had no room, since the page opened. */
+export const lostJobs = () => lost;
 function write(list: Finished[]) {
   // A full or closed store costs the oldest ones, never the page.
   for (let some = list; ; some = some.slice(0, -1)) {
-    try { localStorage.setItem(KEY, JSON.stringify(some)); return some; } catch { if (!some.length) return some; }
+    try { localStorage.setItem(KEY, JSON.stringify(some)); lost += list.length - some.length; return some; } catch { if (!some.length) return some; }
   }
 }
 export const keepJob = (job: Finished) => write(withJob(pastJobs(), job));
-export const dropJob = (at: number) => write(pastJobs().filter((job) => job.at !== at));
+export const dropJob = (at: number) => { lost = 0; return write(pastJobs().filter((job) => job.at !== at)); };

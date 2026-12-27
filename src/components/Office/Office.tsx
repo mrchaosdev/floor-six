@@ -1,11 +1,16 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { cn } from "@/lib/cn";
+import { painted } from "@/lib/painted";
 import { STAFF, person, type Role } from "@/team/staff";
 import type { Director } from "@/team/director";
-import { drawFarm, drawHat, paintFarm } from "@/scene/farm";
-import { COLUMN, dressDev, drawBang, drawDev, drawHead, drawWhip, lightNight, paintNight } from "@/scene/night";
-import { drawFan, paintOffice } from "@/scene/office";
 import { EDGE, H, SHEETS, T, W, deskList, pen, type Sheets } from "@/scene/world";
+
+/** Which way somebody looks, as a column on the sheet. */
+const COLUMN = { left: 0, down: 1, up: 2, right: 3 };
+/** Every room is drawn by code of its own. It comes along with the pictures, when the room is shown. */
+const fetchOffice = () => import("@/scene/office");
+const fetchFarm = () => import("@/scene/farm");
+const fetchNight = () => import("@/scene/night");
 
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => {
   const image = new Image();
@@ -29,8 +34,11 @@ export function Office({ director, follow, label, className, onPick }: { directo
     const ink = canvas.current?.getContext("2d");
     if (!host || !canvas.current || !ink) return;
     const scene = director.look.id;
-    const farm = scene === "farm";
-    const night = scene === "night";
+    let office: Awaited<ReturnType<typeof fetchOffice>> | null = null;
+    let farm: Awaited<ReturnType<typeof fetchFarm>> | null = null;
+    let night: Awaited<ReturnType<typeof fetchNight>> | null = null;
+    /** The night is shown close up, also before it is there. */
+    const close = scene === "night";
     let frame = 0;
     let last = 0;
     let live = true;
@@ -45,19 +53,21 @@ export function Office({ director, follow, label, className, onPick }: { directo
 
     /** Tiles that must be in view: the desks across and the people up and down. The wall round them may be cut. */
     const [across, tall] = [16, 7.2];
-    const offset = () => (host.clientHeight - H * T * scale) / (farm ? 4 : 2);
+    const offset = () => (host.clientHeight - H * T * scale) / (scene === "farm" ? 4 : 2);
     // How many real pixels one of ours takes, on this screen and in a frame that has grown.
     const density = () => Math.min(3, (window.devicePixelRatio || 1) * ((host as { currentCSSZoom?: number }).currentCSSZoom ?? 1));
     let dpr = 0;
     const size = () => {
+      // The page may be gone by the time this is told of a new size.
+      if (!canvas.current) return;
       dpr = density();
       // Whole pixels only, or the drawing goes soft.
       // The field is shown close up and the camera runs after the developer.
-      const fits = (night ? host.clientHeight / (tall * T) : Math.min(host.clientWidth / (across * T), host.clientHeight / (tall * T))) + 0.01;
+      const fits = (close ? host.clientHeight / (tall * T) : Math.min(host.clientWidth / (across * T), host.clientHeight / (tall * T))) + 0.01;
       // A small room goes in quarter steps, so that everyone is in view, and never grows past two.
       scale = host.clientWidth < 640 ? Math.min(2, Math.max(1.25, Math.floor(fits * 4) / 4)) : Math.max(2, Math.floor(fits));
-      canvas.current!.width = Math.round(host.clientWidth * dpr);
-      canvas.current!.height = Math.round(host.clientHeight * dpr);
+      canvas.current.width = Math.round(host.clientWidth * dpr);
+      canvas.current.height = Math.round(host.clientHeight * dpr);
       ink.setTransform(dpr, 0, 0, dpr, 0, 0);
       ink.imageSmoothingEnabled = false;
     };
@@ -73,7 +83,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
 
       // The whip runs on real time, so it also cracks while everyone is on strike.
       const swing = director.still ? 1 : Math.min(1, (performance.now() - director.crack.at) / 620);
-      const hit = night && swing > 0.42 && swing < 0.62;
+      const hit = close && swing > 0.42 && swing < 0.62;
       const view = host.clientWidth / (T * scale);
       const whole = view >= across;
       // Where the floor does not fit, look at whoever has something going on.
@@ -94,9 +104,9 @@ export function Office({ director, follow, label, className, onPick }: { directo
       ink.scale(scale, scale);
       ink.drawImage(floor, -EDGE * T, -EDGE * T);
       const put = pen(ink, sheets);
-      if (scene === "office") drawFan(ink, time, director.still);
-      if (farm) drawFarm(ink, time, director.still);
-      if (night) lightNight(ink, director.actors.filter((who) => who.busy && !who.hidden), director.boss, time);
+      if (office) office.drawFan(ink, time, director.still);
+      if (farm) farm.drawFarm(ink, time, director.still);
+      if (night) night.lightNight(ink, director.actors.filter((who) => who.busy && !who.hidden), director.boss, time);
 
       const things: { y: number; draw: () => void }[] = [];
       for (const [role, [x, y]] of scene === "office" ? deskList : []) {
@@ -107,7 +117,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
           if (who.busy && on) { ink.fillStyle = Math.floor(time / 130) % 3 ? "#8ff0ff" : "#ffffff"; ink.fillRect((x + 0.5) * T + 5 + (Math.floor(time / 90) % 5), (y - 0.45) * T + 5, 2, 1); }
         } });
       }
-      if (dev) things.push({ y: director.boss.y + 0.1, draw: () => drawDev(ink, dev!, director.boss, swing) });
+      if (dev) things.push({ y: director.boss.y + 0.1, draw: () => night!.drawDev(ink, dev!, director.boss, swing) });
       for (const who of director.actors) {
         if (who.hidden) continue;
         things.push({ y: who.y + 0.02, draw: () => {
@@ -115,8 +125,8 @@ export function Office({ director, follow, label, className, onPick }: { directo
           const jump = night && director.crack.to === who.id && swing > 0.42 && swing < 0.95 ? Math.sin(((swing - 0.42) / 0.53) * Math.PI) * 0.55 : 0;
           const lift = jump + (who.busy ? Math.floor(time / 180) % 2 / T : 0);
           put("city", 23 + COLUMN[who.face], person(who.id).row + foot, who.x, who.y - 0.35 - lift);
-          if (farm) drawHat(ink, who.id === "lead", who.x, who.y - 0.42 - lift);
-          if (night) drawHead(ink, person(who.id).ink, who.face, who.x, who.y - 0.42 - lift, Math.floor(time / 170 + who.x * 3) % 19 === 0);
+          if (farm) farm.drawHat(ink, who.id === "lead", who.x, who.y - 0.42 - lift);
+          if (night) night.drawHead(ink, person(who.id).ink, who.face, who.x, who.y - 0.42 - lift, Math.floor(time / 170 + who.x * 3) % 19 === 0);
           if (who.paper) {
             const px = Math.round((who.x + (who.face === "left" ? -0.12 : 0.62)) * T);
             const py = Math.round((who.y + 0.2) * T);
@@ -127,7 +137,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
         } });
       }
       things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
-      if (night && director.crack.to) drawWhip(ink, director.boss, director.actor(director.crack.to), swing);
+      if (night && director.crack.to) night.drawWhip(ink, director.boss, director.actor(director.crack.to), swing);
 
       // A message crosses the floor in the colour of whoever sent it.
       for (const link of director.links) {
@@ -162,7 +172,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       }
       if (night && director.crack.to) {
         const who = director.actor(director.crack.to);
-        drawBang(ink, "CHÁT!", Math.min(host.clientWidth - 70, Math.max(70, offX + (who.x + 0.5) * T * scale)), Math.max(50, offY + (who.y - 0.5) * T * scale), swing);
+        night.drawBang(ink, "CHÁT!", Math.min(host.clientWidth - 70, Math.max(70, offX + (who.x + 0.5) * T * scale)), Math.max(50, offY + (who.y - 0.5) * T * scale), swing);
       }
 
       // Where each name ended up, so two people standing close do not print one over the other.
@@ -221,7 +231,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       const y = ((event.clientY - box.top) / zoom - offset()) / (T * scale) - 0.2;
       const [near] = director.actors.filter((who) => !who.hidden).map((who) => ({ id: who.id, far: Math.hypot(who.x - x, who.y - y) })).sort((a, b) => a.far - b.far);
       if (!near || near.far > 1.1) return;
-      if (night) director.hurry(near.id); else pick.current(near.id);
+      if (close) director.hurry(near.id); else pick.current(near.id);
     };
     host.addEventListener("pointerdown", press);
     host.addEventListener("click", click);
@@ -233,7 +243,13 @@ export function Office({ director, follow, label, className, onPick }: { directo
     resize.observe(host);
     const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; });
     watch.observe(host);
-    void Promise.all([load(SHEETS.city), load(SHEETS.rooms)]).then(([city, rooms]) => { if (live) { sheets = { city, rooms }; dev = night ? dressDev(city) : null; floor = farm ? paintFarm() : night ? paintNight() : paintOffice(); } });
+    void painted().then(() => Promise.all([load(SHEETS.city), load(SHEETS.rooms), scene === "office" ? fetchOffice() : null, scene === "farm" ? fetchFarm() : null, close ? fetchNight() : null])).then(([city, rooms, inside, yard, dark]) => {
+      if (!live) return;
+      [office, farm, night] = [inside, yard, dark];
+      sheets = { city, rooms };
+      dev = night?.dressDev(city) ?? null;
+      floor = (farm?.paintFarm ?? night?.paintNight ?? office?.paintOffice)?.() ?? null;
+    }, () => { /* No connection. The people are on the page as names, and the work goes on. */ });
     frame = requestAnimationFrame(draw);
     return () => {
       live = false;

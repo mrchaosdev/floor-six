@@ -5,7 +5,8 @@ import { takeaway } from "@/content/takeaway";
 import { toMarkdown } from "@/team/outputs";
 import { blanks, tidy, write, type Path } from "@/team/fill";
 import { keepJob, pastJobs, type Finished } from "@/team/past";
-import { Sheet } from "../Sheet";
+import { Origin, Sheet } from "../Sheet";
+import { Words } from "../Word";
 import { Fill } from "./Fill";
 
 /** Everything you can do with a result once the team is done: keep it, or do it again with your own facts in a free chat. */
@@ -20,9 +21,12 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   /** What was copied last, or "failed". */
   const [copied, setCopied] = useState("");
   const [done, setDone] = useState<string[]>([]);
-  const text = () => toMarkdown(job.final, job.parts, words.check);
+  const plain = () => toMarkdown(job.final, job.parts, words.check);
+  // Whoever gets the text without the page still has to know where it comes from.
+  const [origin, meaning] = job.real ? words.origin.real : words.origin.sample;
+  const text = () => `> ${origin}. ${meaning}${job.edited ? ` ${words.origin.edited}` : ""}\n\n${plain()}`;
   // An AI that does it again should start from what you filled in.
-  const prompt = () => (job.edited ? `${job.prompt}\n\n${words.mineToo}\n\n${text()}` : job.prompt);
+  const prompt = () => (job.edited ? `${job.prompt}\n\n${words.mineToo}\n\n${plain()}` : job.prompt);
 
   const copy = async (what: string, write: () => Promise<void>) => {
     try { await write(); setCopied(what); setDone((list) => (list.includes(what) ? list : [...list, what])); } catch { setCopied("failed"); }
@@ -35,14 +39,14 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   const download = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text()], { type: "text/markdown" }));
-    link.download = "result.md";
+    link.download = job.real ? "result.md" : job.lang === "vi" ? "ban-mau.md" : "sample.md";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   const print = () => {
     // The title of the page becomes the name of the PDF.
     const old = document.title;
-    document.title = "title" in job.final ? job.final.title : job.ask;
+    document.title = `${"title" in job.final ? job.final.title : job.ask} (${job.real ? words.real : words.demo})`;
     window.addEventListener("afterprint", () => { document.title = old; }, { once: true });
     window.print();
   };
@@ -71,7 +75,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
       </section>
       <section className="take-home-redo -mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
         <h3 className="text-xl font-semibold">{words.redo}</h3>
-        <p className="mt-1 leading-snug">{words.redoWhy}</p>
+        <p className="mt-1 leading-snug"><Words lang={job.lang}>{words.redoWhy}</Words></p>
         <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(prompt()))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
         {job.steps.length ? (
           <details className="mt-4">
@@ -91,7 +95,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
         <p role="status" className="sr-only">{copied && copied !== "failed" ? words.copied : ""}</p>
         {copied === "failed" ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
       </section>
-      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="take-home-print f6-print f6-paper"><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
+      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="take-home-print f6-print f6-paper"><Origin lang={job.lang} real={job.real} edited={job.edited} /><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
     </div>
   );
 }

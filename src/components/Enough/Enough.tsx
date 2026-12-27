@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Words } from "../Word";
 import { cn } from "@/lib/cn";
 import type { Look } from "@/content/looks";
 import { lesson } from "@/content/lesson";
@@ -28,7 +29,7 @@ export function Enough({ look }: { look: Look }) {
       <div className="enough-head flex flex-col gap-x-10 gap-y-4 min-[100rem]:flex-row min-[100rem]:items-end min-[100rem]:justify-between">
       <div className="enough-intro">
       <h2 className="f6-big text-[clamp(2.3rem,3.2vw,3.2rem)]">{words.title}</h2>
-      <p className="mt-2 max-w-[60ch]">{words.intro}</p>
+      <p className="mt-2 max-w-[60ch]"><Words lang={look.lang}>{words.intro}</Words></p>
       </div>
       <div role="group" aria-label={words.try} className="enough-jobs flex flex-wrap gap-3 min-[100rem]:shrink-0">
         {words.jobs.map(([name, shape]) => <button key={name} type="button" aria-pressed={shape.join() === parts.join()} onClick={() => setParts(shape)} className={cn("f6-key px-4 py-1.5 text-left", shape.join() !== parts.join() && "plain")}>{name}</button>)}

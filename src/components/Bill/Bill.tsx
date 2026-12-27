@@ -1,5 +1,6 @@
 import { MODELS, byMaker, byPerson, byStep, count, money, shortName, sum, total } from "@/team/cost";
 import type { View } from "@/team/director";
+import { Words } from "../Word";
 import { lesson } from "@/content/lesson";
 import { MAKERS, TIERS, makerName, person } from "@/team/staff";
 import { jobOf } from "./jobOf";
@@ -53,7 +54,7 @@ export function Bill({ view }: { view: View }) {
             <thead><tr><td />{words.sizes.map((size) => <th key={size} scope="col" className="text-right">{size}</th>)}</tr></thead>
             <tbody>{MAKERS.map((maker) => <tr key={maker}><th scope="row" className="text-left">{makerName(maker, lang)}</th>{TIERS.map((tier) => { const it = sum(spends, MODELS[maker][tier]); return <td key={tier} title={MODELS[maker][tier]} className="text-white">{it.unknown.length ? "?" : money(it.cost, lang)}</td>; })}</tr>)}</tbody>
           </table>
-          <p className="mt-1.5">{words.whatNote}</p>
+          <p className="mt-1.5"><Words lang={lang}>{words.whatNote}</Words></p>
         </section>
         <p className="max-w-[80ch] md:col-span-2">{real ? words.real : words.demo}{all.partial || all.unknown.length ? ` ${words.more}` : ""}<Session view={view} /></p>
       </div>

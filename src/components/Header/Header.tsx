@@ -16,7 +16,7 @@ export function Header({ director, look, page }: { director: Director; look: Loo
       <div className="header-bar flex h-16 items-center gap-6 px-5 sm:px-8">
         <a href={to("work")} className="f6-big mr-auto text-[2rem]" style={{ textWrap: "nowrap" }}>{look.brand}</a>
         <nav aria-label="Floor Six" className="header-links hidden items-center gap-1 text-[16px] whitespace-nowrap xl:flex">
-          {ui.links.map(([id, label]) => <a key={id} href={to(id)} aria-current={id === page ? "page" : undefined} className={cn("px-2.5 py-1.5 hover:bg-[var(--cool)] min-[90rem]:px-3.5", id === page && "bg-[var(--ink)] font-semibold text-[var(--soft)] hover:bg-[var(--ink)]")}>{label}</a>)}
+          {ui.links.map(([id, label]) => <a key={id} href={to(id)} aria-current={id === page ? "page" : undefined} className={cn("px-2.5 py-1.5 min-[90rem]:px-3.5", id === page ? "bg-[var(--ink)] font-semibold text-[var(--soft)]" : "hover:bg-[var(--cool)]")}>{label}</a>)}
         </nav>
         <div className="header-looks hidden text-[16px] font-normal sm:block [&_[role=group]]:border-2 [&_[role=group]]:bg-transparent">
           <LookPicker director={director} look={look} />

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { connected, connection, trySource, type Server, type Source } from "@/team/live";
 import { lesson } from "@/content/lesson";
+import { Words } from "../Word";
 import type { Look } from "@/content/looks";
 import { Field } from "./Field";
 import { Makers } from "./Makers";
@@ -36,12 +37,12 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
   return (
     <section id="api" className="connect bg-[var(--soft)] px-5 py-6 sm:px-8 lg:py-8">
       <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{ui.apiTitle}</h1>
-      <p className="mt-2 max-w-[80ch]">{ui.apiIntro}</p>
+      <p className="mt-2 max-w-[80ch]"><Words lang={look.lang}>{ui.apiIntro}</Words></p>
       {none && server !== undefined ? <p className="mt-4 w-fit max-w-full border-[3px] border-[var(--ink)] bg-[var(--wall)] px-4 py-2.5 font-semibold">{ui.noServer}</p> : null}
       <div className="connect-body mt-5 grid gap-x-12 gap-y-6">
         <div className="connect-makers grid content-start gap-4">
           <Makers look={look} server={server} onChange={onChange} />
-          <p className="max-w-[80ch] text-[15px]">{ui.keyHint} {words.reads}</p>
+          <p className="max-w-[80ch] text-[15px]"><Words lang={look.lang}>{`${ui.keyHint} ${words.reads}`}</Words></p>
           {server?.live ? <p className="font-semibold">{only ? (here ? words.connectedHere : words.connectedOwn) : ui.connected}</p> : null}
         </div>
         <div className="connect-data">

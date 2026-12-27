@@ -22,7 +22,7 @@ export function useDemo(director: Director, view: View, server: Server | null | 
   useEffect(() => {
     const section = box.current;
     if (!section) return;
-    const { ask } = look.jobs[0];
+    const [ask] = look.jobs;
     let n = 0;
     let quiet = performance.now();
     let seen = false;

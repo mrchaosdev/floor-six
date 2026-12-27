@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { Director, type View } from "@/team/director";
 import { keepTime } from "@/team/clock";
+import { useStill } from "@/lib/still";
 
 export function useDirector() {
-  const still = useReducedMotion() ?? false;
+  const still = useStill();
   const [director] = useState(() => new Director());
   const [view, setView] = useState<View>(director.view);
   useEffect(() => {

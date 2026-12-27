@@ -1,9 +1,9 @@
 import type { Director } from "@/team/director";
-import { LOOKS, OFFICE_VI, chooseLook, type Look } from "@/content/looks";
+import { LOOKS, OFFICE_VI, chooseLook, type Look, type LookName } from "@/content/looks";
 
 /** The office, the yard or the night, and the language of the office. */
 export function LookPicker({ director, look }: { director: Director; look: Look }) {
-  const choose = (next: Look) => { chooseLook(next); director.setLook(next); };
+  const choose = (next: LookName) => { chooseLook(next); director.setLook(next); };
   return (
     <div className="look-picker flex w-fit gap-3 max-[22rem]:gap-0">
     <div role="group" aria-label="Look" className="look-picker-looks flex w-fit border-[3px] border-[var(--ink)] bg-white font-semibold whitespace-nowrap">

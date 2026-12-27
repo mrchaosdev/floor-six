@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Check, ChevronDown, Copy, Play, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
-import { lesson, toPrompt } from "@/content/lesson";
-import { KINDS, OWN_LIMIT, TYPES, coach, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
+import { lesson } from "@/content/lesson";
+import { toPrompt } from "@/content/prompts";
+import { coach } from "@/team/coach";
+import { KINDS, OWN_LIMIT, TYPES, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
 import { PAINT } from "@/lib/paint";
 import { alone, schedule } from "@/team/schedule";
 import { person, type Kind, type Role } from "@/team/staff";
@@ -14,7 +16,7 @@ import { hasAside, save, saved, swapBack } from "./saved";
 let count = 0;
 const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
 
-const box = "block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[var(--ink)] placeholder:text-[#5d6078]";
+const box = "block w-full border-[3px] border-[var(--ink)] bg-white py-2 text-[var(--ink)] placeholder:text-[#5d6078]";
 
 /** You split the job yourself. The coach tells you what will go wrong, and the floor lets you find out. `given` came with a link, for browsers that save nothing. */
 export function PlanYourOwn({ director, view, given, onRun }: { director: Director; view: View; given?: OwnPlan; onRun: () => void }) {
@@ -55,7 +57,7 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
         <div className="plan-your-own-form min-w-0">
           <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{words.title}</h1>
           <p className="mt-2 max-w-[80ch]">{words.intro}</p>
-          <label className="mt-4 block font-semibold">{words.ask}<input value={plan.ask} maxLength={300} onChange={(event) => keep({ ...plan, ask: event.target.value })} className={cn(box, "mt-1 text-lg font-normal")} /></label>
+          <label className="mt-4 block font-semibold">{words.ask}<input value={plan.ask} maxLength={300} onChange={(event) => keep({ ...plan, ask: event.target.value })} className={cn(box, "mt-1 px-3 text-lg font-normal")} /></label>
           <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2.5">
             {parts.map((part, i) => (
               <li key={part.id} className="border-[3px] border-[var(--ink)] bg-white px-3.5 py-2 text-[var(--ink)]">
@@ -71,7 +73,7 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
                 </div>
                 {open === part.id ? <div className="plan-your-own-open pb-2">
                 <div className="plan-your-own-fields mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]">
-                  <label className="text-base font-semibold">{words.goal}<input value={part.goal} maxLength={140} placeholder={words.goalHint} onChange={(event) => change(part.id, { goal: event.target.value })} className={cn(box, "mt-1 font-normal")} /></label>
+                  <label className="text-base font-semibold">{words.goal}<input value={part.goal} maxLength={140} placeholder={words.goalHint} onChange={(event) => change(part.id, { goal: event.target.value })} className={cn(box, "mt-1 px-3 font-normal")} /></label>
                   <label className="text-base font-semibold">{words.who}<select value={part.kind} onChange={(event) => change(part.id, { kind: event.target.value as Kind })} className={cn(box, "mt-1 cursor-pointer px-2 font-normal")}>{KINDS.map((kind) => <option key={kind} value={kind}>{words.kinds[kind]} ({who(kind)})</option>)}</select></label>
                   <label className="text-base font-semibold">{words.type}<select value={part.type} onChange={(event) => change(part.id, { type: event.target.value as OwnType })} className={cn(box, "mt-1 cursor-pointer px-2 font-normal")}>{TYPES.map((type) => <option key={type} value={type}>{words.types[type]}</option>)}</select></label>
                 </div>

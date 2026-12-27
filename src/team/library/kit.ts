@@ -82,7 +82,7 @@ export function toTasks(parts: Piece[], lang: Lang): Scripted[] {
   }));
 }
 /** Who starts now and who waits, in one or two sentences. */
-export function describe(parts: Piece[], vi: boolean): string {
+export function describe(parts: Pick<Piece, "id" | "who" | "title" | "needs">[], vi: boolean): string {
   const names = (list: string[]) => { const all = [...new Set(list)]; return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${vi ? "và" : "and"} ${all.at(-1)}` : all[0]; };
   const who = (id: string) => `{${parts.find((part) => part.id === id)!.who}}`;
   const free = names(parts.filter(({ needs }) => !needs?.length).map(({ who: id }) => `{${id}}`));

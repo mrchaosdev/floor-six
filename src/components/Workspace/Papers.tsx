@@ -5,7 +5,7 @@ import { FINAL, type Director, type Plan, type View } from "@/team/director";
 import { person, type Role } from "@/team/staff";
 import { workspace } from "@/content/workspace";
 import { planOf } from "@/team/share";
-import { Sheet } from "../Sheet";
+import { Origin, Sheet } from "../Sheet";
 import { SharePlan } from "../SharePlan";
 import { takeaway } from "@/content/takeaway";
 import type { Finished } from "@/team/past";
@@ -20,7 +20,7 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
   const paper = (id: string) => { const it = director.papers[id]; return it?.draft ?? it?.output ?? null; };
-  const sheet = (id: string) => <Sheet output={paper(id)!} review={ui.review} parts={id === FINAL && plan.status[FINAL] === "done" ? finished(director, plan) : []} />;
+  const sheet = (id: string) => <><Origin lang={plan.job.lang} real={view.live} edited={Boolean(director.papers[id]?.mine)} short={id !== FINAL} /><Sheet output={paper(id)!} review={ui.review} parts={id === FINAL && plan.status[FINAL] === "done" ? finished(director, plan) : []} /></>;
   const file = (id: string) => (id === FINAL ? ui.result : plan.job.tasks.find((task) => task.id === id)?.title ?? "");
   const owner = (id: string): Role => (id === FINAL ? "lead" : plan.owner[id]);
   const waits = (id: string) => {

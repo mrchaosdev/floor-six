@@ -1,0 +1,45 @@
+import type { Words } from "../words";
+
+const list = (names: string[], and: string) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}` : names[0]);
+
+/** Everything the lead says. */
+export const words: Words = {
+  start: "Nhận việc. Để mình lên bảng task.",
+  off: (who, to) => (to ? `${who} nghỉ nên ${to} làm phần đó.` : `${who} nghỉ mà không còn ai, nên phần đó mình tự làm.`),
+  unchecked: `{review} nghỉ nên hôm nay không ai soát lại.`,
+  back: (file, note, who) => `{review} trả lại ${file}: “${note}”. ${who ?? "Mình"} đang sửa.`,
+  board: (n) => (n > 1 ? "Bạn duyệt thì mọi người mới bắt đầu. Muốn đổi model thì mở “Bảng việc”." : "Việc này nhỏ, một người làm là đủ. Làm luôn nhé?"),
+  go: "Chạy. Xong mình mang kết quả tới.",
+  merging: "Đủ các phần rồi. Mình đang gộp lại.",
+  ready: (left) => `Xong rồi, gộp thành một bản.${left ? ` Có ${left} chỗ cần bạn xem lại, mình để ngay trên đầu.` : ""}`,
+  models: (tier) => `Từ giờ cả team dùng ${tier}, không vượt model của mình.`,
+  raised: (who, tier) => `Bị trả hai lần rồi, nên việc này ${who} được dùng ${tier}.`,
+  stuck: (file) => `${file} bị trả ba lần. Mình để nguyên và ghi vào danh sách cho bạn xem.`,
+  passed: (who, file) => (who ? `Mình báo ${who} rồi. Những người khác vẫn làm tiếp.` : `Mình tự sửa ${file}.`),
+  strike: "Mọi người ngồi xuống hết rồi.",
+  treated: "Mọi người làm tiếp rồi.",
+  nothing: "Không có gì đang chờ duyệt.",
+  keep: "Được. Bạn muốn đổi gì thì nói mình, hoặc đổi thẳng trên bảng.",
+  fine: "Được.",
+  stopped: "Dừng rồi. Mọi người về bàn.",
+  hello: "Bạn giao việc bằng một câu là được. Lúc đang làm, bạn có thể hỏi tới đâu rồi, bảo sửa gì đó, hoặc cho ai đó nghỉ.",
+  me: "Mình á? Mình chưa nghỉ ngày nào.",
+  already: (who, off) => `${who} ${off ? "đang nghỉ rồi" : "đang ở đây rồi"}.`,
+  goes: (who, again) => `${who} nghỉ hôm nay.${again ? " Mình lên lại bảng, thiếu một người." : ""}`,
+  comes: (who, again) => `${who} đi làm lại rồi.${again ? " Mình lên lại bảng nhé." : ""}`,
+  renamed: (old, name) => `Từ giờ ${old} tên là ${name}.`,
+  noKey: (maker) => `Chưa có key của ${maker}. Thêm key ở phần nối API.`,
+  taken: (name) => `Có người tên ${name} rồi, chọn tên khác nhé.`,
+  splitting: "Chờ chút, mình đang chia việc.",
+  later: "Cả đội đang dở việc này nên mình ghi ý đó vào câu lệnh ở “Mang về dùng”. Nếu là việc mới thì bấm “Bỏ việc này” rồi giao lại nhé.",
+  onward: (done, all) => (done ? `Trước lúc trang đóng đã xong ${done}/${all} phần. Cả đội làm tiếp phần còn lại.` : "Cả đội làm tiếp từ chỗ đang dở."),
+  anew: (ask: string) => `Mình sửa lại rồi. Phần nào cũng làm lại theo: ${ask}`,
+  cannot: "Mình ghi lại rồi. Bản miễn phí chưa tự viết thêm được, nên ý này nằm sẵn trong câu lệnh ở “Mang về dùng” để AI khác làm. Ở đây mình đổi được con số, màu hoặc một từ.",
+  report: (done, all, busy, waits) =>
+    `Xong ${done}/${all} phần. ${busy.length ? `${list(busy, "và")} đang làm.` : ""} ${waits.map(([who, on]) => `${who} đang chờ ${on.replace(" and ", " và ")}.`).join(" ")}`.trim(),
+  failed: (reason) => `Có lỗi nên mình dừng việc: ${reason}`,
+  again: (reason) => `${reason} Đang thử lại.`, trying: "Đang thử lại", waiting: "Chờ thử lại", resumed: "chạy tiếp được rồi",
+  stepsIn: (from, to) => `${from} đang không chạy được, nên ${to} làm thay.`,
+  held: (who, reason, auto) => `Phần của ${who ?? "mình"} đang kẹt: ${reason} Các phần khác vẫn làm tiếp, phần đã xong vẫn còn. ${auto ? "Mình sẽ tự thử lại." : "Chỗ này cần bạn giúp."}`,
+  retrying: "Đang thử lại ngay.",
+};
