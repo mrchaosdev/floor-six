@@ -20,4 +20,6 @@ export const CSS = `
 @media (prefers-reduced-motion:reduce){.f6-run{animation:none}}
 .f6-log p{overflow-wrap:anywhere}
 .f6 :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.f6-print{display:none}
+@media print{@page{margin:14mm}body{background:#fff!important}body>*:not(.f6-print){display:none!important}.f6-print{display:block;font-size:12pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.f6-print :is(tr,li,svg){break-inside:avoid}}
 `;

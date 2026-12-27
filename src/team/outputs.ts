@@ -52,11 +52,11 @@ export function inkOn(color: string) {
 export const isColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
 /** The whole job as one text file. */
-export function toMarkdown(final: Output, parts: { file: string; output: Output }[]): string {
+export function toMarkdown(final: Output, parts: { file: string; output: Output }[], check = "To check yourself"): string {
   const cell = (value: unknown) => String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
   const table = (head: string[], rows: unknown[][]) => [head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`).join("\n");
   const write = (it: Output): string => {
-    if (it.type === "final") return [`# ${it.title}`, it.summary, ...(it.review.length ? [`## To check yourself\n\n${it.review.map((line) => `- ${line}`).join("\n")}`] : [])].join("\n\n");
+    if (it.type === "final") return [`# ${it.title}`, it.summary, ...(it.review.length ? [`## ${check}\n\n${it.review.map((line) => `- ${line}`).join("\n")}`] : [])].join("\n\n");
     if (it.type === "text") return `### ${it.title}\n\n${it.body}`;
     if (it.type === "table") return `### ${it.title}\n\n${table(it.columns, it.rows)}\n\n${it.note}`;
     if (it.type === "chart") return `### ${it.title}\n\n${table(["", ...it.labels], it.series.map(({ name, values }) => [name, ...values]))}\n\n${it.note}`;

@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Copy, FileText, Printer, type LucideIcon } from "lucide-react";
+import { takeaway } from "@/content/takeaway";
+import { toMarkdown } from "@/team/outputs";
+import type { Finished } from "@/team/past";
+import { Sheet } from "../Sheet";
+
+/** Everything you can do with a result once the team is done: keep it, or do it again with your own facts in a free chat. */
+export function TakeHome({ job }: { job: Finished }) {
+  const words = takeaway(job.lang);
+  const paper = useRef<HTMLDivElement>(null);
+  /** What was copied last, or "failed". */
+  const [copied, setCopied] = useState("");
+  const [done, setDone] = useState<string[]>([]);
+  const text = () => toMarkdown(job.final, job.parts, words.check);
+
+  const copy = async (what: string, write: () => Promise<void>) => {
+    try { await write(); setCopied(what); setDone((list) => (list.includes(what) ? list : [...list, what])); } catch { setCopied("failed"); }
+  };
+  const copyAll = () => copy("all", async () => {
+    // Word processors take the headings and tables, everything else takes the text.
+    const kinds = { "text/plain": new Blob([text()], { type: "text/plain" }), "text/html": new Blob([paper.current?.innerHTML ?? ""], { type: "text/html" }) };
+    try { await navigator.clipboard.write([new ClipboardItem(kinds)]); } catch { await navigator.clipboard.writeText(text()); }
+  });
+  const download = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text()], { type: "text/markdown" }));
+    link.download = "result.md";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  const print = () => {
+    // The title of the page becomes the name of the PDF.
+    const old = document.title;
+    document.title = "title" in job.final ? job.final.title : job.ask;
+    window.addEventListener("afterprint", () => { document.title = old; }, { once: true });
+    window.print();
+  };
+  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(""), 4000); return () => clearTimeout(timer); }, [copied]);
+
+  const row = (Sign: LucideIcon, name: string, why: string, act: () => void, just = false) => (
+    <li><button type="button" onClick={act} className="flex h-full min-h-14 w-full items-center gap-3 border-2 border-[var(--ink)] px-3 py-2 text-left leading-tight hover:bg-[var(--soft)]">
+      {just ? <Check aria-hidden className="shrink-0" /> : <Sign aria-hidden className="shrink-0" />}
+      <span><b className="block font-semibold">{just ? words.copied : name}</b><span className="text-base">{why}</span></span>
+    </button></li>
+  );
+
+  return (
+    <div className="grid gap-6">
+      <section>
+        <h3 className="text-xl font-semibold">{words.mine}</h3>
+        {job.real ? null : <p className="mt-1 leading-snug">{words.sample}</p>}
+        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+          {row(Printer, words.print, words.printWhy, print)}
+          {row(Copy, words.text, words.textWhy, () => void copyAll(), copied === "all")}
+          {row(FileText, words.file, words.fileWhy, download)}
+        </ul>
+      </section>
+      <section className="-mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
+        <h3 className="text-xl font-semibold">{words.redo}</h3>
+        <p className="mt-1 leading-snug">{words.redoWhy}</p>
+        <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(job.prompt))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
+        {job.steps.length ? (
+          <details className="mt-4">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">{words.oneByOne}</summary>
+            <p className="leading-snug">{words.oneByOneWhy}</p>
+            <ol className="mt-3 grid gap-2">
+              {job.steps.map((step, i) => (
+                <li key={i} className="flex items-center gap-3 border-2 border-[var(--ink)] bg-white pl-3">
+                  <span className="f6-big text-3xl">{i + 1}</span>
+                  <span className="mr-auto min-w-0 py-2 leading-tight [overflow-wrap:anywhere]">{step.title}</span>
+                  <button type="button" aria-label={`${words.copy} ${step.title}`} onClick={() => void copy(`step${i}`, () => navigator.clipboard.writeText(step.text))} className="flex min-h-12 shrink-0 items-center gap-2 self-stretch border-l-2 border-[var(--ink)] px-3 font-semibold hover:bg-[var(--cool)]">{done.includes(`step${i}`) ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}{done.includes(`step${i}`) ? words.copied : words.copy}</button>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
+        <p role="status" className="sr-only">{copied && copied !== "failed" ? words.copied : ""}</p>
+        {copied === "failed" ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
+      </section>
+      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="f6-print f6-paper"><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
+    </div>
+  );
+}
