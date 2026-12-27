@@ -11,7 +11,7 @@ use floor_core::{
     problem::Result,
     wire::{ApiError, ErrorCode, Trust},
 };
-use floor_repo::root::Root;
+use floor_repo::root::{Root, clean};
 use serde::Deserialize;
 use std::{
     cell::OnceCell,
@@ -65,6 +65,8 @@ pub struct Rules {
     pub run: Vec<String>,
     pub ask: Vec<String>,
     pub never: Vec<String>,
+    /// Files with keys that the maker of the model may see, by their paths. Only the person can say so.
+    pub show: Vec<String>,
 }
 
 impl Rules {
@@ -90,6 +92,7 @@ pub struct Policy {
     run: Vec<Vec<String>>,
     ask: Vec<Vec<String>>,
     never: Vec<Vec<String>>,
+    show: Vec<String>,
 }
 
 impl Policy {
@@ -104,7 +107,17 @@ impl Policy {
             run: cut(person.run),
             ask: cut([person.ask, project.ask].concat()),
             never: cut([person.never, project.never].concat()),
+            show: person
+                .show
+                .iter()
+                .filter_map(|one| clean(one).ok())
+                .collect(),
         }
+    }
+
+    /// Files that agents may read although they may hold keys.
+    pub fn shown(&self) -> &[String] {
+        &self.show
     }
 
     pub fn judge(&self, line: &str, shell: Shell, here: &Here) -> Verdict {
@@ -143,7 +156,7 @@ pub fn is_secret(path: &str) -> bool {
     // A second name for the same content, as Windows has them.
     let name = name.split(':').next().unwrap_or(name);
     let sample = [".example", ".sample", ".template", ".dist"];
-    if (name == ".env" || name.starts_with(".env.") || name.ends_with(".env") || name == ".envrc")
+    if (name.starts_with(".env") || name.ends_with(".env"))
         && !sample.iter().any(|end| name.ends_with(end))
     {
         return true;
@@ -159,9 +172,16 @@ pub fn is_secret(path: &str) -> bool {
         ".kdbx",
         ".ppk",
         ".tfstate",
-    ]) || ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
-        .iter()
-        .any(|one| name.starts_with(one) && !name.ends_with(".pub"))
+        ".tfstate.backup",
+        ".tfvars",
+        ".p8",
+    ]) || (name.ends_with(".json")
+        && ["service-account", "service_account", "firebase-adminsdk"]
+            .iter()
+            .any(|one| name.contains(one)))
+        || ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
+            .iter()
+            .any(|one| name.starts_with(one) && !name.ends_with(".pub"))
         || matches!(
             name,
             ".npmrc"
@@ -180,17 +200,22 @@ pub fn is_secret(path: &str) -> bool {
                 | "secrets.yml"
                 | "secrets.yaml"
                 | "secrets.toml"
-                | "service-account.json"
+                | "local.settings.json"
+                | ".dockercfg"
+                | ".boto"
+                | ".s3cfg"
                 | "login data"
                 | "hosts.yml"
         )
     {
         return true;
     }
-    parts
-        .iter()
-        .any(|part| matches!(*part, ".ssh" | ".aws" | ".gnupg" | ".kube" | ".azure"))
-        || (path.contains("/proc/") && name == "environ")
+    parts.iter().any(|part| {
+        matches!(
+            *part,
+            ".ssh" | ".aws" | ".gnupg" | ".kube" | ".azure" | "gcloud"
+        )
+    }) || (path.contains("/proc/") && name == "environ")
         || path.ends_with(".docker/config.json")
 }
 
@@ -273,32 +298,35 @@ impl<'a> Here<'a> {
 
     /// Files with keys in this folder.
     fn secrets(&self) -> &[String] {
-        self.secrets.get_or_init(|| {
-            let mut found = Vec::new();
-            let mut folders = vec![(self.root.dir().to_owned(), String::new())];
-            let mut seen = 0;
-            while let Some((folder, path)) = folders.pop() {
-                for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-                    seen += 1;
-                    if seen > 100_000 {
-                        return found;
-                    }
-                    let name = entry.file_name().to_string_lossy().into_owned();
-                    if name == ".git" || name == "node_modules" {
-                        continue;
-                    }
-                    let path = format!("{path}{name}");
-                    // Not through links.
-                    if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                        folders.push((entry.path(), format!("{path}/")));
-                    } else if is_secret(&path) {
-                        found.push(path);
-                    }
-                }
-            }
-            found
-        })
+        self.secrets.get_or_init(|| key_files(self.root.dir()))
     }
+}
+
+/// Every file below a folder that may hold keys, as paths from there on.
+pub fn key_files(top: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut folders = vec![(top.to_owned(), String::new())];
+    let mut seen = 0;
+    while let Some((folder, path)) = folders.pop() {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            seen += 1;
+            if seen > 100_000 {
+                return found;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name == ".git" || name == "node_modules" {
+                continue;
+            }
+            let path = format!("{path}{name}");
+            // Not through links.
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                folders.push((entry.path(), format!("{path}/")));
+            } else if is_secret(&path) {
+                found.push(path);
+            }
+        }
+    }
+    found
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1036,6 +1064,12 @@ impl Judge<'_> {
             self.keys(word);
         }
         for place in self.places(word, shell) {
+            if let Place::Inside(path) = &place
+                && !word.glob
+                && self.is_other_name(path)
+            {
+                self.never("Agents do not read files with keys.");
+            }
             match (place, how) {
                 (Place::Outside, How::Delete) => {
                     self.never("Agents delete nothing outside their own folder.");
@@ -1055,10 +1089,19 @@ impl Judge<'_> {
                 (Place::Inside(_), How::Delete) => self.ask_inside(DELETES),
                 (Place::Top, How::ReadAll) => self.keys_below(""),
                 (Place::Inside(path), How::ReadAll) => self.keys_below(&path),
-                (Place::Inside(path), How::Read) if word.glob => self.keys_fit(&path),
+                (Place::Inside(path), How::Read | How::Write) if word.glob => self.keys_fit(&path),
                 _ => {}
             }
         }
+    }
+
+    /// Whether a file with keys has this name too: by a link, or by the short names of Windows, where `ENV~1` is `.env`.
+    fn is_other_name(&self, path: &str) -> bool {
+        let root = self.here.root;
+        root.real(path).is_ok_and(|real| {
+            let real = real.strip_prefix(root.dir()).unwrap_or(&real);
+            is_secret(&real.to_string_lossy())
+        })
     }
 
     /// Every part of a word that may name a file: `-d@.env`, `--file=.env`, `HEAD:.env`.
@@ -1171,9 +1214,21 @@ impl Judge<'_> {
         );
         let skip = usize::from(
             search
-                && !args
-                    .iter()
-                    .any(|one| matches!(one.text.as_str(), "-e" | "-f" | "--file" | "--regexp")),
+                && !args.iter().any(|one| {
+                    // The pattern may stand in an option, also together with others: `-ine=`.
+                    let text = one.text.as_str();
+                    let short = is_option(one) && !text.starts_with("--");
+                    let windows = matches!(name, "findstr" | "select-string");
+                    text.starts_with("--reg")
+                        || text.starts_with("--fi")
+                        || text.starts_with("--from-f")
+                        || (short && !windows && text.contains(['e', 'f']))
+                        || (short && windows && text.len() > 2)
+                        || (windows
+                            && ["/c:", "/g:"]
+                                .iter()
+                                .any(|one| text.to_lowercase().starts_with(one)))
+                }),
         );
         let looked_for = args.iter().position(|one| !is_option(one));
         if !has(NAMES_ONLY) {
@@ -1240,7 +1295,12 @@ impl Judge<'_> {
                 }
             }
             "dotnet" | "mvn" | "gradle" | "mix" | "dart" | "flutter" | "swift"
-                if args.first().is_some_and(|one| one.text == "test") => {}
+                if args.first().is_some_and(|one| one.text == "test") =>
+            {
+                for word in &args[1..] {
+                    self.option_path(word, shell);
+                }
+            }
             "pip" | "pip3" | "uv" | "poetry" | "bundle" | "composer" => self.ask(INSTALLS),
             "docker" | "podman" | "kubectl" | "terraform" | "aws" | "gcloud" | "az" | "vercel"
             | "netlify" | "wrangler" | "fly" | "heroku" | "firebase" | "twine" => {
@@ -1276,8 +1336,9 @@ impl Judge<'_> {
                 });
                 if !plain
                     || args.iter().any(|one| {
-                        one.text.starts_with("-e")
-                            || one.text.starts_with("-f")
+                        (is_option(one)
+                            && !one.text.starts_with("--")
+                            && one.text.contains(['e', 'f']))
                             || one.text.starts_with("--e")
                             || one.text.starts_with("--f")
                     })
@@ -1329,6 +1390,12 @@ impl Judge<'_> {
             _ if has(WRAPPERS) => self.wrapped(name, args, piped, shell),
             _ if has(INTERPRETERS) => self.interpreter(name, args, shell),
             _ if has(HARMLESS) => {
+                let sets = args
+                    .iter()
+                    .any(|one| one.text.starts_with("-s") || one.text.starts_with("--s"));
+                if (name == "date" && sets) || (name == "hostname" && !args.is_empty()) {
+                    self.ask(SYSTEM);
+                }
                 // `test -v 'a[$(...)]'` runs what is in there, quotes or not.
                 if !matches!(name, "echo" | "write-output" | "write-host")
                     && args
@@ -1481,7 +1548,8 @@ impl Judge<'_> {
                     || short(&['d'])
             }
             "findstr" => long("/s"),
-            "select-string" => false,
+            // Of two folders it shows every file.
+            "diff" => true,
             _ => false,
         } && name != "tree";
         // The few of them that can write a file or start a program.
@@ -1494,7 +1562,7 @@ impl Judge<'_> {
                     || long("--temp")
             }
             "rg" => long("--pre") || long("--hostname-bin") || long("--search-zip"),
-            "tree" => short(&['o']),
+            "tree" => short(&['o']) || long("--fromf") || long("--fromt"),
             "bat" | "less" | "more" => {
                 args.iter().any(|one| one.text.starts_with('+'))
                     || long("--pager")
@@ -1593,8 +1661,8 @@ impl Judge<'_> {
                             .collect();
                         if let Some((first, rest)) = inner.split_first() {
                             // Its files are whatever is found, so also the ones with keys.
-                            let reads = READERS.contains(&name_of(&first.text).as_str());
-                            if reads && !NAMES_ONLY.contains(&name_of(&first.text).as_str()) {
+                            // Copied or moved, they would have a name that nobody knows.
+                            if !NAMES_ONLY.contains(&name_of(&first.text).as_str()) {
                                 self.touch(start, How::ReadAll, shell);
                             }
                             self.program(first, rest, false, shell);
@@ -2142,6 +2210,8 @@ impl Judge<'_> {
             {
                 return self.never(HISTORY);
             }
+            // What is ignored would be shown by the next `git diff --cached`.
+            "add" if short('f') => return self.never("Agents force nothing."),
             "commit"
                 if rest.iter().any(|one| {
                     one.text.starts_with("--am")
@@ -2264,6 +2334,10 @@ impl Judge<'_> {
                 if odd {
                     self.ask("This option can write files or start programs.");
                 }
+                // Without the names of the files, nobody can tell which lines come from one with keys.
+                if short('h') || has(&["--heading", "--no-filename"]) {
+                    self.ask("Shows lines without saying where they come from.");
+                }
                 self.keys_below("");
             }
             "add" => {}
@@ -2272,7 +2346,13 @@ impl Judge<'_> {
                     self.touch(word, How::Delete, shell);
                 }
             }
-            "mv" | "restore" | "apply" | "clean" | "commit" | "reset" => self.ask_inside(CHANGES),
+            "mv" => {
+                for word in rest.iter().filter(|one| !is_option(one)) {
+                    self.touch(word, How::Write, shell);
+                }
+                self.ask_inside(CHANGES);
+            }
+            "restore" | "apply" | "clean" | "commit" | "reset" => self.ask_inside(CHANGES),
             "checkout" | "switch" | "merge" | "cherry-pick" | "revert" | "am" | "pull"
             | "bisect" | "init" => {
                 self.ask("Changes where git is, or runs what is set up there.");

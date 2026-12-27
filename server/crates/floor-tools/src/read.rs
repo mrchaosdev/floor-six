@@ -26,8 +26,11 @@ fn keys() -> ApiError {
 }
 
 /// Also under the name that a link leads to.
-fn allowed(root: &Root, path: &str) -> Result<String> {
+fn allowed(root: &Root, path: &str, shown: &[String]) -> Result<String> {
     let path = clean(path)?;
+    if shown.contains(&path) {
+        return Ok(path);
+    }
     let real = root.real(&path)?;
     let real = real.strip_prefix(root.dir()).unwrap_or(&real);
     if is_secret(&path) || is_secret(&real.to_string_lossy()) {
@@ -68,9 +71,16 @@ pub fn list(root: &Root, path: &str, from: usize) -> Result<String> {
     Ok(out)
 }
 
-/// Some lines of a file with their numbers. `from` counts from 1.
-pub fn read(root: &Root, path: &str, from: usize, count: usize) -> Result<String> {
-    let path = allowed(root, path)?;
+/// Some lines of a file with their numbers. `from` counts from 1. `shown` are files that the person allowed although they
+/// may hold keys.
+pub fn read(
+    root: &Root,
+    path: &str,
+    from: usize,
+    count: usize,
+    shown: &[String],
+) -> Result<String> {
+    let path = allowed(root, path, shown)?;
     let file = files::read(root, &path)?;
     let text = match (file.state, file.text) {
         (FileState::Text, Some(text)) => text,
@@ -211,7 +221,7 @@ mod tests {
     #[test]
     fn whoever_goes_on_gets_everything_once() {
         let (_all, root) = project();
-        let (lines, asked) = follow(|from| read(&root, "long.txt", from, 400).unwrap());
+        let (lines, asked) = follow(|from| read(&root, "long.txt", from, 400, &[]).unwrap());
         assert_eq!((lines.len(), asked), (1000, 3));
         assert_eq!(lines[999], "1000\tline 1000");
         let (lines, asked) = follow(|from| list(&root, "many", from).unwrap());
@@ -220,7 +230,7 @@ mod tests {
         assert_eq!(lines.len(), 450);
         assert_eq!(lines[449], "many/449.txt:1: needle");
         assert!(
-            read(&root, "wide.txt", 1, 1)
+            read(&root, "wide.txt", 1, 1, &[])
                 .unwrap()
                 .ends_with("goes on]\n")
         );
@@ -236,9 +246,15 @@ mod tests {
             (".git/config", ErrorCode::NotAllowed),
             ("nothing.txt", ErrorCode::NotFound),
         ] {
-            assert_eq!(read(&root, path, 1, 10).unwrap_err().code, code, "{path}");
+            assert_eq!(
+                read(&root, path, 1, 10, &[]).unwrap_err().code,
+                code,
+                "{path}"
+            );
         }
         assert!(!search(&root, "KEY", false, 1).unwrap().contains("KEY"));
-        assert!(read(&root, "long.txt", 5000, 10).is_err());
+        assert!(read(&root, "long.txt", 5000, 10, &[]).is_err());
+        let shown = [".env".to_owned()];
+        assert!(read(&root, ".env", 1, 10, &shown).unwrap().contains("KEY"));
     }
 }

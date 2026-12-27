@@ -2,6 +2,7 @@
 
 use crate::{
     agent::{Kit, Outcome, Talk, as_data},
+    failures::{Compared, Tests, list},
     live::{CHECKER, Going, Halt, Live},
 };
 use floor_core::wire::{
@@ -12,6 +13,7 @@ use floor_repo::{
     root::Root,
     worktree::{Floor, Start},
 };
+use floor_tools::policy::is_secret;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -43,6 +45,14 @@ pub fn as_text(diff: &Diff) -> String {
     let mut out = String::new();
     for file in &diff.files {
         out.push_str(&format!("=== {}\n", file.path));
+        if [Some(&file.path), file.from.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|path| is_secret(path))
+        {
+            out.push_str("(may hold keys, so it is not shown)\n");
+            continue;
+        }
         if file.binary {
             out.push_str("(not text)\n");
         }
@@ -79,20 +89,20 @@ pub fn notes_text(notes: &[ReviewNote]) -> String {
         .collect()
 }
 
-/// `green` is whether the tests passed before anybody began. `before` is what was found the last time.
+/// `tests` is how the tests ended before this part began. `before` is what was found the last time.
 pub fn review(
     live: &Live,
     part: &PlanPart,
     work: &Floor,
     round: u32,
     before: &[ReviewNote],
-    green: Option<bool>,
+    tests: &Tests,
 ) -> Going<Review> {
     let changes = made(&live.floors, work)?.shown();
     let start = Start::at(work, &live.floors.snapshot(work)?)?;
     let floor = live.floors.make(&start, &live.id, CHECKER)?;
     live.has_part(CHECKER, &part.id);
-    let judged = judge(live, part, &floor, &changes, before, green);
+    let judged = judge(live, part, &floor, &changes, before, tests);
     // The next start cleans up what does not go now.
     let _ = live.floors.remove(&floor);
     let verdict = judged?;
@@ -123,7 +133,7 @@ fn judge(
     floor: &Floor,
     changes: &Diff,
     before: &[ReviewNote],
-    green: Option<bool>,
+    was: &Tests,
 ) -> Going<Verdict> {
     let kit = Kit::Check(Root::new(&live.floors.folder(floor))?);
     let thread = format!("checker:{}", part.id);
@@ -137,8 +147,13 @@ fn judge(
     );
     if let Some(test) = &live.test {
         words.push_str(&format!("\nThe tests run with: {test}\n"));
-        if green == Some(false) {
-            words.push_str("They did not all pass before anybody began. Other parts of the job may repair that, so look at which ones fail.\n");
+        if was.good == Some(false) {
+            words.push_str("They did not all pass before this part began. Other parts of the job may repair that, so look at which ones fail.\n");
+            if !was.red.names.is_empty() {
+                let names = list(was.red.names.iter());
+                let names = as_data(talk.mark(), "tests", &names);
+                words.push_str(&format!("These failed before:\n{names}\n"));
+            }
         }
     }
     if !before.is_empty() {
@@ -159,13 +174,11 @@ fn judge(
         }
         if let (true, Some(test)) = (verdict.passed, &live.test) {
             // Whoever says that it is good has seen it.
-            if tests.is_none() {
+            if tests.good.is_none() {
                 return wrong(format!("Run the tests yourself first: {test}"));
             }
-            if tests == Some(false) && green == Some(true) {
-                return wrong(
-                    "The tests fail, and they passed before. That cannot be right.".into(),
-                );
+            if let Compared::Worse(why) = tests.since(was) {
+                return wrong(format!("{why} That cannot be right."));
             }
         }
         Ok(())

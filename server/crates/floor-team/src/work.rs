@@ -2,6 +2,7 @@
 
 use crate::{
     agent::{Kit, Outcome, Talk, as_data, note_text},
+    failures::{Compared, Red, Tests, list},
     live::{CHECKER, Going, Halt, LEAD, Live, lock, name_of},
     plan,
     review::{as_text, notes_text, review},
@@ -11,8 +12,8 @@ use crate::{
 use floor_core::{
     problem::Result,
     wire::{
-        AgentState, ApiError, Conflict, ErrorCode, EventBody, JobState, Merge, MergeState, Note,
-        Plan, PlanPart, Review, ReviewNote,
+        AgentState, ApiError, Conflict, ErrorCode, EventBody, GitMark, JobState, Merge, MergeState,
+        Note, Plan, PlanPart, Review, ReviewNote,
     },
 };
 use floor_repo::{
@@ -55,6 +56,15 @@ pub struct Record {
     pub owners: HashMap<String, String>,
     /// Whether the tests pass in the draft. Nothing when that is not known.
     pub green: Option<bool>,
+    /// Which ones fail there.
+    #[serde(default)]
+    pub red: Red,
+    /// Tests failed before a part and after it, and nobody can tell whether they are the same ones.
+    #[serde(default)]
+    pub unsure: bool,
+    /// The floors of which the work is in the draft.
+    #[serde(default)]
+    pub merged: Vec<String>,
     /// How many merges were tried. Each has a way back of its own.
     pub merges: u32,
     /// The last floor of every coder.
@@ -85,6 +95,13 @@ impl Record {
         fs::write(&new, text)?;
         fs::rename(new, folder.join("record.json"))?;
         Ok(())
+    }
+
+    pub fn tests(&self) -> Tests {
+        Tests {
+            good: self.green,
+            red: self.red.clone(),
+        }
     }
 
     pub fn draft(&self) -> Result<&Floor> {
@@ -175,15 +192,15 @@ struct Desk<'a> {
 
 enum Put {
     In,
-    /// The tests passed before, and fail with this part. What they say.
-    Red(String),
+    /// Tests fail with this part that did not fail before. Which ones, and what they say.
+    Red(String, String),
     Clash,
 }
 
 /// Runs the tests in a copy that is thrown away afterwards, so that nothing they leave behind gets into the draft.
-fn try_out(live: &Live, draft: &Floor, tree: &str) -> Going<(Option<bool>, String)> {
+fn try_out(live: &Live, draft: &Floor, tree: &str) -> Going<(Tests, String)> {
     let Some(test) = &live.test else {
-        return Ok((None, String::new()));
+        return Ok((Tests::default(), String::new()));
     };
     let start = Start::at(draft, tree)?;
     let floor = live.floors.make(&start, &live.id, "trial")?;
@@ -196,7 +213,7 @@ fn try_out(live: &Live, draft: &Floor, tree: &str) -> Going<(Option<bool>, Strin
     // The next start cleans up what does not go now.
     let _ = live.floors.remove(&floor);
     let tried = tried?;
-    Ok((tried.good, tried.text))
+    Ok((tried.ended, tried.text))
 }
 
 impl Desk<'_> {
@@ -241,28 +258,34 @@ impl Desk<'_> {
             }
         };
         let tried = if paths.is_empty() {
-            Ok((record.green, String::new()))
+            Ok((record.tests(), String::new()))
         } else {
             try_out(live, &self.draft, &tree)
         };
-        let (green, text) = match tried {
+        let (tests, text) = match tried {
             Ok(tried) => tried,
             Err(halt) => {
                 take_out(&live.floors, &self.draft, &keep)?;
                 return Err(halt);
             }
         };
-        if record.green == Some(true) && green == Some(false) {
-            take_out(&live.floors, &self.draft, &keep)?;
-            self.merged(part, MergeState::Conflict, Vec::new());
-            return Ok(Put::Red(text));
+        match tests.since(&record.tests()) {
+            Compared::Fine => {}
+            Compared::Unknown => record.unsure = true,
+            Compared::Worse(why) => {
+                take_out(&live.floors, &self.draft, &keep)?;
+                self.merged(part, MergeState::Conflict, Vec::new());
+                return Ok(Put::Red(why, text));
+            }
         }
         for path in paths {
             record.owners.insert(path, part.agent.clone());
         }
         record.tree = Some(tree);
-        record.green = green;
+        record.green = tests.good;
+        record.red = tests.red;
         record.done.push(part.id.clone());
+        record.merged.push(work.key.clone());
         record.write(&live.data, &live.id)?;
         self.merged(part, MergeState::Clean, Vec::new());
         Ok(Put::In)
@@ -275,14 +298,14 @@ impl Desk<'_> {
         work: &Floor,
         round: u32,
         before: &[ReviewNote],
-        green: Option<bool>,
+        tests: &Tests,
     ) -> Going<Option<Review>> {
         let live = self.live;
         let _turn = lock(&self.checker);
         if !self.checks || live.is_stopped(CHECKER) {
             return Ok(None);
         }
-        match review(live, part, work, round, before, green) {
+        match review(live, part, work, round, before, tests) {
             // Only the checker was sent home.
             Err(Halt::Stopped) if !live.is_over() => {
                 live.is(CHECKER, AgentState::Stopped, "");
@@ -318,7 +341,7 @@ impl Desk<'_> {
         // Somebody else may be faster in the same file. Then it is done once more, on top of that.
         for _ in 0..2 {
             // The checker judges by what was there when this part began, not by what others did since.
-            let (floor, green) = {
+            let (floor, tests) = {
                 let mut record = lock(&self.record);
                 let tree = match &record.tree {
                     Some(tree) => tree.clone(),
@@ -328,7 +351,7 @@ impl Desk<'_> {
                 let floor = live.floors.make(&start, &live.id, agent)?;
                 record.floors.insert(agent.into(), floor.clone());
                 record.write(&live.data, &live.id)?;
-                (floor, record.green)
+                (floor, record.tests())
             };
             live.has_part(agent, &part.id);
             live.open_mail(agent);
@@ -342,9 +365,16 @@ impl Desk<'_> {
             let mut before = Vec::new();
             loop {
                 talk.go(&now, &|_, _| Ok(()))?;
+                // From here on its files stand still, until it goes on with them.
+                let hand = live.hand(agent);
+                let _still = lock(&hand);
+                if let Some(back) = talk.went_back() {
+                    now = back;
+                    continue;
+                }
                 live.waits(agent, vec![CHECKER.into()]);
                 round += 1;
-                if let Some(review) = self.check(part, &floor, round, &before, green)?
+                if let Some(review) = self.check(part, &floor, round, &before, &tests)?
                     && !review.passed
                 {
                     if returns < MOST_RETURNS {
@@ -375,19 +405,17 @@ impl Desk<'_> {
                 match self.put_in(part, &floor)? {
                     Put::In => return Ok(()),
                     Put::Clash => break,
-                    Put::Red(text) => {
+                    Put::Red(why, text) => {
                         returns += 1;
                         if returns > MOST_RETURNS {
-                            return Err(ApiError::new(
-                                ErrorCode::NotNow,
-                                "The tests fail when this part is put together with the others.",
-                            )
-                            .into());
+                            let why =
+                                format!("This part does not go in, because it breaks tests. {why}");
+                            return Err(ApiError::new(ErrorCode::NotNow, why).into());
                         }
                         live.open_mail(agent);
                         now = format!(
-                            "Your work was put together with that of the others. The tests passed before, and now they fail:\n{}\nRepair it in your copy.",
-                            as_data(talk.mark(), "tests", &text)
+                            "Your work was put together with that of the others, and that breaks tests:\n{}\nRepair it in your copy.",
+                            as_data(talk.mark(), "tests", &format!("{why}\n{text}"))
                         );
                     }
                 }
@@ -439,7 +467,8 @@ pub fn build(live: &Live) -> Going<()> {
     record.tree = Some(tree.clone());
     record.write(&live.data, &live.id)?;
     if record.green.is_none() {
-        record.green = try_out(live, &draft, &tree)?.0;
+        let tests = try_out(live, &draft, &tree)?.0;
+        (record.green, record.red) = (tests.good, tests.red);
         record.write(&live.data, &live.id)?;
     }
 
@@ -543,6 +572,12 @@ fn part_is_over(live: &Live, board: &mut Board, part: &PlanPart, done: Going<()>
     }
 }
 
+fn is_test(path: &str) -> bool {
+    path.to_lowercase()
+        .split(['/', '.', '_', '-'])
+        .any(|part| matches!(part, "test" | "tests" | "spec" | "specs"))
+}
+
 fn finish(desk: &Desk, board: &Board, check: Option<PlanPart>) -> Going<()> {
     let live = desk.live;
     let done = board.with(State::Done);
@@ -556,11 +591,12 @@ fn finish(desk: &Desk, board: &Board, check: Option<PlanPart>) -> Going<()> {
             open.push(format!("Not done: {}.", part.title));
         }
     }
-    let green = desk.record().green;
+    let record = desk.record();
+    let green = record.green;
     if let Some(check) = check {
         // One part alone was just checked, exactly as it is now.
         if done.len() > 1 {
-            match desk.check(&check, &desk.draft, 1, &[], green) {
+            match desk.check(&check, &desk.draft, 1, &[], &record.tests()) {
                 Ok(Some(review)) if !review.passed => open.push(format!(
                     "The last check found something:\n{}",
                     notes_text(&review.notes).trim_end()
@@ -583,7 +619,15 @@ fn finish(desk: &Desk, board: &Board, check: Option<PlanPart>) -> Going<()> {
         open.push("Not everything was checked by somebody else.".into());
     }
     if green == Some(false) {
-        open.push("The tests do not all pass.".into());
+        open.push(if record.red.names.is_empty() {
+            "The tests do not all pass.".into()
+        } else {
+            let names = list(record.red.names.iter());
+            format!("The tests do not all pass. These failed before already: {names}.")
+        });
+    }
+    if record.unsure {
+        open.push("Tests failed before and after the change, and their output does not say which. Look at them yourself before you accept.".into());
     }
     let plain: String = done
         .iter()
@@ -594,7 +638,21 @@ fn finish(desk: &Desk, board: &Board, check: Option<PlanPart>) -> Going<()> {
         None => "No tests were run.\n",
         Some(false) => "",
     };
-    let changes = as_text(&made(&live.floors, &desk.draft)?.shown());
+    let changes = made(&live.floors, &desk.draft)?.shown();
+    // Without its tests everything is green, so nobody has to find this out alone.
+    let gone: Vec<String> = changes
+        .files
+        .iter()
+        .filter(|file| file.mark == GitMark::Deleted && is_test(&file.path))
+        .map(|file| file.path.clone())
+        .collect();
+    if !gone.is_empty() {
+        let names = list(gone.iter());
+        open.push(format!(
+            "Tests were taken away: {names}. Look at that before you accept."
+        ));
+    }
+    let changes = as_text(&changes);
     let root = Root::new(&live.floors.folder(&desk.draft))?;
     let mut talk = Talk::new(live, LEAD, "summary", SUMMARY_PROMPT, Kit::Talk(root));
     let facts = format!(

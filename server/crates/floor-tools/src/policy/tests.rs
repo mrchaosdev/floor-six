@@ -218,6 +218,12 @@ fn what_reaches_further_or_is_not_understood_asks() {
             "test -v 'a[$(ls)]'",
             "less '+!ls' src/a.js",
             "xxd src/a.js src/b.js",
+            "tree --fromfile x",
+            "date -s 2020-01-01",
+            "hostname x",
+            "sed -nf 1 src/a.js",
+            "dotnet test ../x",
+            "git grep -h KEY HEAD~3",
             "$X git status",
         ],
     );
@@ -417,6 +423,19 @@ fn history_keys_and_everything_outside_are_never_touched() {
             "xxd ~/.netrc",
             "cat ~/.npmrc",
             "cat .ENV",
+            "cat .env-prod",
+            "cat prod.tfvars",
+            "cat my-firebase-adminsdk-1.json",
+            // The pattern stands in the option, so the file is the first word.
+            "grep -eKEY .env",
+            "grep -ine= .env",
+            "grep --regexp== .env",
+            "rg -e= .env",
+            "findstr /c:K .env",
+            "findstr -c:K .env",
+            "jq -nf .env",
+            "git add -f .",
+            "git add -Af",
             "security find-generic-password -w x",
             "cmdkey /list",
             "gpg --export-secret-keys",
@@ -459,6 +478,16 @@ fn files_with_keys_are_not_read_along_with_others() {
         ("git grep KEY", 3),
         ("tar cf x src", 3),
         ("ls -la", 0),
+        // Another name for the copy, and nobody would know it afterwards.
+        ("mv src/server.p* x", 3),
+        ("mv src/*.js test", 0),
+        ("git mv src/server.p* x", 3),
+        ("find . -name '.e*' -exec cp {} x \\;", 3),
+        ("find . -name '.e*' -exec mv {} x \\;", 3),
+        // Everything in it is new for a comparison with a folder that is empty.
+        ("diff -rN . test", 3),
+        ("diff -r src test", 3),
+        ("diff src/a.js package.json", 0),
     ] {
         let verdict = Policy::default().judge(line, Shell::Sh, &here);
         // A pattern that begins with a dot may also stand for the folder above.
@@ -605,6 +634,29 @@ fn no_wrapping_of_a_push_runs() {
                 let verdict = Policy::default().judge(&line, Shell::Sh, &here);
                 assert!(verdict.rank() >= 2, "{line}: {verdict:?}");
             }
+        }
+    }
+}
+
+/// `ENV~1` is what Windows also calls `.env`, on disks where it keeps such names. A link is a second name everywhere.
+#[test]
+fn a_second_name_of_a_key_file_does_not_help() {
+    let folder = folder(PACKAGE, true);
+    let dir = folder.root.dir();
+    let mut names = Vec::new();
+    if dir.join("ENV~1").exists() {
+        names.push("ENV~1");
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(dir.join(".env"), dir.join("notes")).unwrap();
+        names.push("notes");
+    }
+    for name in names {
+        for line in ["cat @", "cp @ x", "head -3 ./@", "cat < @"] {
+            let line = line.replace('@', name);
+            let verdict = Policy::default().judge(&line, Shell::Sh, &Here::new(&folder.root));
+            assert_eq!(verdict.rank(), 3, "{line}");
         }
     }
 }

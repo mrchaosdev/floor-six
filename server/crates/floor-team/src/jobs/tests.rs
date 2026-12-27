@@ -9,6 +9,9 @@ use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
+#[path = "attacks.rs"]
+mod attacks;
+
 const REPAIR: &str = include_str!("../../scripts/repair.json");
 
 struct Desk {
@@ -735,4 +738,201 @@ fn a_plan_that_the_person_changed_is_put_in_order_first() {
         _ => None,
     });
     assert!(checked.is_empty());
+}
+
+#[test]
+fn a_project_that_was_red_before_does_not_get_worse() {
+    // The tax is not touched, so its test is red before and after. The money is broken on top of that.
+    let broken = || edit("src/money.js", "$${", "EUR${");
+    let yes = || call("verdict", json!({"passed": true, "notes": []}));
+    let no = call(
+        "verdict",
+        json!({"passed": false, "notes": [{"text": "The sign is wrong."}]}),
+    );
+    for checks in [true, false] {
+        let script = json!({"turns": {
+            "lead": [planned(&[("money", "src/money.js", &[]), ("late", "src/new.js", &["money"])], checks)],
+            "coder:money": [broken(), say("Done."), edit("src/money.js", "EUR${", "$${"), money(), say("Done.")],
+            "coder:late": [call("write", json!({"path": "src/new.js", "text": "x\n"})), say("Done.")],
+            "checker:money": [run("npm test"), yes(), no, run("npm test"), yes()],
+            "checker": [run("npm test"), yes()],
+        }});
+        let desk = Desk::new(&script);
+        desk.begin();
+        desk.until_job(&JobState::Ready);
+        if checks {
+            let steps = desk.steps("bom");
+            let refused = steps.iter().find_map(|one| one.detail.clone()).unwrap();
+            assert!(refused.contains("but these did not"), "{refused}");
+        } else {
+            let merges = desk.all(|one| match &one.body {
+                EventBody::Merge { merge } if merge.part == "money" => Some(merge.state.clone()),
+                _ => None,
+            });
+            use MergeState::{Clean, Conflict, Running};
+            assert_eq!(merges, [Running, Conflict, Running, Clean]);
+        }
+        let summary = desk.summary();
+        assert!(summary.contains("These failed before already"), "{summary}");
+        desk.team().accept("j1", None).unwrap();
+        assert!(desk.file("src/money.js").contains("$${"));
+    }
+}
+
+#[test]
+fn a_checkpoint_takes_back_only_what_came_after_it() {
+    let script = json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[]), ("money", "src/money.js", &[])], false)],
+        "coder:tax": [
+            tax(),
+            edit("src/tax.js", "return", "/* two */ return"),
+            {"say": "I think.", "wait": 60000},
+        ],
+        "coder:money": [
+            money(),
+            call("write", json!({"path": "src/new.js", "text": "x\n"})),
+            say("Done."),
+        ],
+    }});
+    let desk = Desk::new(&script);
+    desk.begin();
+    let marks = |agent: &str| {
+        desk.all(|one| match &one.body {
+            EventBody::Checkpoint { n, title } if one.agent.as_deref() == Some(agent) => {
+                Some((*n, title.clone()))
+            }
+            _ => None,
+        })
+    };
+    desk.until("the other part", |all| {
+        all.iter().find_map(|one| match &one.body {
+            EventBody::Merge { merge } => (merge.state == MergeState::Clean).then_some(()),
+            _ => None,
+        })
+    });
+    let soon = |what: &dyn Fn() -> bool| {
+        let start = Instant::now();
+        while !what() {
+            assert!(start.elapsed() < Duration::from_secs(20));
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+    soon(&|| marks("teo").len() == 2);
+    let own = || {
+        let record = Record::read(&desk.data(), "j1").unwrap();
+        let folder = desk.team().floors.folder(&record.floors["teo"]);
+        fs::read_to_string(folder.join("src/tax.js")).unwrap()
+    };
+    assert!(own().contains("/* two */"));
+    let (n, title) = marks("teo")[1].clone();
+    assert_eq!(title, "Before src/tax.js");
+    // The step may still be ending.
+    soon(&|| desk.team().go_back("j1", n).is_ok());
+    assert!(own().contains("Math.round") && !own().contains("two"));
+    // What is put together already waits until the job is ready.
+    let other = marks("tun")[1].0;
+    let error = |n| desk.team().go_back("j1", n).unwrap_err().code;
+    assert_eq!(error(other), ErrorCode::NotNow);
+    assert_eq!(error(99), ErrorCode::NotFound);
+    let stop = Control {
+        action: ControlAction::Stop,
+        agent: Some("teo".into()),
+    };
+    desk.team().control("j1", &stop).unwrap();
+    desk.until_job(&JobState::Ready);
+    let paths = || {
+        let diff = desk.team().diff("j1", None).unwrap();
+        diff.files
+            .into_iter()
+            .map(|file| file.path)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(paths(), ["src/money.js", "src/new.js"]);
+    desk.team().go_back("j1", other).unwrap();
+    assert_eq!(paths(), ["src/money.js"]);
+    assert!(desk.summary().contains("not run again"));
+    assert_eq!(desk.git(&["status", "--porcelain"]), "");
+    desk.team().accept("j1", None).unwrap();
+    assert!(desk.file("src/money.js").contains("padStart"));
+    assert!(!desk.dir.join("src/new.js").exists());
+    assert_eq!(error(other), ErrorCode::NotNow);
+}
+
+#[test]
+fn a_restart_forgets_no_note_and_nobody_who_was_sent_home() {
+    let slow = json!({"say": "Slowly.", "wait": 60_000});
+    let lead = planned(
+        &[("tax", "src/tax.js", &[]), ("money", "src/money.js", &[])],
+        false,
+    );
+    let first = json!({"turns": {
+        "lead": [lead],
+        "coder:tax": [slow],
+        "coder:money": [slow],
+    }});
+    let second = json!({"turns": {
+        "coder:tax": [
+            tax(),
+            call("answer_note", json!({"id": "j1-n1", "changed": true, "text": "Rounded."})),
+            say("Done."),
+        ],
+        "coder:money": [money(), say("I should not be here.")],
+    }});
+    let mut desk = Desk::new(&first);
+    desk.begin();
+    for agent in ["teo", "tun"] {
+        desk.until("both at work", |all| {
+            all.iter().find_map(|one| match &one.body {
+                EventBody::Agent { agent: one } if one.id == agent => {
+                    (one.state == AgentState::Thinking).then_some(())
+                }
+                _ => None,
+            })
+        });
+    }
+    let note = floor_core::wire::NewNote {
+        agent: "teo".into(),
+        paper: Paper::Plan,
+        version: 1,
+        path: None,
+        line: None,
+        quote: None,
+        text: "Round, do not cut.".into(),
+    };
+    desk.team()
+        .notes("j1", NewNotes { notes: vec![note] })
+        .unwrap();
+    let control = |desk: &Desk, action, agent: Option<&str>| {
+        let agent = agent.map(str::to_owned);
+        desk.team().control("j1", &Control { action, agent })
+    };
+    control(&desk, ControlAction::Stop, Some("tun")).unwrap();
+    assert!(control(&desk, ControlAction::Resume, Some("tun")).is_err());
+    desk.until("the other one is home", |all| {
+        all.iter().find_map(|one| match &one.body {
+            EventBody::Agent { agent } if agent.id == "tun" => {
+                (agent.state == AgentState::Stopped).then_some(())
+            }
+            _ => None,
+        })
+    });
+    desk.team().leave(Duration::from_secs(10));
+    desk.team = None;
+    desk.start(&second);
+    assert!(control(&desk, ControlAction::Resume, Some("teo")).is_err());
+    control(&desk, ControlAction::Resume, None).unwrap();
+    desk.until_job(&JobState::Ready);
+    let replies = desk.all(|one| match &one.body {
+        EventBody::Note { note } => note
+            .reply
+            .clone()
+            .map(|reply| (note.id.clone(), reply.changed)),
+        _ => None,
+    });
+    assert_eq!(replies, [("j1-n1".to_owned(), true)]);
+    let summary = desk.summary();
+    assert!(summary.contains("Not done: Part money."), "{summary}");
+    desk.team().accept("j1", None).unwrap();
+    assert!(desk.file("src/tax.js").contains("Math.round"));
+    assert!(!desk.file("src/money.js").contains("padStart"));
 }

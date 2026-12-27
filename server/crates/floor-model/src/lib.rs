@@ -5,6 +5,8 @@
 
 pub mod claude;
 pub mod fake;
+mod net;
+pub mod openai;
 
 use floor_core::{
     problem::Result,

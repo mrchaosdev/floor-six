@@ -449,6 +449,7 @@ dependencies = [
  "floor-core",
  "floor-repo",
  "portable-pty",
+ "regex",
  "rustix",
  "serde",
  "serde_json",

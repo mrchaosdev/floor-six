@@ -4,6 +4,7 @@ pub mod edit;
 pub mod policy;
 pub mod pty;
 pub mod read;
+pub mod redact;
 pub mod run;
 pub mod shells;
 mod tree;

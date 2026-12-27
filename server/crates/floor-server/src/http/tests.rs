@@ -209,10 +209,10 @@ async fn every_failure_is_an_api_error() {
         ),
         (
             Method::POST,
-            "/jobs/j1/checkpoints/1",
+            "/jobs/j9/checkpoints/1",
             json!(null),
-            409,
-            "notNow",
+            404,
+            "notFound",
         ),
     ];
     for (method, path, body, status, code) in fails {

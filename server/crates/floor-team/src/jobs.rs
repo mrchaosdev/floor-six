@@ -1,7 +1,8 @@
 //! The jobs from outside: begin one, say yes, stop it, take what came of it.
 
 use crate::{
-    live::{CHECKER, CODERS, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, now},
+    failures::Red,
+    live::{CHECKER, CODERS, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, name_of, now},
     plan::arrange,
     practice,
     work::{Record, build, folder, guarded, think},
@@ -17,6 +18,7 @@ use floor_core::{
 use floor_model::{Count, Hear, Maker, Question, Reply};
 use floor_repo::{
     accept::{self, made},
+    checkpoint::{forward, go_back, take_back},
     git,
     open::Projects,
     root::{Root, clean},
@@ -292,7 +294,15 @@ impl Team {
                 return Err(nobody());
             }
             match wanted.action {
-                ControlAction::Stop => live.stop(Some(agent)),
+                ControlAction::Stop => live.stay_home(agent)?,
+                ControlAction::Pause | ControlAction::Resume if live.is_stopped(agent) => {
+                    return Err(not_now(
+                        "This agent was sent home and does not come back in this job.",
+                    ));
+                }
+                ControlAction::Resume if state == JobState::Paused => {
+                    return Err(not_now("The whole job rests. Go on with all of it."));
+                }
                 ControlAction::Pause => live.pause(Some(agent), true),
                 ControlAction::Resume => live.pause(Some(agent), false),
             }
@@ -302,6 +312,7 @@ impl Team {
             ControlAction::Stop if self.is_busy(id) => live.stop(None),
             ControlAction::Stop => {
                 live.send_home(&AgentState::Stopped);
+                live.return_mail(None);
                 live.set_state(JobState::Stopped);
             }
             ControlAction::Pause => {
@@ -321,10 +332,8 @@ impl Team {
                     return self.begin(&live, JobState::Ready, build);
                 }
                 let files = self.store.files(id)?;
-                live.set_state(JobState::Planning);
-                return self.begin(&live, JobState::Approval, move |live| {
-                    think(live, &files, &[])
-                });
+                let notes = live.read_mail(LEAD);
+                return self.think_again(&live, files, notes);
             }
         }
         Ok(())
@@ -373,19 +382,24 @@ impl Team {
         }
         if !plan.is_empty() {
             let files = self.store.files(id)?;
-            live.set_state(JobState::Planning);
-            self.begin(&live, JobState::Approval, move |live| {
-                let done = think(live, &files, &plan);
-                if done.is_err() {
-                    // Nobody waits for an answer that never comes.
-                    for note in &plan {
-                        live.reply(note, false, "There is no new plan.", note.note.version);
-                    }
-                }
-                done
-            })?;
+            self.think_again(&live, files, plan)?;
         }
         Ok(all)
+    }
+
+    /// A plan, with an answer to every note about the one before.
+    fn think_again(&self, live: &Arc<Live>, files: Vec<String>, notes: Vec<Note>) -> Result<()> {
+        live.set_state(JobState::Planning);
+        self.begin(live, JobState::Approval, move |live| {
+            let done = think(live, &files, &notes);
+            if done.is_err() {
+                // Nobody waits for an answer that never comes.
+                for note in &notes {
+                    live.reply(note, false, "There is no new plan.", note.note.version);
+                }
+            }
+            done
+        })
     }
 
     pub fn answer(&self, id: &str, answer: &AnswerAsk) -> Result<()> {
@@ -457,6 +471,89 @@ impl Team {
         let paths = accept::undo(&live.project, &folder(&self.data, id).join("undo"))?;
         live.set_state(JobState::Ready);
         Ok((live.job().project, paths))
+    }
+
+    /// Puts the files of an agent back to before one of its changes. The project of the person is never touched by this.
+    pub fn go_back(&self, id: &str, n: u32) -> Result<()> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        let mark = live.mark(n).ok_or_else(|| {
+            ApiError::new(
+                ErrorCode::NotFound,
+                "There is no such checkpoint in this job.",
+            )
+        })?;
+        let all = self.floors.list();
+        let floor = all.iter().find(|floor| floor.key == mark.floor);
+        let floor = floor.ok_or_else(|| {
+            ApiError::new(ErrorCode::NotFound, "This work was cleaned up already.")
+        })?;
+        let new = |name: &str| folder(&self.data, id).join(format!("{name}-{n}-{}", now()));
+        let hand = live.hand(&mark.agent);
+        let Ok(_still) = hand.try_lock() else {
+            return Err(not_now(
+                "This agent is in the middle of a step, or its work is being checked. Try again in a moment, or pause it first.",
+            ));
+        };
+        let mut record = Record::read(&self.data, id)?;
+        let is_in = record.merged.contains(&mark.floor);
+        if live.state() == JobState::Ready && is_in {
+            let draft = record.draft()?.clone();
+            let (first, second) = (new("draft-back"), new("back"));
+            take_back(&self.floors, floor, &mark.tree, &draft, &first)?;
+            if let Err(error) = go_back(&self.floors, floor, &mark.tree, &second) {
+                forward(&self.floors, &draft, &first)?;
+                return Err(error);
+            }
+            record.tree = Some(self.floors.snapshot(&draft)?);
+            // Nobody has seen it like this yet.
+            (record.green, record.red) = (None, Red::default());
+            record.write(&self.data, id)?;
+            live.show(&mark.agent, floor);
+            let (version, text) = self.last_summary(id)?;
+            let more = format!(
+                "You took back what {} did since \"{}\". The tests were not run again after that.",
+                name_of(&mark.agent),
+                mark.title
+            );
+            let text = format!("{text}\n\n{more}").trim().to_owned();
+            live.tell(
+                None,
+                EventBody::Summary {
+                    version: version + 1,
+                    text,
+                },
+            );
+            return Ok(());
+        }
+        let is_now = record
+            .floors
+            .get(&mark.agent)
+            .is_some_and(|one| one.key == mark.floor);
+        if is_in || !is_now || !self.is_busy(id) || !live.is_at_work(&mark.agent) {
+            return Err(not_now(
+                "This work cannot go back right now. It can while its agent is at work on it, and again when the job is ready.",
+            ));
+        }
+        go_back(&self.floors, floor, &mark.tree, &new("back"))?;
+        live.show(&mark.agent, floor);
+        live.leave_word(
+            &mark.agent,
+            format!(
+                "The person put your files back to how they were at \"{}\". What you changed after that is gone. Read the files again before you go on, and do not simply do the same once more.",
+                mark.title
+            ),
+        );
+        Ok(())
+    }
+
+    fn last_summary(&self, id: &str) -> Result<(u32, String)> {
+        let past = self.store.events(id)?;
+        let last = past.into_iter().rev().find_map(|told| match told.body {
+            EventBody::Summary { version, text } => Some((version, text)),
+            _ => None,
+        });
+        Ok(last.unwrap_or_default())
     }
 
     /// The program ends. The jobs rest until somebody goes on with them after the next start.

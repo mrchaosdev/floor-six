@@ -1,50 +1,25 @@
 //! Claude, through the Messages API, as platform.claude.com/docs described it on 28 December 2026: version 2026-10-21,
 //! streaming, tool use, and a prompt cache that moves along with the conversation.
 
-use crate::{Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who};
+use crate::{
+    Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who,
+    net::{client, events, lost, offline, short, strange},
+};
 use floor_core::{
     problem::Result,
     wire::{ApiError, ErrorCode},
 };
-use futures_util::{StreamExt, future::BoxFuture};
+use futures_util::future::BoxFuture;
 use reqwest::{Client, StatusCode, header};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
 
 const ADDRESS: &str = "https://api.anthropic.com";
 const VERSION: &str = "2026-10-21";
-/// Without a word for this long, not even a ping, the line is dead.
-const SILENCE: Duration = Duration::from_secs(120);
-/// An answer is never this long. Something else is sending.
-const MOST: usize = 64 * 1024 * 1024;
-
 pub struct Claude {
     client: Client,
     address: String,
     key: String,
-}
-
-fn offline(why: impl std::fmt::Display) -> ApiError {
-    ApiError::new(ErrorCode::Offline, "The maker did not answer.").with(why)
-}
-
-fn strange(why: impl std::fmt::Display) -> ApiError {
-    ApiError::new(
-        ErrorCode::Internal,
-        "The maker answered something unexpected.",
-    )
-    .with(why)
-}
-
-/// Never the whole error: it may name the address with everything in it.
-fn lost(error: &reqwest::Error) -> ApiError {
-    offline(if error.is_timeout() {
-        "It took too long."
-    } else if error.is_connect() {
-        "There is no connection."
-    } else {
-        "The connection was lost."
-    })
 }
 
 /// What `type` of an error means here. The same words come with a status or in the middle of an answer.
@@ -261,35 +236,6 @@ impl Writing {
     }
 }
 
-/// Cuts a stream of server-sent events into the data of each.
-#[derive(Default)]
-struct Lines {
-    rest: Vec<u8>,
-    data: String,
-}
-
-impl Lines {
-    fn add(&mut self, bytes: &[u8]) -> Vec<String> {
-        self.rest.extend_from_slice(bytes);
-        let mut events = Vec::new();
-        let mut from = 0;
-        while let Some(length) = self.rest[from..].iter().position(|byte| *byte == b'\n') {
-            let line = String::from_utf8_lossy(&self.rest[from..from + length]);
-            let line = line.trim_end_matches('\r');
-            from += length + 1;
-            if line.is_empty() {
-                if !self.data.is_empty() {
-                    events.push(std::mem::take(&mut self.data));
-                }
-            } else if let Some(data) = line.strip_prefix("data:") {
-                self.data.push_str(data.strip_prefix(' ').unwrap_or(data));
-            }
-        }
-        self.rest.drain(..from);
-        events
-    }
-}
-
 impl Claude {
     pub fn new(key: &str) -> Result<Self> {
         Self::at(ADDRESS, key)
@@ -297,15 +243,8 @@ impl Claude {
 
     /// At another address, for tests.
     pub fn at(address: &str, key: &str) -> Result<Self> {
-        let client = Client::builder()
-            .connect_timeout(Duration::from_secs(20))
-            .read_timeout(SILENCE)
-            // The key goes to nobody else.
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|_| ApiError::new(ErrorCode::Internal, "No connection could be prepared."))?;
         Ok(Self {
-            client,
+            client: client()?,
             address: address.trim_end_matches('/').into(),
             key: key.trim().into(),
         })
@@ -327,34 +266,17 @@ impl Claude {
             .await
             .map_err(|error| lost(&error))?;
         let status = answer.status();
-        let mut pieces = answer.bytes_stream();
-        let mut size = 0;
         if !status.is_success() {
-            let mut all = Vec::new();
-            while let Some(Ok(piece)) = pieces.next().await {
-                all.extend_from_slice(&piece);
-                if all.len() > 64 * 1024 {
-                    break;
-                }
-            }
-            let body = serde_json::from_slice(&all).unwrap_or_default();
+            let body = short(answer).await;
             return Err(refused(Some(status), &body));
         }
-        let (mut lines, mut writing) = (Lines::default(), Writing::default());
-        while let Some(piece) = pieces.next().await {
-            let piece = piece.map_err(|error| lost(&error))?;
-            size += piece.len();
-            if size > MOST {
-                return Err(strange("It does not end."));
-            }
-            for data in lines.add(&piece) {
-                let event: Value = serde_json::from_str(&data).map_err(strange)?;
-                writing.hear(&event, &mut *hear)?;
-            }
-            if writing.over {
-                break;
-            }
-        }
+        let mut writing = Writing::default();
+        events(answer, |data| {
+            let event: Value = serde_json::from_str(data).map_err(strange)?;
+            writing.hear(&event, &mut *hear)?;
+            Ok(writing.over)
+        })
+        .await?;
         writing.reply()
     }
 }
@@ -394,13 +316,9 @@ impl Maker for Claude {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Asked, Tool, ask};
-    use std::{sync::Arc, time::Instant};
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        net::TcpListener,
-        sync::{Mutex, watch},
-    };
+    use crate::{Asked, Tool, ask, net::stand_in::stand_in};
+    use std::time::{Duration, Instant};
+    use tokio::sync::watch;
 
     /// The example of a stream with a tool from the documentation, with a thought in front of it.
     const STREAM: &str = r#"event: message_start
@@ -458,62 +376,6 @@ event: message_stop
 data: {"type":"message_stop"}
 
 "#;
-
-    struct StandIn {
-        address: String,
-        /// Every request as it came.
-        heard: Arc<Mutex<Vec<String>>>,
-    }
-
-    /// Answers one request after the other. The body comes in small pieces, so that letters and lines are cut anywhere.
-    /// `hang` never ends the answer.
-    async fn stand_in(answers: Vec<(u16, String)>, hang: bool) -> StandIn {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
-        let heard = Arc::new(Mutex::new(Vec::new()));
-        let seen = heard.clone();
-        tokio::spawn(async move {
-            for (status, body) in answers {
-                let (mut line, _) = listener.accept().await.unwrap();
-                let mut all = Vec::new();
-                loop {
-                    let mut piece = [0; 4096];
-                    let n = line.read(&mut piece).await.unwrap();
-                    all.extend_from_slice(&piece[..n]);
-                    let text = String::from_utf8_lossy(&all).into_owned();
-                    let Some((head, body)) = text.split_once("\r\n\r\n") else {
-                        continue;
-                    };
-                    let length = head
-                        .lines()
-                        .find_map(|one| {
-                            one.to_lowercase()
-                                .strip_prefix("content-length: ")?
-                                .parse()
-                                .ok()
-                        })
-                        .unwrap_or(0);
-                    if body.len() >= length {
-                        break;
-                    }
-                }
-                seen.lock().await.push(String::from_utf8(all).unwrap());
-                let head = format!(
-                    "HTTP/1.1 {status} X\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n"
-                );
-                line.write_all(head.as_bytes()).await.unwrap();
-                for piece in body.as_bytes().chunks(7) {
-                    if line.write_all(piece).await.is_err() {
-                        break;
-                    }
-                }
-                if hang {
-                    let _ = line.read(&mut [0; 1]).await;
-                }
-            }
-        });
-        StandIn { address, heard }
-    }
 
     fn question() -> Question {
         Question {
@@ -691,5 +553,45 @@ data: {"type":"message_stop"}
         assert!(matches!(asked, Asked::Stopped));
         assert_eq!((count.input, count.cached), (12, 4000));
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    /// The page reckons with the list in `src/team/cost.ts`. Both have to say the same, or nobody knows what it cost.
+    #[test]
+    fn the_prices_are_those_of_the_page() {
+        let page = include_str!("../../../../src/team/cost.ts");
+        let numbers = |text: &str| -> Vec<f64> {
+            text.split(|one: char| !(one.is_ascii_digit() || one == '.' || one == '_'))
+                .filter_map(|one| one.replace('_', "").parse().ok())
+                .collect()
+        };
+        for model in [
+            "claude-fable-5-2",
+            "claude-opus-5-6",
+            "claude-opus-5-5",
+            "claude-sonnet-5-6",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+        ] {
+            let (_, rest) = page.split_once(&format!("\"{model}\": ")).unwrap();
+            let (_, rest) = rest.split_once("rate(").unwrap();
+            let (usual, rest) = rest.split_once(')').unwrap();
+            assert_eq!(rate(model, 0).unwrap().to_vec(), numbers(usual), "{model}");
+            // `, ...long(100_000, …) }` when a long question costs more.
+            if let Some(rest) = rest.strip_prefix(", ...long(") {
+                let long = numbers(rest.split_once(')').unwrap().0);
+                let over = long[0] as u64;
+                assert_eq!(
+                    rate(model, over).unwrap().to_vec(),
+                    numbers(usual),
+                    "{model}"
+                );
+                assert_eq!(
+                    rate(model, over + 1).unwrap().to_vec(),
+                    long[1..],
+                    "{model}"
+                );
+            }
+        }
+        assert_eq!(rate("claude-of-tomorrow", 0), None);
     }
 }

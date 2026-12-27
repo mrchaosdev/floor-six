@@ -17,7 +17,7 @@ use floor_core::{
 use ignore::WalkState;
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
+    fs::{self, File},
     hash::{BuildHasher, RandomState},
     io::{self, Write},
     path::{Path, PathBuf},
@@ -299,11 +299,16 @@ impl Floors {
                 "The path of the data folder is not Unicode.",
             )
         })?;
+        // When this program is killed now, its git goes on alone, and nobody may clean up before that one ends.
+        let busy = self.hold(&floor.key)?;
+        let ask = |args: &[&str]| {
+            let mut call = quiet(&floor.top, args);
+            call.hold = Some(&busy);
+            git::start(&call)
+        };
         // An empty old value: it must not be there yet.
-        let args = ["update-ref", &floor.reference, &floor.start, ""];
-        git::start(&quiet(&floor.top, &args))?;
-        let args = ["worktree", "add", "-q", "--detach", path, &floor.start];
-        git::start(&quiet(&floor.top, &args))?;
+        ask(&["update-ref", &floor.reference, &floor.start, ""])?;
+        ask(&["worktree", "add", "-q", "--detach", path, &floor.start])?;
         let link = fs::read_to_string(files.join(".git"))?;
         let admin = link
             .strip_prefix("gitdir: ")
@@ -314,7 +319,33 @@ impl Floors {
         self.write(&floor, false)?;
         // Git keeps no empty folders, and the project may be one.
         fs::create_dir_all(self.folder(&floor))?;
+        drop(busy);
+        // One that stays by chance goes with the floor.
+        let _ = fs::remove_file(self.lock(&floor.key));
         Ok(floor)
+    }
+
+    fn lock(&self, key: &str) -> PathBuf {
+        self.dir.join(format!("{key}.lock"))
+    }
+
+    /// Opens the lock of a floor so that nobody else can, until everybody who got it from here has closed it. That is an
+    /// error while somebody else has it.
+    fn hold(&self, key: &str) -> Result<File> {
+        let mut how = File::options();
+        how.write(true).create(true).truncate(false);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            how.share_mode(0);
+        }
+        let busy = |error: &dyn std::fmt::Display| {
+            ApiError::new(ErrorCode::NotNow, "This folder is still being made.").with(error)
+        };
+        let file = how.open(self.lock(key)).map_err(|error| busy(&error))?;
+        #[cfg(unix)]
+        file.try_lock().map_err(|error| busy(&error))?;
+        Ok(file)
     }
 
     /// Every floor with a readable record, whether its files are still there or not.
@@ -362,6 +393,10 @@ impl Floors {
         }) {
             return Err(not_ours("There is no record that this folder is ours."));
         }
+        if self.lock(&floor.key).exists() {
+            // The git of a program that was killed would make the rest of it after everything was cleaned up.
+            drop(self.hold(&floor.key)?);
+        }
         let files = self.files(floor);
         match fs::symlink_metadata(&files) {
             Ok(about) if about.is_symlink() || !about.is_dir() => {
@@ -380,6 +415,7 @@ impl Floors {
         if floor.top.is_dir() && floor.top.join(".git").exists() {
             self.forget(floor, &files)?;
         }
+        let _ = fs::remove_file(self.lock(&floor.key));
         fs::remove_file(self.record(&floor.key))?;
         Ok(())
     }
@@ -618,6 +654,33 @@ mod tests {
         fs::remove_dir_all(root.dir()).unwrap();
         floors.remove(&floor).unwrap();
         assert!(!floors.files(&floor).exists());
+    }
+
+    /// What the git of a killed program does: it lives on with the lock.
+    #[test]
+    fn nothing_is_cleaned_up_while_somebody_still_makes_it() {
+        let (all, root) = busy(false);
+        let floors = Floors::new(&all.path().join("data"));
+        let start = Start::now(&root).unwrap();
+        let floor = floors.make(&start, "j1", "teo").unwrap();
+        assert!(!floors.lock(&floor.key).exists());
+        let lock = floors.hold(&floor.key).unwrap();
+        // It waits for a word that never comes.
+        let mut git = Command::new("git")
+            .args(["cat-file", "--batch"])
+            .current_dir(root.dir())
+            .stdin(Stdio::piped())
+            .stdout(lock)
+            .spawn()
+            .unwrap();
+        let left = floors.sweep(|_| false);
+        assert_eq!((left.len(), floors.list().len()), (1, 1));
+        assert_eq!(left[0].1.code, ErrorCode::NotNow);
+        assert!(floors.folder(&floor).is_dir());
+        git.kill().unwrap();
+        git.wait().unwrap();
+        assert!(floors.sweep(|_| false).is_empty() && floors.list().is_empty());
+        assert!(!floors.lock(&floor.key).exists());
     }
 
     /// Not a test of its own: the program that the next one kills.

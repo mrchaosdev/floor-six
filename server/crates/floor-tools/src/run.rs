@@ -191,9 +191,19 @@ impl Kept {
         }
     }
 
-    fn text(self) -> String {
+    fn text(mut self) -> String {
         let mut all = self.first;
         if self.left_out > 0 {
+            // At the ends of lines: half a key would not be known as one any more.
+            let ends = |one: &u8| *one == b'\n';
+            if let Some(at) = all.iter().rposition(ends) {
+                self.left_out += all.len() - at - 1;
+                all.truncate(at + 1);
+            }
+            if let Some(at) = self.last.iter().position(ends) {
+                self.left_out += at + 1;
+                self.last.drain(..=at);
+            }
             all.extend(
                 format!(
                     "\n[{} bytes are left out here. Print less to see them.]\n",
@@ -208,7 +218,7 @@ impl Kept {
 }
 
 /// Without colours and other orders to a terminal.
-fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut letters = text.chars().peekable();
     while let Some(one) = letters.next() {

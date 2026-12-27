@@ -198,7 +198,7 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 | `GET /api/dev/jobs/{id}/diff?agent=` | | `Diff` of one agent, or of everything put together |
 | `POST /api/dev/jobs/{id}/accept` | `Accept` | `204`, or `changed` when the project moved on in the meantime |
 | `POST /api/dev/jobs/{id}/undo` | | `204`, or `changed` |
-| `POST /api/dev/jobs/{id}/checkpoints/{n}` | | `204`. Only files of this job go back. Not built yet: always `notNow` |
+| `POST /api/dev/jobs/{id}/checkpoints/{n}` | | `204`. Only files of this job go back. `notFound`, `notNow` or `changed` when they cannot |
 
 Agents cannot be locked into their folder yet. Until then a job is only taken for a practice copy, and `POST /jobs` answers `notAllowed` for any other project, whatever the maker and the trust. A practice copy lies in the temporary folder of the computer or in `practice` of our data folder, is the top of a repository of its own without any remote, and has the name `corner-shop` in its `package.json`. The server makes one with `--practice` and opens it. There is no call for it.
 
@@ -207,9 +207,12 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 - `control` for `hai` is for the whole job, because nothing goes on without the lead. When only the checker is stopped, the rest goes on unchecked, and the summary says so. After the server was restarted a busy job is `paused`; `resume` goes on, and parts that were put together already are not done again.
 - `notes` for `hai` about a plan that waits for a yes give a new plan. Notes for a coder are read before its next step. Any other note is answered at once with `changed: false`.
 - A part that was sent back twice and is still not right becomes an `ask`: `once` takes it as it is, `no` leaves it out. Its `command` is then a sentence, not a command.
-- A `merge` with `conflict` and no `conflicts` means that the tests passed before and failed with this part. The part goes back to its agent.
+- A `merge` with `conflict` and no `conflicts` means that the tests passed before and failed with this part. The part goes back to its agent. The same goes when tests fail with it that did not fail before; those that failed already are named in the summary, and so are tests that were taken away.
+- A `checkpoint` comes before an agent changes a file, and before a command that did change some. Going back to number `n` undoes that change and everything the same agent did after it. While the agent works, its files go back, `files` comes again and the agent is told. When the job is `ready`, the change is taken out of what was put together, and a `summary` with the next `version` says so; the tests are not run again. It is `notNow` in between, or while the agent is in the middle of a step, and `changed` when later work of another agent builds on it. The project itself is never touched.
+- An agent that was stopped stays away, also after a restart of the server: `resume` for it is `notNow`. So is `resume` for one agent while the whole job is paused. Notes that nobody answered yet survive a restart.
+- What goes to a model is searched for keys first. They are replaced by `[hidden: looks like a key]`.
 - `accept` works in the state `ready` only, and `undo` in `accepted`. After `undo` the job is `ready` again.
-- Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used.
+- Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used. The first one may also have a list `show`: paths of files with keys in them that agents may read as they are.
 
 ```json NewJob
 {"project":"p1","text":"The total is wrong when two coupons are used. Fix it and add a test.","budget":0.5,"trust":"askSome","files":["src/cart.js"]}

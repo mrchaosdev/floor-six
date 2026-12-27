@@ -1,15 +1,21 @@
 //! One agent at work: it thinks, uses tools, reads what came of it, and stops when it is done.
 
 use crate::{
-    live::{CHECKER, Going, Halt, LEAD, Live},
+    failures::Tests,
+    live::{CHECKER, Going, Halt, LEAD, Live, lock},
     tools,
 };
 use floor_core::wire::{
     AgentState, ApiError, ChangedFile, ErrorCode, EventBody, Note, Step, StepState, Trust,
 };
 use floor_model::{Asked, End, Message, Part, Question, Tool, Who, ask};
-use floor_repo::{accept::made, root::Root, worktree::Floor};
-use floor_tools::edit::Own;
+use floor_repo::{
+    accept::made,
+    diff::Changes,
+    root::{Root, clean},
+    worktree::Floor,
+};
+use floor_tools::{edit::Own, redact::Secrets};
 use serde_json::Value;
 use std::{
     collections::VecDeque,
@@ -85,7 +91,7 @@ pub enum Outcome {
 }
 
 /// Looks at what is handed in. Whoever gets an error back can try again.
-pub type Look<'a> = &'a dyn Fn(&Value, Option<bool>) -> Result<(), ApiError>;
+pub type Look<'a> = &'a dyn Fn(&Value, &Tests) -> Result<(), ApiError>;
 
 /// One agent with one task. What was said stays, so it can be sent back to work and still knows everything.
 pub struct Talk<'a> {
@@ -97,12 +103,13 @@ pub struct Talk<'a> {
     /// The steps before this one, as numbers that say whether two are the same.
     steps: VecDeque<u64>,
     /// How the tests ended when this agent last ran them.
-    tests: Option<bool>,
+    tests: Tests,
     /// Its files, when it last showed them.
     tree: Option<String>,
     /// Notes that were read and not answered yet.
     notes: Vec<Note>,
     mark: String,
+    secrets: Secrets,
 }
 
 fn hash(parts: impl Hash) -> u64 {
@@ -139,6 +146,19 @@ pub fn new_mark() -> String {
     format!("{:016x}", RandomState::new().hash_one(0))
 }
 
+/// For the list of files on the page.
+pub fn changed(changes: &Changes) -> Vec<ChangedFile> {
+    let files = changes.shown().files.into_iter();
+    files
+        .map(|file| ChangedFile {
+            path: file.path,
+            mark: file.mark,
+            added: file.added,
+            removed: file.removed,
+        })
+        .collect()
+}
+
 /// Also when it was stopped, nobody waits for an answer that never comes.
 impl Drop for Talk<'_> {
     fn drop(&mut self) {
@@ -168,10 +188,11 @@ impl<'a> Talk<'a> {
             kit,
             turns: 0,
             steps: VecDeque::new(),
-            tests: None,
+            tests: Tests::default(),
             tree: None,
             notes: Vec::new(),
             mark: new_mark(),
+            secrets: Secrets::of(&[live.project.dir()]),
         }
     }
 
@@ -256,8 +277,23 @@ impl<'a> Talk<'a> {
         Halt::Failed(ApiError::new(ErrorCode::Internal, why))
     }
 
-    /// Adds to the last message when that is ours as well.
+    /// Everything that a maker gets to read from us goes through here, and leaves its secrets behind.
     fn tell(&mut self, parts: Vec<Part>) {
+        let hide = |part| match part {
+            Part::Text(text) => Part::Text(self.secrets.hide(&text)),
+            Part::Result { call, text, failed } => Part::Result {
+                call,
+                text: self.secrets.hide(&text),
+                failed,
+            },
+            other => other,
+        };
+        let parts = parts.into_iter().map(hide).collect();
+        self.tell_as_it_is(parts);
+    }
+
+    /// Adds to the last message when that is ours as well.
+    fn tell_as_it_is(&mut self, parts: Vec<Part>) {
         match self.question.messages.last_mut() {
             Some(last) if last.who == Who::Us => last.parts.extend(parts),
             _ => self.question.messages.push(Message {
@@ -311,7 +347,21 @@ impl<'a> Talk<'a> {
         }
     }
 
+    /// The person put its files back to a checkpoint. What it knows about them is not true any more.
+    pub fn went_back(&mut self) -> Option<String> {
+        let words = self.live.read_words(&self.agent);
+        if words.is_empty() {
+            return None;
+        }
+        self.tree = None;
+        self.tests = Tests::default();
+        Some(words.join("\n"))
+    }
+
     fn read_mail(&mut self) {
+        if let Some(words) = self.went_back() {
+            self.tell(vec![Part::Text(words)]);
+        }
         for note in self.live.read_mail(&self.agent) {
             self.tell(vec![Part::Text(note_text(&note))]);
             self.notes.push(note);
@@ -347,7 +397,6 @@ impl<'a> Talk<'a> {
         calls: Vec<(String, String, Value)>,
         look: Look,
     ) -> Going<Option<Value>> {
-        let mut results = Vec::new();
         let mut handed = None;
         let mut same = 0;
         for (id, tool, input) in calls {
@@ -367,13 +416,16 @@ impl<'a> Talk<'a> {
             self.live.is(&self.agent, AgentState::Working, &title);
             self.live.step(&self.agent, step.clone());
             let result = if last {
-                look(&input, self.tests)
+                look(&input, &self.tests)
                     .map(|()| {
                         handed = Some(input.clone());
                         "Handed in.".to_owned()
                     })
                     .map_err(Halt::Failed)
             } else {
+                // Nobody puts the files back while something changes them.
+                let hand = self.live.hand(&self.agent);
+                let _busy = lock(&hand);
                 self.use_tool(&tool, &input)
             };
             let (text, failed) = match result {
@@ -398,23 +450,33 @@ impl<'a> Talk<'a> {
             if self.steps.len() > REMEMBERED {
                 self.steps.pop_front();
             }
-            results.push(Part::Result {
+            let result = Part::Result {
                 call: id,
                 text: as_data(&self.mark, &tool, &text),
                 failed,
-            });
+            };
+            if tool == "read" && self.is_shown(&input) {
+                self.tell_as_it_is(vec![result]);
+            } else {
+                self.tell(vec![result]);
+            }
         }
         if handed.is_none() && same >= GOING_ROUND {
             return Err(self.failed("It did the same thing over and over, so it was stopped."));
         }
         if handed.is_none() && same >= SAME_AGAIN {
-            results.push(Part::Text(
+            self.tell(vec![Part::Text(
                 "You did exactly this before, with the same result. Try something else, or finish and say what is in the way."
                     .into(),
-            ));
+            )]);
         }
-        self.tell(results);
         Ok(handed)
+    }
+
+    /// Whether the person allowed this file to be seen as it is.
+    fn is_shown(&self, input: &Value) -> bool {
+        let path = input["path"].as_str().and_then(|path| clean(path).ok());
+        path.is_some_and(|path| self.live.policy.shown().contains(&path))
     }
 
     fn use_tool(&mut self, tool: &str, input: &Value) -> Going<String> {
@@ -427,18 +489,24 @@ impl<'a> Talk<'a> {
         }
         if tool == "run" {
             let (command, why) = (tools::word(input, "command")?, tools::word(input, "why")?);
+            let before = self.files_now();
             let tried = tools::attempt(self.live, &self.agent, self.kit.root(), command, why)?;
-            if tried.good.is_some() && self.live.test.as_deref() == Some(command.trim()) {
-                self.tests = tried.good;
+            if tried.ended.good.is_some() && self.live.test.as_deref() == Some(command.trim()) {
+                self.tests = tried.ended;
             }
             self.show_files();
+            if before.is_some() && self.tree != before {
+                self.checkpoint(before, command);
+            }
             return Ok(tried.text);
         }
         let Kit::Change { own, .. } = &self.kit else {
-            return Ok(tools::look(self.kit.root(), tool, input)?);
+            let shown = self.live.policy.shown();
+            return Ok(tools::look(self.kit.root(), tool, input, shown)?);
         };
         if !changes {
-            return Ok(tools::look(own.root(), tool, input)?);
+            let shown = self.live.policy.shown();
+            return Ok(tools::look(own.root(), tool, input, shown)?);
         }
         if self.live.trust() == Trust::AskAll {
             let path = tools::word(input, "path")?;
@@ -449,9 +517,30 @@ impl<'a> Talk<'a> {
                 return Ok("The person said no. Do without it.".into());
             }
         }
+        let before = self.files_now();
         let text = tools::write(own, tool, input)?;
         self.show_files();
+        self.checkpoint(before, tools::word(input, "path")?);
         Ok(text)
+    }
+
+    /// Its files as they are, when it has any of its own.
+    fn files_now(&self) -> Option<String> {
+        let Kit::Change { floor, .. } = &self.kit else {
+            return None;
+        };
+        self.tree
+            .clone()
+            .or_else(|| self.live.floors.snapshot(floor).ok())
+    }
+
+    /// A way back to before a change that was just made.
+    fn checkpoint(&self, before: Option<String>, what: &str) {
+        if let (Some(tree), Kit::Change { floor, .. }) = (before, &self.kit) {
+            let what = what.lines().next().unwrap_or_default();
+            let title = format!("Before {}", self.secrets.hide(what));
+            self.live.checkpoint(&self.agent, &floor.key, tree, title);
+        }
     }
 
     fn answer_note(&mut self, input: &Value) -> Going<String> {
@@ -483,17 +572,7 @@ impl<'a> Talk<'a> {
             return;
         };
         let first = self.tree.replace(tree).is_none();
-        let files: Vec<ChangedFile> = changes
-            .shown()
-            .files
-            .into_iter()
-            .map(|file| ChangedFile {
-                path: file.path,
-                mark: file.mark,
-                added: file.added,
-                removed: file.removed,
-            })
-            .collect();
+        let files = changed(&changes);
         if first && files.is_empty() {
             return;
         }

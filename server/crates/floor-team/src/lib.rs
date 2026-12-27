@@ -4,6 +4,7 @@
 //! the folders of `floor-repo` and the tools of `floor-tools`.
 
 mod agent;
+mod failures;
 mod jobs;
 mod live;
 mod plan;

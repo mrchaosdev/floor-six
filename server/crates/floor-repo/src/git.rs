@@ -16,6 +16,7 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::OsString,
     fs,
+    fs::File,
     io::{self, Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -67,6 +68,9 @@ pub(crate) struct Call<'a> {
     pub settings: Settings,
     pub env: Vec<(&'static str, OsString)>,
     pub patience: Duration,
+    /// A file that git keeps open until it ends, so that anybody can see that it is still at work, also when this program
+    /// is gone. It takes the place of `input`.
+    pub hold: Option<&'a File>,
 }
 
 impl<'a> Call<'a> {
@@ -78,6 +82,7 @@ impl<'a> Call<'a> {
             settings: Vec::new(),
             env: Vec::new(),
             patience: PATIENCE,
+            hold: None,
         }
     }
 
@@ -210,8 +215,12 @@ pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
         }
         _ => ApiError::new(ErrorCode::Internal, "Git could not be started.").with(error),
     };
+    let stdin = match call.hold {
+        Some(file) => file.try_clone()?.into(),
+        None => Stdio::piped(),
+    };
     let mut child = command(call)
-        .stdin(Stdio::piped())
+        .stdin(stdin)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

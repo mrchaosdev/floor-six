@@ -3,7 +3,7 @@
 use super::{
     App,
     projects::alone,
-    reply::{Answer, Asked, Body, Done, Failure, Named, unreadable, work},
+    reply::{Answer, Asked, Body, Done, Named, unreadable, work},
 };
 use axum::{
     Json,
@@ -130,11 +130,8 @@ pub async fn undo(State(app): Here, Named(id): Named<String>) -> Done {
     into_project(app, move |team| team.undo(&id)).await
 }
 
-pub async fn checkpoint() -> Failure {
-    Failure(ApiError::new(
-        ErrorCode::NotNow,
-        "This server cannot go back to a checkpoint yet.",
-    ))
+pub async fn checkpoint(State(app): Here, Named((id, n)): Named<(String, u32)>) -> Done {
+    done(app, move |_, team| team.go_back(&id, n)).await
 }
 
 // ---- keys ----

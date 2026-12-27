@@ -1,6 +1,7 @@
 //! One job while it runs: who is at work, what may go on, what waits for the person. Everything that happens goes
 //! through [`Live::tell`].
 
+use crate::{agent::changed, work::folder};
 use floor_core::{
     problem::Result,
     store::{Store, Told},
@@ -10,10 +11,16 @@ use floor_core::{
     },
 };
 use floor_model::{Count, Maker};
-use floor_repo::{root::Root, worktree::Floors};
+use floor_repo::{
+    accept::made,
+    root::Root,
+    worktree::{Floor, Floors},
+};
 use floor_tools::policy::Policy;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
+    fs,
     path::PathBuf,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
@@ -118,6 +125,28 @@ struct Counts {
 
 pub type Tell = Arc<dyn Fn(&str, Told) + Send + Sync>;
 
+/// The files of an agent before one of its changes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Mark {
+    pub n: u32,
+    pub agent: String,
+    pub title: String,
+    /// The key of its floor.
+    pub floor: String,
+    pub tree: String,
+}
+
+/// Of one job, over all its agents.
+#[derive(Default)]
+struct Marks {
+    all: Vec<Mark>,
+    last: u32,
+}
+
+const MARKS: &str = "checkpoints.json";
+/// Agents that the person sent home. They stay there, also after a restart.
+const HOME: &str = "home.json";
+
 pub struct Live {
     pub id: String,
     pub project: Root,
@@ -144,6 +173,12 @@ pub struct Live {
     open: Mutex<HashMap<String, Option<AskAnswer>>>,
     /// Notes of the person that nobody has read yet, for the agents that can still do something about them.
     mail: Mutex<HashMap<String, Vec<Note>>>,
+    /// Where an agent can be put back to.
+    marks: Mutex<Marks>,
+    /// Whoever changes the files of an agent, or needs them to stand still, holds this meanwhile.
+    hands: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// What an agent has to hear before it goes on.
+    words: Mutex<HashMap<String, Vec<String>>>,
     /// The program ends. Nothing is told any more, so that the job can go on after the next start.
     leaving: AtomicBool,
 }
@@ -169,6 +204,13 @@ impl Live {
         let counts = Counts::default();
         let mut agents = HashMap::new();
         let mut plan = None;
+        let marks = fs::read(folder(&setup.data, &job.id).join(MARKS)).unwrap_or_default();
+        let mut marks = Marks {
+            // Without them there is no way back, and everything else goes on.
+            all: serde_json::from_slice(&marks).unwrap_or_default(),
+            last: 0,
+        };
+        let mut open: Vec<Note> = Vec::new();
         for told in past {
             let agent = told.agent.clone().unwrap_or_default();
             match &told.body {
@@ -184,15 +226,31 @@ impl Live {
                     counts.runs.fetch_add(1, Ordering::Relaxed);
                 }
                 EventBody::Ask { .. } => drop(counts.asks.fetch_add(1, Ordering::Relaxed)),
-                EventBody::Note { note } if note.reply.is_none() => {
-                    counts.notes.fetch_add(1, Ordering::Relaxed);
+                EventBody::Note { note } => {
+                    open.retain(|one| one.id != note.id);
+                    if note.reply.is_none() {
+                        counts.notes.fetch_add(1, Ordering::Relaxed);
+                        open.push(note.clone());
+                    }
                 }
                 EventBody::Agent { agent } => {
                     agents.insert(agent.id.clone(), agent.clone());
                 }
+                EventBody::Checkpoint { n, .. } => marks.last = marks.last.max(*n),
                 EventBody::Plan { plan: one } => plan = Some(one.clone()),
                 _ => {}
             }
+        }
+        // Notes that nobody answered before the program ended.
+        let mut mail: HashMap<String, Vec<Note>> = HashMap::new();
+        for note in open {
+            mail.entry(note.note.agent.clone()).or_default().push(note);
+        }
+        let home = fs::read(folder(&setup.data, &job.id).join(HOME)).unwrap_or_default();
+        let home: Vec<String> = serde_json::from_slice(&home).unwrap_or_default();
+        let mut switches = Switches::default();
+        for agent in &home {
+            switches.of(agent).stop.send_replace(true);
         }
         Self {
             id: job.id.clone(),
@@ -211,11 +269,14 @@ impl Live {
             rest: Mutex::default(),
             plan: Mutex::new(plan),
             agents: Mutex::new(agents),
-            switches: Mutex::default(),
+            switches: Mutex::new(switches),
             counts,
             allowed: Mutex::default(),
             open: Mutex::default(),
-            mail: Mutex::default(),
+            mail: Mutex::new(mail),
+            marks: Mutex::new(marks),
+            hands: Mutex::default(),
+            words: Mutex::default(),
             leaving: AtomicBool::new(false),
         }
     }
@@ -423,6 +484,69 @@ impl Live {
         *version
     }
 
+    // ---- the way back ----
+
+    pub fn hand(&self, agent: &str) -> Arc<Mutex<()>> {
+        lock(&self.hands)
+            .entry(agent.to_owned())
+            .or_default()
+            .clone()
+    }
+
+    pub fn checkpoint(&self, agent: &str, floor: &str, tree: String, title: String) {
+        let mut marks = lock(&self.marks);
+        let mark = Mark {
+            n: marks.last + 1,
+            agent: agent.into(),
+            title: title.clone(),
+            floor: floor.into(),
+            tree,
+        };
+        let n = mark.n;
+        marks.all.push(mark);
+        let folder = folder(&self.data, &self.id);
+        let written = serde_json::to_vec(&marks.all).is_ok_and(|text| {
+            let new = folder.join("checkpoints.new");
+            fs::write(&new, text)
+                .and_then(|()| fs::rename(new, folder.join(MARKS)))
+                .is_ok()
+        });
+        if !written {
+            // Nobody is shown a way back that is gone after the next start.
+            marks.all.pop();
+            return;
+        }
+        marks.last = n;
+        self.tell(Some(agent), EventBody::Checkpoint { n, title });
+    }
+
+    pub fn mark(&self, n: u32) -> Option<Mark> {
+        lock(&self.marks).all.iter().find(|one| one.n == n).cloned()
+    }
+
+    /// Tells what a floor has changed now.
+    pub fn show(&self, agent: &str, floor: &Floor) {
+        if let Ok(changes) = made(&self.floors, floor) {
+            let version = self.files_version(agent, true);
+            let files = changed(&changes);
+            self.tell(Some(agent), EventBody::Files { version, files });
+        }
+    }
+
+    pub fn leave_word(&self, agent: &str, text: String) {
+        let mut words = lock(&self.words);
+        words.entry(agent.to_owned()).or_default().push(text);
+    }
+
+    pub fn read_words(&self, agent: &str) -> Vec<String> {
+        lock(&self.words).remove(agent).unwrap_or_default()
+    }
+
+    /// Whether it still works on something, or will.
+    pub fn is_at_work(&self, agent: &str) -> bool {
+        lock(&self.mail).contains_key(agent)
+    }
+
     // ---- money ----
 
     /// No other question to a model when the limit is reached. The one before may have gone a little over it.
@@ -524,6 +648,25 @@ impl Live {
                 }
             }
         }
+    }
+
+    /// Only this one, for good.
+    pub fn stay_home(&self, agent: &str) -> Result<()> {
+        let file = folder(&self.data, &self.id).join(HOME);
+        let mut home: Vec<String> = fs::read(&file)
+            .ok()
+            .and_then(|text| serde_json::from_slice(&text).ok())
+            .unwrap_or_default();
+        if !home.iter().any(|one| one == agent) {
+            home.push(agent.into());
+        }
+        fs::create_dir_all(folder(&self.data, &self.id))?;
+        fs::write(
+            file,
+            serde_json::to_vec(&home).map_err(std::io::Error::other)?,
+        )?;
+        self.stop(Some(agent));
+        Ok(())
     }
 
     pub fn pause(&self, agent: Option<&str>, pause: bool) {

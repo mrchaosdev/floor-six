@@ -1,6 +1,7 @@
 //! Files and git of the project that is open.
 
 pub mod accept;
+pub mod checkpoint;
 pub mod diff;
 pub mod files;
 pub mod git;

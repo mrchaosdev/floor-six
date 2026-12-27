@@ -1,6 +1,7 @@
 //! The tools as the models see them, and what they do.
 
 use crate::{
+    failures::{Reader, Tests},
     live::{Going, Live},
     plan,
 };
@@ -14,6 +15,7 @@ use floor_tools::{
     edit::Own,
     policy::{Here, Verdict},
     read,
+    redact::HIDDEN,
     run::{self, End, Order},
     shells,
 };
@@ -182,11 +184,15 @@ fn count(input: &Value, name: &str, usual: usize) -> usize {
     input[name].as_u64().map_or(usual, |n| n as usize)
 }
 
-pub fn look(root: &Root, tool: &str, input: &Value) -> Result<String> {
+/// `shown` are files that the person allowed although they may hold keys.
+pub fn look(root: &Root, tool: &str, input: &Value, shown: &[String]) -> Result<String> {
     let from = count(input, "from", 1);
     match tool {
         "list" => read::list(root, input["path"].as_str().unwrap_or_default(), from),
-        "read" => read::read(root, word(input, "path")?, from, count(input, "lines", 400)),
+        "read" => {
+            let lines = count(input, "lines", 400);
+            read::read(root, word(input, "path")?, from, lines, shown)
+        }
         _ => {
             let regex = input["regex"].as_bool().unwrap_or(false);
             read::search(root, word(input, "words")?, regex, from)
@@ -196,6 +202,13 @@ pub fn look(root: &Root, tool: &str, input: &Value) -> Result<String> {
 
 pub fn write(own: &Own, tool: &str, input: &Value) -> Result<String> {
     let path = word(input, "path")?;
+    let texts = ["old", "new", "text"].map(|name| input[name].as_str().unwrap_or_default());
+    if texts.iter().any(|text| text.contains(HIDDEN)) {
+        return Err(ApiError::new(
+            ErrorCode::NotAllowed,
+            "There is a key in that passage that you do not get to see. Change only what is around it.",
+        ));
+    }
     match tool {
         "edit" => own
             .replace(path, word(input, "old")?, word(input, "new")?)
@@ -213,13 +226,15 @@ pub fn place_of(root: &Root) -> String {
 
 pub struct Tried {
     pub text: String,
-    /// Nothing when it did not run.
-    pub good: Option<bool>,
+    pub ended: Tests,
 }
 
 /// A command that an agent asked for: judged first, then asked about when it has to be, then run.
 pub fn attempt(live: &Live, agent: &str, root: &Root, command: &str, why: &str) -> Going<Tried> {
-    let refused = |text: String| Tried { text, good: None };
+    let refused = |text: String| Tried {
+        text,
+        ended: Tests::default(),
+    };
     let command = command.trim();
     if command.is_empty() {
         return Ok(refused("There is no command.".into()));
@@ -262,7 +277,9 @@ pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<
         folder: root.dir(),
         patience: PATIENCE,
     };
+    let mut reader = Reader::default();
     let ran = run::run(&order, &|| live.is_stopped(agent), &mut |text| {
+        reader.add(text);
         live.tell(
             Some(agent),
             EventBody::Output {
@@ -287,7 +304,10 @@ pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<
         (End::Ended, None) => "It was ended by the computer.".to_owned(),
     };
     Ok(Tried {
-        good: Some(ran.end == End::Ended && ran.code == Some(0)),
+        ended: Tests {
+            good: Some(ran.end == End::Ended && ran.code == Some(0)),
+            red: reader.end(),
+        },
         text: format!("{end}\n{}", ran.text),
     })
 }

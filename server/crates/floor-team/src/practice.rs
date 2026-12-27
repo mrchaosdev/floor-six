@@ -80,6 +80,10 @@ pub fn check(root: &Root, data: &Path) -> Result<()> {
     if !root.dir().join(".git").is_dir() {
         return refuse("The folder has no repository of its own.");
     }
+    // With this file in it, the history and the branches are those of another repository.
+    if root.dir().join(".git/commondir").exists() {
+        return refuse("The repository is part of another one.");
+    }
     let config = fs::read_to_string(root.dir().join(".git/config"))?.to_lowercase();
     if config.contains("[remote") || config.contains("[include") {
         return refuse("The repository is connected to another one.");
@@ -141,6 +145,9 @@ mod tests {
         .unwrap();
         assert!(refused(&root));
         fs::write(copy.join(".git/config"), config).unwrap();
+        fs::write(copy.join(".git/commondir"), "../../real/.git").unwrap();
+        assert!(refused(&root));
+        fs::remove_file(copy.join(".git/commondir")).unwrap();
         check(&root, &data).unwrap();
         fs::write(copy.join("package.json"), r#"{"name":"my-shop"}"#).unwrap();
         assert!(refused(&root));
