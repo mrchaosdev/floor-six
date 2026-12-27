@@ -116,7 +116,19 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 3. **Làm việc thật:** mục 4, 10, 11, và "Chạy thử với API thật" bên dưới
 4. **Đi rộng:** mục 5, 6, 12, 14
 
+Mục 15 chạy riêng, không chặn các chặng trên.
+
 Chỉ sang chặng sau khi người mới tự làm xong việc đầu mà không cần ai chỉ.
+
+### 15. Chế độ dev (3AM) và máy chủ Rust
+
+Phòng điều khiển agent cho dân lập trình: nhiều agent sửa code thật, bạn duyệt từng bản sửa. Danh sách 76 việc chia sẵn cho agent nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md).
+
+- [ ] Đợt 0: hợp đồng và khung
+- [ ] Đợt 1 và 2: nền Rust, giao diện
+- [ ] Đợt 3 và 4: bộ não, nhiều agent
+- [ ] Đợt 5: an toàn
+- [ ] Đợt 6 tới 8: dạy, đóng gói, thử thật
 
 ## Đợt này
 
