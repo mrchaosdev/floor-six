@@ -216,6 +216,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/jobs/{id}/undo", post(jobs::undo))
         .route("/jobs/{id}/checkpoints/{n}", post(jobs::checkpoint))
         .route("/asks/{id}", post(jobs::answer))
+        .route("/limit", get(jobs::limit).put(jobs::put_limit))
         .route("/keys", get(jobs::keys))
         .route("/keys/{maker}", put(jobs::put_key).delete(jobs::drop_key));
     Router::new()

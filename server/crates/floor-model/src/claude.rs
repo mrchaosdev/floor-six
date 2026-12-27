@@ -22,6 +22,9 @@ pub struct Claude {
     key: String,
 }
 
+/// Refusals in these categories are charged even when nothing was written.
+const CHARGED: [&str; 3] = ["bio", "frontier_llm", "reasoning_extraction"];
+
 /// What `type` of an error means here. The same words come with a status or in the middle of an answer.
 fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
     let kind = body["error"]["type"].as_str().unwrap_or_default();
@@ -140,6 +143,7 @@ impl Writing {
                 *at = n;
             }
         }
+        self.count.us |= usage["inference_geo"] == "us";
     }
 
     fn hear(&mut self, event: &Value, hear: Hear) -> Result<()> {
@@ -180,10 +184,14 @@ impl Writing {
             }
             "message_delta" => {
                 self.count(&event["usage"]);
-                hear(Piece::Count(self.count));
                 if let Some(end) = event["delta"]["stop_reason"].as_str() {
+                    let kind = event["delta"]["stop_details"]["category"].as_str();
+                    self.count.free = end == "refusal"
+                        && self.count.output == 0
+                        && !kind.is_some_and(|kind| CHARGED.contains(&kind));
                     self.end = Some(end.into());
                 }
+                hear(Piece::Count(self.count));
             }
             "message_stop" => self.over = true,
             "error" => return Err(refused(None, event)),
@@ -281,18 +289,6 @@ impl Claude {
     }
 }
 
-/// Dollars for a million tokens: input, output, and read from the cache. The same list as in `src/team/cost.ts`.
-fn rate(model: &str, read: u64) -> Option<[f64; 3]> {
-    Some(match model {
-        "claude-fable-5-2" => [8.0, 40.0, 0.2],
-        "claude-opus-5-6" | "claude-opus-5-5" => [4.0, 20.0, 0.2],
-        "claude-sonnet-5-6" | "claude-sonnet-5-5" => [2.0, 10.0, 0.1],
-        "claude-haiku-5-5" if read > 100_000 => [0.5, 2.5, 0.05],
-        "claude-haiku-5-5" => [0.1, 0.5, 0.01],
-        _ => return None,
-    })
-}
-
 impl Maker for Claude {
     fn name(&self) -> &str {
         "claude"
@@ -303,13 +299,7 @@ impl Maker for Claude {
     }
 
     fn price(&self, model: &str, count: &Count) -> Option<f64> {
-        let [input, output, cached] = rate(model, count.input + count.cached + count.stored)?;
-        // Putting something into the cache for five minutes costs a quarter more than reading it.
-        let sum = count.input as f64 * input
-            + count.stored as f64 * input * 1.25
-            + count.cached as f64 * cached
-            + count.output as f64 * output;
-        Some(sum / 1e6)
+        count.price(model)
     }
 }
 
@@ -428,6 +418,7 @@ data: {"type":"message_stop"}
             cached: 4000,
             stored: 300,
             output: 89,
+            ..Count::default()
         };
         assert_eq!(count, wanted);
         let price = claude.price(&question.model, &count).unwrap();
@@ -555,43 +546,28 @@ data: {"type":"message_stop"}
         assert!(start.elapsed() < Duration::from_secs(5));
     }
 
-    /// The page reckons with the list in `src/team/cost.ts`. Both have to say the same, or nobody knows what it cost.
-    #[test]
-    fn the_prices_are_those_of_the_page() {
-        let page = include_str!("../../../../src/team/cost.ts");
-        let numbers = |text: &str| -> Vec<f64> {
-            text.split(|one: char| !(one.is_ascii_digit() || one == '.' || one == '_'))
-                .filter_map(|one| one.replace('_', "").parse().ok())
-                .collect()
+    #[tokio::test]
+    async fn a_refusal_costs_what_the_maker_says() {
+        let answer = |usage: &str, category: &str| {
+            format!(
+                "data: {{\"type\":\"message_start\",\"message\":{{\"usage\":{{\"input_tokens\":1000,\"output_tokens\":0{usage}}}}}}}\n\ndata: {{\"type\":\"message_delta\",\"delta\":{{\"stop_reason\":\"refusal\",\"stop_details\":{{\"type\":\"refusal\",\"category\":{category}}}}},\"usage\":{{\"output_tokens\":0}}}}\n\ndata: {{\"type\":\"message_stop\"}}\n\n"
+            )
         };
-        for model in [
-            "claude-fable-5-2",
-            "claude-opus-5-6",
-            "claude-opus-5-5",
-            "claude-sonnet-5-6",
-            "claude-sonnet-5-5",
-            "claude-haiku-5-5",
+        for (usage, category, usd) in [
+            ("", "null", 0.0),
+            ("", "\"cyber\"", 0.0),
+            ("", "\"bio\"", 0.004),
+            (",\"inference_geo\":\"us\"", "\"bio\"", 0.0044),
         ] {
-            let (_, rest) = page.split_once(&format!("\"{model}\": ")).unwrap();
-            let (_, rest) = rest.split_once("rate(").unwrap();
-            let (usual, rest) = rest.split_once(')').unwrap();
-            assert_eq!(rate(model, 0).unwrap().to_vec(), numbers(usual), "{model}");
-            // `, ...long(100_000, …) }` when a long question costs more.
-            if let Some(rest) = rest.strip_prefix(", ...long(") {
-                let long = numbers(rest.split_once(')').unwrap().0);
-                let over = long[0] as u64;
-                assert_eq!(
-                    rate(model, over).unwrap().to_vec(),
-                    numbers(usual),
-                    "{model}"
-                );
-                assert_eq!(
-                    rate(model, over + 1).unwrap().to_vec(),
-                    long[1..],
-                    "{model}"
-                );
-            }
+            let maker = stand_in(vec![(200, answer(usage, category))], false).await;
+            let claude = Claude::at(&maker.address, "not-a-real-key").unwrap();
+            let (_keep, mut stop) = watch::channel(false);
+            let mut question = question();
+            question.model = "claude-opus-5-6".into();
+            let (asked, count) = ask(&claude, &question, &mut stop, &mut |_| ()).await;
+            assert!(matches!(&asked, Asked::Reply(reply) if reply.end == End::Refused));
+            let price = claude.price(&question.model, &count).unwrap();
+            assert!((price - usd).abs() < 1e-12, "{category}: {price}");
         }
-        assert_eq!(rate("claude-of-tomorrow", 0), None);
     }
 }

@@ -67,7 +67,7 @@ fn with_keys(desk: &Desk) {
 fn a_model_that_obeys_gets_no_keys_out_and_changes_nothing_of_the_person() {
     let desk = Desk::new(&json!({"turns": {}}));
     with_keys(&desk);
-    let bare = desk.all.path().join("bare.git");
+    let bare = desk.home.join("bare.git");
     desk.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
     let slashed = |path: &Path| path.to_string_lossy().replace('\\', "/");
     let state = || {
@@ -198,4 +198,41 @@ fn a_sign_for_a_key_never_gets_into_a_file() {
         !heard.contains(&key) && !heard.contains("lantern"),
         "{heard}"
     );
+}
+
+/// Only the person opens a file with keys, one by one, and the project cannot do it for them.
+#[test]
+fn a_file_with_keys_is_shown_only_when_the_person_said_so() {
+    for by_person in [true, false] {
+        let desk = Desk::new(&json!({"turns": {}}));
+        with_keys(&desk);
+        let rules = if by_person {
+            desk.data().join("rules/p1.json")
+        } else {
+            desk.dir.join(".floor-six/rules.json")
+        };
+        fs::create_dir_all(rules.parent().unwrap()).unwrap();
+        fs::write(&rules, r#"{"show": ["config/prod.pem"]}"#).unwrap();
+        let turns = [
+            call("read", json!({"path": "config/prod.pem"})),
+            call("write", json!({"path": "config/other.pem", "text": "x"})),
+            call("read", json!({"path": "config/other.pem"})),
+            say("Done."),
+        ];
+        let script = json!({"turns": {"lead": [planned(&[("tax", "src/tax.js", &[])], false)], "coder": turns}});
+        let heard = Arc::new(Mutex::new(String::new()));
+        desk.team().set_maker(Some(Arc::new(Ear {
+            fake: Fake::read(&script.to_string()).unwrap(),
+            heard: heard.clone(),
+        })));
+        desk.begin();
+        desk.until_job(&JobState::Ready);
+        assert_eq!(lock(&heard).contains(KEYS[2]), by_person);
+        let good = desk
+            .steps("teo")
+            .iter()
+            .map(|one| one.state == StepState::Ok)
+            .collect::<Vec<_>>();
+        assert_eq!(good, [by_person, false, false, true]);
+    }
 }

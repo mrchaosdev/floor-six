@@ -454,6 +454,16 @@ wire! {
     pub struct PutKey { pub key: String }
     pub struct KeyState { pub maker: String, pub saved: bool }
 
+    // ---- money ----
+
+    /// In dollars, for all jobs of the last 24 hours together. Nothing takes the limit away.
+    pub struct PutLimit { pub usd: Option<f64> }
+    pub struct DayLimit {
+        pub usd: Option<f64>,
+        /// What those 24 hours have cost.
+        pub spend: Spend,
+    }
+
     // ---- events ----
 
     /// Everything that happens comes as one of these, in order.

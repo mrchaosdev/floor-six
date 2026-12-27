@@ -211,7 +211,6 @@ impl<'a> Talk<'a> {
             if self.turns > MOST_TURNS {
                 return Err(self.failed("It took too many steps without getting done."));
             }
-            self.live.may_spend()?;
             self.live.is(&self.agent, AgentState::Thinking, "");
             let reply = self.ask()?;
             let said = reply.text();
@@ -322,6 +321,8 @@ impl<'a> Talk<'a> {
     fn ask(&self) -> Going<floor_model::Reply> {
         let mut again = AGAIN.iter();
         loop {
+            // Also before a new try: a call that broke off was paid for.
+            self.live.may_spend(&self.agent)?;
             let mut stop = self.live.stop_line(&self.agent);
             let (asked, count) = self.live.handle.block_on(ask(
                 &*self.live.maker,

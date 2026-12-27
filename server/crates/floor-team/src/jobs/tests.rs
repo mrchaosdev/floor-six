@@ -15,7 +15,9 @@ mod attacks;
 const REPAIR: &str = include_str!("../../scripts/repair.json");
 
 struct Desk {
-    all: TempDir,
+    /// Goes with everything in it. Nothing when somebody else made it.
+    _all: Option<TempDir>,
+    home: PathBuf,
     dir: PathBuf,
     team: Option<Team>,
     told: Arc<Mutex<Vec<Told>>>,
@@ -26,19 +28,26 @@ impl Desk {
     fn new(script: &Value) -> Self {
         let all = tempfile::tempdir().unwrap();
         let dir = practice::make(&all.path().join("data")).unwrap();
-        let mut desk = Self {
-            all,
-            dir,
-            team: None,
-            told: Arc::default(),
-            runtime: Runtime::new().unwrap(),
-        };
+        let home = all.path().to_owned();
+        let mut desk = Self::at(home, dir, Some(all));
         desk.start(script);
         desk
     }
 
+    /// Without anybody at work yet.
+    fn at(home: PathBuf, dir: PathBuf, all: Option<TempDir>) -> Self {
+        Self {
+            _all: all,
+            home,
+            dir,
+            team: None,
+            told: Arc::default(),
+            runtime: Runtime::new().unwrap(),
+        }
+    }
+
     fn data(&self) -> PathBuf {
-        self.all.path().join("data")
+        self.home.join("data")
     }
 
     /// As the server does it, also a second time with the same folder.
@@ -935,4 +944,257 @@ fn a_restart_forgets_no_note_and_nobody_who_was_sent_home() {
     desk.team().accept("j1", None).unwrap();
     assert!(desk.file("src/tax.js").contains("Math.round"));
     assert!(!desk.file("src/money.js").contains("padStart"));
+}
+
+fn a_note(agent: &str) -> NewNotes {
+    let note = floor_core::wire::NewNote {
+        agent: agent.into(),
+        paper: Paper::Plan,
+        version: 1,
+        path: None,
+        line: None,
+        quote: None,
+        text: "Think of the tests.".into(),
+    };
+    NewNotes { notes: vec![note] }
+}
+
+/// Notes at every moment: at work, between two steps, right at the end, after a stop and when all is over.
+#[test]
+fn every_note_gets_one_answer_whenever_it_comes() {
+    let slow = |text: &str| json!({"say": text, "wait": 60});
+    let script = json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[]), ("money", "src/money.js", &[])], true)],
+        "coder:tax": [tax(), slow("Done."), slow("Done."), slow("Done.")],
+        "coder:money": [money(), slow("Done.")],
+        "checker": [run("npm test"), call("verdict", json!({"passed": true, "notes": []}))],
+    }});
+    for stop in [None, Some(None), Some(Some("teo"))] {
+        let desk = Desk::new(&script);
+        desk.begin();
+        let mut sent = Vec::new();
+        let begun = Instant::now();
+        let mut stopped = false;
+        let is_over = || {
+            let state = desk.team().live("j1").unwrap().state();
+            matches!(
+                state,
+                JobState::Ready | JobState::Stopped | JobState::Failed
+            )
+        };
+        while !is_over() {
+            if begun.elapsed() < Duration::from_secs(3) {
+                for agent in ["teo", "tun", "hai", "bom"] {
+                    sent.extend(desk.team().notes("j1", a_note(agent)).unwrap());
+                }
+            }
+            if let (Some(whom), false) = (stop, stopped || begun.elapsed().as_millis() < 700) {
+                let agent = whom.map(str::to_owned);
+                let action = ControlAction::Stop;
+                // Not known before its part begins.
+                stopped = desk
+                    .team()
+                    .control("j1", &Control { action, agent })
+                    .is_ok();
+                // Right behind it.
+                sent.extend(desk.team().notes("j1", a_note("teo")).unwrap());
+            }
+            thread::sleep(Duration::from_millis(7));
+        }
+        for agent in ["teo", "tun", "hai", "bom"] {
+            sent.extend(desk.team().notes("j1", a_note(agent)).unwrap());
+        }
+        let mut wanted: Vec<_> = sent.into_iter().map(|note| note.id).collect();
+        let mut answered = desk.all(|one| match &one.body {
+            EventBody::Note { note } => note.reply.as_ref().map(|_| note.id.clone()),
+            _ => None,
+        });
+        assert!(wanted.len() > 20);
+        wanted.sort();
+        answered.sort();
+        assert_eq!(answered, wanted, "{stop:?}");
+    }
+}
+
+const KILLED: &str = "FLOOR_SIX_TEST_JOB";
+
+fn two_parts(first: Value, wait: u32) -> Value {
+    json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[]), ("money", "src/money.js", &["tax"])], false)],
+        "coder:tax": first,
+        "coder:money": [{"say": "Slowly.", "wait": wait, "calls": [{"tool": "read", "input": {"path": "src/money.js"}}]}, money(), say("Done.")],
+    }})
+}
+
+/// Not a test of its own: the server that the next one kills.
+#[test]
+fn works_until_it_is_killed() {
+    let Some(home) = std::env::var_os(KILLED) else {
+        return;
+    };
+    let home = PathBuf::from(home);
+    let dir = practice::make(&home.join("data")).unwrap();
+    let mut desk = Desk::at(home, dir, None);
+    desk.start(&two_parts(json!([tax(), say("Done.")]), 1500));
+    desk.begin();
+    desk.until_job(&JobState::Ready);
+}
+
+/// Really killed, in the middle of whatever it does, and not told to stop.
+#[test]
+fn a_killed_server_goes_on_and_does_nothing_twice() {
+    let mut merged = Vec::new();
+    // While the first part is put together with its tests, right after that, and in the middle of the second part.
+    for (merges, done, wait) in [(1, 0, 0), (1, 0, 250), (1, 1, 0), (1, 1, 900), (2, 1, 100)] {
+        let all = tempfile::tempdir().unwrap();
+        let home = all.path().to_owned();
+        let mut other = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "jobs::tests::works_until_it_is_killed"])
+            .env(KILLED, &home)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let begun = Instant::now();
+        let record = || Record::read(&home.join("data"), "j1").unwrap_or_default();
+        while record().merges < merges || record().done.len() < done {
+            assert!(begun.elapsed() < Duration::from_secs(60));
+            thread::sleep(Duration::from_millis(3));
+        }
+        thread::sleep(Duration::from_millis(wait));
+        other.kill().unwrap();
+        other.wait().unwrap();
+        let there = record().done;
+        merged.push(there.len());
+
+        // Whoever asks for a finished part again gets a wrong key and a failed job.
+        let first = if there.contains(&"tax".to_owned()) {
+            json!([{"fail": "badKey"}])
+        } else {
+            json!([tax(), say("Done.")])
+        };
+        let dir = home.join("data/practice/corner-shop-1");
+        let mut desk = Desk::at(home.clone(), dir, Some(all));
+        desk.start(&two_parts(first, 0));
+        assert_eq!(desk.team().store.job("j1").unwrap().state, JobState::Paused);
+        let resume = Control {
+            action: ControlAction::Resume,
+            agent: None,
+        };
+        desk.team().control("j1", &resume).unwrap();
+        desk.until_job(&JobState::Ready);
+        assert_eq!(desk.troubles(), "");
+        assert_eq!(record().done, ["tax", "money"]);
+        // Nothing of it got to the person before they said so.
+        assert_eq!(desk.git(&["status", "--porcelain"]), "");
+        desk.team().accept("j1", None).unwrap();
+        assert!(tests_pass(&desk.dir));
+    }
+    // Both kinds were there: with the first part finished, and without.
+    assert!(merged.contains(&0) && merged.contains(&1), "{merged:?}");
+}
+
+/// A call that breaks costs money as well, so it is not simply tried again when the limit is reached.
+#[test]
+fn a_new_try_keeps_the_limit_too() {
+    let script =
+        json!({"price": 1_000_000, "turns": {"lead": [{"fail": "offline"}, say("Again.")]}});
+    let desk = Desk::new(&script);
+    desk.job(|job| job.budget = Some(0.01)).unwrap();
+    desk.until_job(&JobState::Failed);
+    assert!(desk.troubles().contains("limit"), "{}", desk.troubles());
+    assert!(desk.steps("hai").is_empty());
+}
+
+/// Counts how often it is asked, and may not know what it costs.
+struct Till {
+    fake: Fake,
+    usd: Option<f64>,
+    asked: Arc<Mutex<u32>>,
+}
+
+impl Maker for Till {
+    fn name(&self) -> &str {
+        "till"
+    }
+
+    fn ask<'a>(&'a self, question: &'a Question, hear: Hear<'a>) -> BoxFuture<'a, Result<Reply>> {
+        *lock(&self.asked) += 1;
+        self.fake.ask(question, hear)
+    }
+
+    /// The same for every answer.
+    fn price(&self, _: &str, _: &Count) -> Option<f64> {
+        self.usd
+    }
+}
+
+#[test]
+fn a_limit_for_the_day_counts_for_all_jobs_and_after_a_restart() {
+    let look = |n: u32| json!({"calls": [{"tool": "list", "input": {"path": "src", "from": n}}]});
+    let script = json!({"turns": {"lead": (1..9).map(look).collect::<Vec<_>>()}});
+    let mut desk = Desk::new(&script);
+    let asked = Arc::new(Mutex::new(0));
+    let sit = |desk: &Desk, usd| {
+        desk.team().set_maker(Some(Arc::new(Till {
+            fake: Fake::read(&script.to_string()).unwrap(),
+            usd,
+            asked: asked.clone(),
+        })));
+    };
+    sit(&desk, Some(1.0));
+    let set = |desk: &Desk, usd| desk.team().budget().set(usd);
+    for wrong in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        assert_eq!(
+            set(&desk, Some(wrong)).unwrap_err().code,
+            ErrorCode::BadRequest
+        );
+    }
+    // The job has room, the day has not.
+    set(&desk, Some(3.0)).unwrap();
+    desk.job(|job| job.budget = Some(100.0)).unwrap();
+    desk.until_job(&JobState::Failed);
+    assert_eq!(*lock(&asked), 3);
+    assert!(desk.troubles().contains("The limit for today is reached."));
+    assert_eq!(desk.job(|_| ()).unwrap_err().code, ErrorCode::Budget);
+
+    desk.team = None;
+    desk.start(&script);
+    sit(&desk, Some(1.0));
+    assert_eq!(desk.job(|_| ()).unwrap_err().code, ErrorCode::Budget);
+    let day = desk.team().budget().now().unwrap();
+    assert_eq!((day.usd, day.spend.usd), (Some(3.0), Some(3.0)));
+    // More for the day, and now the job is the narrow one.
+    set(&desk, Some(50.0)).unwrap();
+    desk.job(|job| job.budget = Some(2.0)).unwrap();
+    desk.until("the limit of the job", |all| {
+        all.iter().find_map(|one| match &one.body {
+            EventBody::Trouble { message, .. } => message.contains("for this job").then_some(()),
+            _ => None,
+        })
+    });
+    assert_eq!(*lock(&asked), 5);
+
+    // What costs nobody knows how much is not even asked once.
+    sit(&desk, None);
+    desk.job(|_| ()).unwrap();
+    desk.until("the price", |all| {
+        all.iter().find_map(|one| match &one.body {
+            EventBody::Trouble { message, .. } => message.contains("Nobody knows").then_some(()),
+            _ => None,
+        })
+    });
+    assert_eq!(*lock(&asked), 5);
+
+    // A limit that cannot be read is not the same as none.
+    desk.team = None;
+    fs::write(desk.data().join("limit.json"), "{").unwrap();
+    desk.start(&script);
+    sit(&desk, Some(1.0));
+    assert_eq!(desk.job(|_| ()).unwrap_err().code, ErrorCode::Budget);
+    set(&desk, None).unwrap();
+    desk.job(|_| ()).unwrap();
+    desk.until("somebody who is asked", |_| {
+        (*lock(&asked) > 5).then_some(())
+    });
 }

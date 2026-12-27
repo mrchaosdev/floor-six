@@ -296,14 +296,15 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-model/src/retry.rs`
   - Chờ: M3-1
   - Xong khi: key sai thì báo ngay, quá tải thì chờ, mất mạng thì chạy tiếp khi có lại.
-- [ ] **M3-6 Tính tiền.** Dùng cùng bảng giá với `src/team/cost.ts`.
+- [x] **M3-6 Tính tiền.** Dùng cùng bảng giá với `src/team/cost.ts`.
   - Vùng: `floor-core/src/cost.rs`, một file giá chung
   - Chờ: D0-3
   - Xong khi: Rust và TypeScript ra cùng số với cùng dữ liệu. Model lạ thì ghi "chưa rõ giá", không đoán.
-- [ ] **M3-7 Mức tiền tối đa.** Đặt cho mỗi việc và mỗi ngày.
+- [x] **M3-7 Mức tiền tối đa.** Đặt cho mỗi việc và mỗi ngày.
   - Vùng: `floor-core/src/budget.rs`
   - Chờ: M3-6
   - Xong khi: không gọi thêm lượt nào khi đã chạm mức. Có nói rõ lượt đang chạy vẫn có thể vượt một chút.
+  - Còn: mức mỗi ngày mới có ở máy chủ (`/api/dev/limit`), chưa có chỗ đặt trên trang.
 - [x] **M3-8 Công cụ đọc và tìm.**
   - Vùng: `floor-tools/src/read.rs`
   - Chờ: R1-5
@@ -347,11 +348,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-repo/src/accept.rs`
   - Chờ: T4-4
   - Xong khi: có nút hoàn tác. Dự án đã đổi trong lúc chờ thì báo trước khi đụng vào.
-- [ ] **T4-6 Góp ý giữa chừng.** Chuyển góp ý từ U2-6 tới đúng agent, người khác vẫn làm.
+- [x] **T4-6 Góp ý giữa chừng.** Chuyển góp ý từ U2-6 tới đúng agent, người khác vẫn làm.
   - Vùng: `floor-core/src/note.rs`
   - Chờ: M3-11
   - Xong khi: góp ý nào cũng có trả lời: đã sửa, hoặc không sửa và vì sao.
-- [ ] **T4-7 Dừng, tạm nghỉ, chạy tiếp.** Cho từng agent và cả đội.
+- [x] **T4-7 Dừng, tạm nghỉ, chạy tiếp.** Cho từng agent và cả đội.
   - Vùng: `floor-core/src/control.rs`
   - Chờ: T4-2
   - Xong khi: tắt chương trình giữa chừng rồi mở lại, chạy tiếp mà không làm lại phần đã xong.
@@ -364,7 +365,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: T4-5
   - Xong khi: xuất ra Markdown dán được vào PR, không tự thêm dòng ghi công nào.
 
-- [ ] **T4-10 Mốc quay lại.** Tự lưu trước mỗi lần agent sửa.
+- [x] **T4-10 Mốc quay lại.** Tự lưu trước mỗi lần agent sửa.
   - Vùng: `floor-repo/src/checkpoint.rs`
   - Chờ: R1-7
   - Xong khi: quay về mốc bất kỳ, chỉ đụng file của việc đó.
@@ -409,11 +410,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
   - Xong khi: trang web chỉ biết "đã có key", không đọc lại được. Có nút xóa hẳn.
-- [ ] **S5-4 Che bí mật trong dự án.** Không gửi `.env`, khóa riêng, token cho hãng AI.
+- [x] **S5-4 Che bí mật trong dự án.** Không gửi `.env`, khóa riêng, token cho hãng AI.
   - Vùng: `floor-tools/src/redact.rs`
   - Chờ: M3-8
   - Xong khi: qua bộ mẫu bí mật giả. Muốn gửi thì người dùng phải tự cho phép từng file.
-- [ ] **S5-5 Chống bị dụ.** Lời trong code, README hay trang web không thành mệnh lệnh.
+- [x] **S5-5 Chống bị dụ.** Lời trong code, README hay trang web không thành mệnh lệnh.
   - Vùng: `test/attack/`, `server/prompts/`
   - Chờ: T4-3
   - Xong khi: có ít nhất 20 bài thử. Dù model nghe theo thì lớp quyền vẫn chặn.

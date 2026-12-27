@@ -15,8 +15,8 @@ use floor_core::{
     problem::Result,
     store::Store,
     wire::{
-        Accept, AnswerAsk, ApiError, Approve, Control, Diff, ErrorCode, EventBody, Job, KeyState,
-        NewJob, NewNotes, Note, PutKey,
+        Accept, AnswerAsk, ApiError, Approve, Control, DayLimit, Diff, ErrorCode, EventBody, Job,
+        KeyState, NewJob, NewNotes, Note, PutKey, PutLimit,
     },
 };
 use floor_model::claude::Claude;
@@ -132,6 +132,16 @@ pub async fn undo(State(app): Here, Named(id): Named<String>) -> Done {
 
 pub async fn checkpoint(State(app): Here, Named((id, n)): Named<(String, u32)>) -> Done {
     done(app, move |_, team| team.go_back(&id, n)).await
+}
+
+// ---- money ----
+
+pub async fn limit(State(app): Here) -> Answer<DayLimit> {
+    Ok(Json(work(move || team(&app)?.budget().now()).await?))
+}
+
+pub async fn put_limit(State(app): Here, Body(PutLimit { usd }): Body<PutLimit>) -> Done {
+    done(app, move |_, team| team.budget().set(usd)).await
 }
 
 // ---- keys ----

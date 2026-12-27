@@ -1,7 +1,11 @@
 //! One job while it runs: who is at work, what may go on, what waits for the person. Everything that happens goes
 //! through [`Live::tell`].
 
-use crate::{agent::changed, work::folder};
+use crate::{
+    agent::changed,
+    budget::{Budget, fits},
+    work::folder,
+};
 use floor_core::{
     problem::Result,
     store::{Store, Told},
@@ -159,6 +163,7 @@ pub struct Live {
     pub policy: Policy,
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
+    budget: Arc<Budget>,
     store: Arc<Store>,
     tell: Tell,
     job: Mutex<Job>,
@@ -194,6 +199,7 @@ pub struct Setup {
     pub policy: Policy,
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
+    pub budget: Arc<Budget>,
     pub store: Arc<Store>,
     pub tell: Tell,
 }
@@ -263,6 +269,7 @@ impl Live {
             policy: setup.policy,
             aliases: setup.aliases,
             handle: setup.handle,
+            budget: setup.budget,
             store: setup.store,
             tell: setup.tell,
             job: Mutex::new(job),
@@ -549,18 +556,26 @@ impl Live {
 
     // ---- money ----
 
-    /// No other question to a model when the limit is reached. The one before may have gone a little over it.
-    pub fn may_spend(&self) -> Result<()> {
-        let job = lock(&self.job);
-        let Some(budget) = job.budget else {
-            return Ok(());
+    /// No other question to a model when a limit is reached. The one before may have gone a little over it, and so may
+    /// those of others that are still being answered.
+    pub fn may_spend(&self, agent: &str) -> Result<()> {
+        let (most, spent) = {
+            let job = lock(&self.job);
+            (job.budget, job.spend.clone())
         };
-        let why = match job.spend.usd {
-            None => "Nobody knows the price of this model, so the limit cannot be kept.",
-            Some(usd) if usd >= budget => "The limit for this job is reached.",
-            Some(_) => return Ok(()),
-        };
-        Err(ApiError::new(ErrorCode::Budget, why))
+        let is_limited = most.is_some() || self.budget.most()?.is_some();
+        let price = self.maker.price(self.model_of(agent), &Count::default());
+        if is_limited && price.is_none() {
+            // Not even the first one: afterwards nobody could tell what it cost.
+            return Err(ApiError::new(
+                ErrorCode::Budget,
+                "Nobody knows the price of this model, so the limit cannot be kept.",
+            ));
+        }
+        if let Some(most) = most {
+            fits(most, &spent, "this job")?;
+        }
+        self.budget.may_spend()
     }
 
     pub fn pay(&self, agent: &str, count: &Count) {

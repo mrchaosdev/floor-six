@@ -2,6 +2,7 @@
 
 pub mod accept;
 pub mod checkpoint;
+mod crew;
 pub mod diff;
 pub mod files;
 pub mod git;

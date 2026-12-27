@@ -9,6 +9,7 @@ mod net;
 pub mod openai;
 
 use floor_core::{
+    cost::{Use, price_of},
     problem::Result,
     wire::{ApiError, Spend},
 };
@@ -87,9 +88,27 @@ pub struct Count {
     /// Read and put into that cache.
     pub stored: u64,
     pub output: u64,
+    /// It declined before it wrote anything, and the maker does not charge for that.
+    pub free: bool,
+    /// It stayed inside the United States, which costs more.
+    pub us: bool,
 }
 
 impl Count {
+    /// In dollars, from the list that the page has as well.
+    pub fn price(&self, model: &str) -> Option<f64> {
+        let used = Use {
+            input: self.input,
+            write: self.stored,
+            write_long: 0,
+            read: self.cached,
+            output: self.output,
+            free: self.free,
+            us: self.us,
+        };
+        price_of(model, &used)
+    }
+
     pub fn spend(&self, usd: Option<f64>) -> Spend {
         Spend {
             input: self.input + self.stored,

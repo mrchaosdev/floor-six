@@ -398,11 +398,13 @@ dependencies = [
  "ignore",
  "notify",
  "regex",
+ "rustix",
  "serde",
  "serde_json",
  "similar",
  "tempfile",
  "trash",
+ "win32job",
 ]
 
 [[package]]

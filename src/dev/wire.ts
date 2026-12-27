@@ -318,6 +318,14 @@ export type PutKey = { key: string, };
 
 export type KeyState = { maker: string, saved: boolean, };
 
+export type PutLimit = { usd: number | null, };
+
+export type DayLimit = { usd: number | null, 
+/**
+ * What those 24 hours have cost.
+ */
+spend: Spend, };
+
 export type Event = { 
 /**
  * Goes up by one each time.

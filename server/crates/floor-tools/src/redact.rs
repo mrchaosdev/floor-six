@@ -87,7 +87,9 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     bare: made(&format!(
         r"(?im)((?:^|[\s:+-]){NAMED}\s*[:=]\s*)([A-Za-z0-9+/_=@!#%^&*~.-]{{8,}})(\s*$)"
     )),
-    block: made(r"(?m)^((?:\d+\t|[ +-])?)([A-Za-z0-9+/]{60,76}={0,2})($)"),
+    block: made(
+        r#"(?m)^((?:\d+\t|[ +-]|[^\s:]+:\d+: )?[ \t"'`+]*)([A-Za-z0-9+/]{60,76}={0,2})((?:\\[nr]|[ \t"'`,;+\\])*)$"#,
+    ),
     // The last one is the end of what an agent is shown as data. What comes after that is ours.
     section: made(
         r"(?m)^(?:diff --(?:git|cc|combined) (.*)|commit [0-9a-f]{7,}.*|=== (.*)|</data [0-9a-f]{16}>)$",
@@ -549,6 +551,10 @@ mod tests {
         assert_eq!(none.hide(&whole), format!("a\n{HIDDEN}\nb\n"));
         let begun = format!("a\n-----BEGIN RSA {word}-----\n{line}\n");
         assert_eq!(none.hide(&begun).trim_end(), format!("a\n{HIDDEN}"));
+        for around in ["  \"@\\n\" +", "7\t    '@',", "src/a.js:7: \"@\\n\"", "+`@"] {
+            let text = none.hide(&around.replace('@', line));
+            assert!(!text.contains("MII"), "{text}");
+        }
         // In one line of a program, and as a file with numbers shows it.
         for around in [
             format!(
@@ -774,7 +780,6 @@ mod tests {
             let took = start.elapsed();
             // Without optimizing it is some twenty times slower than what people get.
             assert!(took.as_secs() < 10, "{piece:?} took {took:?}");
-            eprintln!("{piece:?} {took:?}");
         }
     }
 }

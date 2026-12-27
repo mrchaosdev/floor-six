@@ -483,6 +483,19 @@ async fn a_job_goes_from_a_sentence_into_the_project() {
         .find(|event| event["body"]["kind"] == "plan")
         .unwrap()["body"]["plan"]
         .clone();
+    // A limit for the day that is reached already: nobody goes on until it is higher.
+    let limit = |usd: Value| server.call(Method::PUT, "/limit", json!({ "usd": usd }));
+    for wrong in [json!(0), json!(-1), json!("5")] {
+        assert_eq!(limit(wrong.clone()).await.0, 400, "{wrong}");
+    }
+    assert_eq!(limit(json!(1e-9)).await.0, 204);
+    let (_, day) = server.call(Method::GET, "/limit", Value::Null).await;
+    assert_eq!(day["usd"], json!(1e-9));
+    assert!(day["spend"]["usd"].as_f64().unwrap() > 0.0);
+    let body = json!({ "plan": plan });
+    let (status, error) = server.call(Method::POST, "/jobs/j1/approve", body).await;
+    assert_eq!((status, &error["code"]), (402, &json!("budget")));
+    assert_eq!(limit(Value::Null).await.0, 204);
     let early = server.call(Method::POST, "/jobs/j1/accept", json!({"files": null}));
     assert_eq!(early.await.0, 409);
     let approve = server.call(Method::POST, "/jobs/j1/approve", json!({ "plan": plan }));

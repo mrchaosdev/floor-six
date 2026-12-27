@@ -339,12 +339,21 @@ impl Floors {
             use std::os::windows::fs::OpenOptionsExt;
             how.share_mode(0);
         }
-        let busy = |error: &dyn std::fmt::Display| {
-            ApiError::new(ErrorCode::NotNow, "This folder is still being made.").with(error)
-        };
-        let file = how.open(self.lock(key)).map_err(|error| busy(&error))?;
+        let busy = || ApiError::new(ErrorCode::NotNow, "This folder is still being made.");
+        // Anything else is no reason to wait, such as a folder in which nobody may write.
+        let file = how.open(self.lock(key)).map_err(|error| {
+            // Windows: somebody else has it open.
+            if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) {
+                busy()
+            } else {
+                error.into()
+            }
+        })?;
         #[cfg(unix)]
-        file.try_lock().map_err(|error| busy(&error))?;
+        file.try_lock().map_err(|error| match error {
+            fs::TryLockError::WouldBlock => busy(),
+            fs::TryLockError::Error(error) => error.into(),
+        })?;
         Ok(file)
     }
 
@@ -681,6 +690,74 @@ mod tests {
         git.wait().unwrap();
         assert!(floors.sweep(|_| false).is_empty() && floors.list().is_empty());
         assert!(!floors.lock(&floor.key).exists());
+    }
+
+    #[test]
+    fn a_lock_that_nobody_holds_is_in_nobodys_way() {
+        let (all, root) = busy(false);
+        let floors = Floors::new(&all.path().join("data"));
+        let start = Start::now(&root).unwrap();
+        // Left behind by a program that was killed, with a floor and without one.
+        let floor = floors.make(&start, "j1", "teo").unwrap();
+        put(&floors.dir, "j1-teo.lock", "");
+        put(&floors.dir, "j1-tun.lock", "");
+        assert!(floors.sweep(|_| false).is_empty());
+        assert!(!floors.lock(&floor.key).exists());
+        assert_eq!(floors.make(&start, "j1", "tun").unwrap().key, "j1-tun");
+        assert!(!floors.lock("j1-tun").exists());
+
+        // One that may not be written is told as that, and not as something to wait for.
+        let floor = floors.make(&start, "j1", "teo").unwrap();
+        put(&floors.dir, "j1-teo.lock", "");
+        let lock = floors.lock(&floor.key);
+        let rights = fs::metadata(&lock).unwrap().permissions();
+        let mut closed = rights.clone();
+        closed.set_readonly(true);
+        fs::set_permissions(&lock, closed).unwrap();
+        // Nothing holds back an administrator of Unix.
+        if File::options().write(true).open(&lock).is_err() {
+            let error = floors.remove(&floor).unwrap_err();
+            assert_eq!(error.code, ErrorCode::NotAllowed, "{error}");
+            assert!(floors.folder(&floor).is_dir() && floors.list().contains(&floor));
+        }
+        fs::set_permissions(&lock, rights).unwrap();
+        floors.remove(&floor).unwrap();
+    }
+
+    #[test]
+    fn two_programs_in_one_folder_take_nothing_from_each_other() {
+        let (all, root) = busy(false);
+        let start = Start::now(&root).unwrap();
+        let data = all.path().join("data");
+        let floors: Vec<_> = thread::scope(|scope| {
+            let work = |_| {
+                scope.spawn(|| {
+                    let own = Floors::new(&data);
+                    let mut kept = Vec::new();
+                    for n in 0..4 {
+                        let floor = own.make(&start, "j1", "teo").unwrap();
+                        if n % 2 == 0 {
+                            own.remove(&floor).unwrap();
+                        } else {
+                            kept.push(floor);
+                        }
+                    }
+                    kept
+                })
+            };
+            let all: Vec<_> = (0..2).map(work).collect();
+            all.into_iter()
+                .flat_map(|one| one.join().unwrap())
+                .collect()
+        });
+        let own = Floors::new(&data);
+        assert_eq!((floors.len(), own.list().len()), (4, 4));
+        for floor in &floors {
+            assert!(own.folder(floor).join("src/tax.js").exists());
+            own.snapshot(floor).unwrap();
+        }
+        assert!(own.sweep(|_| false).is_empty());
+        assert_eq!(git(root.dir(), &["for-each-ref", OURS]), "");
     }
 
     /// Not a test of its own: the program that the next one kills.

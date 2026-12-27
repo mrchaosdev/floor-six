@@ -2,6 +2,7 @@
 //! Nothing here pushes, forces or rewrites history.
 
 use crate::{
+    crew::{self, Member},
     files,
     root::{Root, clean, plain},
 };
@@ -22,7 +23,7 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// Hooks may run a whole test suite before a commit.
@@ -71,6 +72,8 @@ pub(crate) struct Call<'a> {
     /// A file that git keeps open until it ends, so that anybody can see that it is still at work, also when this program
     /// is gone. It takes the place of `input`.
     pub hold: Option<&'a File>,
+    /// Programs of the person run along with it: hooks, filters, something that signs.
+    hooks: bool,
 }
 
 impl<'a> Call<'a> {
@@ -83,10 +86,12 @@ impl<'a> Call<'a> {
             env: Vec::new(),
             patience: PATIENCE,
             hold: None,
+            hooks: true,
         }
     }
 
     pub fn no_hooks(mut self) -> Self {
+        self.hooks = false;
         self.settings
             .push(("core.hooksPath".into(), "/dev/null".into()));
         self
@@ -149,6 +154,12 @@ fn drain(mut from: impl Read) -> (Vec<u8>, bool) {
     let _ = from.by_ref().take(MOST_OUTPUT).read_to_end(&mut kept);
     let more = io::copy(&mut from, &mut io::sink()).unwrap_or(0);
     (kept, more > 0)
+}
+
+/// The server ends. What git does for the person at this moment may finish until then, and what is still there afterwards
+/// is ended with all its hooks.
+pub fn end_all(until: Instant) {
+    crew::end(until, &|_| true);
 }
 
 /// Something the person asked for. Their own hooks and filters run, as they would in a terminal.
@@ -219,12 +230,19 @@ pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
         Some(file) => file.try_clone()?.into(),
         None => Stdio::piped(),
     };
-    let mut child = command(call)
+    let mut git = command(call);
+    #[cfg(unix)]
+    if call.hooks {
+        use std::os::unix::process::CommandExt;
+        git.process_group(0);
+    }
+    let mut child = git
         .stdin(stdin)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(failed)?;
+    let crew = call.hooks.then(|| Member::new(call.dir, &child));
     let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
     let input = call.input.to_vec();
     // Three pipes, three hands: git must never wait for one while the server waits for another.
@@ -233,6 +251,9 @@ pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
     let errors = thread::spawn(move || stderr.map(drain).unwrap_or_default());
     thread::spawn(move || done.send(stdout.map(drain).unwrap_or_default()));
     let Ok((out, more)) = heard.recv_timeout(call.patience) else {
+        if let Some(crew) = &crew {
+            crew.end();
+        }
         let _ = child.kill();
         let _ = child.wait();
         return Err(ApiError::new(
@@ -241,6 +262,12 @@ pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
         ));
     };
     let status = child.wait()?;
+    if crew.is_some_and(|crew| crew.was_cut()) {
+        return Err(ApiError::new(
+            ErrorCode::GitRefused,
+            "Git was stopped in the middle of its work. Look at the history before you try again.",
+        ));
+    }
     if more {
         return Err(ApiError::new(
             ErrorCode::TooLarge,
@@ -1201,5 +1228,94 @@ mod tests {
         assert_eq!(all[0].lines[1].text, "@@ -1 +1 @@");
         assert_eq!(all[1].old_start, 9);
         assert!(hunks(b"Binary files a/x and b/x differ\n").1);
+    }
+
+    fn beats_in(dir: &Path) -> usize {
+        fs::read(dir.join("beats")).map_or(0, |all| all.len())
+    }
+
+    type Asked = thread::JoinHandle<Result<GitStatus>>;
+
+    /// A commit whose hook waits for something, in a program below it.
+    fn commit_that_waits(dir: &Path) -> (Root, Asked) {
+        repo(dir);
+        put(dir, "a.txt", "one\n");
+        commit_all(dir, "Begin");
+        put(dir, "a.txt", "two\n");
+        git(dir, &["add", "a.txt"]);
+        let hook = dir.join(".git/hooks/pre-commit");
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        let beats =
+            "#!/bin/sh\nsh -c 'while :; do echo x >> \"$PWD/beats\"; sleep 0.1; done' &\nwait\n";
+        fs::write(&hook, beats).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let root = Root::new(dir).unwrap();
+        let asked = {
+            let root = root.clone();
+            thread::spawn(move || commit(&root, "Two"))
+        };
+        let begun = Instant::now();
+        while beats_in(dir) < 4 {
+            assert!(begun.elapsed() < Duration::from_secs(30));
+            thread::sleep(Duration::from_millis(20));
+        }
+        (root, asked)
+    }
+
+    #[test]
+    fn a_hook_does_not_outlive_the_server() {
+        let all = tempfile::tempdir().unwrap();
+        let dir = all.path().join("dự án");
+        let (root, asked) = commit_that_waits(&dir);
+        // Other tests of this program commit as well.
+        let own = root.dir().to_owned();
+        let begun = Instant::now();
+        crew::end(begun + Duration::from_millis(300), &|dir| dir == own);
+        assert!(begun.elapsed() >= Duration::from_millis(300));
+        assert_eq!(
+            asked.join().unwrap().unwrap_err().code,
+            ErrorCode::GitRefused
+        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(20));
+        thread::sleep(Duration::from_millis(300));
+        let last = beats_in(&dir);
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(beats_in(&dir), last, "the hook still runs");
+        // The person can go on: no lock is left, and nothing is lost.
+        let lock = dir.join(".git/index.lock");
+        if cfg!(windows) && took > Duration::from_secs(3) {
+            // The tools of Windows did not answer in time, so git had to go at once.
+            let _ = fs::remove_file(&lock);
+        }
+        assert!(!lock.exists());
+        fs::remove_file(dir.join(".git/hooks/pre-commit")).unwrap();
+        assert_eq!(status(&root).unwrap().files.len(), 2);
+        commit(&root, "Two").unwrap();
+        assert_eq!(git(&dir, &["log", "--format=%s"]), "Two\nBegin\n");
+    }
+
+    /// The way out when the tools of Windows hang. Windows then says that git ended well.
+    #[cfg(windows)]
+    #[test]
+    fn a_git_that_was_cut_off_did_not_commit() {
+        let all = tempfile::tempdir().unwrap();
+        let dir = all.path().join("p");
+        let (root, asked) = commit_that_waits(&dir);
+        let own = root.dir().to_owned();
+        crew::cut(&|dir| dir == own);
+        assert_eq!(
+            asked.join().unwrap().unwrap_err().code,
+            ErrorCode::GitRefused
+        );
+        thread::sleep(Duration::from_millis(300));
+        let last = beats_in(&dir);
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(beats_in(&dir), last, "the hook still runs");
+        assert_eq!(git(&dir, &["log", "--format=%s"]), "Begin\n");
     }
 }

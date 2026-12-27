@@ -210,7 +210,7 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 - A `merge` with `conflict` and no `conflicts` means that the tests passed before and failed with this part. The part goes back to its agent. The same goes when tests fail with it that did not fail before; those that failed already are named in the summary, and so are tests that were taken away.
 - A `checkpoint` comes before an agent changes a file, and before a command that did change some. Going back to number `n` undoes that change and everything the same agent did after it. While the agent works, its files go back, `files` comes again and the agent is told. When the job is `ready`, the change is taken out of what was put together, and a `summary` with the next `version` says so; the tests are not run again. It is `notNow` in between, or while the agent is in the middle of a step, and `changed` when later work of another agent builds on it. The project itself is never touched.
 - An agent that was stopped stays away, also after a restart of the server: `resume` for it is `notNow`. So is `resume` for one agent while the whole job is paused. Notes that nobody answered yet survive a restart.
-- What goes to a model is searched for keys first. They are replaced by `[hidden: looks like a key]`.
+- What goes to a model is searched for keys first. They are replaced by `[hidden: looks like a key]`. An edit, a new file or a command with such a sign in it is refused, so the sign never gets into a file. This is a net and not a wall: a command that prints a key in pieces, or written in another way, gets it through.
 - `accept` works in the state `ready` only, and `undo` in `accepted`. After `undo` the job is `ready` again.
 - Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used. The first one may also have a list `show`: paths of files with keys in them that agents may read as they are.
 
@@ -248,6 +248,24 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 {"files":["src/cart.js"]}
 
 {"files":null}
+```
+
+## Money
+
+`GET /api/dev/limit` gives the `DayLimit`, and `PUT /api/dev/limit` with `PutLimit` sets it and gives `204`. It counts for all jobs of the last 24 hours together, and `null` takes it away. The `budget` of a job counts for that job alone.
+
+- When one of the two is reached, no model is asked again: a job that is going on gets a `trouble` with `budget`, and `POST /jobs`, `approve` and `resume` answer `budget` when it is the one of the day.
+- What an answer costs is only known when it is there. So the answers that are being written at that moment, up to three in each job, can still go a little over the limit.
+- With a limit, a model without a known price is not asked at all. Without one it is, and `usd` is then `null`.
+
+```json PutLimit
+{"usd":5.0}
+
+{"usd":null}
+```
+
+```json DayLimit
+{"usd":5.0,"spend":{"input":5200,"cached":1000,"output":640,"usd":0.031}}
 ```
 
 ## Keys

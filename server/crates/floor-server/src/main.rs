@@ -1,6 +1,6 @@
 use floor_core::problem::Result;
 use floor_model::fake::Fake;
-use floor_repo::{open, root::Root, write::SystemBin};
+use floor_repo::{git, open, root::Root, write::SystemBin};
 use floor_server::{
     events,
     guard::Guard,
@@ -13,9 +13,9 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use tokio::{net::TcpListener, runtime::Runtime, time::timeout};
+use tokio::{net::TcpListener, runtime::Runtime, sync::watch, time::timeout};
 
 const PORT: u16 = 4777;
 /// How many ports after the wanted one are tried.
@@ -110,33 +110,39 @@ fn open_browser(address: &str) {
     }
 }
 
-/// Ctrl+C, a closed window, or the computer that shuts down.
-async fn asked_to_stop() -> io::Result<()> {
+/// Counts Ctrl+C, a closed window, and the computer that shuts down. It listens until the program is gone: whoever asks a
+/// second time must not end it in the middle of cleaning up.
+async fn hear_stops(count: watch::Sender<u32>) -> io::Result<()> {
     #[cfg(windows)]
     {
-        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
-        let (mut pause, mut close, mut shutdown) = (ctrl_break()?, ctrl_close()?, ctrl_shutdown()?);
-        tokio::select! {
-            done = tokio::signal::ctrl_c() => done?,
-            _ = pause.recv() => {}
-            _ = close.recv() => {}
-            _ = shutdown.recv() => {}
+        use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close, ctrl_shutdown};
+        let (mut end, mut pause) = (ctrl_c()?, ctrl_break()?);
+        let (mut close, mut shutdown) = (ctrl_close()?, ctrl_shutdown()?);
+        loop {
+            tokio::select! {
+                _ = end.recv() => {}
+                _ = pause.recv() => {}
+                _ = close.recv() => {}
+                _ = shutdown.recv() => {}
+            }
+            count.send_modify(|n| *n += 1);
         }
     }
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
-        let (mut end, mut hang_up) = (
-            signal(SignalKind::terminate())?,
-            signal(SignalKind::hangup())?,
-        );
-        tokio::select! {
-            done = tokio::signal::ctrl_c() => done?,
-            _ = end.recv() => {}
-            _ = hang_up.recv() => {}
+        let mut stop = signal(SignalKind::interrupt())?;
+        let mut end = signal(SignalKind::terminate())?;
+        let mut hang_up = signal(SignalKind::hangup())?;
+        loop {
+            tokio::select! {
+                _ = stop.recv() => {}
+                _ = end.recv() => {}
+                _ = hang_up.recv() => {}
+            }
+            count.send_modify(|n| *n += 1);
         }
     }
-    Ok(())
 }
 
 fn page(wanted: Option<&Path>) -> Option<Root> {
@@ -198,20 +204,35 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     if wanted.open {
         open_browser(&address);
     }
+    let (count, mut stops) = watch::channel(0);
+    let mut ears = tokio::spawn(hear_stops(count));
     tokio::select! {
         done = &mut server => return Ok(done.map_err(io::Error::other)??),
-        asked = asked_to_stop() => asked?,
+        deaf = &mut ears => return Ok(deaf.map_err(io::Error::other)??),
+        _ = stops.wait_for(|n| *n > 0) => {}
     }
     println!("Stopping.");
+    let until = Instant::now() + PATIENCE;
     app.stop.send_replace(true);
-    let _ = tokio::task::spawn_blocking(move || {
-        if let Some(team) = &app.team {
-            team.leave(PATIENCE);
+    let tidy = async {
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Some(team) = &app.team {
+                team.leave(PATIENCE);
+            }
+            app.terminals.close_all();
+        })
+        .await;
+        let _ = timeout(PATIENCE, server).await;
+        // A commit may finish, but a hook that waits for something does not stay behind.
+        let _ = tokio::task::spawn_blocking(move || git::end_all(until)).await;
+    };
+    tokio::select! {
+        () = tidy => {}
+        // Asked again: nobody waits for a commit any more.
+        _ = stops.wait_for(|n| *n > 1) => {
+            let _ = tokio::task::spawn_blocking(|| git::end_all(Instant::now())).await;
         }
-        app.terminals.close_all();
-    })
-    .await;
-    let _ = timeout(PATIENCE, server).await;
+    }
     Ok(())
 }
 

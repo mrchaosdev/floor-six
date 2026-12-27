@@ -1,6 +1,7 @@
 //! The jobs from outside: begin one, say yes, stop it, take what came of it.
 
 use crate::{
+    budget::Budget,
     failures::Red,
     live::{CHECKER, CODERS, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, name_of, now},
     plan::arrange,
@@ -86,6 +87,7 @@ type Busy = Arc<Mutex<Vec<String>>>;
 
 pub struct Team {
     store: Arc<Store>,
+    budget: Arc<Budget>,
     floors: Arc<Floors>,
     projects: Arc<Projects>,
     /// Our own folder.
@@ -111,6 +113,7 @@ impl Team {
         handle: Handle,
     ) -> Self {
         Self {
+            budget: Arc::new(Budget::new(store.clone(), &data)),
             store,
             floors,
             projects,
@@ -127,6 +130,11 @@ impl Team {
 
     pub fn set_maker(&self, maker: Option<Arc<dyn Maker>>) {
         *lock(&self.hand.0) = maker;
+    }
+
+    /// The most money for a day, and what is spent of it.
+    pub fn budget(&self) -> &Budget {
+        &self.budget
     }
 
     fn turn(&self) -> MutexGuard<'_, ()> {
@@ -157,6 +165,7 @@ impl Team {
             maker: self.hand.clone(),
             models: self.models.clone(),
             handle: self.handle.clone(),
+            budget: self.budget.clone(),
             store: self.store.clone(),
             tell: self.tell.clone(),
         };
@@ -173,6 +182,7 @@ impl Team {
     fn may_begin(&self, project: &Root) -> Result<()> {
         practice::check(project, &self.data)?;
         self.hand.now()?;
+        self.budget.may_spend()?;
         if lock(&self.busy).len() >= MOST {
             return Err(not_now(
                 "Three jobs are going on already. Wait for one of them, or stop it.",

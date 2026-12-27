@@ -168,8 +168,8 @@ impl Writing {
             // What came from the cache is part of the prompt here.
             input: of(&usage["prompt_tokens"]).saturating_sub(cached),
             cached,
-            stored: 0,
             output: of(&usage["completion_tokens"]),
+            ..Count::default()
         };
     }
 
@@ -364,9 +364,14 @@ impl Maker for OpenAi {
         Box::pin(self.call(question, hear))
     }
 
-    /// Nobody checked the prices of these makers yet, and a wrong one is worse than none.
-    fn price(&self, _: &str, _: &Count) -> Option<f64> {
-        None
+    /// Only where the list was made for: the same name at another address may cost anything. That of GLM is for `z.ai`.
+    fn price(&self, model: &str, count: &Count) -> Option<f64> {
+        let own = match self.name.as_str() {
+            "openai" => "gpt-",
+            "deepseek" => "deepseek-",
+            _ => return None,
+        };
+        model.starts_with(own).then(|| count.price(model))?
     }
 }
 
@@ -448,6 +453,11 @@ data: [DONE]
         assert_eq!(reply.end, End::Calls);
         assert_eq!((count.input, count.cached, count.output), (12, 4000, 89));
         assert_eq!(maker.price("m", &count), None);
+        assert_eq!(maker.price("gpt-6.2-sol", &count), None);
+        let gpt = OpenAi::gpt("x").unwrap();
+        let price = gpt.price("gpt-6.2-sol", &count).unwrap();
+        assert!((price - (24.0 + 400.0 + 890.0) / 1e6).abs() < 1e-12);
+        assert_eq!(gpt.price("claude-opus-5-6", &count), None);
 
         let result = |call: &str, failed| Part::Result {
             call: call.into(),
