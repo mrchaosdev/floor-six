@@ -62,36 +62,4 @@ export const pen = (ink: CanvasRenderingContext2D, sheets: Sheets): Draw => (she
   ink.drawImage(sheets[sheet], tx * step, ty * step, T, T, Math.round(x * T), Math.round(y * T), T, T);
 };
 
-/** Everything that never moves, painted once. */
-export function paintFloor(sheets: Sheets) {
-  const canvas = document.createElement("canvas");
-  canvas.width = (W + EDGE * 2) * T;
-  canvas.height = (H + EDGE * 2) * T;
-  const ink = canvas.getContext("2d")!;
-  ink.translate(EDGE * T, EDGE * T);
-  const put = pen(ink, sheets);
-  const room = (tx: number, ty: number, x: number, y: number) => put("rooms", tx, ty, x, y);
-
-  for (let x = -EDGE; x < W + EDGE; x++) for (let y = 1; y < H + EDGE; y++) put("city", 1, 4, x, y);
-  // Lights down, so the room sits inside the terminal and the people stand out.
-  ink.globalCompositeOperation = "multiply";
-  ink.fillStyle = "#6d7099";
-  ink.fillRect(-EDGE * T, 0, (W + EDGE * 2) * T, (H + EDGE) * T);
-  ink.globalCompositeOperation = "source-over";
-  ink.fillStyle = "#33364f";
-  ink.fillRect(-EDGE * T, -EDGE * T, (W + EDGE * 2) * T, (EDGE + 1.5) * T);
-  ink.fillStyle = "#4a4e6e";
-  ink.fillRect(-EDGE * T, 1.5 * T - 2, (W + EDGE * 2) * T, 2);
-  // The way out
-  ink.fillStyle = "#e8803a";
-  ink.fillRect(8 * T, H * T - 6, 2 * T, 6);
-
-  room(20, 13, 8, 0.3); room(21, 13, 9, 0.3);
-  for (const [i, tile] of [0, 8, 4, 9].entries()) room(tile, 12, 10.5 + i, 1);
-  room(0, 0, 8, 3); room(1, 0, 9, 3); room(2, 0, 10, 3);
-  room(0, 1, 8, 3.7); room(1, 1, 9, 3.7); room(2, 1, 10, 3.7);
-  for (const [x, y] of Object.values(DESKS)) { room(0, 1, x, y); room(2, 1, x + 1, y); }
-  return canvas;
-}
-
 export const deskList = Object.entries(DESKS) as [Role, [number, number]][];

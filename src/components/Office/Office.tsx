@@ -4,7 +4,8 @@ import { STAFF, person, type Role } from "@/team/staff";
 import type { Director } from "@/team/director";
 import { drawFarm, drawHat, paintFarm } from "@/scene/farm";
 import { COLUMN, dressDev, drawBang, drawDev, drawHead, drawWhip, lightNight, paintNight } from "@/scene/night";
-import { EDGE, H, SHEETS, T, W, deskList, paintFloor, pen, type Sheets } from "@/scene/world";
+import { drawFan, paintOffice } from "@/scene/office";
+import { EDGE, H, SHEETS, T, W, deskList, pen, type Sheets } from "@/scene/world";
 
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => {
   const image = new Image();
@@ -84,6 +85,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       ink.scale(scale, scale);
       ink.drawImage(floor, -EDGE * T, -EDGE * T);
       const put = pen(ink, sheets);
+      if (scene === "office") drawFan(ink, time, director.still);
       if (farm) drawFarm(ink, time, director.still);
       if (night) lightNight(ink, director.actors.filter((who) => who.busy && !who.hidden), director.boss, time);
 
@@ -212,7 +214,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
     resize.observe(host);
     const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; });
     watch.observe(host);
-    void Promise.all([load(SHEETS.city), load(SHEETS.rooms)]).then(([city, rooms]) => { if (live) { sheets = { city, rooms }; dev = night ? dressDev(city) : null; floor = farm ? paintFarm() : night ? paintNight() : paintFloor(sheets); } });
+    void Promise.all([load(SHEETS.city), load(SHEETS.rooms)]).then(([city, rooms]) => { if (live) { sheets = { city, rooms }; dev = night ? dressDev(city) : null; floor = farm ? paintFarm() : night ? paintNight() : paintOffice(); } });
     frame = requestAnimationFrame(draw);
     return () => {
       live = false;
