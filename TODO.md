@@ -14,7 +14,7 @@ Mọi thứ mới chỉ được thử với API giả lập trong `test/fake.mj
 
 ## 2. Bảng giá
 
-- [ ] Xem lại giá trong `src/cost.ts` (kiểm tra lần cuối 27/12/2026)
+- [ ] Xem lại giá trong `src/team/cost.ts` (kiểm tra lần cuối 27/12/2026)
 - [ ] Gemini 4 tính thêm tiền ghi cache từ 12/1/2027
 
 ## 3. Giữ kết quả khi tải lại trang

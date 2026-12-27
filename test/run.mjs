@@ -6,7 +6,7 @@ import { counts, fakeApi, message } from "./fake.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }] = await Promise.all(["/src/engines.ts", "/src/schedule.ts", "/src/own.ts", "/src/lesson.ts", "/src/director.ts", "/src/clock.ts", "/src/cost.ts", "/src/server.ts", "/src/live.ts"].map(load));
+const [{ claudeUses: usesOf, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts"].map(load));
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** Turns the office clock until something is true. */

@@ -9,14 +9,28 @@ A page that shows how a team of AI agents works: watch six of them split a job, 
 
 Start in `src/App.tsx`. Colours, corners and speeds are in `src/styles/tokens.css`.
 
-- `src/FloorSix.tsx`: the page
-- `src/director.ts`: runs a job and moves the people; `src/crew.ts` is what does the thinking
-- `src/Guide.tsx`, `src/Flow.tsx`: the step by step explanation and the live map
-- `src/Bill.tsx`, `src/cost.ts`: what every agent costs, with the price list of each maker
-- `src/engines.ts`: how the server talks to Claude, GPT and Gemini
-- `src/Enough.tsx`, `src/schedule.ts`: one agent or a team, as arithmetic
-- `src/Plan.tsx`, `src/own.ts`: plan a job yourself, with advice
-- `src/lesson.ts`: every explanation, in English and Vietnamese
+```
+src/
+  components/   one folder per component, with an index.ts to import it from
+  team/         the agents: who they are, their jobs, what they hand over and what it costs
+  server/       the server half, with the keys
+  scene/        the drawings of the room, the yard and the night
+  content/      every text on the page, and the three looks
+  lib/          small helpers
+  styles/       tokens, animations and global CSS
+test/           the checks, and a stand-in for the three APIs
+```
+
+Parts that only one component uses live in its folder, such as `components/Terminal/Chat.tsx`. Import a component from its folder: `@/components/Terminal`.
+
+- `src/components/FloorSix`: the page
+- `src/team/director.ts`: runs a job and moves the people; `src/team/crew.ts` is what does the thinking
+- `src/components/Guide`, `src/components/Flow`: the step by step explanation and the live map
+- `src/components/Bill`, `src/team/cost.ts`: what every agent costs, with the price list of each maker
+- `src/server/engines.ts`: how the server talks to Claude, GPT and Gemini
+- `src/components/Enough`, `src/team/schedule.ts`: one agent or a team, as arithmetic
+- `src/components/PlanYourOwn`, `src/team/own.ts`: plan a job yourself, with advice
+- `src/content/lesson.ts`: every explanation, in English and Vietnamese
 
 `npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the three APIs, including what happens when they fail. What comes next is in `TODO.md`.
 
@@ -30,8 +44,8 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 Keys can also go in `.env.local` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GEMINI_API_KEY`. They stay on the server. Or paste them into the form on the page: they are kept in that tab only. With more than one maker connected, pick a model for each agent; every agent sends its material to the company that makes its model.
 
-Your own data: add an address in the same form, or in `ownSources` in `src/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE` and `FLOOR_SIX_GEMINI_SMALL`, `_MEDIUM`, `_LARGE`. Add the price of a new model in `src/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
+Your own data: add an address in the same form, or in `ownSources` in `src/server/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE` and `FLOOR_SIX_GEMINI_SMALL`, `_MEDIUM`, `_LARGE`. Add the price of a new model in `src/team/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
 
-When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/director.ts`. Reloading the page still loses the job.
+When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reloading the page still loses the job.
 
-`npm run dev` and `npm run preview` answer `/api/floor-six` themselves. A static host does not: there, run `handle` from `src/server.ts` as a server function at the same address, behind your own sign-in. To use other agents, write your own `Crew` (see `crew.ts`).
+`npm run dev` and `npm run preview` answer `/api/floor-six` themselves. A static host does not: there, run `handle` from `src/server/server.ts` as a server function at the same address, behind your own sign-in. To use other agents, write your own `Crew` (see `src/team/crew.ts`).

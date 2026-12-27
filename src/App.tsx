@@ -1,3 +1,3 @@
-import { FloorSix } from "./FloorSix";
+import { FloorSix } from "./components/FloorSix";
 
 export const App = () => <FloorSix />;
