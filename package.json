@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node test/run.mjs",
+    "test": "node test/run.mjs && node test/dev.mjs",
     "build:app": "tsc --noEmit && vite build --ssr src/server/start.ts --outDir app && vite build --outDir app/page"
   },
   "bin": {
