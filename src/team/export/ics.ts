@@ -13,9 +13,11 @@ export function minuteOf(time: string): number | undefined {
   const hit = /(\d{1,2})(?: ?(?:h|:|gio) ?(\d{2}|ruoi)?)?/.exec(text);
   if (!hit) return;
   let hour = Number(hit[1]);
-  const late = /pm\b|chieu|toi/.test(text) || (/trua/.test(text) && hour < 10);
+  // “10 giờ đêm” is late, “1 giờ đêm” is early and “12 giờ đêm” is midnight.
+  const night = /\bdem\b/.test(text);
+  const late = /pm\b|chieu|toi/.test(text) || (/trua/.test(text) && hour < 10) || (night && hour > 5);
   if (late && hour < 12) hour += 12;
-  if (/am\b|sang/.test(text) && hour === 12) hour = 0;
+  if ((/am\b|sang/.test(text) || night) && hour === 12) hour = 0;
   const minute = hit[2] === "ruoi" ? 30 : Number(hit[2] ?? 0);
   return hour < 24 && minute < 60 ? hour * 60 + minute : undefined;
 }

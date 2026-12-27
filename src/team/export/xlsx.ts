@@ -26,7 +26,7 @@ export const letter = (x: number): string => (x < 26 ? "" : letter(Math.floor(x 
 
 function gridOf(file: string, it: Output): Grid | null {
   const name = file.replace(/\.\w+$/, "");
-  if (it.type === "table") return { name, title: it.title, columns: it.columns, rows: it.rows, note: it.note };
+  if (it.type === "table") return it.columns.length ? { name, title: it.title, columns: it.columns, rows: it.rows, note: it.note } : null;
   if (it.type === "chart") return { name, title: it.title, columns: ["", ...it.series.map((one) => one.name)], rows: it.labels.map((label, i) => [label, ...it.series.map(({ values }) => String(values[i] ?? ""))]), note: it.note };
   return null;
 }
@@ -48,16 +48,20 @@ function wardrobe() {
 }
 type Wardrobe = ReturnType<typeof wardrobe>;
 
+/** A cell holds this many signs, and reads “_x0041_” as an A unless the line before it is written that way too. */
+const fits = (text: string) => text.slice(0, 32_000).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
 /** Whatever somebody typed goes in as text, never as something to work out. */
-const words = (at: string, text: string, look: number) => (text ? `<c r="${at}" s="${look}" t="inlineStr"><is><t xml:space="preserve">${xml(text)}</t></is></c>` : `<c r="${at}" s="${look}"/>`);
+const words = (at: string, text: string, look: number) => (text ? `<c r="${at}" s="${look}" t="inlineStr"><is><t xml:space="preserve">${xml(fits(text))}</t></is></c>` : `<c r="${at}" s="${look}"/>`);
 const page = (cols: number[], rows: string, more = "", view = "") => `${HEAD}<worksheet xmlns="${S}"><sheetViews><sheetView workbookViewId="0"${view ? `>${view}</sheetView>` : "/>"}</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>${more}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>`;
-const tall = (text: string, width: number) => Math.max(1, Math.ceil(text.length / (width * 0.95))) * 15.5;
+/** Excel refuses a row that is higher than 409. */
+const high = (one: number, lines: number) => Math.min(409, one * Math.max(1, Math.ceil(lines)));
+const tall = (text: string, width: number) => high(15.5, text.length / (width * 0.95));
 
 const FIRST = 5;
 /** One table: its title, where it comes from, the header, the lines. A total is a sum, so it follows when you change a line. */
 function sheet({ title, columns, rows, note }: Grid, job: Finished, { use }: Wardrobe): string {
   const read = rows.map((row) => row.map((cell) => numberIn(cell, job.lang)));
-  const isTotal = /^(?:Tổng|Total)/.test(rows.at(-1)?.[0] ?? "") && rows.length > 2;
+  const isTotal = /^(?:Tổng(?! quan| kết| hợp)|Total)(?: [^\s?,]+){0,3}$/.test(rows.at(-1)?.[0] ?? "") && rows.length > 2;
   const end = isTotal ? rows.length - 1 : rows.length;
   const range = (x: number) => `${letter(x)}${FIRST}:${letter(x)}${FIRST + end - 1}`;
   const above = (x: number) => read.slice(0, end).map((row) => row[x]?.value ?? 0);
@@ -93,7 +97,7 @@ function sheet({ title, columns, rows, note }: Grid, job: Finished, { use }: War
   const last = letter(columns.length - 1);
   const under = FIRST + rows.length + 1;
   const lines = [
-    `<row r="1" ht="${22 * Math.ceil(title.length / (across * 0.62))}" customHeight="1">${words("A1", title, use(2, 0, 0))}</row>`,
+    `<row r="1" ht="${high(22, title.length / (across * 0.62))}" customHeight="1">${words("A1", title, use(2, 0, 0))}</row>`,
     `<row r="2" ht="${tall(origin, across)}" customHeight="1">${words("A2", origin, use(1, job.real ? 3 : 2, 0))}</row>`,
     `<row r="4">${columns.map((name, x) => words(`${letter(x)}4`, name, use(1, 4, 1))).join("")}</row>`,
     ...rows.map((row, y) => `<row r="${FIRST + y}">${columns.map((_, x) => cell(String(row[x] ?? ""), x, y)).join("")}</row>`),
@@ -107,7 +111,7 @@ function front(job: Finished, { use }: Wardrobe): string {
   const { final } = job;
   const plain = use(0, 0, 0);
   const lines: [string, number][] = [[titleOf(job), use(2, 0, 0)], [originOf(job), use(1, job.real ? 3 : 2, 0)], ...(final.type === "final" ? [...final.summary.split(/\n+/).map((one): [string, number] => [one, plain]), ...(final.review.length ? [[takeaway(job.lang).check, use(1, 4, 0)] as [string, number], ...final.review.map((one): [string, number] => [`☐ ${one}`, plain])] : [])] : [])];
-  return page([90], lines.map(([text, look], i) => `<row r="${i + 1}" ht="${i ? tall(text, 90) + 3 : 22 * Math.ceil(text.length / 56)}" customHeight="1">${words(`A${i + 1}`, text, look)}</row>`).join(""));
+  return page([90], lines.map(([text, look], i) => `<row r="${i + 1}" ht="${i ? Math.min(409, tall(text, 90) + 3) : high(22, text.length / 56)}" customHeight="1">${words(`A${i + 1}`, text, look)}</row>`).join(""));
 }
 
 /** The tables of a result as a spreadsheet, one on each sheet. */
@@ -115,8 +119,9 @@ export function toXlsx(job: Finished): Uint8Array {
   const clothes = wardrobe();
   const taken = new Set<string>();
   const called = (wanted: string) => {
-    const base = wanted.replace(/[[\]:*?/\\\u0000-\u001f]/g, " ").replace(/^'+|'+$/g, "").trim().slice(0, 28) || "Sheet";
-    let name = base;
+    const base = wanted.replace(/[[\]:*?/\\\u0000-\u001f]/g, " ").trim().slice(0, 28).replace(/[\ud800-\udbff]$/, "").replace(/^['\s]+|['\s]+$/g, "") || "Sheet";
+    // Excel keeps this name for itself.
+    let name = /^history$/i.test(base) ? `${base} 1` : base;
     for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}`;
     taken.add(name.toLowerCase());
     return name;

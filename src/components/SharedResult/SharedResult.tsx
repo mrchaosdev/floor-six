@@ -21,7 +21,7 @@ export function SharedResult({ job, lang, onKeep, onClose }: { job: Finished | "
         {job === "broken" ? <p className="p-5 text-xl font-semibold">{words.brokenLink}</p> : (
           <>
             <p className="shrink-0 border-b-2 border-[var(--ink)] px-5 py-2 leading-snug">{words.stranger}</p>
-            <div lang={job.lang} className="shared-result-paper f6-paper min-h-0 flex-1 overflow-y-auto"><Origin lang={job.lang} real={job.real} edited={job.edited} /><Sheet output={job.final} parts={job.parts} review={takeaway(job.lang).check} /></div>
+            <div lang={job.lang} className="shared-result-paper f6-paper min-h-0 break-words flex-1 overflow-y-auto"><Origin lang={job.lang} real={job.real} edited={job.edited} /><Sheet output={job.final} parts={job.parts} review={takeaway(job.lang).check} /></div>
             <div className="shared-result-buttons flex shrink-0 flex-wrap gap-3 border-t-[3px] border-[var(--ink)] px-5 pt-3 pb-4">
               <button type="button" autoFocus disabled={kept} onClick={() => { keepJob(job); setKept(true); onKeep(); }} className="f6-key flex min-h-11 items-center gap-2 px-5">{kept ? <Check aria-hidden size={19} /> : <FolderPlus aria-hidden size={19} />}{kept ? words.keptIt : words.keepIt}</button>
               <button type="button" onClick={() => dialog.current?.close()} className="f6-key plain min-h-11 px-5">{words.tryIt}</button>

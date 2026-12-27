@@ -63,6 +63,43 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.match(fileName(job, "docx"), lang === "vi" ? /^[a-z0-9-]+-ban-mau\.docx$/ : /^[a-z0-9-]+-sample\.docx$/);
     }
   },
+  async "a table that is empty, huge or oddly named still gives files that open"() {
+    const [{ toDocx }, { toXlsx }, { unzipSync, strFromU8 }] = [await load("/src/team/export/docx.ts"), await load("/src/team/export/xlsx.ts"), await import("fflate")];
+    const table = (columns, rows, title = "") => ({ type: "table", title, columns, rows, note: "" });
+    const parts = [["none.csv", table([], [])], ["History.csv", table(["a"], [["x".repeat(40_000)]], "t".repeat(9000))], ["'quoted'.csv", table(["a"], [["_x0041_"]])], ["\u{1f600}".repeat(20) + ".csv", table(["a", "b"], [["1", "2"], ["Tổng quan", "7"], ["Tổng tiền, hỏi gì thêm?", "…"]])]].map(([file, output]) => ({ file, output }));
+    const job = { ask: "x", lang: "vi", real: false, at: 1, final: { type: "final", title: "", summary: "", review: [] }, parts, prompt: "", steps: [] };
+    const read = (file) => Object.fromEntries(Object.entries(unzipSync(file)).map(([name, data]) => [name, strFromU8(data)]));
+    const [word, excel] = [read(toDocx(job)), read(toXlsx(job))];
+    assert.ok(!word["word/document.xml"].includes("<w:tblGrid></w:tblGrid>"));
+    const names = [...excel["xl/workbook.xml"].matchAll(/<sheet name="([^"]*)"/g)].map(([, name]) => name);
+    assert.equal(names.length, 4, "a table without columns has no sheet");
+    for (const name of names) assert.ok(name && name.length <= 31 && !/^'|'$|^history$|[[\]:*?/\\]/i.test(name) && name.isWellFormed(), name);
+    const sheets = Object.entries(excel).filter(([name]) => name.includes("sheets/")).map(([, text]) => text).join("");
+    for (const [, high] of sheets.matchAll(/ ht="([\d.]+)"/g)) assert.ok(high > 0 && high <= 409, high);
+    for (const [, text] of sheets.matchAll(/<t xml:space="preserve">([^<]*)/g)) assert.ok(text.length <= 32_767);
+    assert.ok(sheets.includes("_x005F_x0041_") && !sheets.includes("<f>"), "only a real total is a sum");
+  },
+  async "numbers and days that were typed are the ones that are used"() {
+    const { shareMoney } = await load("/src/team/library/kit.ts");
+    assert.deepEqual(shareMoney(45e6, [85, 15]), [38.25e6, 6.75e6]);
+    for (const [ask, lang, says, not] of [
+      ["Lên thực đơn 3 ngày cho 2 người", "vi", /3 bữa tối cho 2 người/, /7 bữa tối/], ["Meal plan for 5 days for 2 people", "en", /5 dinners for 2/, /7 dinners/],
+      ["Thực đơn gia đình 4 người, 6 triệu mỗi tháng", "vi", /Chợ trong 1,4 triệu/, /Chợ trong 6 triệu/],
+      ["Trả nợ 60 triệu, mỗi tháng trả được 5 triệu", "vi", /Nợ 60 triệu, mỗi tháng trả 5 triệu thì khoảng 12 tháng/], ["So sánh hai báo giá", "vi", /So 2 nơi/], ["Compare 5 quotes for a new roof under $9,000", "en", /5 offers to compare/],
+      ["Họp phụ huynh trong 2 tiếng rưỡi cho 25 người", "vi", /Buổi họp 150 phút, trong đó 50 phút/], ["Parents' evening for 28 parents on 12 January at 6 pm, 45 minutes", "en", /A meeting of 45 minutes, with 15 for questions/],
+      ["Tuyển nhân viên bán hàng 25k một giờ", "vi", /25\.000 đ một giờ/], ["Hire a cook for $2,400 a month", "en", /\$2,400 a month/], ["Repaint my living room in 1 day, $300", "en", /About 1 day of work/],
+      ["Kinh doanh quán ăn 300 triệu", "vi", /"quán ăn"/], ["Mở tiệm bánh ngày 1/3, vốn 50 triệu", "vi", /"tiệm bánh"/], ["Ôn thi đại học 30 ngày, 3 giờ mỗi ngày", "vi", /Bạn có 60 giờ/],
+      ["Chia lương 12 triệu cho cả tháng", "vi", /không phải tư vấn tài chính/], ["Move to a new flat", "en", /not legal advice/], ["10 posts for my bakery in 2 weeks", "en", /10 posts in 2 weeks/],
+      ["Chia lương 14 triệu, muốn để dành 3 triệu mỗi tháng", "vi", /Trong 14 triệu, để dành 3 triệu/, /2,8 triệu ngay/], ["Để dành 3 triệu mỗi tháng, lương 14 triệu", "vi", /Trong 14 triệu, để dành 3 triệu/], ["Budget my salary of $3,200, save $500 a month", "en", /Out of \$3,200, put \$500 aside/, /\$640 aside/],
+      ["Tiết kiệm 20 triệu trong 10 tháng", "vi", /2 triệu mỗi tháng thì sau 12 tháng được 24 triệu/], ["Lương 10 triệu, muốn để dành 12 triệu mỗi tháng", "vi", /nhiều hơn số tiền đang có/], ["Lương 15 triệu, tiết kiệm 10%", "vi", /Trong 15 triệu, để dành 1,5 triệu/], ["How to save money with a salary of $2,000", "en", /Out of \$2,000, put \$400 aside/],
+      ["Tổ chức thôi nôi cho bé gái, 35 khách, 9 triệu", "vi", /Tiệc thôi nôi/, /35 là số bé/], ["Tiệc sinh nhật cho 12 bé", "vi", /12 là số bé/], ["Mở tiệm trà sữa gần trường học, vốn 120 triệu", "vi", /"tiệm trà sữa"/], ["Phỏng vấn làm lễ tân khách sạn tuần sau", "vi", /Ứng tuyển lễ tân khách sạn –/],
+      ["Study for my final exam in 10 days, 3 hours a day", "en", /10 days are counted as 1 week/, /1 weeks/], ["Làm website bán bánh kem ở Cần Thơ", "vi", /"Bánh kem"/], ["A community clean-up event for 50 people, $400", "en", /50 guests/],
+    ]) {
+      const written = JSON.stringify(await scriptedJob(ask, lang));
+      assert.match(written, says, ask);
+      if (not) assert.doesNotMatch(written, not, ask);
+    }
+  },
   async "what is ticked off is kept for its own job, and rubbish does no harm"() {
     const { readTicks, withTick, isTodo } = await load("/src/components/Todo/ticks.ts");
     let ticks = withTick(withTick({}, 5, "a"), 5, "b");
@@ -106,7 +143,7 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
   },
   async "the calendar file has the right days, and the clock of Vietnam"() {
     const { datesOf, toIcs, minuteOf } = await load("/src/team/export/ics.ts");
-    for (const [time, minute] of [["18h", 1080], ["18h30", 1110], ["7 giờ tối", 1140], ["7 giờ rưỡi tối", 1170], ["2 giờ chiều", 840], ["6:30 pm", 1110], ["8 am", 480], ["12 am", 0], ["12 giờ trưa", 720], ["8 giờ sáng", 480]]) assert.equal(minuteOf(time), minute, time);
+    for (const [time, minute] of [["18h", 1080], ["18h30", 1110], ["7 giờ tối", 1140], ["7 giờ rưỡi tối", 1170], ["2 giờ chiều", 840], ["6:30 pm", 1110], ["8 am", 480], ["12 am", 0], ["12 giờ trưa", 720], ["12 giờ đêm", 0], ["1 giờ đêm", 60], ["10 giờ đêm", 1320], ["8 giờ sáng", 480]]) assert.equal(minuteOf(time), minute, time);
     const file = async (ask, lang, at = Date.UTC(2095, 0, 10)) => { const job = await scriptedJob(ask, lang); return { ask, lang, real: false, at, final: job.final, parts: job.tasks.map(({ file, output }) => ({ file, output })), prompt: "", steps: [] }; };
     const read = (job) => new TextDecoder().decode(toIcs(job));
     const party = await file("Tiệc sinh nhật cho 20 người ngày 20/3/2095 18h", "vi");
@@ -165,10 +202,14 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
     assert.equal(fromResultHash(pack(good)).parts.length, 1);
     const put = (at, value) => good.map((one, i) => (i === at ? value : one));
     const table = (rows, columns = ["a", "b"]) => [["a.csv", { type: "table", title: "t", columns, rows, note: "" }]];
-    for (const bad of ["", "null", "[]", "{", '{"0":1}', put(0, 2), put(1, "fr"), put(4, ""), put(4, 7), put(5, null), put(5, good[6][0][1]), put(6, null), put(6, [["a.md"]]), put(6, [["a.md", { type: "script" }]]), put(6, [["a.md", job.final]]), put(6, [good[6][0], good[6][0]]), put(6, Array(13).fill(good[6][0])), put(6, table([["1"]])), put(6, table([[1, 2]])), put(6, table(Array(401).fill(["1", "2"]))), put(6, table("x")), put(6, [["p", { type: "page", title: "", intro: "", items: [{ name: "x", price: "1" }], button: "", color: "" }]])]) assert.equal(fromResultHash(pack(bad)), "broken", JSON.stringify(bad).slice(0, 80));
+    for (const bad of ["", "null", "[]", "{", '{"0":1}', put(0, 2), put(1, "fr"), put(4, ""), put(4, 7), put(5, null), put(5, good[6][0][1]), put(6, null), put(6, [["a.md"]]), put(6, [["a.md", { type: "script" }]]), put(6, [["a.md", job.final]]), put(6, [good[6][0], good[6][0]]), put(6, Array(13).fill(good[6][0])), put(6, table([["1"]])), put(6, table([[]], [])), put(6, [["\u200b ", good[6][0][1]]]), put(6, table([[1, 2]])), put(6, table(Array(401).fill(["1", "2"]))), put(6, table("x")), put(6, [["p", { type: "page", title: "", intro: "", items: [{ name: "x", price: "1" }], button: "", color: "" }]])]) assert.equal(fromResultHash(pack(bad)), "broken", JSON.stringify(bad).slice(0, 80));
     const code = `#result=${toCode(job)}`;
     for (const hash of ["#result=", "#result=z", "#result=!!!z", code.slice(0, -1), `${code.slice(0, 200)}z`, `#result=${"A".repeat(20_000)}z`]) assert.equal(fromResultHash(hash), "broken", hash.slice(0, 30));
     for (const hash of ["", "#plan=x", "#api"]) assert.equal(fromResultHash(hash), null);
+    // Names that mean something to the machine, signs nobody sees and broken pairs come out as plain, clean text.
+    const keys = fromResultHash(pack(`[1,"vi",0,0,"a\\u202eb\\ud800c\\u2028\\udb40\\udc41d",{"type":"final","title":"<img src=x onerror=alert(1)>","summary":"","review":[],"__proto__":{"evil":1},"constructor":1},[["__proto__",{"type":"text","title":"t","body":"b","toString":1}]]]`));
+    assert.deepEqual([keys.ask, keys.final, keys.parts, {}.evil], ["abcd", { type: "final", title: "<img src=x onerror=alert(1)>", summary: "", review: [] }, [{ file: "__proto__", output: { type: "text", title: "t", body: "b" } }], undefined]);
+    assert.equal(fromResultHash(pack(`[1,"vi",0,0,"a",${"[".repeat(90_000)}${"]".repeat(90_000)}]`)), "broken", "very deep");
     // A small link that unpacks into a hundred megabytes is stopped on the way.
     const begin = Date.now();
     assert.equal(fromResultHash(pack(`[1,"vi",0,0,"${"a".repeat(5e6)}"]`)), "broken");
@@ -284,6 +325,76 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.ok(at.left >= 7 && at.left + card.width <= width - 7 && at.top >= 48 && at.top + card.height <= height - 7);
       assert.ok(at.left >= target.right || at.left + card.width <= target.left || at.top >= target.bottom || at.top + card.height <= target.top);
     }
+  },
+  async "ten ready-made plans have nothing to fix, and each runs to the end"() {
+    const [{ templates }, { toJob, OWN_LIMIT }, { coach }, { toHash, fromHash }] = await Promise.all(["/src/content/templates.ts", "/src/team/own.ts", "/src/team/coach.ts", "/src/team/share.ts"].map(load));
+    for (const lang of ["vi", "en"]) {
+      const all = templates(lang);
+      assert.equal(all.length, 10);
+      assert.equal(new Set(all.map(({ name }) => name)).size, 10);
+      for (const { name, plan } of all) {
+        assert.ok(plan.parts.length <= OWN_LIMIT && plan.ask.length <= 300 && plan.parts.every(({ title, goal, needs }, i) => title.length <= 60 && goal.length <= 140 && needs.every((id) => plan.parts.slice(0, i).some((part) => part.id === id))), name);
+        assert.deepEqual(coach(plan, lang === "vi"), [], name);
+        assert.deepEqual(fromHash(toHash(plan)), plan, name);
+        const director = office();
+        void director.lead(toJob(plan, lang), true);
+        await until(director, () => director.view.phase === "done");
+        for (const { id } of plan.parts) assert.ok(director.papers[id]?.output, `${name}: ${id}`);
+        assert.doesNotMatch(JSON.stringify(director.papers), /undefined|NaN|\[object/, name);
+      }
+    }
+  },
+  async "a team kept under a name survives other names and models, and a bad one does no harm"() {
+    const teams = await load("/src/team/teams.ts");
+    const { STAFF, names, renameAll } = await load("/src/team/staff.ts");
+    const first = names();
+    const director = office();
+    const store = {};
+    const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store[key] ?? null, setItem: (key, value) => { store[key] = value; }, removeItem: (key) => { delete store[key]; } } });
+    try {
+      // Two of them have swapped names, one works on another model and one stays at home.
+      renameAll({ ...first, gather: first.analyse, analyse: first.gather });
+      director.setModel("make1", "opus", "gpt");
+      director.setHired("make2", false);
+      const mine = teams.teamOf(director.view, "  Đội\u202e của  tôi ");
+      assert.equal(mine.name, "Đội của tôi");
+      teams.saveTeam(mine);
+      renameAll(first);
+      for (const { id } of STAFF) director.setModel(id, "haiku", "gemini");
+      director.setHired("make2", true);
+      assert.equal(teams.sameTeam(teams.teamOf(director.view, "x"), mine), false);
+      const [kept] = teams.savedTeams();
+      assert.deepEqual(kept, mine);
+      teams.takeTeam(director, kept);
+      assert.ok(teams.sameTeam(teams.teamOf(director.view, "x"), mine));
+      assert.deepEqual([names().gather, director.view.models.make1, director.view.makers.make1, director.view.away], [first.analyse, "opus", "gpt", ["make2"]]);
+      // A model that is gone, a role nobody knows and a lead who stays at home.
+      const old = teams.readTeam({ name: "x", names: { lead: "Mai", ghost: "Boo" }, makers: { lead: "gone", review: "gpt" }, tiers: { lead: "huge" }, away: ["lead", "ghost", "review"] });
+      assert.deepEqual([old.names.lead, old.names.review, old.makers.lead, old.makers.review, old.tiers.lead, old.away], ["Mai", first.review, "claude", "gpt", "opus", ["review"]]);
+      for (const bad of [null, 1, [], {}, { name: "x" }, { name: "", names: first }, { name: "x", names: { lead: "A", gather: "a" } }]) assert.equal(teams.readTeam(bad), null, JSON.stringify(bad));
+      store["floor-six:teams"] = JSON.stringify([null, { name: "x" }, mine]);
+      assert.deepEqual(teams.savedTeams(), [mine]);
+      for (let i = 0; i < 20; i++) teams.saveTeam({ ...mine, name: `t${i}` });
+      assert.equal(teams.savedTeams().length, teams.TEAM_LIMIT);
+      assert.equal(teams.dropTeam("t19").some(({ name }) => name === "t19"), false);
+      for (const at of [{ hostname: "x.org", origin: "https://x.org", pathname: "/floor-six/team/" }, { hostname: "localhost", origin: "http://localhost", pathname: "/team/" }]) {
+        const link = teams.toTeamLink(mine, at);
+        assert.match(link, /^https:\/\/[^#]+\/floor-six\/team\/#team=[\w-]+z$/);
+        assert.deepEqual(teams.fromTeamHash(new URL(link).hash), mine);
+        assert.equal(teams.fromTeamHash(new URL(link).hash.slice(0, -5)), "broken");
+      }
+      for (const hash of ["#team=", "#team=z", "#team=!!z", "#team=bnVsbAz", `#team=${"A".repeat(5000)}z`]) assert.equal(teams.fromTeamHash(hash), "broken", hash.slice(0, 20));
+      assert.equal(teams.fromTeamHash("#plan=x"), null);
+      const plans = await load("/src/components/PlanYourOwn/saved.ts");
+      const plan = { ask: "a", parts: [{ id: "own-1", title: "t", goal: "g", kind: "make", type: "text", needs: [] }] };
+      plans.keepPlan("một", plan);
+      plans.keepPlan("một", { ...plan, ask: "b" });
+      assert.deepEqual(plans.namedPlans(), [{ name: "một", plan: { ...plan, ask: "b" } }]);
+      store["floor-six:plans"] = JSON.stringify([null, 1, { name: "x", plan: { ask: "a", parts: [null] } }, { name: "y", plan }]);
+      assert.deepEqual(plans.namedPlans(), [{ name: "y", plan }]);
+      assert.deepEqual(plans.dropPlan("y"), []);
+    } finally { renameAll(first); if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage; }
   },
   async "a hard word is marked once, and nothing is lost from the text"() {
     const { wordsIn } = await load("/src/components/Word/find.ts");

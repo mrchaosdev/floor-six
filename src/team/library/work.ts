@@ -1,12 +1,13 @@
-import { after, short } from "./facts";
+import { after, before, short } from "./facts";
 import { share, shareMoney, table, text, type Built, type Kit, type Piece } from "./kit";
 
 const SOMEBODY = /^(tap|luyen|a|an|the|my|em|minh|toi|ban|me|us|you|myself|it|one|them|thang|tuan|ngay|nam|month|week|year|\d.*|gia dinh|khach|everyone|kids|xong|moi|nay|free|sale|ca|nguoi moi.*|beginners?|class|lop.*|sep|school|work|homework|college|university|cong viec|truong|job|(?:next |this )?(?:week|month).*|now|today)$/;
 
 function shop(k: Kit): Built {
-  const { f, vi, t, n, m, p, at, date, time } = k;
-  const hit = /\b(?:quan|tiem|cua hang|cua hieu|sap|gian hang|xe day|nha hang)\b/.exec(f.text);
-  const name = (vi && hit ? f.raw.slice(hit.index, hit.index + hit[0].length + after({ ...f, raw: f.raw.slice(hit.index), text: f.text.slice(hit.index) }, new RegExp(`^${hit[0]}`), undefined, 4).length + 1).trim() : "")
+  const { vi, t, n, m, p, at, date, time } = k;
+  const f = before(k.f, / (?:gan|canh|doi dien|near|close to|next to) /);
+  const hit = /\b(?:quan(?: an\b)?|tiem|cua hang|cua hieu|sap|gian hang|xe day|nha hang)\b/.exec(f.text);
+  const name = (vi && hit ? f.raw.slice(hit.index, hit.index + hit[0].length + after({ ...f, raw: f.raw.slice(hit.index), text: f.text.slice(hit.index) }, new RegExp(`^${hit[0]}`), undefined, 4).length + 1).trim().replace(/ (?:ngày|ngay|hôm|thứ)$/i, "") : "")
     || /\b((?:\w+ )?(?:coffee shop|food truck|cafe|bakery|restaurant|salon|boutique|shop|store|stall|business))\b/.exec(f.text)?.[1].replace(/^(?:a|an|my|our|the|new|open|start|small|little|own|opening|starting|run|set|up) /, "") || t("quán", "shop");
   const label = short(name, 26);
   const total = f.money?.value ?? 0;
@@ -56,13 +57,13 @@ function study(k: Kit): Built {
   const { f, vi, t, n, s, p } = k;
   // Counted from today when they only gave the day of the exam.
   const left = f.day && !f.weeks && !f.days ? Math.ceil((f.day.getTime() - Date.now()) / 6048e5) : 0;
-  const weeks = Math.min(f.weeks ?? (left > 0 ? left : f.days ? Math.max(1, Math.ceil(f.days / 7)) : 8), 52);
+  const weeks = Math.min(f.weeks ?? (left > 0 ? left : f.days ? Math.max(1, Math.round(f.days / 7)) : 8), 52);
   const hours = f.hours ?? 1;
   const minutes = Math.round(hours * 60);
   const known = /\b(ielts|toeic|toefl|hsk ?\d?|jlpt(?: n\d)?)\b/.exec(f.text)?.[0];
   const subject = known ? known.toUpperCase() : (vi ? /(?:học|thi) (tiếng \p{L}+)/iu.exec(f.raw)?.[1] : "") || after(f, /\b(?:luyen thi|on thi|on tap|thi|hoc|learn(?:ing)?(?: to)?|study(?:ing)?(?: plan)? for|exam in|pass|speak)\b/, SOMEBODY) || t("môn này", "this subject");
   const topic = short(subject[0].toUpperCase() + subject.slice(1), 30);
-  const topicIn = known ? topic : short(subject, 30);
+  const topicIn = known ? topic : short(/^driving test/i.test(subject) ? `the ${subject}` : subject, 30);
   const driving = /\b(?:lai xe|bang lai|driv(?:e|ing))\b/.test(f.text);
   const language = !!known || /tieng (?!on)|english|spanish|french|german|japanese|chinese|mandarin|korean|italian|portuguese|vietnamese|ngoai ngu/.test(f.text);
   const time = (value: number) => n(Math.round((value / 60) * 10) / 10);
@@ -81,11 +82,11 @@ function study(k: Kit): Built {
     { id: "level", who: "gather", file: t("suc-hien-tai.csv", "level.csv"), title: t("Đang ở mức nào", "Where you are now"), goal: t("Phần nào cũng có điểm bây giờ và điểm cần, lấy từ một bài thử", "Every part has a mark now and a mark needed, from one test paper"),
       out: table(t(`${topic}: đo trước khi học`, `${topic}: measure first`), t(["Phần", "Bây giờ", "Cần đạt", "Hay sai ở"], ["Part", "Now", "Needed", "Usual mistake"]), [...(language ? t(["Nghe", "Nói", "Đọc", "Viết", "Từ vựng"], ["Listening", "Speaking", "Reading", "Writing", "Words"]) : driving ? t(["Luật và biển báo", "Khởi hành, dừng, lùi", "Đỗ xe", "Đi trong phố", "Tình huống bất ngờ"], ["Rules and signs", "Starting, stopping, reversing", "Parking", "Driving in town", "Sudden trouble on the road"]) : t(["Chương 1: …", "Chương 2: …", "Chương 3: …", "Chương 4: …", "Chương 5: …"], ["Topic 1: …", "Topic 2: …", "Topic 3: …", "Topic 4: …", "Topic 5: …"])).map((one) => [one, "…", "…", "…"])],
         t("Làm một đề thử, có bấm giờ, trong ngày đầu tiên. Đừng bỏ qua dù điểm thấp.", "Do one test paper against the clock on day one, even if the mark is low.")) },
-    { id: "hours", who: "analyse", needs: ["level"], file: t("gio-hoc.csv", "hours.csv"), title: t("Có bao nhiêu giờ, chia vào đâu", "Hours, and where they go"), goal: t(`Các dòng cộng lại đúng ${weeks} tuần × 5 ngày × ${n(hours)} giờ`, `The lines add up to ${weeks} weeks × 5 days × ${n(hours)} h`),
+    { id: "hours", who: "analyse", needs: ["level"], file: t("gio-hoc.csv", "hours.csv"), title: t("Có bao nhiêu giờ, chia vào đâu", "Hours, and where they go"), goal: t(`Các dòng cộng lại đúng ${weeks} tuần × 5 ngày × ${n(hours)} giờ`, `The lines add up to ${s(weeks, "", "week")} × 5 days × ${n(hours)} h`),
       out: table(t(`${s(weeks, "tuần", "week")}, mỗi ngày ${n(hours)} giờ`, `${s(weeks, "", "week")}, ${n(hours)} h a day`), t(["Dành cho", "Vì sao", "Giờ"], ["For", "Why", "Hours"]), [[t("Phần yếu nhất", "Weakest part"), t("Lên điểm nhanh nhất", "Gains the most"), time(slices[0])], [t("Làm bài, bấm giờ", "Practice, timed"), t("Quen dạng, kịp giờ", "Speed and habit"), time(slices[1])], [t("Ôn lại lỗi cũ", "Old mistakes"), t("Khỏi sai lần nữa", "Not twice"), time(slices[2])], right],
         t("“Phần yếu nhất” là dòng thấp nhất trong suc-hien-tai.csv.", "“Weakest part” is the lowest line in level.csv.")),
       slip: [t(`Tuần học 5 ngày, không phải 7: ${time(total)} giờ`, `5 days a week, not 7: that is ${time(total)} hours`), [right[0], `${weeks} × 7 × ${n(hours)}`, time(wrong)], right] },
-    { id: "weeks", who: "make1", file: t("lich-tuan.csv", "weeks.csv"), title: t("Lịch từng tuần", "Week by week"), goal: t(`Đủ ${weeks} tuần, tuần nào cũng có cách biết là đã đạt`, `All ${weeks} weeks, each with a way to know you made it`),
+    { id: "weeks", who: "make1", file: t("lich-tuan.csv", "weeks.csv"), title: t("Lịch từng tuần", "Week by week"), goal: t(`Đủ ${weeks} tuần, tuần nào cũng có cách biết là đã đạt`, `${weeks === 1 ? "The week has" : `All ${weeks} weeks, each with`} a way to know you made it`),
       out: table(t(`${s(weeks, "tuần", "week")}${f.date ? `, tới ${f.date}` : ""}`, `${s(weeks, "", "week")}${f.date ? `, until ${f.date}` : ""}`), t(["Tuần", "Học gì", "Đạt khi", "Xong?"], ["Week", "What", "Good when", "Done?"]), lines, t("Lỡ một ngày thì bỏ qua, học tiếp hôm sau. Lỡ cả tuần thì bớt bài, đừng dồn.", "Missed a day? Go on tomorrow. Missed a week? Cut something instead of catching up.")) },
     { id: "session", who: "make2", file: t("mot-buoi.csv", "one-session.csv"), title: t("Một buổi học", "One session"), goal: t(`Bốn việc cộng lại đúng ${minutes} phút`, `Four steps that add up to ${minutes} minutes`),
       out: table(t(`${minutes} phút mỗi ngày`, `${minutes} minutes a day`), t(["Việc", "Cách làm", "Phút"], ["Step", "How", "Minutes"]), [...t([["Nhớ lại", "Gấp sách, viết ra điều học hôm qua"], ["Học mới", "Một phần nhỏ, tự nói lại bằng lời mình"], ["Làm bài", "Có bấm giờ, không xem đáp án"], ["Ghi lỗi", "1 dòng: sai gì, vì sao"]], [["Remember", "Book closed, write down yesterday’s work"], ["Learn", "One small thing, then say it in your own words"], ["Practise", "Against the clock, no answers"], ["Write down", "One line: what went wrong and why"]]).map(([a, b], i) => [a, b, String(daily[i])]), [t("Tổng", "Total"), "", String(minutes)]],
@@ -93,7 +94,7 @@ function study(k: Kit): Built {
   ];
   return {
     parts,
-    assumed: [left > 0 ? t(`Từ hôm nay tới ${f.date} còn ${weeks} tuần`, `${s(weeks, "", "week")} from today until ${f.date}`) : f.weeks || f.days ? "" : t("Chưa có thời hạn nên tính thử 8 tuần", "No date given, so this counts with 8 weeks"), f.hours ? "" : t("Mỗi ngày học 1 giờ", "One hour a day"), t("Mỗi tuần học 5 ngày, nghỉ 2 ngày", "5 days a week, 2 days off")],
+    assumed: [left > 0 ? t(`Từ hôm nay tới ${f.date} còn ${weeks} tuần`, `${s(weeks, "", "week")} from today until ${f.date}`) : f.weeks || f.days ? "" : t("Chưa có thời hạn nên tính thử 8 tuần", "No date given, so this counts with 8 weeks"), !f.weeks && f.days && f.days % 7 ? t(`${n(f.days)} ngày tính tròn là ${weeks} tuần`, `${s(f.days, "", "day")} ${f.days === 1 ? "is" : "are"} counted as ${s(weeks, "", "week")}`) : "", f.hours ? "" : t("Mỗi ngày học 1 giờ", "One hour a day"), t("Mỗi tuần học 5 ngày, nghỉ 2 ngày", "5 days a week, 2 days off")],
     summary: p(t(`Bạn có ${time(total)} giờ để học ${topicIn}. Một nửa dành cho phần yếu nhất, nên việc đầu tiên là làm một đề thử để biết phần nào yếu.`, `You have ${time(total)} hours for ${topicIn}. Half of them go to your weakest part, so start with a test paper to find it.`), t(`Mỗi buổi ${minutes} phút, lúc nào cũng bắt đầu bằng nhớ lại bài hôm qua.`, `Each session is ${minutes} minutes and starts with remembering yesterday’s work.`)),
     todo: [t("Làm đề thử rồi điền suc-hien-tai.csv.", "Do the test paper and fill in level.csv."), t(language || known || driving ? "Cấu trúc đề và ngày thi: xem ở trang chính thức của kỳ thi." : "Thay “Chương 1, 2…” bằng tên bài của bạn.", language || known || driving ? "Exam format and dates: check the official site." : "Replace “Topic 1, 2…” with your own.")],
   };
@@ -101,7 +102,7 @@ function study(k: Kit): Built {
 
 function cv(k: Kit): Built {
   const { f, vi, t, p } = k;
-  const role = short((vi ? "" : /\b(?:find|get|land|for|want|need) (?:a |an |my |the )?(?:new |first )?((?!(?:a|an|my|the|new|good|better|job|great|part|full)\b)\w+(?: (?!job|position)\w+){0,2}) (?:job|position|internship)\b/.exec(f.text)?.[1] ?? "") || after(f, /\b(?:vi tri|nghe|xin viec(?: lam)?|tim viec(?: lam)?|ung tuyen(?: vao)?|cv(?: cho| for| as)?|lam|apply for|job as|resume for|interview for|position of|as)\b/, /^(cv|viec|xin|tim|ung tuyen|don|the|gi|cho|moi|resume|job|position|interview|a|new|dep|chuyen nghiep|thu|sinh vien.*|nguoi.*|lam.*|online)\b/, 4), 40);
+  const role = short((vi ? "" : /\b(?:find|get|land|for|want|need) (?:a |an |my |the )?(?:new |first )?((?!(?:a|an|my|the|new|good|better|job|great|part|full)\b)\w+(?: (?!job|position)\w+){0,2}) (?:job|position|internship)\b/.exec(f.text)?.[1] ?? "") || after(before(f, / (?:tuan|thang|ngay|hom|sang|chieu) (?:sau|toi|nay|mai|\d)|, | next | this (?:week|month)/), /\b(?:vi tri|nghe|xin viec(?: lam)?|tim viec(?: lam)?|ung tuyen(?: vao)?|cv(?: cho| for| as)?|lam|apply for|job as|resume for|interview for|position of|as)\b/, /^(cv|viec|xin|tim|ung tuyen|don|the|gi|cho|moi|resume|job|position|interview|a|new|dep|chuyen nghiep|thu|sinh vien.*|nguoi.*|lam.*|online)\b/, 4), 40);
   const job = role || t("… vị trí", "… position");
   const subject = t(`Tiêu đề: Ứng tuyển ${job} – … họ tên`, `Subject: ${job} – … your name`);
   const parts: Piece[] = [
@@ -203,7 +204,7 @@ function report(k: Kit): Built {
 
 function website(k: Kit): Built {
   const { f, t, p } = k;
-  const about = short(after(f, /\b(?:cho|for|gioi thieu|cua|about)\b/, SOMEBODY, 5) || t("Tên cửa hàng", "Your business"), 40);
+  const about = short(after(f, /\b(?:cho|for|gioi thieu|cua|about)\b/, SOMEBODY, 5) || (/bán\s|sell/i.test(f.raw) ? after(f, /\b(?:ban|sell(?:ing)?|sells)\b/, /^(?:hang|online|do|things|stuff)\b/, 5) : "") || t("Tên cửa hàng", "Your business"), 40);
   const title = about[0].toUpperCase() + about.slice(1);
   const hours = t("8:00 đến 20:00", "8:00 to 20:00");
   const line = t(`Giờ mở cửa: ${hours} (giờ ví dụ)`, `Open ${hours} (example hours)`);

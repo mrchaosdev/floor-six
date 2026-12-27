@@ -6,7 +6,7 @@ type Takeaway = {
   /** Two versions next to each other. */
   compare: string; compareWhy: string; changes: (n: number) => string; was: string; now: string; wasNot: string; isNot: string; whole: string;
   calendar: string; calendarWhy: string;
-  link: string; linkWhy: string; linkCopied: string; tooLong: string; sent: string; stranger: string; brokenLink: string; keepIt: string; keptIt: string; tryIt: string;
+  link: string; linkWhy: string; linkCopied: string; byHand: string; tooLong: string; sent: string; stranger: string; brokenLink: string; keepIt: string; keptIt: string; tryIt: string;
   redo: string; redoWhy: string; prompt: string; oneByOne: string; oneByOneWhy: string; copy: string; copied: string; failed: string; sample: string; check: string;
   fill: string; fillWhy: string; edit: string; editWhy: string; left: (n: number) => string; full: string; next: string; filled: string; gap: string; mineToo: string;
   past: string; pastWhy: string; remove: string; real: string; demo: string; find: string; none: string; again: string; redoIt: string; lost: (n: number) => string;
@@ -19,7 +19,7 @@ const EN: Takeaway = {
   word: "Download for Word", wordWhy: "With headings, tables and lists", excel: "Download for Excel", excelWhy: "Totals follow when you change a number", saved: "Downloaded", noFile: "The file could not be made. Check your connection and try again.",
   compare: "Compare with the version before", compareWhy: "Only what changed, side by side", changes: (n) => (n === 0 ? "Nothing changed" : n === 1 ? "1 change" : `${n} changes`), was: "Before", now: "Now", wasNot: "Was not there", isNot: "Taken out", whole: "Result",
   calendar: "Download for your calendar", calendarWhy: "For Google Calendar, Outlook or your phone",
-  link: "Send as a link", linkWhy: "The whole result is in the link, nothing is uploaded", linkCopied: "Link copied. Anyone who has it can read all of this.", tooLong: "This result is too long for a link. Download it for Word and send the file.",
+  link: "Send as a link", linkWhy: "The whole result is in the link, nothing is uploaded", linkCopied: "Link copied. Anyone who has it can read all of this.", byHand: "The browser did not allow copying. Take the link from here:", tooLong: "This result is too long for a link. Download it for Word and send the file.",
   sent: "Somebody sent you a result", stranger: "It came inside the link, and anyone can write such a link. Check names, prices and numbers before you use it.", brokenLink: "This link is incomplete. Ask for it again, and copy all of it.", keepIt: "Keep it in my jobs", keptIt: "Kept in your jobs", tryIt: "Give the team a job",
   redo: "Do it again with your own facts, for free", redoWhy: "Copy this prompt and paste it into a free AI chat such as ChatGPT, Gemini, Claude or DeepSeek. It asks that AI to split, do and check the job the way the team did.", prompt: "Copy the prompt",
   oneByOne: "Or one chat for each part", oneByOneWhy: "Slower and more careful. Open a new chat for each part, and paste in the files it asks for.", copy: "Copy", copied: "Copied", failed: "The browser did not allow copying.",
@@ -36,7 +36,7 @@ const VI: Takeaway = {
   word: "Tải bản Word", wordWhy: "Có tiêu đề, bảng, danh sách", excel: "Tải bản Excel", excelWhy: "Sửa một số, tổng tự tính lại", saved: "Đã tải", noFile: "Chưa tạo được file. Bạn xem lại mạng rồi thử lần nữa.",
   compare: "So với bản trước", compareWhy: "Chỉ hiện chỗ đã đổi, đặt cạnh nhau", changes: (n) => (n ? `${n} chỗ đã đổi` : "Không có gì đổi"), was: "Trước", now: "Bây giờ", wasNot: "Trước chưa có", isNot: "Đã bỏ", whole: "Kết quả",
   calendar: "Tải lịch", calendarWhy: "Mở bằng Google Calendar, Outlook hoặc điện thoại",
-  link: "Gửi bằng link", linkWhy: "Cả kết quả nằm trong link, không tải lên đâu", linkCopied: "Đã chép link. Ai có link đều đọc được hết.", tooLong: "Kết quả này dài quá, không vừa một link. Bạn tải bản Word rồi gửi file nhé.",
+  link: "Gửi bằng link", linkWhy: "Cả kết quả nằm trong link, không tải lên đâu", linkCopied: "Đã chép link. Ai có link đều đọc được hết.", byHand: "Trình duyệt không cho chép. Bạn lấy link ở đây:", tooLong: "Kết quả này dài quá, không vừa một link. Bạn tải bản Word rồi gửi file nhé.",
   sent: "Có người gửi bạn một kết quả", stranger: "Nội dung nằm sẵn trong link, và ai cũng viết được link như vậy. Xem lại tên, giá và con số trước khi dùng.", brokenLink: "Link này bị thiếu. Bạn nhờ người gửi chép lại đủ cả link nhé.", keepIt: "Giữ vào việc đã làm", keptIt: "Đã giữ", tryIt: "Giao việc cho cả đội",
   redo: "Làm lại với thông tin của bạn, miễn phí", redoWhy: "Chép câu lệnh này rồi dán vào một chat AI miễn phí như ChatGPT, Gemini, Claude hay DeepSeek. AI đó sẽ chia việc, làm và kiểm tra theo đúng cách cả đội vừa làm.", prompt: "Chép câu lệnh",
   oneByOne: "Hoặc mỗi phần một đoạn chat", oneByOneWhy: "Lâu hơn nhưng kỹ hơn. Mỗi phần mở một đoạn chat mới, rồi dán thêm những file nó cần.", copy: "Chép", copied: "Đã chép", failed: "Trình duyệt không cho chép.",

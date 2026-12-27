@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
 import { toPrompt } from "@/content/prompts";
+import { TAKE, templates } from "@/content/templates";
 import { coach } from "@/team/coach";
 import { KINDS, OWN_LIMIT, TYPES, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
 import { PAINT } from "@/lib/paint";
@@ -11,7 +12,9 @@ import { alone, schedule } from "@/team/schedule";
 import { person, type Kind, type Role } from "@/team/staff";
 import { PlanMap } from "../PlanCard";
 import { SharePlan } from "../SharePlan";
-import { hasAside, save, saved, swapBack } from "./saved";
+import { shelf } from "@/content/shelf";
+import { Shelf } from "../Shelf";
+import { PLAN_NAME, dropPlan, hasAside, keepPlan, namedPlans, save, saved, swapBack, swapIn } from "./saved";
 
 let count = 0;
 const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
@@ -25,12 +28,22 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
   const words = lesson(lang).own;
   const [plan, setPlan] = useState<OwnPlan>(() => saved() ?? given ?? words.sample);
   const [aside, setAside] = useState(hasAside);
+  const [mine, setMine] = useState(namedPlans);
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
   /** The part that is unfolded. The others keep to one line. */
   const [open, setOpen] = useState<string | null>(null);
   const keep = (next: OwnPlan) => { setPlan(next); setCopied(""); save(next); };
   const change = (id: string, next: Partial<OwnPart>) => keep({ ...plan, parts: plan.parts.map((part) => (part.id === id ? { ...part, ...next } : part)) });
   const { parts } = plan;
+  const prepared = templates(lang);
+  const same = (one: OwnPlan, other: OwnPlan) => JSON.stringify(one) === JSON.stringify(other);
+  /** What you wrote yourself steps aside and can be taken back. A plan nobody changed is not worth keeping. */
+  const take = (next: OwnPlan) => {
+    if (![words.sample, ...[...templates("vi"), ...templates("en"), ...mine].map((one) => one.plan)].some((one) => same(one, plan))) swapIn(next);
+    keep(next);
+    setOpen(null);
+    setAside(hasAside());
+  };
 
   const tips = coach(plan, vi, view.away.includes("review") ? person("review").name : null);
   const ready = Boolean(plan.ask.trim()) && parts.every((part) => part.title.trim());
@@ -56,7 +69,13 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
       <div className="plan-your-own-body grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_25rem] min-[100rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_25rem]">
         <div className="plan-your-own-form min-w-0">
           <h1 tabIndex={-1} className="f6-big text-[clamp(2.6rem,4vw,4rem)] outline-none">{words.title}</h1>
-          <p className="mt-2 max-w-[80ch]">{words.intro}</p>
+          <p className="mt-2 max-w-[80ch]">{tips.length ? words.intro : shelf(lang).fine}</p>
+          <div role="group" aria-label={TAKE[lang]} className="plan-your-own-ready mt-4">
+            <p className="font-semibold">{TAKE[lang]}</p>
+            <div className="plan-your-own-names mt-1.5 flex flex-wrap gap-1.5">
+              {prepared.map(({ name, plan: one }) => <button key={name} type="button" aria-pressed={same(one, plan)} onClick={() => take(one)} className="min-h-11 border-2 border-[var(--ink)] bg-white px-3 leading-tight hover:bg-[var(--cool)] aria-pressed:bg-[var(--ink)] aria-pressed:text-white lg:min-h-9">{name}</button>)}
+            </div>
+          </div>
           <label className="mt-4 block font-semibold">{words.ask}<input value={plan.ask} maxLength={300} onChange={(event) => keep({ ...plan, ask: event.target.value })} className={cn(box, "mt-1 px-3 text-lg font-normal")} /></label>
           <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2.5">
             {parts.map((part, i) => (
@@ -91,6 +110,8 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
             ))}
           </ol>
           {parts.length < OWN_LIMIT ? <button type="button" onClick={() => { const id = fresh(); setOpen(id); keep({ ...plan, parts: [...parts, { id, title: "", goal: "", kind: "make", type: "text", needs: [] }] }); }} className="f6-key plain mt-3 flex items-center gap-2 px-4 py-1.5"><Plus size={18} />{words.add}</button> : <p className="mt-5 font-semibold">{words.full}</p>}
+          <div className="plan-your-own-shelf mt-5"><Shelf lang={lang} what="plan" items={mine.map(({ name }) => name)} now={mine.find((one) => same(one.plan, plan))?.name} most={PLAN_NAME} suggested={plan.ask} disabled={!ready}
+            onKeep={(name) => setMine(keepPlan(name, plan))} onPick={(name) => take(mine.find((one) => one.name === name)!.plan)} onDrop={(name) => setMine(dropPlan(name))} /></div>
         </div>
 
         <div className="plan-your-own-map border-[3px] border-[var(--ink)] bg-white p-5 max-xl:order-last"><PlanMap view={view} plan={plan} /></div>

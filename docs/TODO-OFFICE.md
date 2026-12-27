@@ -13,7 +13,7 @@ Ba điều giữ nguyên:
 - [x] **O1-1 Lời dẫn lần đầu.** Năm câu ngắn chỉ đúng chỗ cần bấm, từ giao việc tới nhận kết quả.
   - Vùng: `src/components/Welcome/`
   - Xong khi: bỏ qua được bằng một nút, không hiện lại, không che nút đang chỉ.
-- [ ] **O1-2 Chọn theo nhu cầu.** Nhóm việc mẫu: học, nhà cửa, bán hàng, văn phòng.
+- [x] **O1-2 Chọn theo nhu cầu.** Nhóm việc mẫu: học, nhà cửa, bán hàng, văn phòng.
   - Vùng: `Workspace/Ask.tsx`, `src/content/workspace.ts`
   - Xong khi: mười hai loại việc đều tìm được trong hai lần bấm.
 - [x] **O1-3 Hỏi lại cho rõ.** Đề mơ hồ thì hiện hai ba lựa chọn để bấm, không bắt gõ.
@@ -22,10 +22,10 @@ Ba điều giữ nguyên:
 - [x] **O1-4 Nói thẳng khi không làm được.** Việc bản miễn phí không có tài liệu thì nói ngay, đưa việc gần nhất và prompt mang đi.
   - Vùng: `src/team/library/`
   - Xong khi: 30 đề lạ trong test đều có câu trả lời hợp lý, không cái nào giả vờ làm được.
-- [ ] **O1-5 Từ khó.** Chạm vào agent, model, token, API, prompt là hiện giải thích một câu.
+- [x] **O1-5 Từ khó.** Chạm vào agent, model, token, API, prompt là hiện giải thích một câu.
   - Vùng: `src/components/Word/`
   - Xong khi: dùng được bằng bàn phím và ngón tay, lấy nghĩa từ `src/content/help.ts`.
-- [ ] **O1-6 Điện thoại.** Trang Cả đội gập còn một dòng mỗi người, nút chính luôn trong tầm ngón cái.
+- [x] **O1-6 Điện thoại.** Trang Cả đội gập còn một dòng mỗi người, nút chính luôn trong tầm ngón cái.
   - Vùng: `Staff/`, `Lessons/`
   - Xong khi: trang Cả đội ở 360px dưới 2,5 màn hình.
 
@@ -34,36 +34,38 @@ Ba điều giữ nguyên:
 - [ ] **O2-1 Tải về Word.** Kết quả thành file .docx có tiêu đề, bảng, danh sách.
   - Vùng: `src/team/export/docx.ts`, `TakeHome/`
   - Xong khi: mở được bằng Word và LibreOffice, tiếng Việt và bảng đúng, thư viện chỉ tải khi bấm.
-- [ ] **O2-2 Tải về Excel.** Bảng số thành .xlsx, số là số, có công thức tổng.
+  - Còn: mở được bằng Word thật, chưa thử LibreOffice.
+- [x] **O2-2 Tải về Excel.** Bảng số thành .xlsx, số là số, có công thức tổng.
   - Vùng: `src/team/export/xlsx.ts`, `TakeHome/`
   - Xong khi: cộng lại đúng khi sửa một ô.
 - [ ] **O2-3 Tải lịch.** Việc có ngày giờ thành file .ics.
   - Vùng: `src/team/export/ics.ts`
   - Xong khi: mở được bằng Google Calendar và Outlook, đúng múi giờ Việt Nam.
-- [ ] **O2-4 Danh sách việc cần làm.** Đánh dấu xong ngay trên giấy, nhớ lại lần sau.
+  - Còn: giờ Việt Nam và cấu trúc file đã qua test, chưa mở bằng Google Calendar và Outlook.
+- [x] **O2-4 Danh sách việc cần làm.** Đánh dấu xong ngay trên giấy, nhớ lại lần sau.
   - Vùng: `src/components/Todo/`
   - Xong khi: tải lại trang vẫn còn.
 - [x] **O2-5 Sửa bằng một câu.** "đổi 20 thành 25 người", "rẻ hơn", "bỏ phần thiệp".
   - Vùng: `src/team/revise.ts`
   - Xong khi: 40 câu mẫu tiếng Việt và tiếng Anh trong test, số tiền tính lại đúng.
-- [ ] **O2-6 So hai bản.** Trước và sau khi sửa, chỗ đổi được tô.
+- [x] **O2-6 So hai bản.** Trước và sau khi sửa, chỗ đổi được tô.
   - Vùng: `src/components/Compare/`
   - Chờ: O2-5
   - Xong khi: đọc được cả khi không phân biệt màu.
-- [ ] **O2-7 Gửi kết quả bằng link.** Cả kết quả nằm trong link, không tải lên đâu.
+- [x] **O2-7 Gửi kết quả bằng link.** Cả kết quả nằm trong link, không tải lên đâu.
   - Vùng: `src/team/share.ts`, `src/components/SharedResult/`
   - Xong khi: link quá dài thì đề nghị tải file. Dữ liệu trong link không được tin, có test phá.
 
 ## 3. Thêm việc làm sẵn
 
-- [ ] **O3-1 Mười hai việc mới.** Thực đơn tuần, viết email khó, so báo giá, họp phụ huynh, tuyển người, khám sức khỏe định kỳ, trả nợ, thuê nhà, sửa nhà, quà Tết, kế hoạch đọc sách, bán đồ cũ.
+- [x] **O3-1 Mười hai việc mới.** Thực đơn tuần, viết email khó, so báo giá, họp phụ huynh, tuyển người, khám sức khỏe định kỳ, trả nợ, thuê nhà, sửa nhà, quà Tết, kế hoạch đọc sách, bán đồ cũ.
   - Vùng: `src/team/library/`
   - Xong khi: mỗi việc ít nhất bốn phần, tính theo số người dùng gõ, có tiếng Anh, qua test nhận việc.
-- [ ] **O3-2 Soát nội dung cũ.** Mười hai việc đang có: câu dài, số vô lý, lời khuyên chung chung.
+- [x] **O3-2 Soát nội dung cũ.** Mười hai việc đang có: câu dài, số vô lý, lời khuyên chung chung.
   - Vùng: `src/team/library/`
   - Chờ: O3-1
   - Xong khi: mỗi việc chạy với ba đề khác nhau, đọc lại từ đầu tới cuối.
-- [ ] **O3-3 Lời khuyên có rủi ro.** Sức khỏe, tiền, pháp lý: ghi rõ giới hạn và nên hỏi ai.
+- [x] **O3-3 Lời khuyên có rủi ro.** Sức khỏe, tiền, pháp lý: ghi rõ giới hạn và nên hỏi ai.
   - Vùng: `src/team/library/`
   - Chờ: O3-1
   - Xong khi: không đưa liều thuốc, không hứa lãi, không khẳng định luật.
@@ -74,7 +76,7 @@ Ba điều giữ nguyên:
 
 ## 4. Học trong lúc chơi
 
-- [ ] **O4-1 Sáu bài học.** Giao việc cho rõ, chia phần, làm song song, tiêu chí đạt, người kiểm tra, khi nào một agent là đủ.
+- [x] **O4-1 Sáu bài học.** Giao việc cho rõ, chia phần, làm song song, tiêu chí đạt, người kiểm tra, khi nào một agent là đủ.
   - Vùng: `src/content/course.ts`, `Lessons/`
   - Xong khi: mỗi bài dưới ba phút, có việc tự làm và nhận xét ngay.
 - [ ] **O4-2 Tình huống hỏng.** Agent bịa số, hai người ghi đè, đề mơ hồ, hết tiền giữa chừng.
@@ -99,14 +101,14 @@ Ba điều giữ nguyên:
 - [x] **O5-1 Việc đã làm.** Trang riêng: tìm, mở lại, làm lại với đề khác, xóa.
   - Vùng: `src/components/History/`, `src/team/past.ts`
   - Xong khi: giữ 50 việc, đầy bộ nhớ thì báo, việc cũ của bản trước vẫn mở được.
-- [ ] **O5-2 Lưu đội và kế hoạch.** Đặt tên, dùng lại, chia sẻ.
+- [x] **O5-2 Lưu đội và kế hoạch.** Đặt tên, dùng lại, chia sẻ.
   - Vùng: `src/team/teams.ts`, `Staff/`
   - Xong khi: đổi tên người hay model không làm hỏng mẫu đã lưu.
 - [ ] **O5-3 Tự thêm vai.** Tên, việc, điều không được làm, hình người.
   - Vùng: `src/team/staff.ts`, `Staff/`
   - Chờ: O5-2
   - Xong khi: tối đa tám người, vai mới có chỗ trong cảnh và trong kế hoạch.
-- [ ] **O5-4 Mẫu làm sẵn.** Mười kế hoạch để lấy về sửa.
+- [x] **O5-4 Mẫu làm sẵn.** Mười kế hoạch để lấy về sửa.
   - Vùng: `src/content/templates.ts`, `PlanYourOwn/`
   - Xong khi: kế hoạch nào cũng chạy trọn trong test.
 - [ ] **O5-5 Xuất và nhập dữ liệu.** Một file chứa mọi thứ đã lưu trong trình duyệt.

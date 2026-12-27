@@ -52,7 +52,7 @@ const DATES = [
   `${WEEKDAY},? (?:ngay )?${DAY_MONTH}`, `(?<![\\d/])(?!24/7)${DAY_MONTH}`, "ngay \\d{1,2} thang \\d{1,2}(?: nam \\d{4})?", "(?<![\\d/])\\d{4}-\\d{2}-\\d{2}",
   `\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?![a-z])`, `${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d| people| guests)`, WEEKDAY, "ngay \\d{1,2}(?=$|[,.;])", "cuoi tuan(?: (?:nay|sau|toi))?", "(?:this|next) (?:weekend|week|month)", "ngay mai", "tomorrow",
 ].map((one) => new RegExp(`\\b${one}(?![a-z])`.replace("\\b(?<!", "(?<!")));
-const TIMES = [/\b\d{1,2}(?::\d{2})? ?[ap]m\b/, /\b\d{1,2}(?:h\d{0,2}|:\d{2}| gio(?: ruoi| \d{2})?) ?(?:sang|trua|chieu|toi)\b/, /\b(?:luc|vao|at) (\d{1,2}(?:h\d{0,2}|:\d{2}| gio(?: ruoi| \d{2})?))\b/, /\b\d{1,2}:\d{2}\b/, /\b\d{1,2}h\d{2}\b/, /\b(?:1\d|2[0-3]|[5-9])h\b(?! ?(?:\/|moi|mot|hoc|ngay))/];
+const TIMES = [/\b\d{1,2}(?::\d{2})? ?[ap]m\b/, /\b\d{1,2}(?:h\d{0,2}|:\d{2}| gio(?: ruoi| \d{2})?) ?(?:sang|trua|chieu|toi|dem)\b/, /\b(?:luc|vao|at) (\d{1,2}(?:h\d{0,2}|:\d{2}| gio(?: ruoi| \d{2})?))\b/, /\b\d{1,2}:\d{2}\b/, /\b\d{1,2}h\d{2}\b/, /\b(?:1\d|2[0-3]|[5-9])h\b(?! ?(?:\/|moi|mot|hoc|ngay))/];
 
 function moneyOf(text: string, vi: boolean): Money | undefined {
   const times = (unit = "") => (/^(ty|ti)$/.test(unit) ? 1e9 : /^(tr|trieu|cu|m|million)$/.test(unit) ? 1e6 : /^(k|nghin|ngan|thousand|grand)$/.test(unit) ? 1e3 : 1);
@@ -119,7 +119,8 @@ export function readFacts(ask: string, lang: Lang, today?: Date): Facts {
   const WHO = "(?:nguoi|khach|hoc sinh|sinh vien|nhan vien|thanh vien|dong nghiep|people|persons?|guests?|friends|adults|students|pupils|colleagues|employees|members|children|kids|attendees)";
   const nearly = new RegExp(`(?<![\\w.,/])(${NUMBER}) (?!ngay|days?|dem|nights?|tuan|weeks?|thang|months?|trieu|nghin|ngan|gio|hours?)\\w+ ${WHO}\\b`).exec(text);
   const people = grown && small ? grown + small : count(WHO, 1e5) ?? (called ? Number(called[1]) || undefined : undefined) ?? (nearly ? numberOf(nearly[1]) || undefined : undefined)
-    ?? (/\b(hai vo chong|cap doi|couple|my (?:wife|husband|partner|girlfriend|boyfriend) and (?:i|me))\b/.test(text) ? 2 : undefined) ?? (/\b(?:family|party|group|table) of (\w+)/.exec(text)?.slice(1).map((it) => numberOf(it))[0] || undefined);
+    ?? (/\b(vo chong|cap doi|couple|my (?:wife|husband|partner|girlfriend|boyfriend) and (?:i|me))\b/.test(text) ? 2 : undefined) ?? (/\b(?:family|party|group|table) of (\w+)/.exec(text)?.slice(1).map((it) => numberOf(it))[0] || undefined)
+    ?? (Number(/\bfor (\d{1,3})(?=,|;|$|\.(?!\d))/.exec(text)?.[1]) || undefined);
   const nights = count("dem|nights?", 90);
   const packed = /\b(\d{1,2}) ?n ?\d{1,2} ?d\b/.exec(text);
   const weeks = count("tuan|weeks?", 104) ?? (count("thang|months?", 24) ? count("thang|months?", 24)! * 4 : undefined) ?? (/\b(?:a|one) month\b/.test(text) ? 4 : undefined);
@@ -134,6 +135,11 @@ export function readFacts(ask: string, lang: Lang, today?: Date): Facts {
 }
 
 const STOP = /\s*(?:\b(?:cho|voi|trong|vao|luc|cung|bang|tu|khoang|duoi|tren|hon|cua|de|nhe|nha|gia|tam|toi da|o|di|tai|ngan sach|tiet kiem|sap toi|cuoi|hom|dip|for|with|in|on|at|from|under|by|around|before|next|this|about|during|and|please|within|that|which|using|to|up|budget|as|website|web|von)\b|[\d,.;:!?$€£()<>{}[\]"“”\n/]|$)/;
+/** The request up to a word, for reading a name without what is said after it: “trà sữa [gần trường]”. */
+export function before(facts: Facts, word: RegExp): Facts {
+  const at = facts.text.search(word);
+  return at < 0 ? facts : { ...facts, raw: facts.raw.slice(0, at), text: facts.text.slice(0, at) };
+}
 /** What comes after a word, up to where something else starts: “đi [Đà Lạt] 3 ngày”. */
 export function after(facts: Facts, word: RegExp, not?: RegExp, max = 5): string {
   for (const hit of facts.text.matchAll(new RegExp(word.source, "g"))) {

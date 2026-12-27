@@ -18,7 +18,7 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
     return (
       <div className="sheet-poster flex min-h-full flex-col p-[7cqw] transition-colors duration-500" style={{ background: color, color: inkOn(color) }}>
         <p className="f6-big leading-[.92] [overflow-wrap:anywhere]" style={{ fontSize: headline.length > 34 ? "11cqw" : headline.length > 18 ? "14cqw" : "19cqw" }}><Text at={["headline"]}>{headline}</Text></p>
-        <div className="sheet-poster-picture my-auto py-[5cqw]">{picture in PIXELS ? <Pixels picture={picture as Exclude<Picture, "none">} /> : null}</div>
+        <div className="sheet-poster-picture my-auto py-[5cqw]">{Object.hasOwn(PIXELS, picture) ? <Pixels picture={picture as Exclude<Picture, "none">} /> : null}</div>
         <div className="sheet-poster-lines font-semibold" style={{ fontSize: "max(17px, 6.6cqw)", lineHeight: 1.2 }}>{items<string>(it.lines).map((line, i) => <p key={i}><Text at={["lines", i]}>{line}</Text></p>)}</div>
       </div>
     );
@@ -35,7 +35,8 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
         </>
       ) : null}
       {it.type === "table" ? (
-        <table className="mt-2.5 w-full tabular-nums">
+        <div className="sheet-table mt-2.5 overflow-x-auto">
+        <table className="w-full tabular-nums">
           <thead><tr>{items<string>(it.columns).map((name, i) => <th key={i} scope="col" className="border-b-2 border-[#26283a] py-1 pr-2 text-left font-semibold last:pr-0"><Text at={["columns", i]}>{name}</Text></th>)}</tr></thead>
           <tbody>{items<string[]>(it.rows).map((row, i) => {
             const line = `${words(it.title)}: ${items<string>(row).slice(0, 2).join(", ")}`;
@@ -44,6 +45,7 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
             return <tr key={i} className={done ? "line-through opacity-70" : undefined}>{items<string>(row).map((cell, x) => <td key={x} className="border-b border-[#26283a]/20 py-1.5 pr-2 align-top leading-tight last:pr-0">{todo && !x ? <label className="-my-1.5 flex cursor-pointer items-start gap-2 py-1.5"><input type="checkbox" checked={done} onChange={() => todo.tick(line)} className="mt-[.08em] size-[1.1em] shrink-0 cursor-pointer accent-[#26283a]" /><span>{String(cell ?? "")}</span></label> : <Text at={["rows", i, x]}>{String(cell ?? "")}</Text>}</td>)}</tr>;
           })}</tbody>
         </table>
+        </div>
       ) : null}
       {it.type === "chart" ? <Chart labels={items<string>(it.labels)} series={items(it.series)} /> : null}
       {it.type === "floor" ? (

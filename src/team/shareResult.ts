@@ -46,8 +46,9 @@ function unpack(code: string): string {
 }
 
 const no = (): never => { throw new TypeError("not a result"); };
-/** Signs that turn text around or hide it have no place in what a stranger sends. */
-const text = (value: unknown, most = 4000) => (typeof value === "string" ? value.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").slice(0, most) : no());
+/** Signs that turn text around, hide it or are half of a pair have no place in what a stranger sends. */
+const HIDDEN = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\uffff]|[\udb40][\udc00-\udfff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const text = (value: unknown, most = 4000) => (typeof value === "string" ? value.slice(0, most).replace(HIDDEN, "") : no());
 const list = <T>(value: unknown, most: number, read: (one: unknown) => T): T[] => (Array.isArray(value) && value.length <= most ? value.map(read) : no());
 const number = (value: unknown, most = 1e12) => (typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= most ? value : no());
 
@@ -60,6 +61,7 @@ function output(value: unknown): Output {
     case "text": return { type: "text", title: title(), body: text(it.body, 20_000) };
     case "table": {
       const columns = list(it.columns, 12, (one) => text(one, 200));
+      if (!columns.length) return no();
       return { type: "table", title: title(), columns, rows: list(it.rows, 400, (row) => { const cells = list(row, 12, (one) => text(one, 1000)); return cells.length === columns.length ? cells : no(); }), note: text(it.note) };
     }
     case "poster": return { type: "poster", headline: text(it.headline, 200), lines: list(it.lines, 20, (one) => text(one, 300)), picture: PICTURES.find((one) => one === it.picture) ?? "none", background: isColor(it.background) ? it.background : "#f2b33d" };
@@ -85,7 +87,7 @@ export function fromResultHash(hash: string, now = Date.now()): Finished | "brok
     const [, lang, real, edited, ask, final, parts] = packed as Packed;
     const read: Finished = {
       ask: text(ask, 600).trim(), lang, real: real === 1, at: now, final: output(final), prompt: "", steps: [], ...(edited === 1 ? { edited: true } : {}),
-      parts: list(parts, 12, (one) => (Array.isArray(one) ? { file: text(one[0], 100).replace(/[\\/:*?"<>|\n]/g, "-"), output: output(one[1]) } : no())),
+      parts: list(parts, 12, (one) => (Array.isArray(one) ? { file: text(one[0], 100).replace(/[\\/:*?"<>|\n]/g, "-").trim() || no(), output: output(one[1]) } : no())),
     };
     return read.ask && read.final.type === "final" && read.parts.every(({ output: it }) => it.type !== "final") && new Set(read.parts.map(({ file }) => file)).size === read.parts.length ? read : "broken";
   } catch { return "broken"; }

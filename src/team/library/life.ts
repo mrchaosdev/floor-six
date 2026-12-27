@@ -1,4 +1,4 @@
-import { after } from "./facts";
+import { after, readFacts } from "./facts";
 import { purse, share, shareMoney, table, text, type Built, type Kit, type Piece } from "./kit";
 import { PRODUCT } from "./match";
 
@@ -8,11 +8,13 @@ function party(k: Kit): Built {
   const { f, t, n, m, p, at, date, time } = k;
   const guests = f.people ?? 15;
   const total = purse(f, guests);
-  const what = /cuoi|wedding/.test(f.text) ? t("Đám cưới", "The wedding") : /sinh nhat|birthday/.test(f.text) ? t("Tiệc sinh nhật", "Birthday party") : /tan gia|warming/.test(f.text) ? t("Tiệc tân gia", "Housewarming") : /tat nien/.test(f.text) ? t("Tiệc tất niên", "Year-end party") : t("Bữa tiệc", "The party");
+  const what = /cuoi|wedding/.test(f.text) ? t("Đám cưới", "The wedding") : /sinh nhat|birthday/.test(f.text) ? t("Tiệc sinh nhật", "Birthday party") : /tan gia|warming/.test(f.text) ? t("Tiệc tân gia", "Housewarming") : /thoi noi/.test(f.text) ? t("Tiệc thôi nôi", "First birthday") : /day thang/.test(f.text) ? t("Tiệc đầy tháng", "Baby’s first month") : /tat nien/.test(f.text) ? t("Tiệc tất niên", "Year-end party") : t("Bữa tiệc", "The party");
   const wedding = /cuoi|wedding/.test(f.text);
   /** More than a kitchen at home can feed. */
   const big = wedding || guests > 40;
   const kids = /(?:\d|\b(?:cho|for|may|nhieu)) ?(?:be|chau|tre|kids|children)\b|\b(?:be|con|chau|son|daughter|kid|child)\b[^,]{0,12}\d{1,2} ?(?:tuoi|years?)|\bday thang|thoi noi/.test(f.text);
+  /** “12 bé” counts the children, “35 khách” counts everybody. */
+  const onlyKids = kids && (/\d (?:bạn|bé|cháu|trẻ|đứa)(?!\p{L})/iu.test(f.raw) || /\d (?:\w+ )?(?:kids|children|chau|tre em)\b/.test(f.text));
   const shown = Math.min(guests, 30);
   const drinks = t(["Nước uống", "3 ly", n(guests * 3)], ["Drinks", "3 cups", n(guests * 3)]);
   const wrong = [drinks[0], drinks[1], n(guests * 2)];
@@ -26,7 +28,7 @@ function party(k: Kit): Built {
       out: table(t(`Đi chợ cho ${n(guests)} người`, `Shopping for ${n(guests)}`), t(["Thứ cần mua", "Mỗi người", "Tất cả"], ["To buy", "Each", "Together"]), [
         t(["Món chính", "1 phần", n(guests)], ["Main dish", "1 plate", n(guests)]), t(["Món ăn chơi", "4 miếng", n(guests * 4)], ["Finger food", "4 pieces", n(guests * 4)]), drinks,
         t(["Bánh", "1 miếng", n(guests)], ["Cake", "1 slice", n(guests)]), t(["Đĩa, ly, khăn giấy", "1 bộ, dư 10%", n(Math.ceil((guests * 11) / 10))], ["Plates, cups, napkins", "1 set, 10% spare", n(Math.ceil((guests * 11) / 10))]),
-      ], kids ? t("Trẻ nhỏ ăn ít hơn: món chính lấy nửa phần. Đếm thêm người lớn đi cùng bé.", "Small children eat less: half a main dish will do. Count the adults who come along too.") : t("Phần mỗi người là mức tạm tính. Tiệc trưa thì giảm món chính.", "The amounts for one person are a starting guess. At noon, take fewer main dishes.")),
+      ], kids ? t("Trẻ nhỏ ăn ít hơn: món chính lấy nửa phần.", "Small children eat less: half a main dish will do.") + (onlyKids ? t(" Đếm thêm người lớn đi cùng bé.", " Count the adults who come along too.") : "") : t("Phần mỗi người là mức tạm tính. Tiệc trưa thì giảm món chính.", "The amounts for one person are a starting guess. At noon, take fewer main dishes.")),
       slip: [t(`${n(guests)} khách × 3 ly là ${n(guests * 3)}, đang ghi ${n(guests * 2)}`, `${n(guests)} guests × 3 cups is ${n(guests * 3)}, it says ${n(guests * 2)}`), wrong, drinks] },
     { id: "invite", who: "make1", file: "invitation.svg", title: t("Thiệp mời", "Invitation"), goal: t("Có đủ ngày, giờ, địa chỉ và hạn trả lời", "Has the day, the time, the address and a date to reply by"),
       out: { type: "poster", headline: what, lines: [`${date}, ${time}`, t("… ghi địa chỉ", "… add the address"), t("Nhắn lại giúp mình trước … nhé", "Please let us know before …")], picture: /cuoi|wedding/.test(f.text) ? "heart" : "star", background: "#f49ab5" } },
@@ -51,7 +53,7 @@ function party(k: Kit): Built {
   ];
   return {
     parts,
-    assumed: [f.people ? "" : t("Chưa có số khách nên tính thử cho 15 người", "No number of guests given, so this counts with 15"), total ? "" : t("Chưa có số tiền nên chỉ chia theo phần trăm", "No budget given, so the money is split in per cent"), t("Mỗi người 1 phần món chính, 4 miếng ăn chơi, 3 ly nước", "One main dish, 4 bites and 3 drinks for each person"), kids && f.people ? t(`${n(guests)} là số bé, chưa tính người lớn đi cùng`, `${n(guests)} is the children, not the adults who come along`) : ""],
+    assumed: [f.people ? "" : t("Chưa có số khách nên tính thử cho 15 người", "No number of guests given, so this counts with 15"), total ? "" : t("Chưa có số tiền nên chỉ chia theo phần trăm", "No budget given, so the money is split in per cent"), t("Mỗi người 1 phần món chính, 4 miếng ăn chơi, 3 ly nước", "One main dish, 4 bites and 3 drinks for each person"), onlyKids && f.people ? t(`${n(guests)} là số bé, chưa tính người lớn đi cùng`, `${n(guests)} is the children, not the adults who come along`) : ""],
     summary: p(t(`Làm theo thứ tự này: mời khách, chốt số người, rồi mới đi chợ. ${n(guests)} khách thì cần ${n(guests)} phần món chính và ${n(guests * 3)} ly nước.`, `Do it in this order: invite, settle the number, then go shopping. For ${n(guests)} guests that is ${n(guests)} main dishes and ${n(guests * 3)} drinks.`),
       total ? t(`Có ${m(total)}, tức khoảng ${m(Math.floor(total / guests))} mỗi khách. Giữ lại ${money[3]} cho việc phát sinh.`, `You have ${m(total)}, about ${m(Math.floor(total / guests))} for each guest. Keep ${money[3]} for surprises.`) : ""),
     todo: [t(`Ghi ${f.date ? "" : "ngày, "}${f.time ? "" : "giờ, "}địa chỉ vào thiệp trước khi gửi.`, `Add ${f.date ? "" : "the day, "}${f.time ? "" : "the time "}${f.date && f.time ? "" : "and "}the address to the invitation before you send it.`), t("Số khách đổi thì tính lại bảng đi chợ.", "When the number of guests changes, count the shopping again.")],
@@ -91,7 +93,7 @@ function move(k: Kit): Built {
     parts,
     assumed: [f.date ? "" : t("Chưa có ngày chuyển nên các mốc tính lùi từ ngày đó", "No moving day given, so the steps count back from it"), t("Đang ở nhà thuê. Nhà của mình thì bỏ phần trả phòng và lấy cọc", "You rent. If you own the place, skip the notice and the deposit")],
     summary: p(t("Hai việc nên làm ngay hôm nay: xem hợp đồng thuê phải báo trước bao lâu, và nhắn hỏi giá 3 bên chuyển đồ.", "Two things to do today: read how much notice the lease wants, and ask 3 movers for a price."), t("Điện, nước, mạng ở chỗ cũ để tới hôm sau ngày chuyển mới cắt. Túi đồ đêm đầu đi theo người, không lên xe tải.", "Keep power, water and internet at the old place until the day after. The bag for the first night travels with you, not in the van.")),
-    todo: [f.day ? t("Mốc nào đã qua thì làm ngay hôm nay.", "Any date that has already passed: do that one today.") : f.date ? t(`Đổi các mốc “trước mấy tuần” ra ngày thật, tính từ ${date}.`, `Turn “weeks before” into real dates, counting back from ${date}.`) : t("Ghi ngày chuyển, rồi đổi các mốc ra ngày thật.", "Fill in the moving day, then turn the steps into real dates."), t("Thời hạn báo trước và tiền cọc: xem đúng trong hợp đồng của bạn.", "Notice and deposit: go by what your own lease says.")],
+    todo: [f.day ? t("Mốc nào đã qua thì làm ngay hôm nay.", "Any date that has already passed: do that one today.") : f.date ? t(`Đổi các mốc “trước mấy tuần” ra ngày thật, tính từ ${date}.`, `Turn “weeks before” into real dates, counting back from ${date}.`) : t("Ghi ngày chuyển, rồi đổi các mốc ra ngày thật.", "Fill in the moving day, then turn the steps into real dates."), t("Thời hạn báo trước và tiền cọc: xem đúng trong hợp đồng của bạn.", "Notice and deposit: go by what your own lease says."), t("Chủ nhà nói khác hợp đồng? Đây không phải tư vấn pháp lý: hỏi phường, xã hoặc nơi tư vấn pháp luật miễn phí.", "Does the landlord say something else? This is not legal advice: ask a tenants’ advice service.")],
   };
 }
 
@@ -195,15 +197,26 @@ function event(k: Kit): Built {
 
 function budget(k: Kit): Built {
   const { f, t, m, p } = k;
-  const goal = f.money && /(?:tiet kiem|de danh|save|saving)[^\d$€£]{0,16}[$€£]?\d/.test(f.text) && !/(?:luong|thu nhap|income|salary|earn)/.test(f.text) ? f.money.value : 0;
-  const income = goal ? 0 : f.money?.value ?? 0;
-  const weights = [30, 20, 10, 10, 10, 20];
+  // What they want to keep and what they earn can stand in one sentence, in any order.
+  const said = /\b(?:tiet kiem|de danh|save|saving|put aside)\b(?:(?!luong|thu nhap|income|salary|earn|paycheck)[^\d$€£,;.]){0,24}([$€£]?\d[\d.,]*(?! ?%) ?(?:(?:trieu|tr|cu|k|nghin|ngan|ty|m|million|thousand)\b(?: ruoi\b|\d)?)?)/.exec(f.text);
+  const from = said ? said.index + said[0].length - said[1].length : 0;
+  const kept = said ? readFacts(f.raw.slice(from), f.lang) : undefined;
+  const months = kept?.weeks && !/(?:moi|hang|\/) ?thang|(?:a|per|every|each|\/) ?month|monthly/.test(f.text.slice(from)) ? Math.max(1, Math.round(kept.weeks / 4)) : 1;
+  const wish = Math.round((kept?.money?.value ?? 0) / months);
+  const income = (said && wish ? readFacts(`${f.raw.slice(0, said.index)}, ${f.raw.slice(from + said[1].length)}`, f.lang).money : f.money)?.value ?? 0;
+  const part = Number(/\b(?:tiet kiem|de danh|save|saving|put aside)\b[^\d$€£,;.]{0,16}(\d{1,2}) ?%/.exec(f.text)?.[1] ?? 0);
+  const tooMuch = income > 0 && wish >= income;
+  const goal = tooMuch ? 0 : wish || Math.round((income * part) / 100);
+  const rest = income - goal;
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(rest, 1))) - 2);
+  const planned = income && goal ? [...(rest % step ? shareMoney(rest, [30, 20, 10, 10, 10]) : share(rest, [30, 20, 10, 10, 10], step)), goal] : undefined;
+  const weights = planned ? share(100, planned) : [30, 20, 10, 10, 10, 20];
   const names = t(["Nhà, điện, nước, mạng", "Ăn uống, đi chợ", "Đi lại", "Con cái, sức khỏe", "Vui chơi, mua sắm", "Để dành, trả nợ"], ["Home, power, internet", "Food", "Getting around", "Children, health", "Fun and shopping", "Savings and debt"]);
-  const money = income ? shareMoney(income, weights) : [];
+  const money = planned ?? (income ? shareMoney(income, weights) : []);
   const rows = names.map((name, i) => [name, `${weights[i]}%`, income ? m(money[i]) : "…"]);
   const extra = income ? Math.round(income * 0.1) : 0;
   const fun = 4;
-  const wrong = [names[fun], "20%", income ? m(money[fun] + extra) : "…"];
+  const wrong = [names[fun], `${weights[fun] + 10}%`, income ? m(money[fun] + extra) : "…"];
   // What is spent little by little; the rest leaves the account once a month.
   const loose = income ? sum([money[1], money[2], money[4]]) : 0;
   const weeks = income ? share(loose, [1, 1, 1, 1], loose % 1 ? 0.01 : 1) : [];
@@ -213,7 +226,7 @@ function budget(k: Kit): Built {
         t("Không nhớ thì ghi “chưa biết”. Đừng đoán, vì cả bảng dựa vào cột này.", "Not sure? Write “unknown”. Do not guess: everything else rests on this column.")) },
     { id: "split", who: "analyse", needs: ["real"], file: t("chia-tien.csv", "plan.csv"), title: t("Chia tiền trong tháng", "The plan for a month"), goal: income ? t(`6 nhóm cộng lại đúng ${m(income)}`, `The 6 groups add up to ${m(income)}`) : t("6 nhóm cộng lại đúng 100%", "The 6 groups add up to 100%"),
       out: table(income ? t(`Chia ${m(income)}`, `Sharing out ${m(income)}`) : t("Chia thu nhập", "Sharing out the income"), t(["Nhóm", "Phần", "Mỗi tháng"], ["Group", "Share", "A month"]), [...rows, [t("Tổng", "Total"), "100%", income ? m(income) : "…"]],
-        t("Tỉ lệ này là điểm xuất phát, không phải luật. So với cột “Đã tiêu” rồi chỉnh theo nhà bạn.", "These shares are a start, not a rule. Compare them with “Spent” and adjust.")),
+        t("Tỉ lệ này là điểm xuất phát, không phải luật. So với cột “Đã tiêu” rồi chỉnh theo nhà bạn.", "These shares are a start, not a rule. Compare them with “Spent” and adjust.") + (planned ? t(" Phần trăm đã làm tròn.", " Per cents are rounded.") : "")),
       slip: [income ? t(`Cộng lại vượt thu nhập ${m(extra)}`, `Adds up to ${m(extra)} more than you have`) : t("Cộng lại thành 110%", "This adds up to 110%"), wrong, rows[fun]] },
     { id: "week", who: "make1", file: t("so-tuan.csv", "weekly.csv"), title: t("Sổ ghi theo tuần", "Weekly sheet"), goal: t("Đủ 4 tuần, tuần nào cũng có mức chi và ô ghi số thật", "4 weeks, each with a limit and room for the real number"),
       needs: income ? ["split"] : undefined,
@@ -229,7 +242,7 @@ function budget(k: Kit): Built {
     parts,
     assumed: [income ? t(`${m(income)} là tiền cả nhà có trong một tháng`, `${m(income)} is what you have for one month`) : t("Chưa có thu nhập nên chỉ chia theo phần trăm", "No income given, so this is in per cent"), goal ? t(`${m(goal)} là số muốn để dành mỗi tháng`, `${m(goal)} is what you want to save each month`) : ""],
     summary: p(income ? t(`Trong ${m(income)}, để dành ${m(money[5])} ngay khi nhận tiền. Ăn uống, đi lại và vui chơi được ${m(loose)}, tức khoảng ${m(weeks[0])} mỗi tuần.`, `Out of ${m(income)}, put ${m(money[5])} aside on payday. Food, getting around and fun get ${m(loose)}, about ${m(weeks[0])} a week.`) : t("Để dành 20% ngay khi nhận tiền. Phần ăn uống, đi lại, vui chơi thì theo dõi từng tuần.", "Put 20% aside on payday. Watch food, getting around and fun week by week."), t("Tuần đầu chỉ cần làm một việc: điền số thật của tháng trước.", "In the first week do one thing: fill in the real numbers of last month.")),
-    todo: [t("Điền cột “Đã tiêu”, rồi sửa tỉ lệ cho hợp nhà mình.", "Fill in “Spent”, then change the shares to fit you."), ...(goal || !income ? [t("Ghi thu nhập mỗi tháng để đổi phần trăm ra tiền.", "Add your monthly income to turn per cent into money.")] : [])],
+    todo: [t("Điền cột “Đã tiêu”, rồi sửa tỉ lệ cho hợp nhà mình.", "Fill in “Spent”, then change the shares to fit you."), ...(tooMuch ? [t(`Muốn để dành ${m(wish)} thì nhiều hơn số tiền đang có, nên ở đây tính thử 20%.`, `Saving ${m(wish)} is more than there is, so this uses 20%.`)] : []), ...(!income ? [t("Ghi thu nhập mỗi tháng để đổi phần trăm ra tiền.", "Add your monthly income to turn per cent into money.")] : []), t("Đang nợ, hoặc định vay, đầu tư khoản lớn: đây không phải tư vấn tài chính. Hỏi ngân hàng hoặc người có chuyên môn trước.", "In debt, or about to borrow or invest a lot? This is not financial advice. Ask your bank or a debt adviser first.")],
   };
 }
 

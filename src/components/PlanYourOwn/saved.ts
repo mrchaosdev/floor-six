@@ -21,6 +21,21 @@ export function saved(): OwnPlan | null {
 }
 export const save = (plan: OwnPlan) => write(SAVED, plan);
 
+/** Plans you gave a name, newest first. */
+export type NamedPlan = { name: string; plan: OwnPlan };
+const NAMED = "floor-six:plans";
+export const PLAN_LIMIT = 20;
+export const PLAN_NAME = 60;
+export function namedPlans(): NamedPlan[] {
+  const list = read(NAMED);
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((one: NamedPlan | null) => { try { const plan = one && typeof one.name === "string" && one.name ? check(one.plan) : null; return plan ? [{ name: one!.name, plan }] : []; } catch { return []; } }).slice(0, PLAN_LIMIT);
+}
+const putNamed = (list: NamedPlan[]) => { write(NAMED, list); return list; };
+/** The same name again takes the place of the old one. */
+export const keepPlan = (name: string, plan: OwnPlan) => putNamed([{ name, plan }, ...namedPlans().filter((one) => one.name !== name)].slice(0, PLAN_LIMIT));
+export const dropPlan = (name: string) => putNamed(namedPlans().filter((one) => one.name !== name));
+
 const aside = () => { const list = read(ASIDE); return Array.isArray(list) ? (list as OwnPlan[]) : []; };
 export const hasAside = () => aside().length > 0;
 /** Puts a plan from a link in the builder. Yours is kept. */

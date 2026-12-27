@@ -26,6 +26,8 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   /** What was copied last, or "failed". */
   const [copied, setCopied] = useState("");
   const [done, setDone] = useState<string[]>([]);
+  /** The link, when the browser would not copy it. */
+  const [byHand, setByHand] = useState("");
   const plain = () => toMarkdown(job.final, job.parts, words.check);
   // Whoever gets the text without the page still has to know where it comes from.
   const [origin, meaning] = job.real ? words.origin.real : words.origin.sample;
@@ -51,15 +53,17 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   const calendar = () => { save(fileName(job, "ics"), toIcs(job), "text/calendar"); setCopied("calendar"); };
   /** On a phone the share sheet opens. Anywhere else the link is copied. */
   const link = async () => {
+    let url: string | null = "";
+    setByHand("");
     try {
-      const url = (await import("@/team/shareResult")).toResultLink(job);
+      url = (await import("@/team/shareResult")).toResultLink(job);
       if (!url) return setCopied("long");
       if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
         try { return await navigator.share({ title: job.ask, url }); } catch (error) { if ((error as Error).name === "AbortError") return; }
       }
       await navigator.clipboard.writeText(url);
       setCopied("link");
-    } catch { setCopied("failed"); }
+    } catch { if (url) setByHand(url); else setCopied("failed"); }
   };
   const print = () => {
     // The title of the page becomes the name of the PDF.
@@ -97,6 +101,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
           {job.before ? row(GitCompareArrows, words.compare, words.compareWhy, () => setComparing(true)) : null}
         </ul>
         {copied === "link" || copied === "long" ? <p role="status" className="mt-3 font-semibold">{copied === "link" ? words.linkCopied : words.tooLong}</p> : null}
+        {byHand ? <label className="mt-3 block font-semibold"><span role="alert">{words.byHand}</span><input readOnly value={byHand} onFocus={(event) => event.target.select()} className="mt-1 block w-full border-2 border-[var(--ink)] bg-white px-2.5 py-2 font-normal" /></label> : null}
         {copied === "nofile" ? <p role="alert" className="mt-3 font-semibold">{words.noFile}</p> : null}
         {copied === "failed" && !job.prompt ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
       </section>

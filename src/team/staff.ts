@@ -56,6 +56,11 @@ export function rename(id: Role, wanted: string): boolean {
   try { localStorage.setItem(SAVED, JSON.stringify(names())); } catch { /* private window */ }
   return true;
 }
+/** Everybody gets another name at once, so two of them can swap. */
+export function renameAll(next: Names) {
+  for (const item of STAFF) item.name = next[item.id];
+  try { localStorage.setItem(SAVED, JSON.stringify(names())); } catch { /* private window */ }
+}
 /** Names from the page or from storage, checked before anyone uses them. Null when they do not make a team. */
 export function readNames(value: unknown): Names | null {
   if (!value || typeof value !== "object") return null;

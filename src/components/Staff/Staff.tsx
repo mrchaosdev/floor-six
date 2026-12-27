@@ -11,6 +11,7 @@ import { Portrait } from "../Portrait";
 import { ModelPick } from "../ModelPick";
 import { teamsFor } from "./teams";
 import { Rename } from "./Rename";
+import { KeptTeams } from "./KeptTeams";
 
 /** Who works here, on which model, and who has the day off. */
 export function Staff({ director, view }: { director: Director; view: View }) {
@@ -40,6 +41,7 @@ export function Staff({ director, view }: { director: Director; view: View }) {
           })}
         </div>
       </div>
+      <KeptTeams director={director} view={view} />
       <ul className="mt-5 grid md:grid-cols-2 md:gap-4 xl:grid-cols-3">
         {STAFF.map(({ id, name }) => {
           const off = away.includes(id);

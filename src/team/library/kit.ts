@@ -21,8 +21,10 @@ export function share(total: number, weights: number[], step = 1): number[] {
 }
 /** The same for money, in amounts people would write down: the last one takes what is left over. */
 export function shareMoney(total: number, weights: number[]): number[] {
-  const step = total % 1 ? 0.01 : Math.max(1, 10 ** (Math.floor(Math.log10(total)) - 2));
   const all = weights.reduce((sum, weight) => sum + weight, 0);
+  const rough = Math.max(1, 10 ** (Math.floor(Math.log10(total)) - 2));
+  // 15% of 45 million is 6.75 million, so it is not rounded to 6.8 when every share comes out even.
+  const step = total % 1 ? 0.01 : [rough, rough / 10, rough / 100].find((one) => one >= 1 && weights.every((weight) => (total * weight) % (all * one) === 0)) ?? rough;
   const parts = weights.map((weight) => Math.round(Math.floor((total * weight) / all / step) * step * 100) / 100);
   parts[parts.length - 1] = Math.round((total - parts.slice(0, -1).reduce((sum, part) => sum + part, 0)) * 100) / 100;
   return parts;

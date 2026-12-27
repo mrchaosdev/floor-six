@@ -15,6 +15,8 @@ const item = (text: string, list = 1) => line(text, "ListParagraph", `<w:numPr><
 const body = (text: string) => String(text ?? "").split(/\n+/).filter((one) => one.trim()).map((one) => (/^□ /.test(one) ? item(one.slice(2), 2) : /^• /.test(one) ? item(one.slice(2)) : line(one))).join("");
 
 function table(columns: string[], rows: string[][]): string {
+  // A table without columns would keep Word from opening the file.
+  if (!columns.length) return "";
   // A column takes the room its longest cell asks for, within reason.
   const wants = columns.map((name, i) => Math.min(38, Math.max(5, ...[name, ...rows.map((cells) => String(cells[i] ?? ""))].map((text) => text.length))));
   const all = wants.reduce((sum, one) => sum + one, 0);

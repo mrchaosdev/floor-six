@@ -1,3 +1,4 @@
+import { readFacts } from "./facts";
 import { purse, share, shareMoney, table, text, type Built, type Kit } from "./kit";
 
 const sum = (list: number[]) => Math.round(list.reduce((all, one) => all + one, 0) * 100) / 100;
@@ -6,38 +7,51 @@ const round = (value: number) => Math.round(value * 100) / 100;
 function menu(k: Kit): Built {
   const { f, t, n, m, p } = k;
   const people = f.people ?? 4;
-  const total = purse(f, people);
+  const evenings = f.days && f.days < 7 ? f.days : 7;
+  const every = (word: string) => new RegExp(`(?:/|\\b(?:moi|mot|hang|a|per|every|each)) ?${word}\\b`).test(f.text);
+  const [monthly, daily] = [every("(?:thang|month)") || /\bmonthly\b/.test(f.text), every("(?:ngay|day)")];
+  const given = purse(f, people);
+  // Money for a month or a day is turned into money for these evenings.
+  const worked = monthly ? (given * evenings) / 30 : daily ? given * evenings : every("(?:tuan|week)") ? (given * evenings) / 7 : given;
+  const total = worked === given ? given : Math.floor(worked / (worked >= 1e5 ? 1e4 : 1)) * (worked >= 1e5 ? 1e4 : 1);
+  const meat = [1, 1, 0, 1, 0, 1, 1].slice(0, evenings).reduce((all, one) => all + one, 0);
+  const span = evenings === 7 ? t("cả tuần", "for the week") : t(`${n(evenings)} ngày`, `for ${k.s(evenings, "", "day")}`);
+  const dinners = k.s(evenings, "bữa tối", "dinner");
+  const meals = (count: number, amount: string) => t(`${amount} mỗi bữa, ${n(count)} bữa`, `${amount} a meal, ${k.s(count, "", "meal")}`);
+  const off = evenings > 2 ? evenings - 2 : evenings + 2;
   const names = t(["Thịt, cá", "Rau củ", "Gạo, đậu hũ, trứng", "Trái cây", "Gia vị, phát sinh"], ["Meat and fish", "Vegetables", "Rice, tofu, eggs", "Fruit", "Spices and extras"]);
   const weights = [40, 20, 15, 15, 10];
   const money = total ? shareMoney(total, weights) : [];
   const kilos = (grams: number, meals: number) => `${n((grams * meals * people) / 1000)} kg`;
-  const rice = [t("Gạo", "Rice"), t("100 g mỗi bữa, 7 bữa", "100 g a meal, 7 meals"), kilos(100, 7)];
+  const rice = [t("Gạo", "Rice"), meals(evenings, "100 g"), kilos(100, evenings)];
   return {
     parts: [
       { id: "have", who: "gather", file: t("trong-bep.csv", "kitchen.csv"), title: t("Bếp còn gì", "What is in the kitchen"), goal: t("Đủ 6 nhóm, nhóm nào cũng có ô ghi cần dùng trước ngày nào", "All 6 groups, each with a use-by date to fill in"),
         out: table(t("Mở tủ xem trước khi đi chợ", "Look before you shop"), t(["Nhóm", "Đang có", "Dùng trước"], ["Group", "What is there", "Use by"]), t(["Thịt, cá", "Trứng, đậu hũ", "Rau củ", "Trái cây", "Gạo, bún, mì", "Gia vị"], ["Meat, fish", "Eggs, tofu", "Vegetables", "Fruit", "Rice, noodles, pasta", "Spices"]).map((name) => [name, "…", "…"]), t("Ghi thêm ai trong nhà dị ứng hoặc kiêng món gì.", "Add who is allergic to something or does not eat it.")) },
-      { id: "menu", who: "make1", needs: ["have"], file: t("thuc-don.csv", "menu.csv"), title: t("Bữa tối 7 ngày", "Dinner for 7 days"), goal: t("Đủ 7 ngày, không món chính nào lặp lại", "All 7 days, and no main dish twice"),
-        out: table(t("Bữa tối trong tuần", "Dinners this week"), t(["Ngày", "Món chính", "Rau, canh"], ["Day", "Main", "On the side"]), t([
+      { id: "menu", who: "make1", needs: ["have"], file: t("thuc-don.csv", "menu.csv"), title: t(`Bữa tối ${n(evenings)} ngày`, `Dinner for ${k.s(evenings, "", "day")}`), goal: evenings === 1 ? t("Có một món chính và một món rau", "One main dish and one vegetable") : t(`Đủ ${n(evenings)} ngày, không món chính nào lặp lại`, `All ${n(evenings)} days, and no main dish twice`),
+        out: table(evenings === 7 ? t("Bữa tối trong tuần", "Dinners this week") : t(`Bữa tối ${n(evenings)} ngày`, `Dinner for ${k.s(evenings, "", "day")}`), t(["Ngày", "Món chính", "Rau, canh"], ["Day", "Main", "On the side"]), t([
           ["Thứ Hai", "Thịt kho", "Rau muống luộc, nước rau dầm sấu"], ["Thứ Ba", "Cá chiên sốt cà", "Canh cải xanh"], ["Thứ Tư", "Đậu hũ sốt nấm", "Canh bí đỏ"], ["Thứ Năm", "Gà rang gừng", "Bắp cải xào"], ["Thứ Sáu", "Trứng chiên hành", "Canh chua rau"], ["Thứ Bảy", "Bò xào cần tỏi", "Canh rau ngót"], ["Chủ nhật", "Cá kho", "Dưa leo, canh mồng tơi"],
         ], [
           ["Monday", "Roast chicken, rice", "Green beans"], ["Tuesday", "Baked fish, rice", "Broccoli"], ["Wednesday", "Tofu and mushroom stir-fry, rice", "Cucumber salad"], ["Thursday", "Beef stew, rice", "Carrots"], ["Friday", "Omelette with herbs, fried rice", "Tomato salad"], ["Saturday", "Pork with ginger, rice", "Cabbage"], ["Sunday", "Fish curry, rice", "Spinach"],
-        ]), t("Đổi chỗ các ngày thoải mái. Món nào dùng đồ sắp hết hạn thì nấu trước.", "Swap the days as you like. Cook first what has to be used first.")) },
-      { id: "shopping", who: "analyse", needs: ["menu"], file: t("di-cho.csv", "shopping.csv"), title: t("Đi chợ bao nhiêu", "How much to buy"), goal: t(`Số lượng đúng cho ${n(people)} người ăn 7 bữa tối`, `The right amounts for ${n(people)} people and 7 dinners`),
-        out: table(t(`Cho ${n(people)} người, 7 bữa tối`, `For ${n(people)} people, 7 dinners`), t(["Thứ cần mua", "Mỗi người", "Cả tuần"], ["To buy", "Each person", "All week"]), [rice,
-          [t("Thịt, cá", "Meat, fish"), t("120 g mỗi bữa, 5 bữa", "120 g a meal, 5 meals"), kilos(120, 5)], [t("Rau củ", "Vegetables"), t("200 g mỗi bữa, 7 bữa", "200 g a meal, 7 meals"), kilos(200, 7)], [t("Đậu hũ", "Tofu"), t("150 g, 1 bữa", "150 g, 1 meal"), kilos(150, 1)], [t("Trứng", "Eggs"), t("2 quả, 1 bữa", "2, one meal"), n(people * 2)]],
+        ]).slice(0, evenings).map((row, i) => (evenings === 7 ? row : [t(`Ngày ${i + 1}`, `Day ${i + 1}`), ...row.slice(1)])), t("Đổi chỗ các ngày thoải mái. Món nào dùng đồ sắp hết hạn thì nấu trước.", "Swap the days as you like. Cook first what has to be used first.")) },
+      { id: "shopping", who: "analyse", needs: ["menu"], file: t("di-cho.csv", "shopping.csv"), title: t("Đi chợ bao nhiêu", "How much to buy"), goal: t(`Số lượng đúng cho ${n(people)} người ăn ${dinners}`, `The right amounts for ${k.s(people, "", "person").replace("persons", "people")} and ${dinners}`),
+        out: table(t(`Cho ${n(people)} người, ${dinners}`, `For ${k.s(people, "", "person").replace("persons", "people")}, ${dinners}`), t(["Thứ cần mua", "Mỗi người", evenings === 7 ? "Cả tuần" : "Tất cả"], ["To buy", "Each person", evenings === 7 ? "All week" : "Together"]), [rice,
+          [t("Thịt, cá", "Meat, fish"), meals(meat, "120 g"), kilos(120, meat)], [t("Rau củ", "Vegetables"), meals(evenings, "200 g"), kilos(200, evenings)], ...(evenings > 2 ? [[t("Đậu hũ", "Tofu"), t("150 g, 1 bữa", "150 g, 1 meal"), kilos(150, 1)]] : []), ...(evenings > 4 ? [[t("Trứng", "Eggs"), t("2 quả, 1 bữa", "2, one meal"), n(people * 2)]] : [])],
         t("Đây là mức ước chừng để đi chợ. Trừ những gì trong bếp đang có. Nhà có trẻ nhỏ thì mua ít hơn.", "Rough amounts for shopping. Take off what you already have. With small children, buy less.")),
-        slip: [t("Gạo mới tính 5 bữa, tuần có 7 bữa", "The rice is for 5 dinners, and there are 7"), [rice[0], rice[1], kilos(100, 5)], rice] },
-      { id: "money", who: "make2", file: t("tien-cho.csv", "money.csv"), title: t("Tiền chợ trong tuần", "Food money for the week"), goal: total ? t(`5 nhóm cộng lại đúng ${m(total)}`, `The 5 groups add up to ${m(total)}`) : t("5 nhóm cộng lại đúng 100%", "The 5 groups add up to 100%"),
-        out: table(t("Chia tiền chợ", "Sharing out the food money"), t(["Nhóm", "Phần", "Tiền", "Đã tiêu"], ["Group", "Share", "Money", "Spent"]), [...names.map((name, i) => [name, `${weights[i]}%`, total ? m(money[i]) : "…", "…"]), [t("Tổng", "Total"), "100%", total ? m(total) : "…", "…"]], t("Tỉ lệ là gợi ý. Đi chợ về ghi số thật, tuần sau sửa lại.", "The shares are a suggestion. Write down the real numbers and change them next week.")) },
+        slip: [t(`Gạo đang tính ${n(off)} bữa, phải là ${n(evenings)} bữa`, `The rice is for ${k.s(off, "", "dinner")}, and there ${evenings === 1 ? "is" : "are"} ${n(evenings)}`), [rice[0], rice[1], kilos(100, off)], rice] },
+      { id: "money", who: "make2", file: t("tien-cho.csv", "money.csv"), title: t(`Tiền chợ ${span}`, `Food money ${span}`), goal: total ? t(`5 nhóm cộng lại đúng ${m(total)}`, `The 5 groups add up to ${m(total)}`) : t("5 nhóm cộng lại đúng 100%", "The 5 groups add up to 100%"),
+        out: table(t("Chia tiền chợ", "Sharing out the food money"), t(["Nhóm", "Phần", "Tiền", "Đã tiêu"], ["Group", "Share", "Money", "Spent"]), [...names.map((name, i) => [name, `${weights[i]}%`, total ? m(money[i]) : "…", "…"]), [t("Tổng", "Total"), "100%", total ? m(total) : "…", "…"]], t("Tỉ lệ là gợi ý. Đi chợ về ghi số thật, lần sau sửa lại.", "The shares are a suggestion. Write down the real numbers and change them next time.")) },
     ],
-    assumed: [f.people ? "" : t("Chưa rõ mấy người nên tính cho 4", "You did not say how many, so this is for 4"), t("Chỉ tính bữa tối", "Only dinners are counted"), total ? t(`${m(total)} là tiền chợ cho một tuần`, `${m(total)} is the food money for one week`) : ""],
-    summary: p(t(`Bảy bữa tối cho ${n(people)} người, không món chính nào lặp lại. Cả tuần cần khoảng ${kilos(120, 5)} thịt cá và ${kilos(200, 7)} rau củ.`, `Seven dinners for ${n(people)}, no main dish twice. For the week you need about ${kilos(120, 5)} of meat and fish and ${kilos(200, 7)} of vegetables.`), total ? t(`Chợ trong ${m(total)}, riêng thịt cá ${m(money[0])}.`, `Stay within ${m(total)}, with ${m(money[0])} for meat and fish.`) : ""),
+    assumed: [f.people ? "" : t("Chưa rõ mấy người nên tính cho 4", "You did not say how many, so this is for 4"), t("Chỉ tính bữa tối", "Only dinners are counted"), !monthly && ((f.weeks ?? 0) > 1 || (f.days ?? 0) > 7) ? t("Đây là một tuần. Tuần sau dùng lại, đổi chỗ vài món", "This is one week. Use it again next week and swap a few dishes") : "",
+      !total ? "" : monthly ? t(`${m(given)} một tháng, tính 30 ngày, thì ${n(evenings)} ngày được ${m(total)}`, `${m(given)} a month, counted as 30 days, is ${m(total)} for ${k.s(evenings, "", "day")}`) : t(`${m(total)} là tiền chợ ${evenings === 7 ? "cho một tuần" : `cho ${n(evenings)} ngày`}`, `${m(total)} is the food money ${evenings === 7 ? "for one week" : span}`)],
+    summary: p(t(`${dinners[0].toUpperCase()}${dinners.slice(1)} cho ${n(people)} người${evenings > 1 ? ", không món chính nào lặp lại" : ""}. Cần khoảng ${kilos(120, meat)} thịt cá và ${kilos(200, evenings)} rau củ.`, `${dinners} for ${n(people)}${evenings > 1 ? ", no main dish twice" : ""}. You need about ${kilos(120, meat)} of meat and fish and ${kilos(200, evenings)} of vegetables.`), total ? t(`Chợ trong ${m(total)}, riêng thịt cá ${m(money[0])}.`, `Stay within ${m(total)}, with ${m(money[0])} for meat and fish.`) : ""),
     todo: [t("Đổi những món nhà bạn không ăn.", "Change what your family does not eat."), t("Ai có bệnh phải ăn kiêng thì hỏi bác sĩ hoặc chuyên gia dinh dưỡng, đừng theo bảng này.", "Anyone on a diet for an illness should ask a doctor or dietitian, not follow this sheet.")],
   };
 }
 
 function health(k: Kit): Built {
-  const { t, m, f, at, p, date } = k;
+  const { t, n, m, f, at, p, date } = k;
+  const people = f.people ?? 1;
   const morning = [t("Sáng đi khám", "That morning"), t("Ăn uống theo đúng lời nơi khám dặn, mang đủ giấy tờ", "Eat and drink only as the clinic told you, take your papers"), "…"];
   return {
     parts: [
@@ -59,21 +73,38 @@ function health(k: Kit): Built {
         out: text(t("Sáu câu hỏi bác sĩ", "Six questions for the doctor"), ...t(["1. Với tuổi và sức khỏe của tôi, tôi nên khám thêm gì, bỏ bớt gì?", "2. Kết quả nào cần để ý, nghĩa là gì?", "3. Tôi có phải làm thêm xét nghiệm không, để biết điều gì?", "4. Tôi nên thay đổi điều gì trước tiên?", "5. Dấu hiệu nào thì phải đi khám ngay?", "6. Bao giờ khám lại?", "Bác sĩ nói nhanh quá thì xin nói lại, hoặc xin viết ra giấy. Đi cùng một người nhà thì càng tốt."],
           ["1. At my age and with my health, what should I add or leave out?", "2. Which results need attention, and what do they mean?", "3. Do I need another test, and what would it show?", "4. What should I change first?", "5. What signs mean I should come back at once?", "6. When is the next check?", "If it goes too fast, ask the doctor to say it again or write it down. Bringing someone along helps."])) },
     ],
-    assumed: [t("Bạn đang khỏe và khám định kỳ", "You feel well and this is a regular check"), f.money ? t(`${m(f.money.value)} là mức muốn chi, hỏi giá trước khi đặt`, `${m(f.money.value)} is what you want to spend. Ask the price before you book`) : ""],
+    assumed: [t("Bạn đang khỏe và khám định kỳ", "You feel well and this is a regular check"), people > 1 ? t(`${n(people)} người đi khám, mỗi người một tờ mang theo`, `${n(people)} people go, each with a sheet of their own`) : "", f.money ? t(`${m(f.money.value)} là mức muốn chi, hỏi giá trước khi đặt`, `${m(f.money.value)} is what you want to spend. Ask the price before you book`) : ""],
     summary: p(t("Gọi hỏi hai nơi, đặt lịch, rồi ghi sẵn tờ mang theo để bác sĩ biết về bạn.", "Call two clinics, book one, then fill in the sheet that tells the doctor about you."), t("Bản này không nói bạn cần khám mục nào, cũng không đọc kết quả thay bác sĩ.", "This does not say which tests you need, and it cannot read results for you. A doctor does that.")),
-    todo: [t("Đang đau hay thấy khác thường thì đi khám ngay, đừng chờ tới lịch. Nguy cấp thì gọi 115.", "In pain, or something feels wrong? See a doctor now, do not wait for this date. In an emergency call your emergency number."), t("Hỏi nơi khám về ăn uống và thuốc đang dùng.", "Ask the clinic about food and your medicine.")],
+    todo: [t("Đang đau hay thấy khác thường thì đi khám ngay, đừng chờ tới lịch. Nguy cấp thì gọi 115.", "In pain, or something feels wrong? See a doctor now, do not wait for this date. In an emergency call your emergency number."), t("Hỏi nơi khám về ăn uống và thuốc đang dùng.", "Ask the clinic about food and your medicine."), ...(people > 1 ? [t(`In tờ mang theo ${n(people)} bản, hỏi giá cho cả ${n(people)} người.`, `Print the sheet for the doctor ${n(people)} times, and ask the price for all ${n(people)}.`)] : [])],
   };
 }
 
 function debt(k: Kit): Built {
   const { f, t, n, m, p } = k;
-  const each = /(?:moi|hang|mot) thang|(?:a|per|every|each) month|monthly/.test(f.text);
-  const value = f.money?.value ?? 0;
-  const total = each ? 0 : value;
-  const own = f.weeks ? Math.max(1, Math.round(f.weeks / 4)) : 12;
-  const spans = own % 6 || own > 24 ? [Math.max(1, Math.ceil(own / 2)), own + (own < 2 ? 1 : 0), own * 2 + (own < 2 ? 1 : 0)] : [6, 12, 24];
+  // “Nợ 60 triệu, mỗi tháng trả 5 triệu”: one is the debt, the other is what they can pay.
+  const amount = "(?:[$€£] ?)?\\d+(?:[.,]\\d+)*(?: ?(?:trieu|tr|ty|nghin|ngan|cu|k|dong|vnd|d|usd|dollars?|euros?|pounds?)\\b(?: ruoi)?)?";
+  const paid = new RegExp(`\\b(?:moi|hang) thang (?:\\w+ ){0,3}?(${amount})(?! ?(?:%|nam|thang|years?|months?))`).exec(f.text) ?? new RegExp(`(${amount}) ?(?:/|(?:moi|hang|mot|a|per|every|each) )(?:thang|month)\\b`).exec(f.text) ?? new RegExp(`(${amount}) monthly\\b`).exec(f.text);
+  const cut = (from: number, to: number) => readFacts(f.raw.slice(from, to), f.lang).money?.value ?? 0;
+  const from = paid ? paid.index + paid[0].indexOf(paid[1]) : 0;
+  const pay = paid ? cut(from, from + paid[1].length) : 0;
+  const total = pay ? cut(0, paid!.index) || cut(paid!.index + paid![0].length, f.raw.length) : f.money?.value ?? 0;
+  const said = /(\d+(?:[.,]\d+)?) ?%(?: ?(?:\/|mot|moi|a|per|every)? ?(thang|month))?/.exec(f.text);
+  const rate = said ? Math.min(400, Number(said[1].replace(",", ".")) * (said[2] ? 12 : 1)) : 0;
+  const grows = rate / 1200;
+  const months = Number(/(?<![\d.,])(\d{1,3}) ?(?:thang|months?)\b/.exec(f.text)?.[1] ?? 0) || Number(/(?<![\d.,])(\d{1,2}) ?(?:nam|years?)\b/.exec(f.text)?.[1] ?? 0) * 12;
+  const own = Math.min(600, months || (/\b(?:tuan|weeks?)\b/.test(f.text) && f.weeks ? Math.max(1, Math.round(f.weeks / 4)) : 12));
+  const step = total >= 1e6 ? 1000 : 1;
+  /** What is left after each month, until it is gone or 50 years have passed. */
+  const left = [total];
+  if (pay && total) while (left.at(-1)! > 0 && left.length <= 600) left.push(Math.max(0, left.at(-1)! * (1 + grows) - pay));
+  const stuck = Boolean(pay && total) && left.at(-1)! > 0;
+  const needed = left.length - 1;
+  const spans = pay && total && !stuck ? [...new Set([Math.ceil(needed / 3), Math.ceil((needed * 2) / 3), needed])] : pay && !months ? [6, 12, 24] : own % 6 || own > 24 ? [Math.max(1, Math.ceil(own / 2)), own + (own < 2 ? 1 : 0), own * 2 + (own < 2 ? 1 : 0)] : [6, 12, 24];
   /** A little more than the sum, in an amount people would pay. */
-  const monthly = (months: number) => { const step = total >= 1e6 ? 1000 : 1; return Math.ceil(total / months / step) * step; };
+  const monthly = (count: number) => Math.ceil((grows ? (total * grows) / (1 - (1 + grows) ** -count) : total / count) / step - 1e-9) * step;
+  const neat = (value: number) => Math.round(value / step) * step;
+  const spanOf = (count: number) => k.s(count, "tháng", "month");
+  const interest = neat(total * grows);
   const card = t(["Thẻ tín dụng", "10.000.000 đ", "36%", "300.000 đ"], ["Credit card", "$1,000", "24%", "$20"]);
   const wrong = [...card.slice(0, 3), t("3.600.000 đ", "$240")];
   return {
@@ -84,16 +115,20 @@ function debt(k: Kit): Built {
         out: table(t("Lãi cao nhất trả thêm trước (số ví dụ)", "Highest interest first (example numbers)"), t(["Khoản nợ", "Còn nợ", "Lãi một năm", "Lãi một tháng"], ["Debt", "Left to pay", "Interest a year", "Interest a month"]), t([card, ["Vay tiêu dùng", "20.000.000 đ", "24%", "400.000 đ"], ["Mua trả góp", "6.000.000 đ", "12%", "60.000 đ"], ["Tổng", "36.000.000 đ", "", "760.000 đ"]], [card, ["Loan", "$3,000", "12%", "$30"], ["Instalments", "$600", "10%", "$5"], ["Total", "$4,600", "", "$55"]]),
           t("Khoản nào cũng trả đủ mức phải trả. Còn dư đồng nào thì dồn vào khoản đứng đầu. Xong khoản đó thì dồn tiếp xuống khoản dưới.", "Pay what is due on every debt. Put anything extra on the first one. When it is gone, move on to the next.")),
         slip: [t("Đó là lãi cả năm. Lãi một tháng phải chia cho 12", "That is the interest for a year. For a month, divide by 12"), wrong, card] },
-      { id: "pace", who: "make1", file: t("bao-lau.csv", "how-long.csv"), title: t("Bao lâu thì xong", "How long it takes"), goal: t(`3 cách trả để so: ${spans[0]}, ${spans[1]} và ${spans[2]} tháng`, `3 ways to compare: ${spans[0]}, ${spans[1]} and ${spans[2]} months`),
-        out: table(each ? t(`Mỗi tháng trả ${m(value)}`, `Paying ${m(value)} a month`) : total ? t(`Nợ ${m(total)}`, `Owing ${m(total)}`) : t("Tự điền số của bạn", "Fill in your numbers"), each ? t(["Sau", "Trả được", "Còn nợ"], ["After", "Paid", "Left"]) : t(["Muốn xong trong", "Mỗi tháng trả gốc", "Trả nổi không?"], ["Done in", "Each month, without interest", "Can you?"]),
-          spans.map((months) => [t(`${months} tháng`, `${months} months`), value ? m(each ? round(value * months) : monthly(months)) : "…", "…"]), t("Chưa tính lãi. Số thật cao hơn, nên hỏi nơi cho vay bảng trả nợ.", "Interest is not in here. The real numbers are higher, so ask the lender for a schedule.")) },
+      { id: "pace", who: "make1", file: t("bao-lau.csv", "how-long.csv"), title: t("Bao lâu thì xong", "How long it takes"), goal: pay ? t(`${spans.length} mốc, mốc nào cũng tính lại được`, `${k.s(spans.length, "", "stop")} on the way, each easy to work out again`) : t(`3 cách trả để so: ${spans.join(", ")} tháng`, `3 ways to compare: ${spans.join(", ")} months`),
+        out: table(t(`${total ? `Nợ ${m(total)}` : pay ? "" : "Tự điền số của bạn"}${rate ? `, lãi ${n(rate)}% một năm` : ""}${pay ? `${total ? ", mỗi" : "Mỗi"} tháng trả ${m(pay)}` : ""}`, `${total ? `Owing ${m(total)}` : pay ? "" : "Fill in your numbers"}${rate ? ` at ${n(rate)}% a year` : ""}${pay ? `${total ? ", paying" : "Paying"} ${m(pay)} a month` : ""}`), pay ? t(["Sau", "Đã trả", "Còn nợ"], ["After", "Paid", "Left"]) : t(["Muốn xong trong", grows ? "Mỗi tháng, gồm lãi" : "Mỗi tháng trả gốc", "Trả nổi không?"], ["Done in", grows ? "Each month, with interest" : "Each month, without interest", "Can you?"]),
+          spans.map((count) => { const last = Boolean(total) && !stuck && count === needed; return [spanOf(count), pay ? m(last ? neat(pay * (count - 1) + left[count - 1] * (1 + grows)) : round(pay * count)) : total ? m(monthly(count)) : "…", pay && total ? m(neat(left[count] ?? 0)) : "…"]; }),
+          grows ? t("Tính lãi trên số còn nợ, chưa có phí. Nơi cho vay có thể tính khác, nên xin họ bảng trả nợ.", "Interest is counted on what is left, without fees. The lender may count another way, so ask for a schedule.") : t("Chưa tính lãi. Số thật cao hơn, nên hỏi nơi cho vay bảng trả nợ.", "Interest is not in here. The real numbers are higher, so ask the lender for a schedule.")) },
       { id: "call", who: "make2", file: t("goi-noi-cho-vay.md", "call-the-lender.md"), title: t("Nói chuyện với nơi cho vay", "Talk to the lender"), goal: t("5 câu hỏi và 3 điều không được làm", "5 questions and 3 things never to do"),
         out: text(t("Gọi trước khi trễ hạn", "Call before you are late"), ...t(["“Tôi muốn trả cho xong khoản này. Nhờ anh chị cho biết:”", "1. Tôi còn nợ bao nhiêu, gồm gốc, lãi và phí?", "2. Trả trước hạn có mất phí không?", "3. Có giảm lãi hoặc kéo dài để mỗi tháng nhẹ hơn không? Tổng phải trả tăng bao nhiêu?", "4. Trễ hạn thì bị tính thế nào?", "5. Gửi cho tôi bằng văn bản được không?", "Đừng làm:", "✗ Vay chỗ lãi cao hơn để trả chỗ cũ", "✗ Trả phí trước cho người lạ hứa xóa nợ", "✗ Đưa mã OTP hoặc mật khẩu cho bất kỳ ai"],
           ["“I want to pay this off. Please tell me:”", "1. How much do I owe in all: the loan, the interest and the fees?", "2. Is there a charge for paying early?", "3. Can the interest go down, or the payments be spread out? How much more would I pay in all?", "4. What happens if a payment is late?", "5. Can you send me this in writing?", "Never:", "✗ Borrow at a higher rate to pay an old debt", "✗ Pay a stranger up front who promises to clear your debts", "✗ Give a code or password to anyone"])) },
     ],
-    assumed: [each && value ? t(`${m(value)} là số trả được mỗi tháng`, `${m(value)} is what you can pay each month`) : total ? t(`${m(total)} là tất cả số đang nợ`, `${m(total)} is everything you owe`) : t("Chưa có số nợ nên để trống", "No amount given, so the numbers are left empty")],
-    summary: p(t("Ghi hết các khoản nợ ra, trả đủ mức phải trả, tiền dư dồn vào khoản lãi cao nhất.", "Write down every debt, pay what is due on each, and put anything extra on the one with the highest interest."), total ? t(`Muốn xong ${m(total)} trong ${n(own)} tháng thì mỗi tháng cần ít nhất ${m(monthly(own))}, chưa tính lãi.`, `To clear ${m(total)} in ${n(own)} ${own === 1 ? "month" : "months"} you need at least ${m(monthly(own))} a month, before interest.`) : each && value ? t(`Mỗi tháng ${m(value)} thì sau ${n(12)} tháng trả được ${m(round(value * 12))}, gồm cả phần lãi.`, `${m(value)} a month is ${m(round(value * 12))} in ${n(12)} months, and part of that is interest.`) : ""),
-    todo: [t("Lấy đúng số nợ và lãi từ nơi cho vay. Số trong bảng “trả trước” chỉ là ví dụ.", "Get the real amounts and interest from the lender. The numbers in “which first” are only an example."), t("Bị đe dọa, hoặc không trả nổi mức tối thiểu, thì tìm luật sư hoặc nơi tư vấn nợ đáng tin.", "If you are threatened or cannot pay even what is due, see a lawyer or a debt advice service you trust.")],
+    assumed: [pay ? t(`${m(pay)} là số trả được mỗi tháng`, `${m(pay)} is what you can pay each month`) : "", total ? t(`${m(total)} là tất cả số đang nợ`, `${m(total)} is everything you owe`) : pay ? "" : t("Chưa có số nợ nên để trống", "No amount given, so the numbers are left empty")],
+    summary: p(t("Ghi hết các khoản nợ ra, trả đủ mức phải trả, tiền dư dồn vào khoản lãi cao nhất.", "Write down every debt, pay what is due on each, and put anything extra on the one with the highest interest."), stuck ? t(`Mỗi tháng ${m(pay)} chưa đủ để nợ giảm, vì riêng tiền lãi đã khoảng ${m(interest)}. Gọi nơi cho vay hỏi giảm lãi trước.`, `${m(pay)} a month does not bring the debt down: the interest alone is about ${m(interest)}. Call the lender about a lower rate first.`)
+      : pay && total ? t(`Nợ ${m(total)}, mỗi tháng trả ${m(pay)} thì khoảng ${n(needed)} tháng là xong, ${grows ? "đã tính lãi, chưa tính phí" : "chưa tính lãi"}.`, `Owing ${m(total)} and paying ${m(pay)} a month, you are done in about ${spanOf(needed)}, ${grows ? "with interest, before fees" : "before interest"}.`)
+      : total ? t(`Muốn xong ${m(total)} trong ${n(own)} tháng thì mỗi tháng cần ${grows ? "khoảng" : "ít nhất"} ${m(monthly(own))}, ${grows ? "đã tính lãi, chưa tính phí" : "chưa tính lãi"}.`, `To clear ${m(total)} in ${spanOf(own)} you need ${grows ? "about" : "at least"} ${m(monthly(own))} a month, ${grows ? "with interest, before fees" : "before interest"}.`)
+      : pay ? t(`Mỗi tháng ${m(pay)} thì sau ${n(12)} tháng trả được ${m(round(pay * 12))}, gồm cả phần lãi.`, `${m(pay)} a month is ${m(round(pay * 12))} in ${n(12)} months, and part of that is interest.`) : ""),
+    todo: [t("Lấy đúng số nợ và lãi từ nơi cho vay. Số trong bảng “Trả khoản nào trước” chỉ là ví dụ.", "Get the real amounts and interest from the lender. The numbers in “Which to pay first” are only an example."), t("Bị đe dọa, hoặc không trả nổi mức tối thiểu, thì tìm luật sư hoặc nơi tư vấn nợ đáng tin.", "If you are threatened or cannot pay even what is due, see a lawyer or a debt advice service you trust.")],
   };
 }
 
@@ -131,7 +166,7 @@ function repair(k: Kit): Built {
   const money = total ? shareMoney(total, weights) : [];
   const names = t(["Vật liệu", "Tiền công", "Che chắn, dọn dẹp, chở đồ bỏ", "Phát sinh"], ["Materials", "Work", "Covering, cleaning, waste", "Surprises"]);
   const row = (i: number) => [names[i], `${weights[i]}%`, total ? m(money[i]) : "…"];
-  const days = f.days && f.days >= 7 ? f.days : f.weeks ? f.weeks * 7 : 14;
+  const days = f.days ?? (f.weeks ? f.weeks * 7 : 14);
   const spans = share(days, [2, 1, 4, 3, 3, 1]);
   const steps = t([["Chốt việc và giá", "Có giấy ghi việc, giá, ngày xong"], ["Dọn đồ, che chắn", "Phòng trống, đồ còn lại đã phủ kín"], ["Chống thấm, điện, nước, phần hỏng", "Đã thử nước, thử điện, chụp ảnh trước khi lấp"], ["Trát, lát, lắp", "Phẳng, chắc, không rỗng"], ["Sơn, hoàn thiện", "Đều màu, khô hẳn"], ["Kiểm tra, dọn sạch", "Hai bên đi xem từng phòng rồi mới trả nốt tiền"]],
     [["Agree on work and price", "Work, price and end date are on paper"], ["Empty and cover the rooms", "The room is clear, the rest is covered"], ["Leaks, power, water, broken parts", "Tested, with photos before it is closed up"], ["Plaster, tiles, fitting", "Flat, firm, nothing hollow"], ["Paint and finish", "Even colour, fully dry"], ["Check and clean", "You both walk through every room, then you pay the rest"]]);
@@ -141,14 +176,14 @@ function repair(k: Kit): Built {
         out: table(t("Đi một vòng quanh nhà", "Walk through the home"), t(["Chỗ", "Hỏng gì", "Gấp?"], ["Where", "What is wrong", "Urgent?"]), t(["Mái, trần", "Tường, chỗ ẩm", "Bếp", "Nhà tắm", "Điện", "Ống nước", "Cửa, khóa"], ["Roof, ceiling", "Walls, damp spots", "Kitchen", "Bathroom", "Power", "Pipes", "Doors, locks"]).map((name) => [name, "…", "…"]), t("Dột, chập điện, rò nước, rò gas thì làm trước. Đẹp để sau. Mỗi chỗ chụp một ảnh.", "Leaks, faulty power and gas come first, looks later. Take a photo of each.")) },
       { id: "money", who: "analyse", file: t("tien-sua.csv", "money.csv"), title: t("Tiền sửa nhà", "The money"), goal: total ? t(`4 khoản cộng lại đúng ${m(total)}`, `The 4 costs add up to ${m(total)}`) : t("4 khoản cộng lại đúng 100%", "The 4 costs add up to 100%"),
         out: table(t("Chia tiền", "Sharing it out"), t(["Khoản", "Phần", "Tiền"], ["For", "Share", "Money"]), [...names.map((_, i) => row(i)), [t("Tổng", "Total"), "100%", total ? m(total) : "…"]], t("Tỉ lệ là gợi ý để bắt đầu. Có báo giá thật thì thay vào. Đừng tiêu phần phát sinh ngay từ đầu.", "The shares are a start. Put in real quotes when you have them. Do not spend the surprises at the start.")),
-        slip: [t("Phát sinh ghi 5%, cộng lại chỉ được 90%", "Surprises at 5% makes only 90%"), [names[3], "5%", total ? m(round(money[3] / 3)) : "…"], row(3)] },
-      { id: "steps", who: "make1", needs: ["look"], file: t("thu-tu.csv", "steps.csv"), title: t("Làm gì trước, gì sau", "What comes first"), goal: t(`6 bước, cộng lại đúng ${n(days)} ngày, sơn làm gần cuối`, `6 steps, ${n(days)} days in all, with paint near the end`),
-        out: table(t(`${n(days)} ngày làm`, `${n(days)} days of work`), t(["Bước", "Xong khi", "Số ngày"], ["Step", "Done when", "Days"]), steps.map(([step, done], i) => [step, done, spans[i] ? n(spans[i]) : t("cùng ngày", "same day")]), t("Số ngày là ví dụ để xếp thứ tự. Hỏi thợ số thật. Mưa thì chống thấm và sơn chậm hơn.", "The days are an example to show the order. Ask the workers. Rain slows down paint and sealing.")) },
+        slip: [t("Phát sinh ghi 5%, cộng lại chỉ được 90%", "Surprises at 5% makes only 90%"), [names[3], "5%", total ? m(shareMoney(total, [5, 95])[0]) : "…"], row(3)] },
+      { id: "steps", who: "make1", needs: ["look"], file: t("thu-tu.csv", "steps.csv"), title: t("Làm gì trước, gì sau", "What comes first"), goal: t(`6 bước, cộng lại đúng ${n(days)} ngày, sơn làm gần cuối`, `6 steps, ${k.s(days, "", "day")} in all, with paint near the end`),
+        out: table(t(`${n(days)} ngày làm`, `${k.s(days, "", "day")} of work`), t(["Bước", "Xong khi", "Số ngày"], ["Step", "Done when", "Days"]), steps.map(([step, done], i) => [step, done, spans[i] ? n(spans[i]) : t("cùng ngày", "same day")]), t("Số ngày là ví dụ để xếp thứ tự. Hỏi thợ số thật. Mưa thì chống thấm và sơn chậm hơn.", "The days are an example to show the order. Ask the workers. Rain slows down paint and sealing.")) },
       { id: "worker", who: "make2", file: t("hoi-tho.md", "ask-the-worker.md"), title: t("Hỏi thợ, trả tiền", "Ask the worker, pay in steps"), goal: t("6 câu hỏi giống nhau cho mọi thợ và 3 lần trả tiền", "The same 6 questions for every worker, and 3 payments"),
         out: text(t("Hỏi ít nhất 3 nơi", "Ask at least 3"), ...t(["1. Anh chị xem tận nơi rồi báo giá từng việc được không?", "2. Giá đã gồm vật liệu, công, chở đồ bỏ chưa?", "3. Dùng vật liệu gì, tên gì?", "4. Làm mấy ngày, mấy người? Trễ thì sao?", "5. Bảo hành bao lâu, ghi vào giấy được không?", "6. Cho xem một nhà đã làm được không?", "Trả tiền làm ba lần: một phần khi bắt đầu, một phần khi xong phần thô, phần còn lại sau khi kiểm tra. Đừng trả hết trước.", "Điện, gas và tường chịu lực: chỉ để người có chuyên môn làm. Ở chung cư hoặc sửa lớn thì hỏi ban quản lý và phường trước."],
           ["1. Can you come and look, then price each job?", "2. Does that include materials, work and taking away waste?", "3. Which materials do you use?", "4. How many days and people? What if it runs late?", "5. How long is the guarantee, and can we write it down?", "6. May I see a home you have done?", "Pay in three steps: a part to start, a part when the rough work is done, the rest after the check. Never pay it all up front.", "Power, gas and walls that carry weight are for qualified people only. For big work, ask the building manager and your local council first."])) },
     ],
-    assumed: [total ? t(`${m(total)} là tất cả tiền sửa nhà`, `${m(total)} is all you have for this`) : t("Chưa có mức chi nên chỉ chia theo phần trăm", "No budget given, so this is in per cent"), t(`Làm trong khoảng ${n(days)} ngày`, `About ${n(days)} days of work`)],
+    assumed: [total ? t(`${m(total)} là tất cả tiền sửa nhà`, `${m(total)} is all you have for this`) : t("Chưa có mức chi nên chỉ chia theo phần trăm", "No budget given, so this is in per cent"), t(`Làm trong khoảng ${n(days)} ngày`, `About ${k.s(days, "", "day")} of work`)],
     summary: p(t("Sửa chỗ dột, điện và nước trước, sơn sau cùng.", "Fix leaks, power and water first, paint last."), total ? t(`Trong ${m(total)}, giữ lại ${m(money[3])} cho phát sinh.`, `Out of ${m(total)}, keep ${m(money[3])} for surprises.`) : t("Giữ lại 15% tiền cho phát sinh.", "Keep 15% of the money for surprises."), t("Hỏi ít nhất 3 thợ cùng 6 câu rồi mới chọn.", "Ask at least 3 workers the same 6 questions, then choose.")),
     todo: [t("Đi một vòng, điền chỗ hỏng và mức gấp.", "Walk through and fill in what is broken."), t("Ngửi thấy mùi gas thì ra ngoài và gọi thợ ngay. Tường nứt lớn thì gọi người có chuyên môn tới xem.", "Smell gas? Get out and call for help. For big cracks, have an expert look.")],
   };
@@ -184,7 +219,7 @@ function tet(k: Kit): Built {
           ["5 weeks before Tet", "Settle the list and the money"], ["4 weeks before", "Find out what people like, compare 2 shops"], ["3 weeks before", "Buy what keeps, post what goes far"], ["2 weeks before", "Write the cards, wrap the gifts"], ["1 week before", "Buy fruit and cakes. Check the dates"], ["The last few days", "Bring them round. Send a message first"],
         ]).map((line) => [...line, "…"])) },
     ],
-    assumed: [f.people ? "" : t("Chưa rõ mấy người nên tính 8 phần quà", "You did not say how many, so this is for 8 gifts"), total ? t(`${m(total)} là tiền cho tất cả`, `${m(total)} is for everything`) : t("Chưa có mức chi nên chỉ chia theo phần trăm", "No budget given, so this is in per cent")],
+    assumed: [f.people ? "" : t("Chưa rõ mấy người nên tính 8 phần quà", "You did not say how many, so this is for 8 gifts"), total && f.money!.each ? t(`${m(f.money!.value)} mỗi người đã gồm cả quà, túi, tiền gửi và phần dự phòng`, `${m(f.money!.value)} each covers the gift, the bag, sending and a little to spare`) : total ? t(`${m(total)} là tiền cho tất cả`, `${m(total)} is for everything`) : t("Chưa có mức chi nên chỉ chia theo phần trăm", "No budget given, so this is in per cent")],
     summary: p(total ? t(`${n(people)} phần quà trong ${m(total)}, tính đều mỗi phần khoảng ${m(each)}.`, `${n(people)} ${people === 1 ? "gift" : "gifts"} within ${m(total)}, about ${m(each)} each.`) : t(`${n(people)} phần quà. Để 80% tiền cho quà, 10% cho người chưa nghĩ tới.`, `${n(people)} ${people === 1 ? "gift" : "gifts"}. Keep 80% for the gifts and 10% for somebody you forgot.`), t("Chốt danh sách trước Tết 5 tuần, gửi quà đi xa trước 3 tuần.", "Settle the list 5 weeks before, and post what goes far 3 weeks before.")),
     todo: [t("Điền tên từng người và điều họ kiêng.", "Fill in the names and what to avoid."), t("Xem giá thật ở 2 nơi. Bảng này không lấy giá ở chợ nào cả.", "Look up real prices in 2 shops. None are taken from anywhere here.")],
   };
