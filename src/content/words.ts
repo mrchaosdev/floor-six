@@ -37,7 +37,8 @@ export const WORDS: Record<Lang, Words> = {
     renamed: (old, name) => `${old} goes by ${name} from now on.`,
     taken: (name) => `We already have a ${name}. Pick another name.`,
     splitting: "One second, I am still splitting it up.",
-    cannot: "I run from a script here. I can change a colour, swap one word for another or make a text shorter. For any other change, take the prompt home and ask a free AI chat.",
+    anew: (ask: string) => `Changed. Every part starts again from: ${ask}`,
+    cannot: "Noted. The free version cannot write that itself, so I put it in the prompt under “Take it home” for another AI to do. Here I can change numbers, a colour or one word.",
     report: (done: number, all: number, busy: string[], waits: [string, string][]) =>
       `${done} of ${all} parts are done. ${busy.length ? `${list(busy, "and")} ${busy.length > 1 ? "are" : "is"} working.` : ""} ${waits.map(([who, on]) => `${who} is waiting for ${on}.`).join(" ")}`.trim(),
     failed: (reason: string) => `Something broke and I stopped the job: ${reason}`,
@@ -73,7 +74,8 @@ export const WORDS: Record<Lang, Words> = {
     renamed: (old, name) => `Từ giờ ${old} tên là ${name}.`,
     taken: (name) => `Có người tên ${name} rồi, chọn tên khác nhé.`,
     splitting: "Chờ chút, mình đang chia việc.",
-    cannot: "Ở đây mình chạy theo kịch bản: đổi được màu, thay từ này bằng từ khác, hoặc rút ngắn bài viết. Muốn sửa kiểu khác thì bấm “Mang về dùng”, chép câu lệnh rồi nhờ một chat AI miễn phí.",
+    anew: (ask: string) => `Mình sửa lại rồi. Phần nào cũng làm lại theo: ${ask}`,
+    cannot: "Mình ghi lại rồi. Bản miễn phí chưa tự viết thêm được, nên ý này nằm sẵn trong câu lệnh ở “Mang về dùng” để AI khác làm. Ở đây mình đổi được con số, màu hoặc một từ.",
     report: (done, all, busy, waits) =>
       `Xong ${done}/${all} phần. ${busy.length ? `${list(busy, "và")} đang làm.` : ""} ${waits.map(([who, on]) => `${who} đang chờ ${on.replace(" and ", " và ")}.`).join(" ")}`.trim(),
     failed: (reason) => `Có lỗi nên mình dừng việc: ${reason}`,
@@ -86,7 +88,7 @@ export const WORDS: Record<Lang, Words> = {
 
 export type Words = {
   renamed: (old: string, name: string) => string; taken: (name: string) => string;
-  start: string; unchecked: string; go: string; merging: string; nothing: string; keep: string; fine: string; stopped: string; hello: string; me: string; splitting: string; cannot: string;
+  start: string; unchecked: string; go: string; merging: string; nothing: string; keep: string; fine: string; stopped: string; hello: string; me: string; splitting: string; cannot: string; anew: (ask: string) => string;
   off: (who: string, to: string | null) => string; back: (file: string, note: string, who: string | null) => string; board: (n: number) => string; ready: (left: number) => string;
   models: (tier: string) => string; raised: (who: string, tier: string) => string; stuck: (file: string) => string;
   strike: string; treated: string;

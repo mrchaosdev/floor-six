@@ -8,6 +8,7 @@ import { Trouble } from "./trouble";
 import { playCrack, type Boss } from "../scene/night";
 import { LOOKS, SAMPLES, firstLook, lookOf, type Look } from "../content/looks";
 import { lesson } from "../content/lesson";
+import { answerTo } from "./revise";
 import { intentOf, langOf, makerIn, renameOf, retries, skipsBoard, tierOf } from "../content/words";
 
 type Face = "up" | "down" | "left" | "right";
@@ -645,12 +646,21 @@ export class Director {
       return reply([words.report(done, plan.job.tasks.length, busy, waits), ...stuck.map(({ who, reason, next }) => words.held(this.name(who), reason, next !== null))].join(" "));
     }
     if (phase === "planning" && (!stuck.length || intent === "status")) return reply(words.splitting);
+    const answer = this.crew.live ? null : answerTo(text, this.lang);
+    if (answer) return reply(answer);
     if (plan && phase !== "idle") {
       try {
         const outputs = Object.fromEntries(Object.entries(this.papers).flatMap(([id, { output }]) => (output ? [[id, output]] : [])));
         const heard = await this.from("lead", "talk", null, () => this.model("lead"), (signal, meter, model) => this.crew.hear(text, plan.job, outputs, { ...model, started: phase !== "asking" }, signal, meter));
-        if (heard.kind === "answer") return reply(heard.text);
-        if (heard.kind === "split") return this.run(`${plan.job.ask}\n${text}`, false, null, true);
+        if (heard.kind === "answer") {
+          const now = this.view.plan;
+          if (heard.keep && now) this.board({ ...now, job: { ...now.job, ask: `${now.job.ask}\n${heard.keep}` } });
+          return reply(heard.text);
+        }
+        if (heard.kind === "split") {
+          await this.run(heard.ask ?? `${plan.job.ask}\n${text}`, false, null, true, heard.say);
+          return;
+        }
         if (heard.kind === "change") return this.change(this.task(heard.task), heard.note);
       } catch (error) {
         return reply(words.failed(error instanceof Error ? error.message : String(error)));
@@ -702,7 +712,7 @@ export class Director {
   }
 
   /** `same` keeps the bill going: the job was only asked again in other words. */
-  private async run(ask: string, mayAsk = true, given: Job | null = null, same = false) {
+  private async run(ask: string, mayAsk = true, given: Job | null = null, same = false, say = this.words.start) {
     this.clear();
     this.given = given;
     this.begun = this.now;
@@ -713,7 +723,7 @@ export class Director {
       actor.hidden = !here;
     }
     this.tell({ phase: "planning", plan: null, bars: [], lines: [], job: this.view.job + (same ? 0 : 1) });
-    this.say("lead", this.words.start);
+    this.say("lead", say);
     try {
       await this.day(ask, mayAsk);
     } catch (error) {

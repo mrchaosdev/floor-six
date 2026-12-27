@@ -29,6 +29,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note }: { d
       <Field big value={typed} onChange={onType} onSend={() => onSend(typed)} label={asked ? words.reply(lead) : words.question} hint={asked ? words.reply(lead) : words.type} send={asked ? words.send : words.give} />
       {asked ? null : (
         <>
+          {note ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
           <h3 className="mt-1 font-semibold">{words.orTry}</h3>
           <ul className="grid gap-1.5">
             {[...look.jobs.map(({ ask }, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, IDEAS[look.lang][i] ?? Rocket] as const)].map(([ask, Sign]) => {
@@ -36,7 +37,6 @@ export function Ask({ director, view, server, typed, onType, onSend, note }: { d
             })}
           </ul>
           <Past lang={look.lang} className="flex min-h-11 items-center gap-2 text-left font-semibold underline decoration-2 underline-offset-4 hover:no-underline" />
-          {note ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
         </>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-x-4 leading-snug">

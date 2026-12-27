@@ -4,14 +4,16 @@ import { workspace } from "@/content/workspace";
 import { person } from "@/team/staff";
 import { Portrait } from "../Portrait";
 import { Field } from "./Field";
+import { useArrive } from "./useArrive";
 
 /** The split, and the yes it waits for. Nothing else asks for attention while this is up. */
 export function Approve({ director, view, plan, typed, onType, onSend }: { director: Director; view: View; plan: Plan; typed: string; onType: (text: string) => void; onSend: (text: string) => void }) {
   const words = workspace(view.look);
+  const heading = useArrive<HTMLHeadingElement>();
   const title = words.approve(person("lead").name, plan.job.tasks.length);
   return (
     <section aria-label={title} className="flex w-full flex-col gap-2.5 border-[3px] border-[var(--ink)] bg-[var(--soft)] p-3 text-[var(--t0)] lg:max-h-full lg:w-[40rem] lg:p-4 lg:overflow-y-auto lg:shadow-[0_8px_0_var(--ink)]">
-      <h2 aria-live="polite" className="text-xl leading-snug font-semibold">{title}</h2>
+      <h2 ref={heading} tabIndex={-1} aria-live="polite" className="outline-none text-xl leading-snug font-semibold">{title}</h2>
       <ul className="grid gap-x-4 gap-y-1 lg:grid-cols-2">
         {plan.job.tasks.map((task) => (
           <li key={task.id} className="flex items-center gap-2 leading-tight">

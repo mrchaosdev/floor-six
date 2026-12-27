@@ -63,7 +63,7 @@ export function toMarkdown(final: Output, parts: { file: string; output: Output 
     if (it.type === "text") return `### ${it.title}\n\n${it.body}`;
     if (it.type === "table") return `### ${it.title}\n\n${table(it.columns, it.rows)}\n\n${it.note}`;
     if (it.type === "chart") return `### ${it.title}\n\n${table(["", ...it.labels], it.series.map(({ name, values }) => [name, ...values]))}\n\n${it.note}`;
-    if (it.type === "poster") return `### ${it.headline}\n\n${it.lines.join("\n\n")}\n\nBackground ${it.background}, picture: ${it.picture}`;
+    if (it.type === "poster") return `### ${it.headline}\n\n${it.lines.join("\n\n")}`;
     if (it.type === "page") return `### ${it.title}\n\n${it.intro}\n\n${it.items.map(({ name, price }) => `- ${name}${price ? `, ${money(price, /[ăâđêôơưạảấầẩậắặếềểệốồổộớờợứừựị]/i.test(it.title + it.intro))}` : ""}`).join("\n")}\n\nButton: ${it.button}`;
     return `### ${it.title}\n\n${it.desks} desks, ${it.rooms.join(", ")}`;
   };

@@ -7,6 +7,7 @@ import { readPartial } from "./outputs";
 import { WORDS } from "../content/words";
 import { noGoal, placeholder, placeholderFinal } from "./own";
 import { kindOfAsk } from "./library/match";
+import { revise } from "./revise";
 
 export type Brief = Model & {
   job: Job; task: Task;
@@ -18,7 +19,9 @@ export type Brief = Model & {
   wishes: string[];
 };
 export type Desk = { step: (command: string) => void; draft: (draft: Draft) => void; progress: (done: number) => void };
-export type Heard = { kind: "change"; task: string; note: string } | { kind: "answer"; text: string } | { kind: "job" } | { kind: "split" };
+export type Heard = { kind: "change"; task: string; note: string } | { kind: "answer"; text: string;
+  /** Something to remember with the request, because nobody here can do it. */
+  keep?: string } | { kind: "job" } | { kind: "split"; /** The request with the change in it. Without it the change is put behind the old one. */ ask?: string; say?: string };
 /** `seen` says what was looked at, so “good” never covers more than it should. */
 export type Verdict = { problem: string | null; seen: string };
 export type Parts = { file: string; output: Output }[];
@@ -55,6 +58,8 @@ const KINDS: Record<Output["type"], RegExp> = {
 };
 const SWAP = /(?:change|swap|replace|đổi|thay|sửa)\s+["“]?(.+?)["”]?\s+(?:to|with|into|for|thành|bằng|sang)\s+["“]?(.+?)["”]?[.!]?$/i;
 
+const TWEAK = /^(?:đổi|thay|sửa|tăng|giảm|thêm|bớt|bỏ|cho thêm|còn|chỉ|doi|sua|tang|giam|them|bot|change|swap|replace|add|remove|raise|lower|only|instead|make (?:it|the|this|that|them))(?![\p{L}])/iu;
+
 /** The few changes the script knows how to make. */
 function edit(output: Output, note: string): Output | null {
   const color = COLORS.find(([words]) => words.test(note))?.[1];
@@ -87,6 +92,8 @@ const PREPARED = { vi: "Nội dung này được soạn sẵn làm ví dụ, kh�
 export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () => number, samples: () => ScriptedJob[]): Crew {
   const scripts = new Map<string, Scripted>();
   let final: ScriptedJob["final"];
+  /** Made from the request itself, so a changed request makes it anew. */
+  let worked = false;
   /** Parts of a plan the visitor made have no script, so they get a stand-in. */
   const script = (job: Job, task: Task) => scripts.get(task.id) ?? placeholder(job, task);
   const type = async (output: Output, seconds: number, steps: string[], desk: Desk) => {
@@ -112,6 +119,7 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
       // Fetching the examples takes a moment, and another job may have come in since.
       if (signal.aborted) return job;
       final = job.final;
+      worked = !samples().some((sample) => sample.ask.toLowerCase() === ask.toLowerCase());
       scripts.clear();
       for (const task of job.tasks) scripts.set(task.id, task);
       meter("0", guess({ tier, maker }, ask, job.tasks.map(({ who, title, goal, file, needs, brief }) => ({ who, title, goal, file, needs, brief })), 1500));
@@ -150,19 +158,24 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
     },
     async hear(text, job, outputs, { tier, maker }, _signal, meter) {
       meter("0", guess({ tier, maker }, { ask: job.ask, text, outputs, parts: job.tasks.map(({ title, file }) => ({ title, file })) }, { kind: "change", note: text }));
+      const kind = kindOfAsk(text);
+      // “Add a barbecue to the party” names a kind of job without being one.
+      const other = samples().some((sample) => sample.ask.toLowerCase() === text.toLowerCase()) || (kind !== null && !TWEAK.test(text.trim()));
+      const next = worked && !other && job.tasks.every((task) => scripts.has(task.id)) ? revise(job.ask, text) : null;
+      if (next) return { kind: "split", ask: next, say: WORDS[job.lang].anew(next) };
+      // Work is only dropped for what is clearly another job. Anything else is a wish.
+      const wish: Heard = { kind: "answer", text: WORDS[job.lang].cannot, keep: text };
       const wants = /\b(make|change|swap|replace|turn|use|shorter|cut|colou?r)\b|đổi|thay|sửa|ngắn|màu/i.test(text);
-      if (!wants) return { kind: "job" };
+      if (!wants) return other ? { kind: "job" } : wish;
       const swap = SWAP.exec(text)?.[1].toLowerCase();
       const of = (task: Task) => outputs[task.id] ?? script(job, task).output;
       const able = job.tasks.filter((task) => edit(of(task), text));
       const called = mentioned(text).map(({ id }) => id);
       const meant = job.tasks.filter((task) => called.includes(task.who) || text.includes(task.file) || KINDS[task.type].test(text));
       const task = meant.find((item) => able.includes(item)) ?? (meant.length && !swap ? undefined : able[0]);
-      const kind = kindOfAsk(text);
-      if (!task && !swap && !called.length && kind && kind !== kindOfAsk(job.ask)) return { kind: "job" };
+      if (!task && !swap && !called.length && other) return { kind: "job" };
       if (task) return { kind: "change", task: task.id, note: text };
-      // “Make a website” is a new job; “make it louder” is a change nobody can do.
-      return meant.length || /\b(it|this|that|them)\b|\bnó\b|cái này|màu/i.test(text) || swap ? { kind: "answer", text: WORDS[job.lang].cannot } : { kind: "job" };
+      return wish;
     },
   };
 }

@@ -10,5 +10,5 @@ const ALL: Record<LibraryKind, (k: Kit) => Built> = { ...LIFE, ...WORK };
 /** A worked example for an everyday job, filled in with whatever numbers the visitor gave. */
 export function fromLibrary(kind: LibraryKind, ask: string, lang: Lang): ScriptedJob & { lang: Lang } {
   const { parts, assumed, summary, todo } = ALL[kind](kitOf(readFacts(ask, lang)));
-  return { ask, lang, plan: describe(parts, lang === "vi"), assumed: assumed.filter(Boolean), tasks: toTasks(parts, lang), final: { type: "final", title: short(ask, 90), summary, review: todo } };
+  return { ask, lang, plan: describe(parts, lang === "vi"), assumed: assumed.filter(Boolean), tasks: toTasks(parts, lang), final: { type: "final", title: short(ask.trim().split("\n", 1)[0], 90), summary, review: todo } };
 }

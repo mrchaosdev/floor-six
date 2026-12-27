@@ -11,6 +11,7 @@ import { Card, TakeHome } from "../TakeHome";
 import { takeaway } from "@/content/takeaway";
 import type { Finished } from "@/team/past";
 import { finished } from "./result";
+import { useArrive } from "./useArrive";
 
 /** What they are making, while they make it. The result comes first once it is there. */
 export function Papers({ director, view, plan, job = null, onAnother }: { director: Director; view: View; plan: Plan; job?: Finished | null; onAnother?: () => void }) {
@@ -32,6 +33,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
   const list = useRef<HTMLUListElement>(null);
   const merging = cards.length > ids.length;
   const ready = view.phase === "done" && plan.status[FINAL] === "done";
+  const heading = useArrive<HTMLParagraphElement>(ready);
   const own = ready ? planOf(plan.job) : null;
   useEffect(() => { if (merging) list.current?.scrollTo({ left: 0, behavior: "smooth" }); }, [merging]);
 
@@ -40,7 +42,7 @@ export function Papers({ director, view, plan, job = null, onAnother }: { direct
       <div className="flex h-full min-h-0 flex-col">
       {ready ? (
         <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[var(--ink)] [&_button:focus-visible]:!outline-offset-2 [&_button:focus-visible]:!outline-[var(--ink)]">
-          <p className="mr-auto flex min-h-11 items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
+          <p ref={heading} tabIndex={-1} className="mr-auto flex min-h-11 outline-none items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
           {job ? <button type="button" onClick={() => setTaking(true)} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Package size={19} aria-hidden />{takeaway(job.lang).take}</button> : null}
           {own ? <SharePlan view={view} plan={own} className="f6-key plain min-h-11" /> : null}
           {onAnother ? <button type="button" onClick={onAnother} className="f6-key plain mb-1 min-h-11 px-4">{workspace(view.look).another}</button> : null}

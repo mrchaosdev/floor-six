@@ -12,7 +12,7 @@ export function Card({ title, close, onClose, children }: { title: string; close
           <h2 className="f6-big mr-auto py-2 text-[2rem] leading-none">{title}</h2>
           <button type="button" aria-label={close} onClick={() => dialog.current?.close()} className="grid size-12 place-items-center hover:bg-[var(--ink)] hover:text-white"><X /></button>
         </div>
-        <div className="min-h-0 overflow-y-auto p-5">{children}</div>
+        <div className="relative min-h-0 overflow-y-auto p-5">{children}</div>
       </div>
     </dialog>
   );
