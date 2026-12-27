@@ -15,15 +15,16 @@ use floor_core::{
 use ignore::{DirEntry, WalkBuilder, WalkState};
 use regex::{Regex, RegexBuilder};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{self, File},
     hash::{DefaultHasher, Hash, Hasher},
     io::Read,
     path::{MAIN_SEPARATOR_STR, Path},
     sync::{
-        Mutex, PoisonError,
+        Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
+    thread,
     time::{Duration, Instant},
 };
 
@@ -36,8 +37,15 @@ const MOST_HITS: usize = 2000;
 const LONGEST_LINE: usize = 400;
 /// Somebody may open a whole drive. What was found by then is given, marked as cut.
 const PATIENCE: Duration = Duration::from_secs(15);
+/// The virus scanner of Windows looks at every file that is opened for the first time, about 250 in a second however many wait.
+/// So after a clone a walk through a large project takes minutes. When it is not done after this, git is asked for what it has:
+/// all of that is in one file, which was scanned long ago.
+const SLOW: Duration = Duration::from_secs(2);
+/// Contents asked from git by each of `HANDS` threads at a time.
+const HANDFUL: usize = 1000;
+const HANDS: usize = 4;
 
-fn walker(folder: &Path) -> WalkBuilder {
+pub(crate) fn walker(folder: &Path) -> WalkBuilder {
     let mut walker = WalkBuilder::new(folder);
     walker
         .hidden(false)
@@ -191,6 +199,11 @@ pub(crate) fn raw(path: &Path) -> Result<Raw> {
     if !fs::metadata(path)?.is_file() {
         return Err(ApiError::new(ErrorCode::BadRequest, "That is not a file."));
     }
+    raw_file(path)
+}
+
+/// For something that is known to be a file.
+fn raw_file(path: &Path) -> Result<Raw> {
     let file = File::open(path)?;
     let about = file.metadata()?;
     let mut bytes = Vec::new();
@@ -219,7 +232,10 @@ pub fn read(root: &Root, path: &str) -> Result<FileText> {
         encoding: Encoding::Utf8,
         path,
     };
-    match raw(&root.real(&file.path)?)? {
+    let place = root.real(&file.path)?;
+    let raw = raw(&place)?;
+    root.still_inside(&place)?;
+    match raw {
         Raw::TooLarge { size, stamp } => {
             file.state = FileState::TooLarge;
             file.size = size;
@@ -265,6 +281,11 @@ fn pattern(wanted: &Search) -> Result<Regex> {
 }
 
 pub fn search(root: &Root, wanted: &Search) -> Result<Hits> {
+    search_for(root, wanted, PATIENCE)
+}
+
+/// What was found when time runs out is an answer too, marked as cut.
+fn search_for(root: &Root, wanted: &Search, patience: Duration) -> Result<Hits> {
     let mut answer = Hits {
         hits: Vec::new(),
         files: 0,
@@ -273,60 +294,139 @@ pub fn search(root: &Root, wanted: &Search) -> Result<Hits> {
     if wanted.words.is_empty() {
         return Ok(answer);
     }
-    let pattern = pattern(wanted)?;
-    let all = Mutex::new(Vec::new());
-    let count = AtomicUsize::new(0);
-    let late = each_file(root, PATIENCE, |path, entry| {
-        if entry.metadata().is_ok_and(|about| about.len() > LARGEST) {
-            return WalkState::Continue;
-        }
-        let Ok(Raw::Bytes(bytes)) = raw(entry.path()) else {
-            return WalkState::Continue;
-        };
-        let Some((own, _)) = text::decode(&bytes) else {
-            return WalkState::Continue;
-        };
-        // Most files have nothing, and one look at the whole is much faster than one at every line.
-        if !wanted.regex && !pattern.is_match(&own) {
-            return WalkState::Continue;
-        }
-        let units = |text: &str| text.encode_utf16().count() as u32;
-        let own = text::unify(&own);
-        let mut hits = Vec::new();
-        for (line, number) in own.split('\n').zip(1..) {
-            for hit in pattern.find_iter(line).filter(|hit| !hit.is_empty()) {
-                hits.push(Hit {
-                    path: path.into(),
-                    line: number,
-                    column: units(&line[..hit.start()]) + 1,
-                    length: units(hit.as_str()),
-                    text: line.chars().take(LONGEST_LINE).collect(),
-                });
-                if hits.len() > MOST_HITS {
-                    break;
-                }
-            }
-            if hits.len() > MOST_HITS {
-                break;
-            }
-        }
-        let so_far = count.fetch_add(hits.len(), Ordering::Relaxed) + hits.len();
-        all.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .append(&mut hits);
-        if so_far > MOST_HITS {
-            WalkState::Quit
-        } else {
-            WalkState::Continue
-        }
-    });
-    let mut hits = all.into_inner().unwrap_or_else(PoisonError::into_inner);
+    let look = Look {
+        pattern: pattern(wanted)?,
+        lines_only: wanted.regex,
+        hits: Mutex::default(),
+        count: AtomicUsize::new(0),
+        seen: Mutex::default(),
+    };
+    let until = Instant::now() + patience;
+    let mut late = look.walk(root, patience.min(SLOW));
+    if late && Instant::now() < until {
+        look.ask_git(root, until);
+        late = look.walk(root, until.saturating_duration_since(Instant::now()));
+    }
+    let mut hits = look
+        .hits
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner);
     hits.sort_by(|a, b| (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column)));
     answer.cut = late || hits.len() > MOST_HITS;
     hits.truncate(MOST_HITS);
     answer.files = hits.chunk_by(|a, b| a.path == b.path).count() as u32;
     answer.hits = hits;
     Ok(answer)
+}
+
+/// One search, by several threads.
+struct Look {
+    pattern: Regex,
+    /// An expression may mean the start or the end of a line, so it is never held against a whole file.
+    lines_only: bool,
+    hits: Mutex<Vec<Hit>>,
+    count: AtomicUsize,
+    /// Files that were looked at, from the disk or from git.
+    seen: Mutex<HashSet<String>>,
+}
+
+impl Look {
+    fn enough(&self) -> bool {
+        self.count.load(Ordering::Relaxed) > MOST_HITS
+    }
+
+    fn seen(&self) -> MutexGuard<'_, HashSet<String>> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Every file that was not looked at yet. Gives back whether time ran out.
+    fn walk(&self, root: &Root, patience: Duration) -> bool {
+        each_file(root, patience, |path, entry| {
+            if self.enough() {
+                return WalkState::Quit;
+            }
+            if self.seen().contains(path) || entry.metadata().is_ok_and(|one| one.len() > LARGEST) {
+                return WalkState::Continue;
+            }
+            if let Ok(Raw::Bytes(bytes)) = raw_file(entry.path()) {
+                self.see(path, &bytes);
+            }
+            WalkState::Continue
+        })
+    }
+
+    /// What git has of the files that did not change. A project without git just goes on walking.
+    fn ask_git(&self, root: &Root, until: Instant) {
+        let Ok(mut left) = git::unchanged(root) else {
+            return;
+        };
+        left.retain(|(path, _)| !self.seen().contains(path));
+        let handfuls: Vec<_> = left.chunks(HANDFUL).collect();
+        let next = AtomicUsize::new(0);
+        thread::scope(|scope| {
+            for _ in 0..HANDS {
+                scope.spawn(|| {
+                    while !self.enough() && Instant::now() < until {
+                        let handful = handfuls.get(next.fetch_add(1, Ordering::Relaxed));
+                        let Some(handful) = handful else { return };
+                        let ids = handful.iter().map(|(_, id)| id.as_str()).collect();
+                        // The walk that follows finds what git could not give.
+                        let Ok(contents) = git::contents(root.dir(), ids) else {
+                            return;
+                        };
+                        for (path, id) in *handful {
+                            if let Some(bytes) = contents.get(id) {
+                                self.see(path, bytes);
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    fn see(&self, path: &str, bytes: &[u8]) {
+        self.seen().insert(path.to_owned());
+        let Some((own, _)) = text::decode(bytes) else {
+            return;
+        };
+        // Most files have nothing, and one look at the whole is much faster than one at every line.
+        if !self.lines_only && !self.pattern.is_match(&own) {
+            return;
+        }
+        let units = |text: &str| -> u32 {
+            if text.is_ascii() {
+                text.len() as u32
+            } else {
+                text.encode_utf16().count() as u32
+            }
+        };
+        let own = text::unify(&own);
+        let mut hits = Vec::new();
+        'file: for (line, number) in own.split('\n').zip(1..) {
+            // Counted on from the last hit: a file made by a program may be one line of millions of letters.
+            let (mut at, mut column) = (0, 1);
+            for hit in self.pattern.find_iter(line).filter(|hit| !hit.is_empty()) {
+                column += units(&line[at..hit.start()]);
+                at = hit.start();
+                hits.push(Hit {
+                    path: path.into(),
+                    line: number,
+                    column,
+                    length: units(hit.as_str()),
+                    text: line.chars().take(LONGEST_LINE).collect(),
+                });
+                if hits.len() > MOST_HITS {
+                    break 'file;
+                }
+            }
+        }
+        self.count.fetch_add(hits.len(), Ordering::Relaxed);
+        self.hits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .append(&mut hits);
+    }
 }
 
 #[cfg(test)]
@@ -430,6 +530,43 @@ mod tests {
     }
 
     #[test]
+    fn what_git_has_is_found_like_what_is_on_disk() {
+        let (_all, root) = project();
+        put(root.dir(), "crlf.txt", "one\r\nTAX_RATE é TAX_RATE\r\n");
+        put(root.dir(), "src/new.js", "TAX_RATE");
+        commit_all(root.dir(), "More");
+        put(root.dir(), "crlf.txt", "TAX_RATE\r\nand it moved on");
+        fs::remove_file(root.dir().join("src/new.js")).unwrap();
+        put(root.dir(), "untracked.js", "TAX_RATE");
+        let wanted = Search {
+            words: "TAX_RATE".into(),
+            ..Search::default()
+        };
+        let whole = search(&root, &wanted).unwrap();
+        assert!(whole.hits.iter().any(|hit| hit.path == "untracked.js"));
+        let look = Look {
+            pattern: pattern(&wanted).unwrap(),
+            lines_only: false,
+            hits: Mutex::default(),
+            count: AtomicUsize::new(0),
+            seen: Mutex::default(),
+        };
+        let until = Instant::now() + PATIENCE;
+        look.ask_git(&root, until);
+        // Neither changed nor deleted files come from there.
+        let seen = look.seen().clone();
+        assert!(
+            seen.contains("src/tax.js")
+                && !seen.contains("crlf.txt")
+                && !seen.contains("src/new.js")
+        );
+        look.walk(&root, PATIENCE);
+        let mut hits = look.hits.into_inner().unwrap();
+        hits.sort_by(|a, b| (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column)));
+        assert_eq!(hits, whole.hits);
+    }
+
+    #[test]
     fn files_are_found_by_name() {
         let (_all, root) = project();
         let found = find(&root, "TAX");
@@ -495,8 +632,37 @@ mod tests {
             ErrorCode::BadRequest
         );
         assert!(look("x*", true, false, false).is_ok());
+        // One endless line, as a build makes them. Every hit used to be counted from its start.
+        put(root.dir(), "one line.txt", "é zq".repeat(900_000));
+        let start = Instant::now();
+        let hits = look("zq", false, true, false).unwrap();
+        assert_eq!((hits.hits[1].column, hits.hits.len()), (7, MOST_HITS));
+        assert!(start.elapsed() < Duration::from_secs(5));
+        fs::remove_file(root.dir().join("one line.txt")).unwrap();
         put(root.dir(), "many.txt", "zq\n".repeat(MOST_HITS + 5));
         let hits = look("zq", false, true, false).unwrap();
         assert!(hits.cut && hits.hits.len() == MOST_HITS && hits.files == 1);
+    }
+
+    #[test]
+    fn a_search_that_runs_out_of_time_gives_what_it_has() {
+        let all = tempfile::tempdir().unwrap();
+        for n in 0..1500 {
+            put(all.path(), &format!("d{}/f{n}.txt", n / 100), "word\n");
+        }
+        let root = Root::new(all.path()).unwrap();
+        let wanted = Search {
+            words: "word".into(),
+            ..Search::default()
+        };
+        let whole = search(&root, &wanted).unwrap();
+        assert_eq!((whole.hits.len(), whole.cut), (1500, false));
+        // Longer and longer, until it stops in the middle: neither nothing nor everything.
+        let part = (1..2000)
+            .map(|n| search_for(&root, &wanted, Duration::from_micros(n * 200)).unwrap())
+            .find(|part| !part.hits.is_empty())
+            .unwrap();
+        assert!(part.cut == (part.hits.len() < 1500));
+        assert!(search_for(&root, &wanted, Duration::ZERO).unwrap().cut);
     }
 }

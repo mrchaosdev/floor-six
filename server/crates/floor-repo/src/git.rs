@@ -3,7 +3,7 @@
 
 use crate::{
     files,
-    root::{Root, clean},
+    root::{Root, clean, plain},
 };
 use floor_core::{
     problem::Result,
@@ -13,8 +13,11 @@ use floor_core::{
     },
 };
 use std::{
+    collections::{HashMap, HashSet},
+    ffi::OsString,
+    fs,
     io::{self, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::mpsc,
     thread,
@@ -23,8 +26,12 @@ use std::{
 
 /// Hooks may run a whole test suite before a commit.
 const PATIENCE: Duration = Duration::from_secs(600);
+/// Looking runs nobody's hooks, so it is over much sooner.
+const GLANCE: Duration = Duration::from_secs(120);
 /// More than this is no longer something to look at.
 const MOST_OUTPUT: u64 = 64 * 1024 * 1024;
+/// Contents asked from git in one go.
+const AT_ONCE: u64 = 32 * 1024 * 1024;
 const MOST_DIFFS: usize = 200;
 
 /// The settings that keep git from asking, paging, or starting a program that the project itself names.
@@ -41,11 +48,57 @@ const QUIET: &[&str] = &[
     "status.renames=true",
     "-c",
     "i18n.logOutputEncoding=UTF-8",
+    "-c",
+    "status.aheadBehind=true",
 ];
 
-fn command(dir: &Path) -> Command {
+/// What looking needs on top of that. A folder that came from a stranger can name programs in its own `.git/config`:
+/// hooks, and for objects that are not there yet a way to fetch them. Only looking must not start any of them.
+const ONLY_LOOK: &[(&str, &str)] = &[("GIT_NO_LAZY_FETCH", "1"), ("GIT_ALLOW_PROTOCOL", "none")];
+
+/// Settings by whole name: `-c` cannot carry a name that has a `=` in it.
+type Settings = Vec<(String, String)>;
+
+/// One call of git, for when a plain one is not enough.
+pub(crate) struct Call<'a> {
+    pub dir: &'a Path,
+    pub args: &'a [&'a str],
+    pub input: &'a [u8],
+    pub settings: Settings,
+    pub env: Vec<(&'static str, OsString)>,
+    pub patience: Duration,
+}
+
+impl<'a> Call<'a> {
+    pub fn new(dir: &'a Path, args: &'a [&'a str]) -> Self {
+        Self {
+            dir,
+            args,
+            input: b"",
+            settings: Vec::new(),
+            env: Vec::new(),
+            patience: PATIENCE,
+        }
+    }
+
+    pub fn no_hooks(mut self) -> Self {
+        self.settings
+            .push(("core.hooksPath".into(), "/dev/null".into()));
+        self
+    }
+
+    fn only_look(self) -> Self {
+        let mut call = self.no_hooks();
+        call.env
+            .extend(ONLY_LOOK.iter().map(|(name, value)| (*name, value.into())));
+        call.patience = GLANCE;
+        call
+    }
+}
+
+fn command(call: &Call) -> Command {
     let mut git = Command::new("git");
-    git.args(QUIET).current_dir(dir);
+    git.args(QUIET).args(call.args).current_dir(call.dir);
     // Set when the server itself was started by a hook: they would point git at another project.
     for name in [
         "GIT_DIR",
@@ -54,6 +107,8 @@ fn command(dir: &Path) -> Command {
         "GIT_PREFIX",
         "GIT_COMMON_DIR",
         "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG_PARAMETERS",
         "GIT_NAMESPACE",
         "GIT_EXTERNAL_DIFF",
     ] {
@@ -65,7 +120,15 @@ fn command(dir: &Path) -> Command {
         .env("GIT_EDITOR", "true")
         .env("GIT_SEQUENCE_EDITOR", "true")
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("LANGUAGE", "en");
+        .env("LANGUAGE", "en")
+        .env("GIT_CONFIG_COUNT", call.settings.len().to_string());
+    for (n, (name, value)) in call.settings.iter().enumerate() {
+        git.env(format!("GIT_CONFIG_KEY_{n}"), name)
+            .env(format!("GIT_CONFIG_VALUE_{n}"), value);
+    }
+    for (name, value) in &call.env {
+        git.env(name, value);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -83,28 +146,84 @@ fn drain(mut from: impl Read) -> (Vec<u8>, bool) {
     (kept, more > 0)
 }
 
+/// Something the person asked for. Their own hooks and filters run, as they would in a terminal.
 fn run(dir: &Path, args: &[&str], input: &str) -> Result<Vec<u8>> {
+    let mut call = Call::new(dir, args);
+    call.input = input.as_bytes();
+    start(&call)
+}
+
+/// Something that only reads what git has stored.
+fn look(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
+    start(&Call::new(dir, args).only_look())
+}
+
+/// Something that also reads the files, which git would send through the filters of the repository.
+fn look_at_files(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
+    let mut call = Call::new(dir, args).only_look();
+    call.settings.extend(without_filters(dir)?);
+    start(&call)
+}
+
+/// Empties every filter that the repository itself brings. The ones of the person, such as git-lfs for all projects, stay.
+/// The price: a file that such a filter would change is shown as changed once it was touched.
+fn without_filters(dir: &Path) -> Result<Settings> {
+    let args = ["config", "--show-scope", "-z", "--get-regexp", r"^filter\."];
+    // Git ends with an error when there is not a single one.
+    let Ok(out) = look(dir, &args) else {
+        return Ok(Vec::new());
+    };
+    let out = String::from_utf8_lossy(&out);
+    let words: Vec<&str> = out.split('\0').collect();
+    let (own, mine): (Vec<_>, Vec<_>) = words
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[scope, setting]| (*scope, *setting))
+        .partition(|(scope, _)| matches!(*scope, "local" | "worktree"));
+    let mut names: Vec<&str> = own
+        .iter()
+        .filter(|(_, setting)| !mine.iter().any(|(_, known)| known == setting))
+        .map(|(_, setting)| setting.split('\n').next().unwrap_or(setting))
+        .filter_map(|key| key.rsplit_once('.').map(|(name, _)| name))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    Ok(names
+        .into_iter()
+        .flat_map(|name| {
+            [
+                ("clean", ""),
+                ("smudge", ""),
+                ("process", ""),
+                ("required", "false"),
+            ]
+            .map(|(what, value)| (format!("{name}.{what}"), value.to_owned()))
+        })
+        .collect())
+}
+
+pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
     let failed = |error: io::Error| match error.kind() {
         io::ErrorKind::NotFound => {
             ApiError::new(ErrorCode::NoGit, "Git is not installed on this computer.").with(error)
         }
         _ => ApiError::new(ErrorCode::Internal, "Git could not be started.").with(error),
     };
-    let mut child = command(dir)
-        .args(args)
+    let mut child = command(call)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(failed)?;
     let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
-    let input = input.as_bytes().to_vec();
+    let input = call.input.to_vec();
     // Three pipes, three hands: git must never wait for one while the server waits for another.
     thread::spawn(move || stdin.map(|mut pipe| pipe.write_all(&input)));
     let (done, heard) = mpsc::channel();
     let errors = thread::spawn(move || stderr.map(drain).unwrap_or_default());
     thread::spawn(move || done.send(stdout.map(drain).unwrap_or_default()));
-    let Ok((out, more)) = heard.recv_timeout(PATIENCE) else {
+    let Ok((out, more)) = heard.recv_timeout(call.patience) else {
         let _ = child.kill();
         let _ = child.wait();
         return Err(ApiError::new(
@@ -138,23 +257,123 @@ pub fn is_repo(dir: &Path) -> bool {
     dir.ancestors().any(|at| at.join(".git").exists())
 }
 
-fn needs_repo(root: &Root) -> Result<()> {
-    if is_repo(root.dir()) {
-        Ok(())
-    } else {
-        Err(ApiError::new(
+/// Where a project is in its repository.
+pub(crate) struct Place {
+    pub top: PathBuf,
+    /// From there to the project: empty, or a path that ends in `/`.
+    pub prefix: String,
+}
+
+pub(crate) fn place(root: &Root) -> Result<Place> {
+    if !is_repo(root.dir()) {
+        return Err(ApiError::new(
             ErrorCode::NoGit,
             "This folder is not under git.",
-        ))
+        ));
+    }
+    let args = ["rev-parse", "--show-toplevel", "--show-prefix"];
+    let out = look(root.dir(), &args)?;
+    let out = String::from_utf8_lossy(&out);
+    let mut lines = out.lines();
+    let (top, prefix) = (lines.next(), lines.next().unwrap_or_default());
+    let top = top.and_then(|top| fs::canonicalize(top).ok()).map(plain);
+    match top {
+        Some(top) if root.dir().starts_with(&top) => Ok(Place {
+            top,
+            prefix: prefix.to_owned(),
+        }),
+        // `core.worktree` of a stranger would show and change files somewhere else on this computer.
+        _ => Err(ApiError::new(
+            ErrorCode::GitRefused,
+            "The settings of this repository point to another folder.",
+        )),
     }
 }
 
-/// Where the project is in its repository: empty, or a path that ends in `/`.
-fn prefix(root: &Root) -> Result<String> {
-    let out = run(root.dir(), &["rev-parse", "--show-prefix"], "")?;
-    Ok(String::from_utf8_lossy(&out)
-        .trim_end_matches(['\r', '\n'])
-        .to_owned())
+/// Where git keeps the index and the name of the branch. For a worktree that is not the store that it shares.
+pub(crate) fn own_folder(root: &Root) -> Result<PathBuf> {
+    let out = look(root.dir(), &["rev-parse", "--absolute-git-dir"])?;
+    let folder = String::from_utf8_lossy(&out);
+    Ok(plain(fs::canonicalize(
+        folder.trim_end_matches(['\r', '\n']),
+    )?))
+}
+
+/// The contents of blobs, as git has them. The ones that are too large to look at are left out.
+pub(crate) fn contents(top: &Path, ids: Vec<&str>) -> Result<HashMap<String, Vec<u8>>> {
+    let ask = |what: &str, ids: &[&str]| {
+        let args = ["cat-file", what];
+        let mut call = Call::new(top, &args).only_look();
+        let input = ids.join("\n");
+        call.input = input.as_bytes();
+        start(&call)
+    };
+    let broken = || ApiError::new(ErrorCode::Internal, "Git gave something else than asked.");
+    let mut found = HashMap::new();
+    if ids.is_empty() {
+        return Ok(found);
+    }
+    let sizes = ask("--batch-check=%(objectsize)", &ids)?;
+    let sizes = String::from_utf8_lossy(&sizes);
+    let wanted: Vec<(&str, u64)> = ids
+        .into_iter()
+        .zip(sizes.lines())
+        .filter_map(|(id, size)| Some((id, size.parse().ok()?)))
+        .filter(|(_, size)| *size <= files::LARGEST)
+        .collect();
+    let mut rest = &wanted[..];
+    while !rest.is_empty() {
+        let mut sum = 0;
+        let count = rest
+            .iter()
+            .take_while(|(_, size)| {
+                sum += size + 100;
+                sum <= AT_ONCE
+            })
+            .count();
+        let (now, later) = rest.split_at(count.max(1));
+        rest = later;
+        let ids: Vec<&str> = now.iter().map(|(id, _)| *id).collect();
+        let out = ask("--batch=%(objectname)", &ids)?;
+        let mut out = &out[..];
+        for (id, size) in now {
+            let head = out
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .ok_or_else(broken)?;
+            let body = out
+                .get(head + 1..head + 1 + *size as usize)
+                .ok_or_else(broken)?;
+            if out[..head] != *id.as_bytes() {
+                return Err(broken());
+            }
+            found.insert((*id).to_owned(), body.to_vec());
+            out = out.get(head + 2 + *size as usize..).ok_or_else(broken)?;
+        }
+    }
+    Ok(found)
+}
+
+/// Files that are in git exactly as they are on disk, each with the name of its content. Git sees that from their times, without opening one.
+pub(crate) fn unchanged(root: &Root) -> Result<Vec<(String, String)>> {
+    place(root)?;
+    let out = look_at_files(
+        root.dir(),
+        &["diff-files", "--name-only", "--relative", "-z"],
+    )?;
+    let out = String::from_utf8_lossy(&out);
+    let changed: HashSet<&str> = out.split('\0').collect();
+    let all = look(root.dir(), &["ls-files", "--stage", "-z"])?;
+    Ok(String::from_utf8_lossy(&all)
+        .split('\0')
+        .filter_map(|line| {
+            let (about, path) = line.split_once('\t')?;
+            let [mode, id, "0"] = about.split(' ').collect::<Vec<_>>()[..] else {
+                return None;
+            };
+            (mode.starts_with("100") && !changed.contains(path)).then(|| (path.into(), id.into()))
+        })
+        .collect())
 }
 
 fn mark(letter: u8) -> Option<GitMark> {
@@ -170,7 +389,8 @@ fn mark(letter: u8) -> Option<GitMark> {
 
 /// `git status` for one folder of the project, without the list of branches. The page has that in `status`.
 pub fn changes(root: &Root, folder: &str) -> Result<GitStatus> {
-    needs_repo(root)?;
+    // Git counts from the top of the repository, the page from the folder that was opened.
+    let Place { prefix, .. } = place(root)?;
     let folder = match clean(folder)? {
         folder if folder.is_empty() => ".".into(),
         folder => folder,
@@ -181,12 +401,12 @@ pub fn changes(root: &Root, folder: &str) -> Result<GitStatus> {
         "--branch",
         "-z",
         "--untracked-files=all",
+        // Otherwise git starts itself in every submodule, with the settings that are in there.
+        "--ignore-submodules=dirty",
         "--",
         &folder,
     ];
-    let out = run(root.dir(), &args, "")?;
-    // Git counts from the top of the repository, the page from the folder that was opened.
-    let prefix = prefix(root)?;
+    let out = look_at_files(root.dir(), &args)?;
     let ours = |path: &str| path.strip_prefix(prefix.as_str()).map(str::to_owned);
     let mut status = GitStatus {
         branch: None,
@@ -250,10 +470,9 @@ pub fn changes(root: &Root, folder: &str) -> Result<GitStatus> {
 
 pub fn status(root: &Root) -> Result<GitStatus> {
     let mut status = changes(root, "")?;
-    let out = run(
+    let out = look(
         root.dir(),
         &["for-each-ref", "--format=%(refname)", "refs/heads"],
-        "",
     )?;
     status.branches = String::from_utf8_lossy(&out)
         .lines()
@@ -292,14 +511,14 @@ fn listed(paths: &[String]) -> Result<Vec<String>> {
 }
 
 pub fn stage(root: &Root, paths: &[String]) -> Result<GitStatus> {
-    needs_repo(root)?;
+    place(root)?;
     let args = ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"];
     run(root.dir(), &args, &listed(paths)?.join("\0"))?;
     status(root)
 }
 
 pub fn unstage(root: &Root, paths: &[String]) -> Result<GitStatus> {
-    needs_repo(root)?;
+    place(root)?;
     let mut paths = listed(paths)?;
     // A renamed file is two changes for git: the old name goes along.
     for file in changes(root, "")?.files {
@@ -320,17 +539,16 @@ pub fn unstage(root: &Root, paths: &[String]) -> Result<GitStatus> {
 }
 
 pub fn commit(root: &Root, message: &str) -> Result<GitStatus> {
-    needs_repo(root)?;
+    let Place { prefix, .. } = place(root)?;
     if message.trim().is_empty() {
         return Err(ApiError::new(
             ErrorCode::BadRequest,
             "A commit needs a message.",
         ));
     }
-    let prefix = prefix(root)?;
     if !prefix.is_empty() {
         let args = ["diff", "--cached", "--name-only", "--no-relative", "-z"];
-        let out = run(root.dir(), &args, "")?;
+        let out = look(root.dir(), &args)?;
         let out = String::from_utf8_lossy(&out);
         let hidden: Vec<&str> = out
             .split('\0')
@@ -350,7 +568,7 @@ pub fn commit(root: &Root, message: &str) -> Result<GitStatus> {
 }
 
 pub fn switch(root: &Root, wanted: &GitSwitch) -> Result<GitStatus> {
-    needs_repo(root)?;
+    place(root)?;
     let branch = wanted.branch.as_str();
     let full = format!("refs/heads/{branch}");
     if branch.starts_with('-') || run(root.dir(), &["check-ref-format", &full], "").is_err() {
@@ -369,12 +587,11 @@ pub fn switch(root: &Root, wanted: &GitSwitch) -> Result<GitStatus> {
 }
 
 pub fn log(root: &Root, wanted: &GitAskLog) -> Result<GitLog> {
-    needs_repo(root)?;
+    place(root)?;
     // Before the first commit there is no history, which is not an error.
-    if run(
+    if look(
         root.dir(),
         &["rev-parse", "--verify", "-q", "HEAD^{commit}"],
-        "",
     )
     .is_err()
     {
@@ -394,15 +611,18 @@ pub fn log(root: &Root, wanted: &GitAskLog) -> Result<GitLog> {
         &most,
     ];
     let path = clean(wanted.path.as_deref().unwrap_or_default())?;
-    if path.is_empty() {
-        args.extend(["--", "."]);
-    } else {
-        if !root.dir().join(&path).is_dir() {
-            args.push("--follow");
-        }
-        args.extend(["--", &path]);
+    let one = !path.is_empty() && !root.dir().join(&path).is_dir();
+    if one {
+        args.push("--follow");
     }
-    let out = run(root.dir(), &args, "")?;
+    args.extend(["--", if path.is_empty() { "." } else { &path }]);
+    let mut out = look(root.dir(), &args);
+    if one && out.is_err() {
+        // A clone that fetches old files only when they are needed cannot tell what they were called.
+        args.retain(|arg| *arg != "--follow");
+        out = look(root.dir(), &args);
+    }
+    let out = out?;
     let out = String::from_utf8_lossy(&out);
     let fields: Vec<&str> = out.split('\0').collect();
     let mut commits: Vec<Commit> = fields
@@ -520,6 +740,7 @@ fn untracked(root: &Root, path: &str) -> (Vec<Hunk>, bool) {
 pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
     let path = clean(&wanted.path)?;
     let folder = format!("{path}/");
+    let filters = without_filters(root.dir())?;
     let mut files = Vec::new();
     // Not only for this path: a rename is only seen next to its old name.
     for file in changes(root, "")?.files {
@@ -546,6 +767,8 @@ pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
                 "--find-renames",
                 "--unified=3",
                 "--inter-hunk-context=0",
+                "--ignore-submodules=dirty",
+                "--submodule=short",
             ];
             match mark {
                 // Next to your own version, instead of three texts in one.
@@ -556,7 +779,9 @@ pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
             args.push("--");
             args.extend(file.from.as_deref());
             args.push(&file.path);
-            hunks(&run(root.dir(), &args, "")?)
+            let mut call = Call::new(root.dir(), &args).only_look();
+            call.settings.extend(filters.iter().cloned());
+            hunks(&start(&call)?)
         };
         let count = |kind| {
             let lines = hunks.iter().flat_map(|hunk| &hunk.lines);
@@ -581,6 +806,7 @@ pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::sample;
     use crate::testing::{commit_all, git, put, repo};
     use std::fs;
     use tempfile::TempDir;
@@ -811,6 +1037,120 @@ mod tests {
         let files = diff(&root, &ask).unwrap().files;
         assert_eq!(files[0].mark, GitMark::Conflict);
         assert!(files[0].hunks[0].lines.iter().any(|l| l.text == "theirs"));
+    }
+
+    /// Every way git knows to start a program that a repository can name, each leaving a note that it ran.
+    #[test]
+    fn looking_starts_nothing_that_the_repository_names() {
+        let all = tempfile::tempdir().unwrap();
+        let dir = all.path().join("p");
+        repo(&dir);
+        sample(&dir);
+        put(
+            &dir,
+            ".gitattributes",
+            "*.js filter=a=b diff=d\n*.md filter=c\n",
+        );
+        commit_all(&dir, "Open the shop");
+        let ran = all.path().join("ran");
+        let slashes = |path: &Path| path.to_str().unwrap().replace('\\', "/");
+        let trap = |name: &str| {
+            let text = format!("#!/bin/sh\necho {name} >> '{}'\n", slashes(&ran));
+            put(all.path(), name, text);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(all.path().join(name), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+            }
+            format!("sh '{}'", slashes(&all.path().join(name)))
+        };
+        put(&dir, "sub/a", "a\n");
+        let sub = dir.join("sub");
+        repo(&sub);
+        commit_all(&sub, "Inner");
+        git(&dir, &["add", "sub"]);
+        git(&dir, &["commit", "-qm", "Sub"]);
+        put(&sub, "a", "b\n");
+        git(&sub, &["config", "core.fsmonitor", &trap("submodule")]);
+        for (key, name) in [
+            ("core.fsmonitor", "fsmonitor"),
+            ("core.pager", "pager"),
+            ("core.sshCommand", "ssh"),
+            ("diff.external", "external"),
+            ("diff.d.command", "driver"),
+            ("diff.d.textconv", "textconv"),
+            ("filter.a=b.clean", "clean"),
+            ("filter.c.process", "process"),
+            ("gpg.program", "gpg"),
+        ] {
+            git(&dir, &["config", key, &trap(name)]);
+        }
+        trap("post-index-change");
+        git(&dir, &["config", "core.hooksPath", &slashes(all.path())]);
+        for (key, value) in [
+            ("log.showSignature", "true"),
+            ("diff.submodule", "log"),
+            ("filter.a=b.required", "true"),
+            ("core.repositoryformatversion", "1"),
+            ("extensions.partialClone", "origin"),
+            ("remote.origin.promisor", "true"),
+            ("remote.origin.url", "ssh://nowhere.invalid/x"),
+        ] {
+            git(&dir, &["config", key, value]);
+        }
+        // Of the same length, so that git has to read them, and one that git would like to fetch.
+        put(&dir, "src/tax.js", {
+            let text = fs::read_to_string(dir.join("src/tax.js")).unwrap();
+            text.replacen('e', "E", 1)
+        });
+        put(&dir, "README.md", "x\n");
+        let _ = fs::remove_file(&ran);
+        let root = Root::new(&dir).unwrap();
+        let status = status(&root).unwrap();
+        assert!(status.files.iter().any(|file| file.path == "src/tax.js"));
+        let ask = |staged| GitAskDiff {
+            path: String::new(),
+            staged,
+        };
+        assert!(!diff(&root, &ask(false)).unwrap().files.is_empty());
+        diff(&root, &ask(true)).unwrap();
+        for path in [None, Some("src/tax.js".to_string())] {
+            log(&root, &GitAskLog { path, limit: 9 }).unwrap();
+        }
+        files::tree(&root, "src").unwrap();
+        let blob = "HEAD:src/tax.js";
+        let id = Command::new("git")
+            .args(["-c", "core.fsmonitor=false", "rev-parse", blob])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let id = String::from_utf8(id.stdout).unwrap();
+        let object = dir.join(".git/objects").join(&id[..2]).join(id[2..].trim());
+        let mut rights = fs::metadata(&object).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        rights.set_readonly(false);
+        fs::set_permissions(&object, rights).unwrap();
+        fs::remove_file(object).unwrap();
+        assert!(diff(&root, &ask(false)).is_err());
+        assert_eq!(fs::read_to_string(&ran).unwrap_or_default(), "");
+    }
+
+    #[test]
+    fn a_repository_that_points_elsewhere_is_refused() {
+        let (all, root) = project();
+        put(all.path(), "other/secret", "x");
+        let other = all.path().join("other");
+        git(
+            root.dir(),
+            &["config", "core.worktree", other.to_str().unwrap()],
+        );
+        assert_eq!(status(&root).unwrap_err().code, ErrorCode::GitRefused);
+        assert_eq!(
+            stage(&root, &["src".into()]).unwrap_err().code,
+            ErrorCode::GitRefused
+        );
+        assert!(head(&root).is_none());
     }
 
     #[test]

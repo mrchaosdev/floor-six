@@ -19,7 +19,7 @@ fn outside() -> ApiError {
 }
 
 /// Windows gives `\\?\C:\x` for a real path, which git and most shells do not understand.
-fn plain(path: PathBuf) -> PathBuf {
+pub(crate) fn plain(path: PathBuf) -> PathBuf {
     let Some(text) = path.to_str() else {
         return path;
     };
@@ -52,6 +52,16 @@ fn is_device(name: &str) -> bool {
         number,
         "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
     )
+}
+
+/// `.git`, and the other names under which a computer finds the same folder: the short one of Windows, and with
+/// the letters that nobody sees and that the disks of older Macs leave out.
+fn is_git(name: &str) -> bool {
+    let seen: String = name
+        .chars()
+        .filter(|one| !matches!(*one, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}'))
+        .collect();
+    seen.eq_ignore_ascii_case(".git") || (cfg!(windows) && seen.eq_ignore_ascii_case("git~1"))
 }
 
 /// The path as the page writes it: from the project folder, with `/`, without `.` or empty parts.
@@ -131,6 +141,12 @@ impl Root {
         Ok(real)
     }
 
+    /// Looks once more, right after or right before a file is used: a program in the project may have put a link in its
+    /// place since the first look. This makes the gap small. Only a sandbox closes it.
+    pub(crate) fn still_inside(&self, place: &Path) -> Result<()> {
+        self.inside(place).map(drop)
+    }
+
     /// Something that is there, for reading it. Links are followed as long as they stay in the project.
     pub fn real(&self, path: &str) -> Result<PathBuf> {
         let clean = clean(path)?;
@@ -159,10 +175,7 @@ impl Root {
                 "This cannot be done to the project folder itself.",
             ));
         }
-        if clean
-            .split('/')
-            .any(|part| part.eq_ignore_ascii_case(".git"))
-        {
+        if clean.split('/').any(is_git) {
             return Err(ApiError::new(
                 ErrorCode::NotAllowed,
                 "The folder of git is left alone.",
@@ -286,11 +299,17 @@ mod tests {
         fs::create_dir_all(all.path().join(".git/hooks")).unwrap();
         fs::write(all.path().join(".git/config"), "").unwrap();
         let root = Root::new(all.path()).unwrap();
-        for path in [".git", ".git/config", ".GIT/hooks/pre-commit", "a/.git/x"] {
+        for path in [
+            ".git",
+            ".git/config",
+            ".GIT/hooks/pre-commit",
+            "a/.git/x",
+            ".g\u{200c}it/config",
+        ] {
             assert_eq!(code(root.place(path)), ErrorCode::NotAllowed, "{path}");
             assert_eq!(code(root.real(path)), ErrorCode::NotAllowed, "{path}");
         }
-        if cfg!(windows) && all.path().join("GIT~1").exists() {
+        if cfg!(windows) {
             assert_eq!(code(root.place("GIT~1")), ErrorCode::NotAllowed);
             assert_eq!(code(root.real("GIT~1/config")), ErrorCode::NotAllowed);
         }

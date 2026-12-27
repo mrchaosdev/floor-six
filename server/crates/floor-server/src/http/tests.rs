@@ -3,6 +3,7 @@ use axum::{
     body::to_bytes,
     http::{Method, StatusCode},
 };
+use futures_util::StreamExt;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 use tempfile::TempDir;
@@ -17,6 +18,7 @@ impl Bin for NoBin {
 }
 
 struct Server {
+    app: Arc<App>,
     router: Router,
     all: TempDir,
 }
@@ -34,9 +36,13 @@ fn server() -> Server {
     let guard = Guard::new(4777, "key".into());
     let page = Some(Root::new(&page).unwrap());
     let data = all.path().join("data");
-    let app = App::new(guard, "run".into(), page, &data, Box::new(NoBin));
+    let log = Arc::new(Log::new(&data));
+    log.hide("key-of-this-run");
+    let app = App::new(guard, "run".into(), page, &data, Box::new(NoBin), log);
+    let app = Arc::new(app);
     Server {
-        router: router(Arc::new(app)),
+        router: router(app.clone()),
+        app,
         all,
     }
 }
@@ -165,6 +171,20 @@ async fn every_failure_is_an_api_error() {
             404,
             "notFound",
         ),
+        (
+            Method::GET,
+            "/projects/p1/file?path=a&path=b",
+            json!(null),
+            400,
+            "badRequest",
+        ),
+        (
+            Method::GET,
+            "/projects/%ff/tree",
+            json!(null),
+            400,
+            "badRequest",
+        ),
         (Method::POST, "/jobs", json!({}), 409, "notNow"),
         (Method::PUT, "/keys/claude", json!({}), 409, "notNow"),
     ];
@@ -221,4 +241,131 @@ async fn a_file_is_opened_saved_and_searched() {
         .await;
     assert_eq!(status, 403);
     assert!(project.join("a.txt").exists());
+}
+
+#[tokio::test]
+async fn a_file_that_somebody_else_changes_is_told() {
+    let server = server();
+    let project = server.all.path().join("dự án");
+    fs::create_dir(&project).unwrap();
+    fs::write(project.join(".gitignore"), "node_modules\n").unwrap();
+    let path = json!({ "path": project.to_str().unwrap() });
+    server.call(Method::POST, "/projects", path).await;
+    fs::create_dir(project.join("node_modules")).unwrap();
+    fs::write(project.join("node_modules/x.js"), "x").unwrap();
+    fs::write(project.join("mới.txt"), "x").unwrap();
+    let stop = server.app.stop.subscribe();
+    let mut line = Box::pin(server.app.events.listen(0, stop));
+    let mut heard = String::new();
+    while !heard.contains("mới.txt") {
+        let piece = tokio::time::timeout(std::time::Duration::from_secs(20), line.next());
+        let piece = piece.await.unwrap().unwrap().unwrap();
+        heard.push_str(std::str::from_utf8(&piece).unwrap());
+    }
+    assert!(heard.contains(r#""kind":"disk","project":"p1""#));
+    assert!(!heard.contains("node_modules"));
+}
+
+/// Fake secrets in everything that a page can send, and an error in the server for each: none of them is in the log.
+#[tokio::test]
+async fn what_goes_wrong_is_logged_without_secrets() {
+    let server = server();
+    let secret = "key-of-this-run";
+    let maker = "sk-ant-FAKEfake0123456789";
+    let fail = |text: String| async move {
+        Failure(ApiError::new(ErrorCode::Internal, text.clone()).with(text))
+    };
+    let app = server.app.clone();
+    let router = Router::new()
+        .route(
+            "/{*rest}",
+            any(async move |request: Request| {
+                let (parts, body) = request.into_parts();
+                let body = axum::body::to_bytes(body, 1 << 20).await.unwrap();
+                fail(format!("{parts:?} {body:?}")).await
+            }),
+        )
+        .layer(middleware::from_fn_with_state(app, careful));
+    let request = Request::post(format!("/{maker}/{secret}?key={maker}&token={secret}"))
+        .header("authorization", format!("Bearer {maker}"))
+        .header("x-floor-six-token", secret)
+        .body(Body::from(format!(
+            "{{\"key\":\"{maker}\",\"a\":\"{secret}\"}}"
+        )))
+        .unwrap();
+    let answer = router.oneshot(request).await.unwrap();
+    assert_eq!(answer.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let read = || fs::read_to_string(server.app.log.file()).unwrap_or_default();
+    for _ in 0..200 {
+        if read().ends_with('\n') {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let text = read();
+    assert!(
+        text.contains(" POST /") && text.contains("[hidden]"),
+        "{text}"
+    );
+    assert!(
+        !text.contains(secret) && !text.contains("FAKEfake"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn after_a_crash_only_the_folders_that_are_needed_stay() {
+    use floor_core::{
+        store::Told,
+        wire::{NewJob, Trust},
+    };
+    use floor_repo::worktree::Start;
+    let server = server();
+    let project = server.all.path().join("p");
+    fs::create_dir(&project).unwrap();
+    fs::write(project.join("a.txt"), "a").unwrap();
+    let done = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&project)
+        .status();
+    assert!(done.unwrap().success());
+    let store = server.app.store.as_ref().unwrap();
+    let start = Start::now(&Root::new(&project).unwrap()).unwrap();
+    for (n, state) in [JobState::Working, JobState::Accepted, JobState::Ready]
+        .into_iter()
+        .enumerate()
+    {
+        let wanted = NewJob {
+            project: "p1".into(),
+            text: "x".into(),
+            budget: None,
+            trust: Trust::AskAll,
+            files: Vec::new(),
+        };
+        let mut job = store.new_job(&wanted, 1).unwrap();
+        job.state = state;
+        let told = Told {
+            agent: None,
+            at: 1,
+            body: EventBody::Job { job: job.clone() },
+        };
+        store.tell(&job.id, &told).unwrap();
+        assert_eq!(job.id, format!("j{}", n + 1));
+        server.app.floors.make(&start, &job.id, "teo").unwrap();
+    }
+    server.app.floors.make(&start, "j9", "teo").unwrap();
+    server.app.clean_up();
+    let left: Vec<_> = server
+        .app
+        .floors
+        .list()
+        .into_iter()
+        .map(|floor| floor.job)
+        .collect();
+    assert_eq!(left, ["j1", "j3"]);
+    let (_, jobs) = server.call(Method::GET, "/jobs", Value::Null).await;
+    assert_eq!(
+        (&jobs[0]["id"], &jobs[2]["state"]),
+        (&json!("j3"), &json!("paused"))
+    );
 }

@@ -79,39 +79,39 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
   - Vùng: `floor-server/src/http/`
   - Chờ: D0-2
   - Xong khi: trang con như `/learn/` mở được, địa chỉ lạ trả 404, Ctrl+C không để lại tiến trình con.
-- [ ] **R1-2 Chặn người lạ.** Soát `Host`, `Origin`, mã phiên. Từ chối trang web khác gọi vào.
+- [x] **R1-2 Chặn người lạ.** Soát `Host`, `Origin`, mã phiên. Từ chối trang web khác gọi vào.
   - Vùng: `floor-server/src/guard.rs`
   - Chờ: D0-2
   - Xong khi: có test cho DNS rebinding, thiếu mã, sai mã, `Origin` lạ.
-- [ ] **R1-3 Dòng sự kiện.** Gửi sự kiện liên tục cho trang, có số thứ tự để nối lại không mất.
+- [x] **R1-3 Dòng sự kiện.** Gửi sự kiện liên tục cho trang, có số thứ tự để nối lại không mất.
   - Vùng: `floor-server/src/events.rs`
   - Chờ: D0-3
   - Xong khi: ngắt rồi nối lại nhận đủ, không trùng. Một trang chậm không làm nghẽn agent.
-- [ ] **R1-4 Mở dự án.** Chọn thư mục, nhận ra ngôn ngữ, lệnh test, có git hay chưa.
+- [x] **R1-4 Mở dự án.** Chọn thư mục, nhận ra ngôn ngữ, lệnh test, có git hay chưa.
   - Vùng: `floor-repo/src/open.rs`
   - Chờ: D0-3
   - Xong khi: chạy đúng với dự án mẫu, thư mục không có git, đường dẫn có dấu tiếng Việt và dấu cách.
-- [ ] **R1-5 Đọc file.** Cây thư mục, nội dung, tìm chữ, tôn trọng `.gitignore`.
+- [x] **R1-5 Đọc file.** Cây thư mục, nội dung, tìm chữ, tôn trọng `.gitignore`.
   - Vùng: `floor-repo/src/files.rs`
   - Chờ: R1-4
   - Xong khi: không thoát ra ngoài thư mục dự án qua `..`, liên kết tượng trưng hay junction. File nhị phân và file quá lớn được báo, không làm treo.
-- [ ] **R1-6 Worktree cho từng agent.** Tạo, liệt kê, dọn.
+- [x] **R1-6 Worktree cho từng agent.** Tạo, liệt kê, dọn.
   - Vùng: `floor-repo/src/worktree.rs`
   - Chờ: R1-4
   - Xong khi: nhánh và thay đổi đang dở của người dùng không đổi. Tắt máy giữa chừng, mở lại dọn được. Không xóa thư mục mà chương trình không tạo.
-- [ ] **R1-7 Bản sửa.** Tính khác biệt, áp dụng từng đoạn, hoàn tác.
+- [x] **R1-7 Bản sửa.** Tính khác biệt, áp dụng từng đoạn, hoàn tác.
   - Vùng: `floor-repo/src/diff.rs`
   - Chờ: R1-6
   - Xong khi: đúng với file CRLF, UTF-8 có dấu, file mới, file xóa, đổi tên.
-- [ ] **R1-8 Lưu việc.** Việc, bước, sự kiện, chi phí, ghi vào SQLite trong thư mục dữ liệu của người dùng.
+- [x] **R1-8 Lưu việc.** Việc, bước, sự kiện, chi phí, ghi vào SQLite trong thư mục dữ liệu của người dùng.
   - Vùng: `floor-core/src/store/`
   - Chờ: D0-3
   - Xong khi: tắt ngang rồi mở lại vẫn thấy đúng trạng thái. Có cách nâng cấp cấu trúc dữ liệu.
-- [ ] **R1-10 Ghi file.** Cho người dùng tự sửa code trong trình soạn thảo.
+- [x] **R1-10 Ghi file.** Cho người dùng tự sửa code trong trình soạn thảo.
   - Vùng: `floor-repo/src/write.rs`
   - Chờ: R1-5
   - Xong khi: ghi xong mới thay file cũ, tắt ngang không mất dữ liệu. File đã đổi ở ngoài thì báo, không ghi đè. Giữ nguyên kiểu xuống dòng và bảng mã.
-- [ ] **R1-11 Theo dõi thay đổi.** File đổi ở ngoài thì trang biết ngay.
+- [x] **R1-11 Theo dõi thay đổi.** File đổi ở ngoài thì trang biết ngay.
   - Vùng: `floor-repo/src/watch.rs`
   - Chờ: R1-3, R1-5
   - Xong khi: chạy `npm install` hay đổi nhánh không làm ngập sự kiện.
@@ -119,11 +119,11 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
   - Vùng: `floor-tools/src/pty.rs`
   - Chờ: R1-3
   - Xong khi: PowerShell, Git Bash và shell trên macOS, Linux đều dùng được. Đóng tab là hết tiến trình con. Terminal của người dùng tách khỏi lệnh của agent.
-- [ ] **R1-13 Git cho người dùng.** Trạng thái, thêm, bỏ, commit, đổi nhánh, lịch sử một file.
+- [x] **R1-13 Git cho người dùng.** Trạng thái, thêm, bỏ, commit, đổi nhánh, lịch sử một file.
   - Vùng: `floor-repo/src/git.rs`
   - Chờ: R1-4
   - Xong khi: chỉ chạy khi người dùng bấm. Không có lệnh push ép hay xóa lịch sử.
-- [ ] **R1-9 Nhật ký.** Ghi lỗi để sửa, tự che key và mã phiên.
+- [x] **R1-9 Nhật ký.** Ghi lỗi để sửa, tự che key và mã phiên.
   - Vùng: `floor-server/src/log.rs`
   - Chờ: D0-2
   - Xong khi: có test đưa key giả vào mọi đường ghi và không thấy nó trong nhật ký.
@@ -147,11 +147,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevDesk/`, chỗ nối trong `FloorSix.tsx`
   - Chờ: D0-4
   - Xong khi: đẹp ở 1366, 1920, 2560. Trên điện thoại là từng tab. Đổi sang Văn phòng rồi quay lại không mất việc.
-- [ ] **U2-2 Kết nối máy chủ.** Nhận sự kiện, nối lại, giữ trạng thái.
+- [x] **U2-2 Kết nối máy chủ.** Nhận sự kiện, nối lại, giữ trạng thái.
   - Vùng: `src/dev/client.ts`, `src/dev/store.ts`
   - Chờ: D0-3, D0-4
   - Xong khi: đứt mạng 30 giây rồi nối lại, màn hình đúng như chưa đứt.
-- [ ] **U2-3 Cột agent.** Tên, đang làm gì, đang chờ ai, tiền, nút dừng riêng.
+- [x] **U2-3 Cột agent.** Tên, đang làm gì, đang chờ ai, tiền, nút dừng riêng.
   - Vùng: `src/components/DevAgents/`
   - Chờ: U2-2
   - Xong khi: nhìn 3 giây biết ai kẹt, ai chờ mình. Có dấu hiệu ngoài màu sắc.
@@ -159,7 +159,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevOpen/`
   - Chờ: U2-2
   - Xong khi: người mới hiểu agent sẽ được phép làm gì trước khi bấm mở.
-- [ ] **U2-5 Xem bản sửa.** Cũ và mới cạnh nhau hoặc gộp một cột, tô màu code, nhảy qua từng file.
+- [x] **U2-5 Xem bản sửa.** Cũ và mới cạnh nhau hoặc gộp một cột, tô màu code, nhảy qua từng file.
   - Vùng: `src/components/DevDiff/`
   - Chờ: U2-2
   - Xong khi: file 5.000 dòng vẫn cuộn mượt. Dùng được chỉ bằng bàn phím.
@@ -167,11 +167,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevNote/`
   - Chờ: U2-5
   - Xong khi: góp ý bám đúng dòng sau khi agent sửa file. Gom nhiều góp ý gửi một lần được.
-- [ ] **U2-7 Duyệt kế hoạch.** Các phần, ai làm, file sẽ đụng, tiền ước tính, sửa được ngay tại chỗ.
+- [x] **U2-7 Duyệt kế hoạch.** Các phần, ai làm, file sẽ đụng, tiền ước tính, sửa được ngay tại chỗ.
   - Vùng: `src/components/DevPlan/`
   - Chờ: U2-2
   - Xong khi: chưa duyệt thì không có lệnh nào chạy.
-- [ ] **U2-8 Hỏi quyền.** Lệnh gì, ở đâu, vì sao cần, cho phép một lần hay cả việc này.
+- [x] **U2-8 Hỏi quyền.** Lệnh gì, ở đâu, vì sao cần, cho phép một lần hay cả việc này.
   - Vùng: `src/components/DevAllow/`
   - Chờ: U2-2
   - Xong khi: phím Enter không vô tình đồng ý. Lệnh dài hiện đủ, không bị cắt mất phần nguy hiểm.
@@ -187,14 +187,14 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/scene/night.ts`, `src/components/DevScene/`
   - Chờ: U2-2
   - Xong khi: cảnh nhỏ, tắt được tiếng, tôn trọng cài đặt giảm chuyển động.
-- [ ] **U2-12 Chữ nghĩa.** Mọi câu của màn hình dev, hai ngôn ngữ.
+- [x] **U2-12 Chữ nghĩa.** Mọi câu của màn hình dev, hai ngôn ngữ.
   - Vùng: `src/content/dev.ts`
   - Chờ: D0-1
   - Xong khi: không câu nào viết cứng trong component. Lỗi nào cũng kèm cách xử lý.
 
 ### Phần giống VS Code
 
-- [ ] **U2-13 Cây thư mục.** Mở, tạo, đổi tên, xóa, lọc, dấu trạng thái git.
+- [x] **U2-13 Cây thư mục.** Mở, tạo, đổi tên, xóa, lọc, dấu trạng thái git.
   - Vùng: `src/components/DevTree/`
   - Chờ: U2-2
   - Xong khi: dự án 50.000 file vẫn mượt. Xóa thì vào thùng rác và có hỏi lại.

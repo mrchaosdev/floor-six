@@ -2,12 +2,13 @@
 
 use super::{
     App,
-    reply::{Answer, Body, Done, Failure, parse, unreadable, work},
+    reply::{Answer, Asked, Body, Done, Failure, Named, parse, unreadable, work},
 };
+use crate::watches::watch;
 use axum::{
     Json,
     body::Bytes,
-    extract::{Path, Query, State, rejection::BytesRejection},
+    extract::{State, rejection::BytesRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -37,6 +38,7 @@ fn alone(turn: &Mutex<()>) -> MutexGuard<'_, ()> {
 pub async fn open(State(app): Here, Body(wanted): Body<OpenProject>) -> Answer<Project> {
     let project = work(move || {
         let project = app.projects.open(&wanted.path)?;
+        watch(&app, &project.id, &app.projects.root(&project.id)?);
         app.events.say(EventBody::Project {
             project: project.clone(),
         });
@@ -51,7 +53,7 @@ pub async fn list(State(app): Here) -> Answer<Vec<Project>> {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-pub struct Asked {
+pub struct Words {
     path: String,
     q: String,
     regex: String,
@@ -61,17 +63,22 @@ pub struct Asked {
 
 pub async fn tree(
     State(app): Here,
-    Path(id): Path<String>,
-    Query(asked): Query<Asked>,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
 ) -> Answer<Tree> {
-    let tree = work(move || files::tree(&app.projects.root(&id)?, &asked.path));
+    let tree = work(move || {
+        let root = app.projects.root(&id)?;
+        // A page that was open before the server started again does not open its project a second time.
+        watch(&app, &id, &root);
+        files::tree(&root, &asked.path)
+    });
     Ok(Json(tree.await?))
 }
 
 pub async fn find(
     State(app): Here,
-    Path(id): Path<String>,
-    Query(asked): Query<Asked>,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
 ) -> Answer<Found> {
     let found = work(move || Ok(files::find(&app.projects.root(&id)?, &asked.q)));
     Ok(Json(found.await?))
@@ -79,8 +86,8 @@ pub async fn find(
 
 pub async fn read(
     State(app): Here,
-    Path(id): Path<String>,
-    Query(asked): Query<Asked>,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
 ) -> Answer<FileText> {
     let file = work(move || files::read(&app.projects.root(&id)?, &asked.path));
     Ok(Json(file.await?))
@@ -88,8 +95,8 @@ pub async fn read(
 
 pub async fn search(
     State(app): Here,
-    Path(id): Path<String>,
-    Query(asked): Query<Asked>,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
 ) -> Answer<Hits> {
     let wanted = Search {
         words: asked.q,
@@ -109,7 +116,7 @@ async fn change<T: Send + 'static>(
 ) -> std::result::Result<T, Failure> {
     work(move || {
         let root = app.projects.root(&id)?;
-        let _turn = alone(&app.turn);
+        let _turn = alone(&app.files);
         let (given, paths) = how(&app, &root)?;
         app.events.say(EventBody::Disk {
             project: id,
@@ -123,7 +130,7 @@ async fn change<T: Send + 'static>(
 
 pub async fn save(
     State(app): Here,
-    Path(id): Path<String>,
+    Named(id): Named<String>,
     Body(wanted): Body<SaveFile>,
 ) -> Answer<Saved> {
     let saved = change(app, id, move |_, root| {
@@ -134,7 +141,11 @@ pub async fn save(
     Ok(Json(saved.await?))
 }
 
-pub async fn make(State(app): Here, Path(id): Path<String>, Body(wanted): Body<MakeEntry>) -> Done {
+pub async fn make(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(wanted): Body<MakeEntry>,
+) -> Done {
     let how = move |_: &App, root: &Root| Ok(((), vec![write::make(root, &wanted)?]));
     change(app, id, how).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -142,7 +153,7 @@ pub async fn make(State(app): Here, Path(id): Path<String>, Body(wanted): Body<M
 
 pub async fn shift(
     State(app): Here,
-    Path(id): Path<String>,
+    Named(id): Named<String>,
     Body(wanted): Body<MoveEntry>,
 ) -> Done {
     let how = move |_: &App, root: &Root| Ok(((), write::shift(root, &wanted)?.into()));
@@ -152,7 +163,7 @@ pub async fn shift(
 
 pub async fn trash(
     State(app): Here,
-    Path(id): Path<String>,
+    Named(id): Named<String>,
     Body(wanted): Body<TrashEntry>,
 ) -> Done {
     let how =
@@ -164,7 +175,7 @@ pub async fn trash(
 /// `status`, `log` and `diff` only look. The others change something, one after the other.
 pub async fn git(
     State(app): Here,
-    Path((id, what)): Path<(String, String)>,
+    Named((id, what)): Named<(String, String)>,
     body: std::result::Result<Bytes, BytesRejection>,
 ) -> std::result::Result<Response, Failure> {
     let body = body.map_err(unreadable)?;
@@ -176,12 +187,13 @@ pub async fn git(
             "diff" => return Ok(Json(git::diff(&root, &parse(&body)?)?).into_response()),
             _ => {}
         }
-        let _turn = alone(&app.turn);
+        let _turn = alone(&app.index);
         let status = match what.as_str() {
             "stage" => git::stage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "unstage" => git::unstage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "commit" => git::commit(&root, &parse::<GitCommit>(&body)?.message)?,
             "switch" => {
+                let _files = alone(&app.files);
                 let status = git::switch(&root, &parse(&body)?)?;
                 app.events.say(EventBody::Disk {
                     project: id.clone(),

@@ -101,7 +101,7 @@ A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its c
 {"path":"src/old.js"}
 ```
 
-`column` and `length` count UTF-16 units, as the editor does. Lines and columns start at 1. `text` is the line, at most its first 400 characters. An expression that cannot be read gets `badRequest`, with the reason in `detail`.
+`column` and `length` count UTF-16 units, as the editor does. Lines and columns start at 1. `text` is the line, at most its first 400 characters. An expression that cannot be read gets `badRequest`, with the reason in `detail`. A search ends after 15 seconds and gives what it found by then, with `cut`.
 
 ```json Hits
 {"hits":[{"path":"src/tax.js","line":1,"column":14,"length":4,"text":"export const RATE = 0.1;"}],"files":1,"cut":false}
@@ -120,7 +120,7 @@ All are `POST /api/dev/projects/{id}/git/{what}`, and only run when the person p
 | `log` | `GitAskLog` | `GitLog` |
 | `diff` | `GitAskDiff` | `Diff` |
 
-A folder without git answers `noGit`. When git itself refuses, its words are in `detail`. When the project is a folder inside a repository, only the files of that folder are shown, and a commit is refused while files outside it are staged.
+A folder without git answers `noGit`. When git itself refuses, its words are in `detail`. `status`, `log` and `diff` start no program that the repository names in its own settings, so a file behind such a filter may show as changed once it was touched. When the project is a folder inside a repository, only the files of that folder are shown, and a commit is refused while files outside it are staged.
 
 ```json GitStatus
 {"branch":"main","branches":["main","night"],"ahead":1,"behind":0,"files":[{"path":"src/tax.js","from":null,"staged":null,"unstaged":"changed"},{"path":"src/b.js","from":"src/a.js","staged":"renamed","unstaged":null}]}
@@ -255,6 +255,8 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 - `hello` comes first on every connection, with `seq` 0. When `run` is not the one you had, or `latest` is lower than your last `seq`, the server was restarted: forget everything and connect with `after=0`.
 - `gap` also has `seq` 0. It means that the events after yours are no longer all kept: forget everything, what follows is a fresh start.
 - `job`, `agent`, `plan`, `run`, `note` and `step` carry the whole thing. A later one with the same `id` (a step: the same agent and `n`) replaces the earlier one. `output` is added to what its run already printed.
+- `disk` tells of every file that changes in an open project, whoever changes it: this page, an editor, a build, git in a terminal. What git ignores is left out. Many changes at once become a few events; with `all` there were too many to name, so read again whatever is on the screen. A save by the page may be told twice.
+- `project` comes again when the branch or the index of git changed, also from outside. The marks in the tree are then different.
 - A page that is too slow is cut off, and comes back with `after`. It never holds up an agent.
 
 ```json Event

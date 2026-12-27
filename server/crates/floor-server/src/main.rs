@@ -4,6 +4,7 @@ use floor_server::{
     events,
     guard::Guard,
     http::{App, router},
+    log::Log,
 };
 use std::{
     io,
@@ -142,18 +143,30 @@ fn page(wanted: Option<&Path>) -> Option<Root> {
     root
 }
 
-async fn serve(wanted: Wanted) -> Result<()> {
+/// A part of the server that breaks is written down as well, wherever it is.
+fn log_panics(log: &Arc<Log>) {
+    let (log, usual) = (log.clone(), std::panic::take_hook());
+    std::panic::set_hook(Box::new(move |info| {
+        log.error("broken", info);
+        usual(info);
+    }));
+}
+
+async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     let listener = listen(wanted.port).await?;
     let port = listener.local_addr()?.port();
     let token = events::random()?;
-    let data = open::data_folder().unwrap_or_else(|| std::env::temp_dir().join("floor-six"));
+    log.hide(&token);
     let app = Arc::new(App::new(
         Guard::new(port, token.clone()),
         events::random()?,
         page(wanted.page.as_deref()),
-        &data,
+        data,
         Box::new(SystemBin),
+        log,
     ));
+    let cleaner = app.clone();
+    tokio::task::spawn_blocking(move || cleaner.clean_up());
     let mut stop = app.stop.subscribe();
     let server = axum::serve(listener, router(app.clone())).with_graceful_shutdown(async move {
         let _ = stop.wait_for(|stop| *stop).await;
@@ -187,8 +200,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let data = open::data_folder().unwrap_or_else(|| std::env::temp_dir().join("floor-six"));
+    let log = Arc::new(Log::new(&data));
+    log_panics(&log);
     let done = Runtime::new().map_err(Into::into).and_then(|runtime| {
-        let done = runtime.block_on(serve(wanted));
+        let done = runtime.block_on(serve(wanted, &data, log.clone()));
         // A commit that is being written may finish; nothing may hold the program forever.
         runtime.shutdown_timeout(PATIENCE);
         done
@@ -196,6 +212,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            log.error("stopped", &error);
             eprintln!("Floor Six had to stop: {error}");
             ExitCode::FAILURE
         }

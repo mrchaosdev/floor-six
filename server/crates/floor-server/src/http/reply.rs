@@ -3,8 +3,8 @@
 use axum::{
     Json,
     body::Bytes,
-    extract::{FromRequest, Request, rejection::BytesRejection},
-    http::StatusCode,
+    extract::{FromRequest, FromRequestParts, Path, Query, Request, rejection::BytesRejection},
+    http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
 use floor_core::{
@@ -42,7 +42,10 @@ fn status(code: &ErrorCode) -> StatusCode {
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        (status(&self.0.code), Json(self.0)).into_response()
+        let mut answer = (status(&self.0.code), Json(&self.0)).into_response();
+        // For the log, which sees every answer on its way out.
+        answer.extensions_mut().insert(self.0);
+        answer
     }
 }
 
@@ -67,6 +70,43 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> {
             .await
             .map_err(unreadable)?;
         Ok(Self(parse(&bytes)?))
+    }
+}
+
+/// What is behind the `?`, and what is in the address itself. These fail the way the contract says as well.
+pub struct Asked<T>(pub T);
+pub struct Named<T>(pub T);
+
+fn unclear(error: impl std::fmt::Display) -> Failure {
+    let message = "The address is not what is expected here.";
+    Failure(ApiError::new(ErrorCode::BadRequest, message).with(error))
+}
+
+impl<T: DeserializeOwned, S: Send + Sync> FromRequestParts<S> for Asked<T> {
+    type Rejection = Failure;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> std::result::Result<Self, Failure> {
+        let Query(asked) = Query::from_request_parts(parts, state)
+            .await
+            .map_err(unclear)?;
+        Ok(Self(asked))
+    }
+}
+
+impl<T: DeserializeOwned + Send, S: Send + Sync> FromRequestParts<S> for Named<T> {
+    type Rejection = Failure;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> std::result::Result<Self, Failure> {
+        let Path(named) = Path::from_request_parts(parts, state)
+            .await
+            .map_err(unclear)?;
+        Ok(Self(named))
     }
 }
 

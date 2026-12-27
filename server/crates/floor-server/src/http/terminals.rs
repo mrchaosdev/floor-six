@@ -2,13 +2,13 @@
 
 use super::{
     App,
-    reply::{Answer, Body, Done, Failure, work},
+    reply::{Answer, Body, Done, Failure, Named, work},
 };
 use axum::{
     Json,
     body::Bytes,
     extract::{
-        Path, State, WebSocketUpgrade,
+        State, WebSocketUpgrade,
         ws::{Message, WebSocket, rejection::WebSocketUpgradeRejection},
     },
     http::StatusCode,
@@ -41,14 +41,14 @@ pub async fn open(State(app): Here, Body(wanted): Body<OpenTerminal>) -> Answer<
     Ok(Json(about.await?))
 }
 
-pub async fn close(State(app): Here, Path(id): Path<String>) -> Done {
+pub async fn close(State(app): Here, Named(id): Named<String>) -> Done {
     work(move || app.terminals.close(&id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn socket(
     State(app): Here,
-    Path(id): Path<String>,
+    Named(id): Named<String>,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, Failure> {
     let tab = app.terminals.get(&id)?;

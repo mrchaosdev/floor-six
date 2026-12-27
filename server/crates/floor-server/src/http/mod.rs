@@ -6,22 +6,27 @@ pub mod reply;
 mod terminals;
 
 use crate::{
-    events::Events,
+    events::{Events, now},
     guard::{self, Guard},
+    log::Log,
+    watches::Watches,
 };
 use axum::{
     Json, Router,
     body::Body,
-    extract::{DefaultBodyLimit, Query, Request, State},
-    http::{HeaderValue, header},
+    extract::{DefaultBodyLimit, Request, State},
+    http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
     routing::{any, delete, get, post},
 };
-use floor_core::wire::{ApiError, ErrorCode, EventBody, Health, Job, KeyState, Sandbox};
-use floor_repo::{open::Projects, root::Root, write::Bin};
+use floor_core::{
+    store::Store,
+    wire::{ApiError, ErrorCode, EventBody, Health, Job, JobState, KeyState, Sandbox},
+};
+use floor_repo::{open::Projects, root::Root, worktree::Floors, write::Bin};
 use floor_tools::pty::Terminals;
-use reply::Failure;
+use reply::{Answer, Asked, Failure, work};
 use serde::Deserialize;
 use std::{
     path::Path,
@@ -40,8 +45,15 @@ pub struct App {
     pub projects: Projects,
     pub terminals: Terminals,
     pub bin: Box<dyn Bin>,
-    /// Whoever changes files or the index of git waits here for their turn.
-    pub turn: Mutex<()>,
+    pub log: Arc<Log>,
+    pub watches: Watches,
+    /// Nothing when the file cannot be used. Files, git and terminals go on without it.
+    pub store: Option<Store>,
+    pub floors: Floors,
+    /// Whoever changes files waits here for their turn.
+    pub files: Mutex<()>,
+    /// Whoever changes the index of git waits here. Apart from the files: a hook may run all tests before a commit, and saving must go on.
+    pub index: Mutex<()>,
     /// Ends every open line, or the server would wait for them forever.
     pub stop: watch::Sender<bool>,
 }
@@ -54,7 +66,9 @@ impl App {
         page: Option<Root>,
         data: &Path,
         bin: Box<dyn Bin>,
+        log: Arc<Log>,
     ) -> Self {
+        let store = Store::open(data).map_err(|error| log.error("jobs", error));
         let events = Arc::new(Events::new(run));
         let told = events.clone();
         Self {
@@ -66,8 +80,36 @@ impl App {
             }),
             events,
             bin,
-            turn: Mutex::new(()),
+            log,
+            watches: Watches::default(),
+            store: store.ok(),
+            floors: Floors::new(data),
+            files: Mutex::new(()),
+            index: Mutex::new(()),
             stop: watch::channel(false).0,
+        }
+    }
+
+    /// After a start: puts to rest what a run before this one was in the middle of, and removes the folders of agents that nobody needs any more.
+    pub fn clean_up(&self) {
+        // Without the list, or with another server at work on it, nobody here knows which ones are needed.
+        let Some(store) = self.store.as_ref().filter(|store| store.is_mine()) else {
+            return;
+        };
+        if let Err(error) = store.wake(now()) {
+            self.log.error("jobs", error);
+        }
+        let jobs = match store.jobs() {
+            Ok(jobs) => jobs,
+            Err(error) => return self.log.error("jobs", error),
+        };
+        // Work that was not accepted stays, also of a job that failed or was stopped.
+        let failed = self.floors.sweep(|floor| {
+            jobs.iter()
+                .any(|job| job.id == floor.job && job.state != JobState::Accepted)
+        });
+        for (floor, error) in failed {
+            self.log.error(&format!("floor {}", floor.key), error);
         }
     }
 }
@@ -91,7 +133,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/terminals/{id}", delete(terminals::close))
         .route("/terminals/{id}/socket", get(terminals::socket))
         // Nobody works here yet.
-        .route("/jobs", get(async || Json(Vec::<Job>::new())).post(later))
+        .route("/jobs", get(jobs).post(later))
         .route("/jobs/{*rest}", any(later))
         .route("/asks/{*rest}", any(later))
         .route("/keys", get(async || Json(Vec::<KeyState>::new())))
@@ -107,13 +149,22 @@ pub fn router(app: Arc<App>) -> Router {
         })
         .layer(DefaultBodyLimit::max(LARGEST_BODY))
         .layer(middleware::from_fn_with_state(app.clone(), guard::stand))
-        .layer(middleware::from_fn(careful))
+        .layer(middleware::from_fn_with_state(app.clone(), careful))
         .with_state(app)
 }
 
 /// No other page may show this one in a frame, and no address of it goes anywhere else.
-async fn careful(request: Request, next: Next) -> Response {
+async fn careful(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    // Without what is behind the `?`: that may be anything.
+    let asked = format!("{} {}", request.method(), request.uri().path());
     let mut answer = next.run(request).await;
+    if answer.status() == StatusCode::INTERNAL_SERVER_ERROR
+        && let Some(error) = answer.extensions_mut().remove::<ApiError>()
+    {
+        // Not on this thread: a slow disk would hold up every page.
+        let log = app.log.clone();
+        tokio::task::spawn_blocking(move || log.error(&asked, error));
+    }
     let headers = answer.headers_mut();
     for (name, value) in [
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
@@ -147,6 +198,11 @@ async fn health() -> Json<Health> {
     })
 }
 
+async fn jobs(State(app): State<Arc<App>>) -> Answer<Vec<Job>> {
+    let jobs = work(move || app.store.as_ref().map_or(Ok(Vec::new()), Store::jobs));
+    Ok(Json(jobs.await?))
+}
+
 #[derive(Deserialize)]
 struct After {
     #[serde(default)]
@@ -155,11 +211,8 @@ struct After {
 
 async fn events(
     State(app): State<Arc<App>>,
-    after: Result<Query<After>, axum::extract::rejection::QueryRejection>,
+    Asked(After { after }): Asked<After>,
 ) -> Result<Response, Failure> {
-    let Query(After { after }) = after.map_err(|error| {
-        ApiError::new(ErrorCode::BadRequest, "`after` is a number.").with(error)
-    })?;
     let mut answer = Response::new(Body::from_stream(
         app.events.listen(after, app.stop.subscribe()),
     ));

@@ -37,7 +37,7 @@ fn taken() -> ApiError {
 }
 
 /// The whole new content next to the old file, on the disk before anything is replaced.
-fn beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
+pub(crate) fn beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     let folder = path
         .parent()
         .ok_or_else(|| ApiError::new(ErrorCode::BadRequest, "That is not a file."))?;
@@ -57,7 +57,7 @@ fn beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     Ok(file)
 }
 
-fn replace(mut file: NamedTempFile, path: &Path) -> Result<()> {
+pub(crate) fn replace(mut file: NamedTempFile, path: &Path) -> Result<()> {
     // On Windows a virus scanner may hold either file for a moment.
     for wait in [10, 40, 150, 400] {
         match file.persist(path) {
@@ -89,6 +89,7 @@ pub fn save(root: &Root, wanted: &SaveFile) -> Result<Saved> {
         }
         if let Some(folder) = place.parent() {
             fs::create_dir_all(folder)?;
+            root.still_inside(folder)?;
         }
         beside(&place, &bytes)?
             .persist_noclobber(&place)
@@ -128,6 +129,7 @@ pub fn save(root: &Root, wanted: &SaveFile) -> Result<Saved> {
         fs::set_permissions(file.path(), rights)?;
         // Once more, because writing takes time and somebody else may have saved.
         unchanged()?;
+        root.still_inside(&place)?;
         replace(file, &place)?;
     }
     Ok(Saved {
@@ -151,6 +153,7 @@ pub fn make(root: &Root, wanted: &MakeEntry) -> Result<String> {
     }
     if let Some(folder) = place.parent() {
         fs::create_dir_all(folder)?;
+        root.still_inside(folder)?;
     }
     if wanted.kind == EntryKind::Folder {
         fs::create_dir(&place)?;
@@ -185,6 +188,7 @@ pub fn shift(root: &Root, wanted: &MoveEntry) -> Result<[String; 2]> {
     }
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
+        root.still_inside(folder)?;
     }
     fs::rename(&from, &to)?;
     Ok(paths)
