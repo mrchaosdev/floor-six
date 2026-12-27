@@ -4,7 +4,7 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 
 ## Tiếp theo: dễ dùng hơn và chia thành trang riêng
 
-Đích đến: người chưa biết gì mở lên, trong một phút có kết quả dùng được, và muốn gửi link cho người khác. Thứ tự làm nằm ở cuối phần này.
+Đích đến: người chưa biết gì mở lên, trong một phút có kết quả dùng được, và muốn gửi link cho người khác. Thứ tự làm nằm ở cuối phần này. Bản chia nhỏ từng việc, có điều kiện xong: [Văn phòng](docs/TODO-OFFICE.md), 45 việc, và [chế độ dev](docs/TODO-DEV.md), 104 việc.
 
 ### 1. Chia trang
 
@@ -122,7 +122,7 @@ Chỉ sang chặng sau khi người mới tự làm xong việc đầu mà khôn
 
 ### 15. Chế độ dev (3AM) và máy chủ Rust
 
-Phòng điều khiển agent cho dân lập trình: nhiều agent sửa code thật, bạn duyệt từng bản sửa. Danh sách 76 việc chia sẵn cho agent nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md).
+Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent rồi duyệt từng bản sửa. 104 việc nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md).
 
 - [ ] Đợt 0: hợp đồng và khung
 - [ ] Đợt 1 và 2: nền Rust, giao diện
