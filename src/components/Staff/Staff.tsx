@@ -22,12 +22,12 @@ export function Staff({ director, view }: { director: Director; view: View }) {
   };
 
   return (
-    <section id="staff" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
+    <section id="staff" className="staff scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
       <h2 className="f6-big max-w-[17ch] text-[clamp(2.8rem,6vw,6rem)]">{ui.staffTitle}</h2>
       <p className="mt-5 max-w-[54ch] text-xl">{ui.staffIntro}</p>
-      <div className="mt-8 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-5 py-4 text-[var(--ink)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
-        <div><h3 className="f6-big text-3xl">{words.makers.title}</h3><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
-        <div role="group" aria-label={words.makers.title} className="flex flex-wrap gap-3 pb-1">
+      <div className="staff-makers mt-8 grid gap-4 border-[3px] border-[var(--ink)] bg-white px-5 py-4 text-[var(--ink)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-10">
+        <div className="staff-makers-intro"><h3 className="f6-big text-3xl">{words.makers.title}</h3><p className="mt-1 max-w-[62ch]">{words.makers.intro}</p></div>
+        <div role="group" aria-label={words.makers.title} className="staff-makers-buttons flex flex-wrap gap-3 pb-1">
           {teamsFor(view.live ? view.ready : []).map(({ id, makers: team }) => {
             const needs = [...new Set(Object.values(team))].filter((maker) => !view.ready.includes(maker));
             const on = STAFF.every((item) => view.makers[item.id] === team[item.id]);
@@ -40,23 +40,23 @@ export function Staff({ director, view }: { director: Director; view: View }) {
           const off = away.includes(id);
           const { job, body, never } = people[id];
           return (
-            <li key={id} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-b-2 border-[var(--ink)]/40 py-3.5 lg:grid-cols-[4rem_13rem_minmax(0,1fr)_16rem_10rem]">
+            <li key={id} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-b-2 border-[var(--ink)]/40 py-3.5 max-sm:grid-cols-[4rem_minmax(0,1fr)] max-sm:gap-y-1 lg:grid-cols-[4rem_13rem_minmax(0,1fr)_16rem_10rem]">
               <Portrait id={id} size={4} off={off} />
-              <div><Rename key={name} name={name} label={ui.rename} taken={look.words[look.lang].taken} onRename={(next) => director.rename(id, next)} /><p className="font-semibold">{job}</p></div>
-              <p className="order-last col-span-3 max-w-[56ch] leading-snug lg:order-none lg:col-span-1">{body} <b className="font-semibold">{never}.</b></p>
-              <label className="order-last col-span-3 text-base lg:order-none lg:col-span-1">
+              <div className="staff-person"><Rename key={name} name={name} label={ui.rename} taken={look.words[look.lang].taken} onRename={(next) => director.rename(id, next)} /><p className="font-semibold">{job}</p></div>
+              <p className="order-last col-span-full max-w-[56ch] leading-snug lg:order-none lg:col-span-1">{body} <b className="font-semibold">{never}.</b></p>
+              <label className="order-last col-span-full text-base lg:order-none lg:col-span-1">
                 <span className="sr-only">{ui.model}, {name}</span>
                 <ModelPick view={view} label={`${ui.model}, ${name}`} value={director.model(id)} top={id === "lead" ? "opus" : models.lead} onPick={(tier, maker) => director.setModel(id, tier, maker)} className="block w-full cursor-pointer border-[3px] border-[var(--ink)] bg-white px-2.5 py-1.5 text-lg font-semibold" />
                 {price(id)}
               </label>
-              <p className="text-right font-semibold">{id === "lead" ? ui.neverOff : <button type="button" aria-pressed={off} onClick={() => director.setHired(id, off)} className="underline decoration-[3px] underline-offset-4 hover:no-underline">{off ? ui.back : ui.off}</button>}</p>
+              <p className="font-semibold max-sm:col-start-2 sm:text-right">{id === "lead" ? ui.neverOff : <button type="button" aria-pressed={off} onClick={() => director.setHired(id, off)} className="underline decoration-[3px] underline-offset-4 hover:no-underline">{off ? ui.back : ui.off}</button>}</p>
             </li>
           );
         })}
       </ul>
-      <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+      <div className="staff-before mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
         <p className="mr-auto text-xl font-semibold">{ui.before}</p>
-        <div role="radiogroup" aria-label={ui.before} className="flex gap-3">
+        <div role="radiogroup" aria-label={ui.before} className="staff-before-buttons flex gap-3">
           {[[true, ui.askMe], [false, ui.justRun]].map(([value, label]) => <button key={String(label)} type="button" role="radio" aria-checked={askFirst === value} onClick={() => { director.askFirst = value as boolean; setAskFirst(value as boolean); if (!value && view.phase === "asking") director.approve(); }} className={cn("f6-key px-4 py-1.5", askFirst !== value && "plain")}>{label}</button>)}
         </div>
       </div>

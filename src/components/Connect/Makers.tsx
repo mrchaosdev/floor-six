@@ -58,7 +58,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
     const ready = own ? other.url.trim() && other.model.trim() : typed[maker]?.trim();
     const key = <Field onBlur={own ? () => void lookUp(other.url) : undefined} label={own ? words.optionalKey : words.key(name)} type="password" value={typed[maker] ?? ""} disabled={off} autoFocus={!own} onChange={(event) => setTyped({ ...typed, [maker]: event.target.value })} placeholder={MAKER[maker].key} />;
     return (
-      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="grid gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
+      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="makers-form grid gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
         {own ? (
           <>
             {blocked ? <p className="font-semibold">{words.onlyLocal}</p> : null}
@@ -66,7 +66,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
             <p className="-mt-1 text-base [overflow-wrap:anywhere]">{words.ollama} <button type="button" disabled={off} onClick={() => { setOther({ ...other, url: OLLAMA }); void lookUp(OLLAMA); }} className={link}>{words.fillOllama}</button></p>
             <Field label={words.model} required value={other.model} disabled={off} onChange={(event) => setOther({ ...other, model: event.target.value })} placeholder="llama3.2" />
             {offered.length ? (
-              <div role="group" aria-label={words.installed} className="flex flex-wrap items-center gap-2 text-base">
+              <div role="group" aria-label={words.installed} className="makers-models flex flex-wrap items-center gap-2 text-base">
                 <span className="basis-full">{words.installed}</span>
                 {offered.slice(0, 12).map((name) => <button key={name} type="button" aria-pressed={other.model === name} disabled={off} onClick={() => setOther({ ...other, model: name })} className={cn("max-w-full border-2 border-[var(--ink)] px-2 py-0.5 font-semibold [overflow-wrap:anywhere]", other.model === name ? "bg-[var(--ink)] text-white" : "bg-white text-[var(--ink)]")}>{name}</button>)}
               </div>
@@ -74,7 +74,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
           </>
         ) : null}
         {key}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="makers-buttons flex flex-wrap items-center gap-x-4 gap-y-2">
           <button type="submit" aria-label={`${ui.connectIt} ${name}`} disabled={off || !ready} className="f6-key px-5 py-1 disabled:pointer-events-none disabled:opacity-50">{ui.connectIt}</button>
           {mine(maker) ? <button type="button" aria-label={`${ui.forget} ${name}`} disabled={busy !== null} onClick={() => void connect(maker, false)} className={link}>{ui.forget}</button> : null}
           <p role="status" className="min-w-0 font-semibold [overflow-wrap:anywhere]">{busy === maker ? "..." : problem[maker] || (server?.makers?.[maker].live ? `${words.on}${mine(maker) ? "" : `, ${words.server}`}` : words.off)}</p>
@@ -84,7 +84,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
   };
 
   return (
-    <div className="grid gap-4">
+    <div className="makers grid gap-4">
       <p className="font-semibold">{words.pick}</p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {MAKERS.map((maker) => {

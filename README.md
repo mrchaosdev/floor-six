@@ -85,6 +85,8 @@ Parts that only one component uses live in its folder, such as `components/Works
 
 `npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the APIs, including what happens when they fail. What comes next is in `TODO.md`.
 
+Every box on the page has a class of its own, first in its `className` and named after its file: `workspace-strip` is in `Workspace.tsx`. One dash between words, never `--` or `__`. `npm test` checks it.
+
 ## License
 
 [MIT](LICENSE). The people and rooms are drawn by [Kenney](https://kenney.nl) and are CC0.

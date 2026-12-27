@@ -31,22 +31,23 @@ export function Details({ director, view, spin, tab, onTab, picked, onPick, foll
     <button type="button" onClick={() => director.setHired("review", view.away.includes("review"))} className={cn("flex min-h-11 shrink-0 items-center justify-center gap-2 px-3 font-semibold", slim ? "ml-auto min-h-10 text-[var(--t4)] hover:text-white" : "bg-[var(--soft)] text-[var(--t0)] hover:bg-[var(--cool)]")}><RotateCcw aria-hidden size={18} />{view.away.includes("review") ? lesson(lang).again : lesson(lang).bold}</button>
   ) : null;
   return (
-    <section id="papers" aria-label={words.views} className="flex h-[36rem] min-h-0 w-full min-w-0 scroll-mt-20 flex-col lg:h-full">
+    <section id="papers" aria-label={words.views} className="details flex h-[36rem] min-h-0 w-full min-w-0 scroll-mt-20 flex-col lg:h-full">
       {slim ? (
-        <div role="group" aria-label={words.views} className="f6-dark flex h-10 shrink-0 overflow-x-auto border-b-2 border-[var(--t2)] bg-[var(--t1)] font-['Bai_Jamjuree'] text-[16px] text-[var(--t4)] [scrollbar-width:none]">
+        <div role="group" aria-label={words.views} className="details-tabs-slim f6-dark flex min-h-10 shrink-0 overflow-x-auto border-b-2 border-[var(--t2)] bg-[var(--t1)] font-['Bai_Jamjuree'] text-[16px] text-[var(--t4)] [scrollbar-width:none]">
           {items.filter(([id]) => id !== "chat").map(([id, name]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)} className="shrink-0 px-4 font-semibold whitespace-nowrap hover:text-white aria-pressed:bg-[var(--t5)] aria-pressed:text-white">{id === "files" && view.phase === "done" ? <span className="inline-block first-letter:uppercase">{ui.result}</span> : name}{id === "cost" ? <> <Total view={view} /></> : null}</button>
           ))}
           {again}
         </div>
-      ) : <div role="group" aria-label={words.views} className="grid shrink-0 grid-cols-2 gap-1 bg-[var(--wall)] p-1 sm:grid-cols-3 lg:grid-cols-6">
+      ) : <div role="group" aria-label={words.views} className="details-tabs grid shrink-0 grid-cols-3 gap-1 bg-[var(--wall)] p-1 text-[var(--t0)]">
         {items.map(([id, name, why]) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)} className="min-h-11 min-w-0 bg-[var(--soft)] px-2 py-1 text-left leading-tight text-[var(--t0)] hover:bg-[var(--cool)] aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--soft)]">
-            <b className="block font-semibold">{name}</b><span className="block">{why}</span>
+            <b className="block font-semibold">{name}</b><span className="block max-sm:sr-only">{why}</span>
           </button>
         ))}
+        <p aria-hidden className="col-span-3 px-2 py-0.5 first-letter:uppercase sm:hidden">{items.find(([id]) => id === tab)?.[2]}</p>
       </div>}
-      <div className="f6-term flex min-h-0 flex-1 flex-col">
+      <div className="details-panel f6-term flex min-h-0 flex-1 flex-col">
         {needsPlan ? <p className="grid h-full place-items-center px-6 text-center"><span className="max-w-[44ch]">{ui.empty}<Session view={view} /></span></p>
           : tab === "chat" ? <Talk director={director} view={view} />
             : tab === "log" ? <Log director={director} view={view} followed={followed} onWatch={onWatch} />

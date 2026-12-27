@@ -25,7 +25,7 @@ export function SharePlan({ view, plan, disabled, className }: { view: View; pla
   };
 
   return (
-    <div className="grid gap-2">
+    <div className="share-plan grid gap-2">
       <button type="button" disabled={disabled} onClick={() => void share()} className={cn("flex items-center justify-center gap-2 px-4 py-2 font-semibold disabled:opacity-50", className)}>
         {state === "copied" ? <Check size={18} /> : <Share2 size={18} />}{state === "copied" ? words.copied : words.share}
       </button>

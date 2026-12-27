@@ -14,22 +14,22 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
     const picture = words(it.picture) as Picture;
     const headline = words(it.headline);
     return (
-      <div className="flex min-h-full flex-col p-[7cqw] transition-colors duration-500" style={{ background: color, color: inkOn(color) }}>
+      <div className="sheet-poster flex min-h-full flex-col p-[7cqw] transition-colors duration-500" style={{ background: color, color: inkOn(color) }}>
         <p className="f6-big leading-[.92] [overflow-wrap:anywhere]" style={{ fontSize: headline.length > 34 ? "11cqw" : headline.length > 18 ? "14cqw" : "19cqw" }}><Text at={["headline"]}>{headline}</Text></p>
-        <div className="my-auto py-[5cqw]">{picture in PIXELS ? <Pixels picture={picture as Exclude<Picture, "none">} /> : null}</div>
-        <div className="font-semibold" style={{ fontSize: "max(17px, 6.6cqw)", lineHeight: 1.2 }}>{items<string>(it.lines).map((line, i) => <p key={i}><Text at={["lines", i]}>{line}</Text></p>)}</div>
+        <div className="sheet-poster-picture my-auto py-[5cqw]">{picture in PIXELS ? <Pixels picture={picture as Exclude<Picture, "none">} /> : null}</div>
+        <div className="sheet-poster-lines font-semibold" style={{ fontSize: "max(17px, 6.6cqw)", lineHeight: 1.2 }}>{items<string>(it.lines).map((line, i) => <p key={i}><Text at={["lines", i]}>{line}</Text></p>)}</div>
       </div>
     );
   }
   return (
-    <div className="p-4">
+    <div className="sheet p-4">
       {it.type === "page" ? <MiniPage page={it} /> : <Title><Text at={["title"]}>{words(it.title)}</Text></Title>}
       {it.type === "text" ? words(it.body).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5"><Text at={["body"]} para={i}>{part}</Text></p>) : null}
       {it.type === "final" ? (
         <>
           {words(it.summary).split(/\n{2,}/).map((part, i) => <p key={i} className="mt-2.5"><Text at={["summary"]} para={i}>{part}</Text></p>)}
-          {items<string>(it.review).length ? <div className="mt-3 bg-[#ffe7a3] p-3"><p className="font-semibold">{review}</p><ul className="mt-1 list-disc pl-5">{items<string>(it.review).map((line, i) => <li key={i}>{line}</li>)}</ul></div> : null}
-          {parts.map((part, i) => <section key={part.file} aria-label={part.file} className="-mx-4 mt-4 border-t-[3px] border-[#26283a]"><p className="px-4 pt-3 font-semibold">{part.file}</p><Within at={["parts", i, "output"]}><Sheet output={part.output} /></Within></section>)}
+          {items<string>(it.review).length ? <div className="sheet-review mt-3 bg-[#ffe7a3] p-3"><p className="font-semibold">{review}</p><ul className="mt-1 list-disc pl-5">{items<string>(it.review).map((line, i) => <li key={i}>{line}</li>)}</ul></div> : null}
+          {parts.map((part, i) => <section key={part.file} aria-label={part.file} className="sheet-part -mx-4 mt-4 border-t-[3px] border-[#26283a]"><p className="px-4 pt-3 font-semibold">{part.file}</p><Within at={["parts", i, "output"]}><Sheet output={part.output} /></Within></section>)}
         </>
       ) : null}
       {it.type === "table" ? (
@@ -40,9 +40,9 @@ export function Sheet({ output, parts = [], review = "Check these yourself" }: {
       ) : null}
       {it.type === "chart" ? <Chart labels={items<string>(it.labels)} series={items(it.series)} /> : null}
       {it.type === "floor" ? (
-        <div className="mt-3 border-[3px] border-[#26283a] p-2.5">
-          <div className="mb-3 grid grid-cols-2 gap-2">{items<string>(it.rooms).map((name, i) => <span key={i} className="grid h-14 place-items-center border-2 border-[#26283a] bg-[#e9e7f1] text-center text-[.9em] leading-tight">{name}</span>)}</div>
-          <div className="grid grid-cols-8 gap-1.5">{Array.from({ length: Math.min(80, Number(it.desks) || 0) }, (_, i) => <i key={i} className="aspect-square bg-[#c98a4b]" />)}</div>
+        <div className="sheet-layout mt-3 border-[3px] border-[#26283a] p-2.5">
+          <div className="sheet-layout-rooms mb-3 grid grid-cols-2 gap-2">{items<string>(it.rooms).map((name, i) => <span key={i} className="grid h-14 place-items-center border-2 border-[#26283a] bg-[#e9e7f1] text-center text-[.9em] leading-tight">{name}</span>)}</div>
+          <div className="sheet-layout-desks grid grid-cols-8 gap-1.5">{Array.from({ length: Math.min(80, Number(it.desks) || 0) }, (_, i) => <i key={i} className="aspect-square bg-[#c98a4b]" />)}</div>
           <p className="mt-2 font-semibold">{Number(it.desks) || 0} desks</p>
         </div>
       ) : null}

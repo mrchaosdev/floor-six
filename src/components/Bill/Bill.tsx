@@ -10,7 +10,7 @@ export function Bill({ view }: { view: View }) {
   const { lang } = view.look;
   const words = lesson(lang).cost;
   const spends = jobOf(view);
-  if (!spends.length) return <div className="grid h-full place-items-center px-6 text-center"><p className="max-w-[44ch]">{words.empty}<Session view={view} /></p></div>;
+  if (!spends.length) return <div className="bill-empty grid h-full place-items-center px-6 text-center"><p className="max-w-[44ch]">{words.empty}<Session view={view} /></p></div>;
   const real = spends.some((spend) => spend.real);
   const all = sum(spends);
   const people = byPerson(spends);
@@ -23,7 +23,7 @@ export function Bill({ view }: { view: View }) {
   const list = "mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-0.5";
 
   return (
-    <div className="relative h-full overflow-auto text-[15px]">
+    <div className="bill relative h-full overflow-auto text-[15px]">
       <table className="w-full min-w-[42rem] tabular-nums [&_td]:py-[.42rem] [&_td]:pr-4 [&_td:first-child]:pl-4 [&_th]:py-2 [&_th]:pr-4 [&_th]:font-medium [&_th:first-child]:pl-4">
         <thead><tr>{words.head.map((label, i) => <th key={label || "%"} scope="col" className={i === 3 ? "w-[22%]" : i > 1 ? "text-right" : "text-left"}>{label || <span className="sr-only">%</span>}</th>)}</tr></thead>
         <tbody>
@@ -41,13 +41,13 @@ export function Bill({ view }: { view: View }) {
           </tr>
         </tbody>
       </table>
-      <div className="grid gap-x-10 gap-y-5 px-4 pt-3 pb-5 md:grid-cols-2">
-        <section>
+      <div className="bill-sums grid gap-x-10 gap-y-5 px-4 pt-3 pb-5 md:grid-cols-2">
+        <section className="bill-steps">
           <h3 className="font-semibold text-[var(--hot2)]">{words.where}</h3>
-          <dl className={list}>{steps.map((item) => <div key={item.step} className="contents"><dt>{words.steps[item.step]}</dt><dd className="text-right text-white tabular-nums">{amount(item)}</dd><dd className="w-[4ch] text-right tabular-nums">{share(item.cost, item.unknown)}</dd></div>)}</dl>
-          {makers.length > 1 ? <><h3 className="mt-4 font-semibold text-[var(--hot2)]">{words.byMaker}</h3><dl className={list}>{makers.map((item) => <div key={item.maker} className="contents"><dt>{makerName(item.maker, lang)}</dt><dd className="text-right text-white tabular-nums">{amount(item)}</dd><dd className="w-[4ch] text-right tabular-nums">{share(item.cost, item.unknown)}</dd></div>)}</dl></> : null}
+          <dl className={list}>{steps.map((item) => <div key={item.step} className="bill-step contents"><dt>{words.steps[item.step]}</dt><dd className="text-right text-white tabular-nums">{amount(item)}</dd><dd className="w-[4ch] text-right tabular-nums">{share(item.cost, item.unknown)}</dd></div>)}</dl>
+          {makers.length > 1 ? <><h3 className="mt-4 font-semibold text-[var(--hot2)]">{words.byMaker}</h3><dl className={list}>{makers.map((item) => <div key={item.maker} className="bill-maker contents"><dt>{makerName(item.maker, lang)}</dt><dd className="text-right text-white tabular-nums">{amount(item)}</dd><dd className="w-[4ch] text-right tabular-nums">{share(item.cost, item.unknown)}</dd></div>)}</dl></> : null}
         </section>
-        <section>
+        <section className="bill-tokens">
           <h3 className="font-semibold text-[var(--hot2)]">{words.what}</h3>
           <table className="mt-1 w-full tabular-nums [&_td]:py-0.5 [&_td]:text-right [&_th]:font-medium">
             <thead><tr><td />{words.sizes.map((size) => <th key={size} scope="col" className="text-right">{size}</th>)}</tr></thead>

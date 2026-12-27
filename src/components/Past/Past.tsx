@@ -20,9 +20,9 @@ export function Past({ lang, className }: { lang: Lang; className?: string }) {
       {list ? (
         <Card title={open ? open.ask : words.past} close={words.close} onClose={() => { setList(false); setOpen(null); }}>
           {open ? (
-            <div className="[&:has([data-fill])>.f6-paper]:hidden">
+            <div className="past-open [&:has([data-fill])>.f6-paper]:hidden">
               <button type="button" autoFocus onClick={() => setOpen(null)} className="mb-3 flex min-h-11 items-center gap-2 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><ArrowLeft size={19} aria-hidden />{words.back}</button>
-              <div className="f6-paper mb-6 border-2 border-[var(--ink)]"><Sheet output={open.final} parts={open.parts} review={takeaway(open.lang).check} /></div>
+              <div className="past-paper f6-paper mb-6 border-2 border-[var(--ink)]"><Sheet output={open.final} parts={open.parts} review={takeaway(open.lang).check} /></div>
               <TakeHome job={open} onEdit={setOpen} />
             </div>
           ) : (

@@ -19,7 +19,7 @@ export function Page({ fonts, theme, scheme = "light", className, children }: Pa
 
   return (
     <div
-      className={cn("min-h-screen bg-[var(--background)] text-[var(--foreground)]", className)}
+      className={cn("page", "min-h-screen bg-[var(--background)] text-[var(--foreground)]", className)}
       style={{ colorScheme: scheme, ...theme } as CSSProperties}
     >
       <link rel="stylesheet" href={href} precedence="default" />

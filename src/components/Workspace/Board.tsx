@@ -22,7 +22,7 @@ export function Board({ director, view, plan, spin }: { director: Director; view
   const parts = plan.job.tasks.map((task) => plan.status[task.id]);
   const partsDone = parts.every((status) => status === "done");
   return (
-    <div className="h-full overflow-auto">
+    <div className="board h-full overflow-auto">
       <table className="w-full min-w-[46rem] text-[15px] [&_td]:py-[.42rem] [&_td]:pr-4 [&_td:first-child]:pl-4 [&_th]:py-2 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium">
         <thead><tr>{ui.head.map((label, i) => <th key={i} scope="col">{label}</th>)}</tr></thead>
         <tbody>
@@ -47,7 +47,7 @@ export function Board({ director, view, plan, spin }: { director: Director; view
           {checked ? fixed(ui.last, "review", ui.lastGoal, plan.status[FINAL] === "checking" || plan.status[FINAL] === "done" ? plan.status[FINAL] : "todo", ui.merge) : null}
         </tbody>
       </table>
-      {plan.job.assumed.length ? <p className="max-w-[80ch] border-t border-[var(--t2)] px-4 pt-3 pb-4 text-[15px]"><span className="text-white">{ui.assumed}:</span> {plan.job.assumed.join(". ")}.</p> : null}
+      {plan.job.assumed.length ? <div className="board-assumed border-t border-[var(--t2)] px-4 pt-3 pb-4 text-[15px]"><p className="max-w-[80ch]"><span className="text-white">{ui.assumed}:</span> {plan.job.assumed.join(". ")}.</p></div> : null}
     </div>
   );
 }

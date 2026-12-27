@@ -12,7 +12,7 @@ export function Chart({ labels, series }: { labels: string[]; series: { name?: s
   return (
     <figure className="relative mt-3">
       <figcaption className="flex flex-wrap gap-x-4">{lines.map((line, i) => <span key={i} className="flex items-center gap-1.5"><i className="h-1 w-4" style={{ background: LINES[i] }} />{line.name}</span>)}</figcaption>
-      <div className="relative mt-2 h-[9em] border-b-2 border-[#26283a]">
+      <div className="chart-lines relative mt-2 h-[9em] border-b-2 border-[#26283a]">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full overflow-visible">
           {lines.map((line, i) => <polyline key={i} points={line.values.map((n, x) => `${(x / last) * 100},${y(n)}`).join(" ")} fill="none" stroke={LINES[i]} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />)}
         </svg>
@@ -23,7 +23,7 @@ export function Chart({ labels, series }: { labels: string[]; series: { name?: s
           </span>
         )))}
       </div>
-      <div className="mt-1 flex justify-between text-[.9em]">{labels.map((label, i) => <span key={i}>{label}</span>)}</div>
+      <div className="chart-labels mt-1 flex justify-between text-[.9em]">{labels.map((label, i) => <span key={i}>{label}</span>)}</div>
       <table className="sr-only"><tbody>{lines.map((line, i) => <tr key={i}><th scope="row">{line.name}</th>{line.values.map((n, x) => <td key={x}>{labels[x]}: {n}</td>)}</tr>)}</tbody></table>
     </figure>
   );

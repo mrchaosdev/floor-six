@@ -58,8 +58,8 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
   const gaps = blanks(job);
   if (fill) return <Fill job={job} onWrite={put} onDone={() => setFill(false)} />;
   return (
-    <div className="grid gap-6">
-      <section>
+    <div className="take-home grid gap-6">
+      <section className="take-home-keep">
         <h3 className="text-xl font-semibold">{words.mine}</h3>
         {job.real ? null : <p className="mt-1 leading-snug">{words.sample}</p>}
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -69,7 +69,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
           {row(FileText, words.file, words.fileWhy, download)}
         </ul>
       </section>
-      <section className="-mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
+      <section className="take-home-redo -mx-5 -mb-5 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] p-5">
         <h3 className="text-xl font-semibold">{words.redo}</h3>
         <p className="mt-1 leading-snug">{words.redoWhy}</p>
         <button type="button" onClick={() => void copy("prompt", () => navigator.clipboard.writeText(prompt()))} className="f6-key mt-3 mb-1 flex min-h-11 items-center gap-2 px-5 text-lg">{copied === "prompt" ? <Check size={19} aria-hidden /> : <Copy size={19} aria-hidden />}{copied === "prompt" ? words.copied : words.prompt}</button>
@@ -91,7 +91,7 @@ export function TakeHome({ job: given, filling = false, onEdit }: { job: Finishe
         <p role="status" className="sr-only">{copied && copied !== "failed" ? words.copied : ""}</p>
         {copied === "failed" ? <p role="alert" className="mt-3 font-semibold">{words.failed}</p> : null}
       </section>
-      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="f6-print f6-paper"><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
+      {createPortal(<div ref={paper} aria-hidden lang={job.lang} className="take-home-print f6-print f6-paper"><Sheet output={job.final} parts={job.parts} review={words.check} /></div>, document.body)}
     </div>
   );
 }

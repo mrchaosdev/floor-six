@@ -22,15 +22,15 @@ export function Timesheet({ view }: { view: View }) {
   if (!view.bars.length) return null;
 
   return (
-    <section id="timesheet" className="scroll-mt-16 px-5 py-16 sm:px-8 lg:py-24">
+    <section id="timesheet" className="timesheet scroll-mt-16 px-5 py-16 sm:px-8 lg:py-24">
       <h2 className="f6-big max-w-[16ch] text-[clamp(2.8rem,6vw,6rem)]">{ui.sheetTitle}</h2>
       <p className="mt-5 max-w-[50ch] text-xl">{ui.sheetIntro}</p>
       <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2">{(Object.keys(PAINT) as (keyof typeof PAINT)[]).map((kind) => <li key={kind} className="flex items-center gap-2"><i className="size-4 border-2 border-[var(--ink)]" style={{ background: PAINT[kind] }} />{ui.kinds[kind]}</li>)}</ul>
-      <div className="mt-5 border-[3px] border-[var(--ink)] bg-white">
+      <div className="timesheet-table mt-5 border-[3px] border-[var(--ink)] bg-white">
         {STAFF.map(({ id, name }) => (
-          <div key={id} className="grid items-center border-b-2 border-[var(--ink)]/20 last:border-0" style={{ gridTemplateColumns: `${Math.max(5.4, 1.6 + 0.66 * Math.max(...STAFF.map((item) => item.name.length)))}rem 1fr` }}>
+          <div key={id} className="timesheet-person grid items-center border-b-2 border-[var(--ink)]/20 last:border-0" style={{ gridTemplateColumns: `${Math.max(5.4, 1.6 + 0.66 * Math.max(...STAFF.map((item) => item.name.length)))}rem 1fr` }}>
             <span className="px-3 font-semibold whitespace-nowrap">{name}</span>
-            <div className="relative h-12 border-l-2 border-[var(--ink)]/20">
+            <div className="timesheet-track relative h-12 border-l-2 border-[var(--ink)]/20">
               {view.bars.filter((bar) => bar.who === id).map((bar) => (
                 <span key={`${bar.from}-${bar.label}`} title={bar.label} className="absolute top-2.5 h-7 border-2 border-[var(--ink)]" style={{ left: `${(bar.from / span) * 100}%`, width: `max(5px, ${(((bar.to ?? Math.max(time, bar.from)) - bar.from) / span) * 100}%)`, background: PAINT[bar.kind] }}><span className="sr-only">{ui.kinds[bar.kind]}: {bar.label}</span></span>
               ))}

@@ -55,11 +55,11 @@ function Line({ id, director, view }: { id: Role; director: Director; view: View
 }
 
 /** Progress at a glance. Pick someone to follow them and see what they were given. */
-export function Team({ director, view, followed, onPick, slim = false }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void; /** Beside the room instead of under it. */ slim?: boolean }) {
+export function Team({ director, view, followed, onPick, slim = false, beside = false }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void; /** Beside the room instead of under it. */ slim?: boolean; /** On a tablet the room leaves space next to it. */ beside?: boolean }) {
   // Before there is a split a card has nothing to open.
   const idle = !view.plan;
   if (slim) return (
-    <ul aria-label={workspace(view.look).team} className="f6-dark grid shrink-0 grid-cols-2 gap-px bg-[var(--t1)] font-['Bai_Jamjuree'] text-[15px] text-[var(--t4)] @md:w-[15rem] @md:grid-cols-1 @md:grid-rows-6 @md:border-r-2 @md:border-[var(--t2)]">
+    <ul aria-label={workspace(view.look).team} className="team-slim f6-dark grid shrink-0 grid-cols-2 gap-px bg-[var(--t1)] font-['Bai_Jamjuree'] text-[15px] text-[var(--t4)] @md:w-[15rem] @md:grid-cols-1 @md:grid-rows-6 @md:border-r-2 @md:border-[var(--t2)]">
       {STAFF.map(({ id }) => (
         <li key={id} className="min-w-0">
           <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={`${person(id).name}: ${now(id, director, view).state}`}
@@ -71,13 +71,13 @@ export function Team({ director, view, followed, onPick, slim = false }: { direc
     </ul>
   );
   return (
-    <ul aria-label={workspace(view.look).team} className={"f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)] sm:grid-cols-3 lg:grid-cols-6"}>
+    <ul aria-label={workspace(view.look).team} className={cn("team f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)] sm:grid-cols-3", beside && "md:!col-span-1 md:grid-cols-2")}>
       {STAFF.map(({ id }) => {
         const { icon: Icon, state, done } = now(id, director, view);
         return (
           <li key={id} className="min-w-0">
             <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={`${person(id).name}: ${state}`}
-              className="flex h-16 w-full items-center gap-2 overflow-hidden bg-[var(--t0)] px-1.5 text-left leading-5 enabled:hover:bg-[var(--t5)] disabled:opacity-60 aria-disabled:cursor-default aria-disabled:hover:bg-[var(--t0)] aria-pressed:bg-[var(--t5)]">
+              className="flex h-full min-h-16 w-full items-center gap-2 overflow-hidden bg-[var(--t0)] px-1.5 text-left leading-5 enabled:hover:bg-[var(--t5)] disabled:opacity-60 aria-disabled:cursor-default aria-disabled:hover:bg-[var(--t0)] aria-pressed:bg-[var(--t5)]">
               <Portrait id={id} size={2} off={view.away.includes(id)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate [&>b]:whitespace-nowrap"><Name id={id} /></span>

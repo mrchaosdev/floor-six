@@ -9,7 +9,7 @@ export function Together({ view }: { view: View }) {
   const values = [most, `${Math.round(waited)}s`, back];
   return (
     <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-5">
-      {view.look.ui.together.map((label, i) => <div key={label}><dt>{label}</dt><dd className="f6-big text-6xl">{values[i]}</dd></div>)}
+      {view.look.ui.together.map((label, i) => <div className="together-sum" key={label}><dt>{label}</dt><dd className="f6-big text-6xl">{values[i]}</dd></div>)}
     </dl>
   );
 }

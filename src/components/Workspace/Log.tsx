@@ -9,8 +9,8 @@ export function Log({ director, view, followed, onWatch, slim = false }: { direc
   const { ui } = view.look;
   const lines = view.lines.filter((line) => !followed || line.who === followed || line.to === followed);
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--t1)]">
-      {slim ? null : <div role="group" aria-label="Whose commands" className="flex shrink-0 overflow-x-auto border-b-2 border-[var(--t2)] [scrollbar-width:none]">
+    <div className="log flex h-full min-h-0 flex-col bg-[var(--t1)]">
+      {slim ? null : <div role="group" aria-label="Whose commands" className="log-people flex shrink-0 overflow-x-auto border-b-2 border-[var(--t2)] [scrollbar-width:none]">
         {[null, ...STAFF.map(({ id }) => id)].map((id) => {
           const gone = id !== null && !director.hired.has(id);
           return <button key={id ?? "all"} type="button" disabled={gone} aria-pressed={followed === id} onClick={() => onWatch(id)} className="min-h-11 min-w-11 shrink-0 px-3 font-medium whitespace-nowrap enabled:hover:bg-[var(--t5)] disabled:line-through disabled:opacity-60 aria-pressed:bg-[var(--t5)] lg:min-h-9" style={id ? { color: person(id).ink } : { color: "#fff" }}>{id ? person(id).name : ui.all}</button>;

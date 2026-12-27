@@ -24,11 +24,14 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 - [x] **In hoặc lưu PDF** cho kết quả
 
 - [x] **Điền ngay trên giấy:** chỗ team chưa biết là ô vàng, bấm vào gõ, in ra có luôn
+- [x] Vừa mọi cỡ máy: điện thoại từ 320px, máy tính bảng, màn lớn và toàn màn hình. Sơ đồ trên điện thoại chạy từ trên xuống
+- [x] Mỗi thẻ khung có tên riêng theo tên file, `npm test` soát
 - [x] Đưa về bố cục trải hết màn hình như bản cũ: chat, cảnh, ai đang làm gì, nhật ký và sơ đồ cùng hiện
 
 ### C. Cài bằng một lệnh
 
 - [x] Kèm giấy phép của các thư viện đã gộp (`licenses.md`), soát gói: 668 KB, không kéo thêm thư viện nào
+- [ ] **Bộ cài cho Windows và macOS:** mở lên là chạy, không cần Node, không cần gõ lệnh. Bản không ký thì máy sẽ cảnh báo, nên cần tính tới chứng chỉ ký của Windows và Apple
 - [ ] Đăng lên npm để chạy bằng `npx floor-six`. Tên còn trống. Cần chủ dự án chạy `npm login`, rồi bỏ `"private": true`
 
 ## 1. Chạy thử với API thật

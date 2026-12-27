@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer as createHttp } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -951,6 +952,22 @@ const tests = {
     await until(own, () => own.view.phase === "done");
     assert.doesNotMatch(JSON.stringify([own.papers, own.view.plan.job]), /(?<!\d)20 (?:người|tên)|người người/);
     assert.match(own.view.plan.job.ask, /30 người/);
+  },
+  async "every box on the page has a name of its own, after its file"() {
+    const root = fileURLToPath(new URL("../src/components", import.meta.url));
+    const seen = new Map();
+    for (const path of (await readdir(root, { recursive: true })).filter((name) => name.endsWith(".tsx"))) {
+      const file = path.split(/[\\/]/).at(-1).replace(".tsx", "");
+      const kebab = file.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+      const code = await readFile(`${root}/${path}`, "utf8");
+      for (const tag of code.matchAll(/<(?:div|section|header|footer|main|nav|aside|dialog|form)(?=[\s>])/g)) {
+        const [, name] = code.slice(tag.index).match(/className=(?:"|\{cn\(\s*")([^\s"]+)/) ?? [];
+        assert.match(name ?? "", new RegExp(`^${kebab}(-[a-z]+)*$`), `${path}: ${code.slice(tag.index, tag.index + 80)}`);
+        assert.ok(!seen.has(name), `${name} is in ${path} and in ${seen.get(name)}`);
+        seen.set(name, path);
+      }
+    }
+    assert.ok(seen.size > 100);
   },
 };
 

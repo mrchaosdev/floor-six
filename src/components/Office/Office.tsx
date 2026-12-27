@@ -46,13 +46,16 @@ export function Office({ director, follow, label, className, onPick }: { directo
     /** Tiles that must be in view: the desks across and the people up and down. The wall round them may be cut. */
     const [across, tall] = [16, 7.2];
     const offset = () => (host.clientHeight - H * T * scale) / (farm ? 4 : 2);
+    // How many real pixels one of ours takes, on this screen and in a frame that has grown.
+    const density = () => Math.min(3, (window.devicePixelRatio || 1) * ((host as { currentCSSZoom?: number }).currentCSSZoom ?? 1));
+    let dpr = 0;
     const size = () => {
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      dpr = density();
       // Whole pixels only, or the drawing goes soft.
       // The field is shown close up and the camera runs after the developer.
       const fits = (night ? host.clientHeight / (tall * T) : Math.min(host.clientWidth / (across * T), host.clientHeight / (tall * T))) + 0.01;
-      // A small room takes half steps, so that everyone is in view, and never grows past two.
-      scale = host.clientWidth < 640 ? Math.min(2, Math.max(1.5, Math.floor(fits * 2) / 2)) : Math.max(2, Math.floor(fits));
+      // A small room goes in quarter steps, so that everyone is in view, and never grows past two.
+      scale = host.clientWidth < 640 ? Math.min(2, Math.max(1.25, Math.floor(fits * 4) / 4)) : Math.max(2, Math.floor(fits));
       canvas.current!.width = Math.round(host.clientWidth * dpr);
       canvas.current!.height = Math.round(host.clientHeight * dpr);
       ink.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -66,6 +69,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       // The timesheet further down needs the day to go on while the floor is out of view.
       director.tick(delta);
       if (!sheets || !floor || !seen) return;
+      if (dpr !== density()) size();
 
       // The whip runs on real time, so it also cracks while everyone is on strike.
       const swing = director.still ? 1 : Math.min(1, (performance.now() - director.crack.at) / 620);
@@ -212,8 +216,9 @@ export function Office({ director, follow, label, className, onPick }: { directo
     const click = (event: MouseEvent) => {
       if (Math.abs(event.clientX - pressed) > 8) return;
       const box = host.getBoundingClientRect();
-      const x = (event.clientX - box.left) / (T * scale) + camera - 0.5;
-      const y = (event.clientY - box.top - offset()) / (T * scale) - 0.2;
+      const zoom = box.width / host.clientWidth || 1;
+      const x = (event.clientX - box.left) / zoom / (T * scale) + camera - 0.5;
+      const y = ((event.clientY - box.top) / zoom - offset()) / (T * scale) - 0.2;
       const [near] = director.actors.filter((who) => !who.hidden).map((who) => ({ id: who.id, far: Math.hypot(who.x - x, who.y - y) })).sort((a, b) => a.far - b.far);
       if (!near || near.far > 1.1) return;
       if (night) director.hurry(near.id); else pick.current(near.id);
@@ -245,12 +250,12 @@ export function Office({ director, follow, label, className, onPick }: { directo
   }, [director, follow, director.look.id]);
 
   return (
-    <div ref={box} className={cn("relative touch-pan-y overflow-hidden select-none", director.look.id === "night" ? "cursor-crosshair" : "cursor-pointer", className)}>
+    <div ref={box} className={cn("office", "relative touch-pan-y overflow-hidden select-none", director.look.id === "night" ? "cursor-crosshair" : "cursor-pointer", className)}>
       <canvas ref={canvas} role="img" aria-label={label} className="absolute inset-0 size-full" />
-      <div aria-hidden className="pointer-events-none absolute inset-0">
+      <div aria-hidden className="office-tags pointer-events-none absolute inset-0">
         {director.look.id === "night" ? <><b ref={you} className="absolute top-0 left-0 bg-[#ffe26b] px-1 text-[13px] leading-[1.25] font-semibold text-[#1c1e2c]">Dev</b><p ref={shout} hidden className="f6-say f6-shout absolute top-0 left-0 z-[3] w-max max-w-[13rem]" /></> : null}
         {STAFF.map(({ id }) => (
-          <div key={id} ref={(node) => { tags.current[id] = node; }} className="absolute top-0 left-0" style={{ visibility: "hidden" }}>
+          <div key={id} ref={(node) => { tags.current[id] = node; }} className="office-tag absolute top-0 left-0" style={{ visibility: "hidden" }}>
             <p className="f6-say absolute bottom-0 w-max max-w-[13rem] -translate-x-1/2" />
             <span className="absolute bottom-0 h-[9px] w-12 -translate-x-1/2 border-[3px] border-[#33364a] bg-white"><i className="block h-full w-full origin-left bg-[#e8803a]" /></span>
             <b className="absolute top-0 left-0 bg-[var(--t0)] px-1 whitespace-nowrap text-[13px] leading-[1.25] font-semibold" style={{ color: person(id).ink }}>{person(id).name}</b>

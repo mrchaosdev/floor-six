@@ -78,10 +78,10 @@ export function FloorSix() {
       }}
     >
       <style>{CSS}</style>
-      <div lang={look.lang}>
+      <div className="floor-six" lang={look.lang}>
       <Header director={director} look={look} />
 
-      <main>
+      <main className="floor-six-main">
         <Intro director={director} look={look} />
 
         <Workspace director={director} view={view} server={server} held={shared !== null} />

@@ -7,7 +7,7 @@ export function Scroll({ mark, label, className, children }: { mark: unknown; la
   const stay = useRef(true);
   useEffect(() => { if (stay.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [mark]);
   return (
-    <div ref={box} role="log" aria-label={label} tabIndex={0} className={cn("f6-log min-h-0 flex-1 overflow-y-auto", className)}
+    <div ref={box} role="log" aria-label={label} tabIndex={0} className={cn("scroll", "f6-log min-h-0 flex-1 overflow-y-auto", className)}
       onScroll={({ currentTarget: it }) => { stay.current = it.scrollHeight - it.scrollTop - it.clientHeight < 40; }}>{children}</div>
   );
 }

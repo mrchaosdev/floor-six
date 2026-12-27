@@ -30,15 +30,15 @@ export function Fill({ job, onWrite, onDone }: { job: Finished; onWrite: (path: 
     if (matchMedia("(hover: hover)").matches) paper.current?.querySelector<HTMLElement>(OPEN)?.focus({ preventScroll: true });
   }, [count]);
   return (
-    <div data-fill>
-      <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex flex-wrap items-center gap-2 border-b-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-2">
+    <div className="fill" data-fill>
+      <div className="fill-bar sticky -top-5 z-10 -mx-5 -mt-5 flex flex-wrap items-center gap-2 border-b-[3px] border-[var(--ink)] bg-[var(--soft)] px-5 py-2">
         <p role="status" className="mr-auto flex min-h-11 items-center gap-2 font-semibold">{left ? words.left(left) : <><Check aria-hidden strokeWidth={3} size={19} />{words.full}</>}</p>
         {/* A press takes the cursor away from the paper, so where it was is remembered first. */}
         {left ? <button type="button" onPointerDown={() => { last.current = document.activeElement; }} onClick={() => { if (last.current instanceof HTMLElement && paper.current?.contains(last.current)) last.current.focus({ preventScroll: true }); next(); }} className="f6-key plain mb-1 flex min-h-11 items-center gap-2 px-4"><ArrowDown size={18} aria-hidden />{words.next}</button> : null}
         <button type="button" onClick={onDone} className="f6-key mb-1 min-h-11 px-5">{words.filled}</button>
       </div>
       <p className="mt-3 leading-snug">{words.fillWhy}</p>
-      <div ref={paper} lang={job.lang} className="f6-paper mt-3 border-2 border-[var(--ink)]" onInput={count} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); next(); } }}>
+      <div ref={paper} lang={job.lang} className="fill-paper f6-paper mt-3 border-2 border-[var(--ink)]" onInput={count} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); next(); } }}>
         <Editable value={{ base: ["final"], set: onWrite, label: words.gap }}><Sheet output={first.final} parts={first.parts} review={words.check} /></Editable>
       </div>
     </div>

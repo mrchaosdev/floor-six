@@ -10,8 +10,8 @@ export function Guide({ view, sentence, children }: { view: View; sentence?: str
   const { phase } = view;
   const at = phase === "planning" ? 0 : phase === "asking" ? 1 : 2;
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-[var(--cool)] px-2 py-1 lg:px-3 text-[var(--t0)] lg:flex-nowrap">
-      <ol className="flex w-full flex-wrap justify-between gap-x-0.5 max-lg:text-[16px] lg:w-auto lg:justify-start lg:gap-x-1">
+    <div className="guide flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-[var(--cool)] px-2 py-1 lg:px-3 text-[var(--t0)] md:flex-nowrap">
+      <ol className="flex w-full flex-wrap justify-between gap-x-0.5 max-lg:text-[16px] max-[24rem]:text-[14px] md:w-auto md:justify-start lg:gap-x-1">
         {words.steps.map((name, i) => {
           const over = i < at || phase === "done";
           return (
@@ -22,7 +22,7 @@ export function Guide({ view, sentence, children }: { view: View; sentence?: str
         })}
       </ol>
       {sentence ? <p aria-live="polite" title={sentence} className="line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight">{sentence}</p> : null}
-      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
+      <div className="guide-buttons ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">{children}</div>
     </div>
   );
 }

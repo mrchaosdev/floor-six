@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { Cake, Croissant, Mountain, PartyPopper, Play, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
 import type { Director, View } from "@/team/director";
 import { workspace } from "@/content/workspace";
@@ -13,22 +14,22 @@ const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, Tr
 const IDEAS: Record<View["look"]["lang"], LucideIcon[]> = { en: [Cake], vi: [Cake, Mountain, Wallet] };
 
 /** Before a job there is one question, a few jobs to try and nothing else. `note` is what the lead said last, when that was to you. */
-export function Ask({ director, view, server, typed, onType, onSend, note, open, onOpen, onDrop }: { director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string; open: Kept | null; onOpen: () => void; onDrop: () => void }) {
+export function Ask({ director, view, server, typed, onType, onSend, note, open, onOpen, onDrop, full }: { full: boolean; director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string; open: Kept | null; onOpen: () => void; onDrop: () => void }) {
   const { look } = view;
   const words = workspace(look);
   const lead = person("lead").name;
   // A question from the lead is the thing to answer now, so the jobs to try step aside.
   const asked = /[?？]/.test(note);
   return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] lg:flex-1 lg:overflow-y-auto xl:grid xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:gap-x-12 xl:px-8 xl:py-6">
-      <div className="flex min-w-0 flex-col gap-2">
+    <div className={cn("ask", "flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-8 lg:flex lg:flex-1 lg:overflow-y-auto xl:grid xl:gap-x-12 xl:px-8 xl:py-6", full && "lg:justify-center xl:content-center xl:grid-rows-[auto_auto]")}>
+      <div className="ask-question flex min-w-0 flex-col gap-2">
       {open && !asked ? (
-        <section aria-label={words.open} className="border-[3px] border-[var(--ink)] bg-white p-2.5 leading-snug">
+        <section aria-label={words.open} className="ask-open border-[3px] border-[var(--ink)] bg-white p-2.5 leading-snug">
           <h2 className="font-semibold">{words.open}</h2>
           <p className="[overflow-wrap:anywhere]">{open.job.ask.split("\n", 1)[0]}</p>
           <p className="text-base">{open.asked ? words.openAsked : words.openDone(Object.keys(open.done).length, open.job.tasks.length)}</p>
           {open.real && !server?.live ? <p className="mt-1 text-base font-semibold"><a href="#api" className="underline decoration-2 underline-offset-4 hover:no-underline">{words.openReal}</a></p> : null}
-          <div className="mt-2 flex gap-2">
+          <div className="ask-open-buttons mt-2 flex gap-2">
             <button type="button" disabled={server === undefined || (open.real && !server?.live)} onClick={onOpen} className="f6-key mb-1 flex min-h-11 flex-1 items-center justify-center gap-2 px-3 disabled:opacity-60"><Play size={17} aria-hidden />{words.onward}</button>
             <button type="button" onClick={onDrop} className="f6-key plain mb-1 min-h-11 px-3">{words.drop}</button>
           </div>
@@ -44,7 +45,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
       {note && !asked ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
       </div>
       {asked ? null : (
-        <div className="flex min-w-0 flex-col gap-2 xl:row-span-2">
+        <div className="ask-examples flex min-w-0 flex-col gap-2 md:row-span-2">
           <h3 className="mt-1 font-semibold">{words.orTry}</h3>
           <ul className="grid gap-1.5">
             {[...look.jobs.map(({ ask }, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, IDEAS[look.lang][i] ?? Rocket] as const)].map(([ask, Sign]) => {
@@ -54,7 +55,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
           <Past lang={look.lang} className="flex min-h-11 items-center gap-2 text-left font-semibold underline decoration-2 underline-offset-4 hover:no-underline" />
         </div>
       )}
-      <div className="mt-auto flex flex-wrap items-center gap-x-4 leading-snug">
+      <div className="ask-connect mt-auto flex flex-wrap items-center gap-x-4 leading-snug">
         {asked ? null : <p>{view.live ? words.liveCosts : words.demoFree}</p>}
         {server?.live ? (
           <span role="group" aria-label={words.connect} className="flex border-2 border-[var(--ink)]">

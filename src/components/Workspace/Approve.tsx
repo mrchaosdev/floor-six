@@ -12,13 +12,13 @@ export function Approve({ director, view, plan, typed, onType, onSend, slim = fa
   const heading = useArrive<HTMLHeadingElement>();
   const title = words.approve(person("lead").name, plan.job.tasks.length);
   if (slim) return (
-    <section aria-label={title} className="flex shrink-0 flex-col gap-2 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-3 pt-2.5 pb-2 font-['Bai_Jamjuree'] text-[17px] text-[var(--t0)]">
+    <section aria-label={title} className="approve-slim flex shrink-0 flex-col gap-2 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-3 pt-2.5 pb-2 font-['Bai_Jamjuree'] text-[17px] text-[var(--t0)]">
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="leading-snug font-semibold outline-none">{title}</h2>
       <button type="button" onClick={() => director.approve()} className="f6-key mb-1 flex min-h-[3.25rem] items-center justify-center gap-2 text-xl focus-visible:!outline-[var(--ink)]"><Play aria-hidden size={20} strokeWidth={3} />{words.ok}</button>
     </section>
   );
   return (
-    <section aria-label={title} className="flex w-full flex-col gap-2.5 border-[3px] border-[var(--ink)] bg-[var(--soft)] p-3 text-[var(--t0)] lg:max-h-full lg:w-[40rem] lg:p-4 lg:overflow-y-auto lg:shadow-[0_8px_0_var(--ink)]">
+    <section aria-label={title} className="approve flex w-full flex-col gap-2.5 border-[3px] border-[var(--ink)] bg-[var(--soft)] p-3 text-[var(--t0)] lg:max-h-full lg:w-[40rem] lg:p-4 lg:overflow-y-auto lg:shadow-[0_8px_0_var(--ink)]">
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="outline-none text-xl leading-snug font-semibold">{title}</h2>
       <p className="line-clamp-2 border-l-4 border-[var(--hot)] pl-3 leading-snug [overflow-wrap:anywhere]">{plan.job.ask}</p>
       <ul className="grid gap-x-4 gap-y-1 lg:grid-cols-2">

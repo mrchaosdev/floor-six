@@ -37,27 +37,27 @@ export function Checker({ lang }: { lang: Lang }) {
   const copy = async () => { try { await navigator.clipboard.writeText(words.prompt); setCopied("yes"); } catch { setCopied("no"); } };
 
   return (
-    <section id="check" className="scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
-      <div className="grid gap-x-12 gap-y-6 xl:grid-cols-[22rem_minmax(0,1fr)] min-[100rem]:grid-cols-[29rem_minmax(0,1fr)]">
-        <div>
+    <section id="check" className="checker scroll-mt-16 border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-16 sm:px-8 lg:py-24">
+      <div className="checker-body grid gap-x-12 gap-y-6 xl:grid-cols-[22rem_minmax(0,1fr)] min-[100rem]:grid-cols-[29rem_minmax(0,1fr)]">
+        <div className="checker-intro">
           <h2 className="f6-big text-[clamp(2.8rem,5vw,5.2rem)]">{words.title}</h2>
           {round ? <p className="mt-5 max-w-[50ch] text-xl">{words.intro}</p> : null}
         </div>
         {round ? (
-          <div>
-            <div className="flex items-baseline justify-between gap-4">
+          <div className="checker-round">
+            <div className="checker-title flex items-baseline justify-between gap-4">
               <h3 ref={heading} tabIndex={-1} className="f6-big text-4xl outline-none">{round.name}</h3>
               <span className="font-semibold whitespace-nowrap">{words.round(at + 1, rounds.length)}</span>
             </div>
-            <div className="mt-3 grid items-start gap-5 md:grid-cols-2">
-              <div className={cn(paper, "bg-[var(--soft)]")}>
+            <div className="checker-papers mt-3 grid items-start gap-5 md:grid-cols-2">
+              <div className={cn("checker-source", paper, "bg-[var(--soft)]")}>
                 <p className="font-semibold">{words.source}</p>
                 <h4 className="f6-big mt-1 text-3xl">{round.source[0]}</h4>
                 <ul className="mt-3 grid gap-1.5">
                   {round.source[1].map((line, i) => <li key={line} className={cn("flex min-h-11 items-center px-3 text-xl", open && i === round.proof && "bg-[var(--ink)] font-semibold text-white")}>{line}</li>)}
                 </ul>
               </div>
-              <div className={paper}>
+              <div className={cn("checker-draft", paper)}>
                 <p className="font-semibold">{words.draft}</p>
                 <h4 className="f6-big mt-1 text-3xl">{round.draft[0]}</h4>
                 <ul aria-label={words.tap} className="mt-3 grid gap-1.5">
@@ -76,10 +76,10 @@ export function Checker({ lang }: { lang: Lang }) {
                 </ul>
               </div>
             </div>
-            <div role="status" className="mt-5 min-h-14 max-w-[62ch] text-xl leading-snug">
+            <div role="status" className="checker-answer mt-5 min-h-14 max-w-[62ch] text-xl leading-snug">
               {open ? <p><b className="font-semibold">{found ? words.right : words.shown}</b> {round.why}</p> : last !== undefined ? <p>{last === null ? words.slipThere : words.matches}</p> : null}
             </div>
-            <div className="mt-3 flex flex-wrap gap-3">
+            <div className="checker-buttons mt-3 flex flex-wrap gap-3">
               {open
                 ? <button type="button" onClick={() => go(at + 1)} className="f6-key flex min-h-11 items-center gap-2 px-5 py-1.5 text-lg">{at === rounds.length - 1 ? words.finish : words.next}<ArrowRight size={19} aria-hidden /></button>
                 : <>
@@ -89,11 +89,11 @@ export function Checker({ lang }: { lang: Lang }) {
             </div>
           </div>
         ) : (
-          <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
-            <div>
+          <div className="checker-end grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
+            <div className="checker-score">
               <h3 ref={heading} tabIndex={-1} className="f6-big text-4xl leading-none outline-none sm:text-5xl">{words.score(score, rounds.length)}</h3>
               <p className="mt-4 text-xl leading-snug">{words.lesson}</p>
-              <div className="mt-6 flex flex-wrap gap-3">
+              <div className="checker-share mt-6 flex flex-wrap gap-3">
                 <button type="button" onClick={() => void copy()} className="f6-key flex min-h-11 items-center gap-2 px-5 py-1.5 text-lg"><Copy size={18} aria-hidden />{words.copy}</button>
                 <button type="button" onClick={() => go(0)} className="f6-key plain flex min-h-11 items-center gap-2 px-5 py-1.5 text-lg"><RotateCcw size={18} aria-hidden />{words.again}</button>
               </div>

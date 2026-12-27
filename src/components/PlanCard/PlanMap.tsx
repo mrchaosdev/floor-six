@@ -33,7 +33,7 @@ export function PlanMap({ view, plan }: { view: View; plan: OwnPlan }) {
                 return (
                   <li key={i} className="flex min-w-0 gap-3 border-[3px] border-[var(--ink)] p-3" style={{ borderTopColor: person(who).ink, borderTopWidth: 9 }}>
                     <Portrait id={who} size={3} />
-                    <div className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                    <div className="plan-map-part min-w-0 leading-snug [overflow-wrap:anywhere]">
                       <p className="text-base">{person(who).name}, {own.types[type].toLowerCase()}</p>
                       <h3 className="text-lg font-semibold">{i + 1}. {title}</h3>
                       <p className="mt-1 text-base">{goal ? <>{own.goal}: {goal}</> : words.noGoal}</p>

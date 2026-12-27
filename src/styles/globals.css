@@ -104,3 +104,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+  button[lang] { min-width: 2.75rem; }
+  footer li a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+}

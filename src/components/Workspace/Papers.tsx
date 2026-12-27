@@ -39,9 +39,9 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
 
   return (
     <>
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="papers flex h-full min-h-0 flex-col">
       {ready ? (
-        <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[var(--ink)] [&_button:focus-visible]:!outline-offset-2 [&_button:focus-visible]:!outline-[var(--ink)]">
+        <div className="papers-ready flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2 bg-[var(--cool)] px-3 py-2 font-['Bai_Jamjuree'] text-[var(--ink)] [&_button:focus-visible]:!outline-offset-2 [&_button:focus-visible]:!outline-[var(--ink)]">
           <p ref={heading} tabIndex={-1} className="mr-auto flex min-h-11 outline-none items-center gap-2 text-xl font-semibold"><Check aria-hidden strokeWidth={3} />{workspace(view.look).ready}</p>
           {job && onTake ? <button type="button" onClick={() => onTake("take")} className="f6-key mb-1 flex min-h-11 items-center gap-2 px-4"><Package size={19} aria-hidden />{takeaway(job.lang).take}</button> : null}
           {job && onTake && gaps ? <button type="button" onClick={() => onTake("fill")} className="f6-key plain mb-1 flex min-h-11 items-center gap-2 px-4"><PencilLine size={19} aria-hidden />{takeaway(job.lang).fill}</button> : null}
@@ -59,21 +59,21 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
                 <span className="min-w-0 truncate">{file(id)}</span><span className="ml-auto shrink-0 text-[15px]">{ui.status[plan.status[id]]}</span>{content ? <Maximize2 size={15} className="shrink-0" /> : null}
               </button>
               {content ? (
-                <div className={cn("f6-paper min-h-0 flex-1 overflow-y-auto", plan.status[id] === "fixing" && "outline-[3px] -outline-offset-[3px] outline-[#ff8d85]")}>{sheet(id)}{missed ? <p className="m-3 border-[3px] border-[#a12f2f] p-2 font-semibold text-[#a12f2f]">{ui.unchecked} {missed}</p> : null}</div>
+                <div className={cn("papers-paper", "f6-paper min-h-0 flex-1 overflow-y-auto", plan.status[id] === "fixing" && "outline-[3px] -outline-offset-[3px] outline-[#ff8d85]")}>{sheet(id)}{missed ? <p className="m-3 border-[3px] border-[#a12f2f] p-2 font-semibold text-[#a12f2f]">{ui.unchecked} {missed}</p> : null}</div>
               ) : <p className="grid min-h-0 flex-1 place-items-center border-2 border-t-0 border-dashed border-[var(--t3)] p-4 text-center">{waits(id)}</p>}
             </li>
           );
         })}
       </ul>
       </div>
-      <dialog ref={dialog} onClose={() => setOpen(null)} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} aria-label={open ? file(open) : undefined} className="f6-term m-auto w-[min(36rem,calc(100vw-2rem))] border-[3px] border-[var(--ink)] p-0 backdrop:bg-[#14151f]/80">
+      <dialog ref={dialog} onClose={() => setOpen(null)} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} aria-label={open ? file(open) : undefined} className="papers-dialog f6-term m-auto w-[min(36rem,calc(100vw-2rem))] border-[3px] border-[var(--ink)] p-0 backdrop:bg-[#14151f]/80">
         {open && plan.status[open] ? (
-          <div className="flex max-h-[85vh] flex-col">
-            <div className="flex h-12 shrink-0 items-center pl-4 font-medium text-[var(--ink)] [&_button:focus-visible]:!outline-[var(--ink)]" style={{ background: person(owner(open)).ink }}>
+          <div className="papers-open flex max-h-[85vh] flex-col">
+            <div className="papers-open-title flex h-12 shrink-0 items-center pl-4 font-medium text-[var(--ink)] [&_button:focus-visible]:!outline-[var(--ink)]" style={{ background: person(owner(open)).ink }}>
               <span className="mr-auto min-w-0 truncate">{file(open)}, {person(owner(open)).name}</span>
               <button type="button" aria-label={ui.close} onClick={() => dialog.current?.close()} className="grid size-12 place-items-center hover:bg-[var(--ink)] hover:text-white"><X /></button>
             </div>
-            <div className="f6-paper min-h-[24rem] overflow-y-auto text-[19px]">{paper(open) ? sheet(open) : null}</div>
+            <div className="papers-open-paper f6-paper min-h-[24rem] overflow-y-auto text-[19px]">{paper(open) ? sheet(open) : null}</div>
           </div>
         ) : null}
       </dialog>
