@@ -18,7 +18,7 @@ Start in `src/App.tsx`. Colours, corners and speeds are in `src/styles/tokens.cs
 - `src/Plan.tsx`, `src/own.ts`: plan a job yourself, with advice
 - `src/lesson.ts`: every explanation, in English and Vietnamese
 
-`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the three APIs, including what happens when they fail. What comes next is in `docs/PLAN.md`.
+`npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the three APIs, including what happens when they fail. What comes next is in `TODO.md`.
 
 ## Live AI
 
