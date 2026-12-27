@@ -51,8 +51,8 @@ export function Office({ director, follow, label, className, onPick }: { directo
       // Whole pixels only, or the drawing goes soft.
       // The field is shown close up and the camera runs after the developer.
       const fits = (night ? host.clientHeight / (tall * T) : Math.min(host.clientWidth / (across * T), host.clientHeight / (tall * T))) + 0.01;
-      // A phone takes half steps, which its dense screen still draws sharp, so that everyone is in view.
-      scale = host.clientWidth < 640 ? Math.max(1.5, Math.floor(fits * 2) / 2) : Math.max(2, Math.floor(fits));
+      // A small room takes half steps, so that everyone is in view, and never grows past two.
+      scale = host.clientWidth < 640 ? Math.min(2, Math.max(1.5, Math.floor(fits * 2) / 2)) : Math.max(2, Math.floor(fits));
       canvas.current!.width = Math.round(host.clientWidth * dpr);
       canvas.current!.height = Math.round(host.clientHeight * dpr);
       ink.setTransform(dpr, 0, 0, dpr, 0, 0);

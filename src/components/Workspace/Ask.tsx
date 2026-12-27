@@ -20,7 +20,8 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
   // A question from the lead is the thing to answer now, so the jobs to try step aside.
   const asked = /[?？]/.test(note);
   return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] lg:w-[20rem] lg:overflow-y-auto xl:w-[24rem] xl:px-6 xl:py-5">
+    <div className="flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] lg:flex-1 lg:overflow-y-auto xl:grid xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:gap-x-12 xl:px-8 xl:py-6">
+      <div className="flex min-w-0 flex-col gap-2">
       {open && !asked ? (
         <section aria-label={words.open} className="border-[3px] border-[var(--ink)] bg-white p-2.5 leading-snug">
           <h2 className="font-semibold">{words.open}</h2>
@@ -40,9 +41,10 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
         </>
       ) : <h2 className="f6-big text-[2.6rem]">{words.question}</h2>}
       <Field big value={typed} onChange={onType} onSend={() => onSend(typed)} label={asked ? words.reply(lead) : words.question} hint={asked ? words.reply(lead) : words.type} send={asked ? words.send : words.give} />
+      {note && !asked ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
+      </div>
       {asked ? null : (
-        <>
-          {note ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
+        <div className="flex min-w-0 flex-col gap-2 xl:row-span-2">
           <h3 className="mt-1 font-semibold">{words.orTry}</h3>
           <ul className="grid gap-1.5">
             {[...look.jobs.map(({ ask }, i) => [ask, SIGNS[look.id][i] ?? Rocket] as const), ...words.ideas.map((ask, i) => [ask, IDEAS[look.lang][i] ?? Rocket] as const)].map(([ask, Sign]) => {
@@ -50,7 +52,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
             })}
           </ul>
           <Past lang={look.lang} className="flex min-h-11 items-center gap-2 text-left font-semibold underline decoration-2 underline-offset-4 hover:no-underline" />
-        </>
+        </div>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-x-4 leading-snug">
         {asked ? null : <p>{view.live ? words.liveCosts : words.demoFree}</p>}

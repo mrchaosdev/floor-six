@@ -120,6 +120,8 @@ export function Workspace({ director, view, server, held }: { director: Director
   const fill = <button type="button" aria-pressed={full} aria-label={full ? words.leave : words.full} title={full ? words.leave : words.full} onClick={toggleFull} className={small}>{full ? <Minimize size={19} /> : <Maximize size={19} />}</button>;
   const over = "absolute top-2 bg-[var(--t0)] hover:text-white";
   /** Cards in the middle of the room on a wide screen, above it on a narrow one. */
+  /** The room is something to glance at, so on a wide screen it stays small and leaves the space to the job. */
+  const strip = "lg:w-[26rem] xl:w-[34rem]";
   const top = "lg:absolute lg:inset-0 lg:z-10";
 
   const header = before ? null : (
@@ -145,7 +147,7 @@ export function Workspace({ director, view, server, held }: { director: Director
   const body = (
     <div key="body" className={cn("flex min-h-0 flex-1 flex-col", before && "lg:flex-row")}>
       {before ? <Ask director={director} view={view} server={server} typed={typed} onType={type} onSend={send} note={note} open={openJob} onOpen={onward} onDrop={() => { touch(); dropOpen(); }} /> : null}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--t0)]">
+      <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--t0)]", before && cn("lg:flex-none", full ? "lg:w-1/2" : strip))}>
         {asking && plan ? <div className={cn(top, "flex justify-center bg-[var(--t1)]/70 p-2 lg:items-center lg:p-3")}><Approve director={director} view={view} plan={plan} typed={typed} onType={type} onSend={send} /></div> : null}
         {stuck && !asking ? <div className={cn(top, "flex min-h-0 justify-center p-2 lg:items-center lg:p-3")}><div className="f6-term flex max-h-full min-h-0 w-full flex-col p-1.5 lg:w-[34rem]"><StuckBox director={director} view={view} /></div></div> : null}
         {result && plan ? (
@@ -176,9 +178,9 @@ export function Workspace({ director, view, server, held }: { director: Director
         <div className={cn("shrink-0 p-2", asking && "bg-[var(--soft)] pt-0")}><Field value={typed} onChange={type} onSend={() => send(typed)} label={asking ? words.orChange : words.change} send={words.send} /></div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn("flex shrink-0", done ? "h-[15rem] [@media(max-height:50rem)]:hidden" : "h-[42%] [@media(min-height:54rem)]:h-[22rem] [@media(min-height:66rem)]:h-[29rem]")}>
-          <div className="f6-dark relative isolate z-0 min-w-0 flex-1">{room}</div>
-          <div className="flex w-[17rem] shrink-0 flex-col border-l-2 border-[var(--t2)] xl:w-[23rem]">
+        <div className={cn("flex shrink-0", done ? "h-[17rem] [@media(max-height:50rem)]:hidden" : "h-[17rem]")}>
+          <div className={cn("f6-dark relative isolate z-0 shrink-0", strip)}>{room}</div>
+          <div className="flex min-w-0 flex-1 flex-col border-l-2 border-[var(--t2)]">
             <Team slim director={director} view={view} followed={followed} onPick={(who) => { if (followed === who) watch(null); else open(who); }} />
             <div className="min-h-0 flex-1"><Log slim director={director} view={view} followed={followed} onWatch={watch} /></div>
           </div>
@@ -194,7 +196,7 @@ export function Workspace({ director, view, server, held }: { director: Director
     <div id="floor" ref={outer} className={cn("flex scroll-mt-[67px] flex-col", full && "fixed inset-0 z-50 overflow-y-auto bg-[var(--wall)] p-1 lg:p-3" )}
       onClick={(event) => { if ((event.target as Element).closest('a[href^="#"]')) leaveFull(); }}>
       <section ref={frame} aria-label={words.section} onPointerDown={touch} onKeyDown={touch}
-        className={cn("flex min-h-0 w-full flex-col border-y-[3px] border-[var(--ink)]", full ? "lg:flex-1 lg:border-x-[3px]" : "lg:h-[clamp(40rem,calc(100svh-9.75rem),62rem)]")}
+        className={cn("flex min-h-0 w-full flex-col border-y-[3px] border-[var(--ink)]", full ? "lg:flex-1 lg:border-x-[3px]" : before ? "lg:min-h-[26rem]" : "lg:h-[clamp(40rem,calc(100svh-9.75rem),62rem)]")}
         style={{ "--who": `${Math.max(7, ...STAFF.map(({ name }) => name.length)) + 0.5}ch` } as CSSProperties}>
         {playing ? <button type="button" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onClick={another} className="min-h-11 shrink-0 bg-[var(--wall)] px-3 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline">{words.playing}</button> : null}
         {/* Read in the order it is seen: on a narrow screen what you can do comes before the room. */}

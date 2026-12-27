@@ -45,7 +45,7 @@ export function Team({ director, view, followed, onPick, slim = false }: { direc
   // Before there is a split a card has nothing to open.
   const idle = !view.plan;
   return (
-    <ul aria-label={workspace(view.look).team} className={cn("f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)]", slim ? "font-['Bai_Jamjuree'] text-[16px]" : "sm:grid-cols-3 lg:grid-cols-6")}>
+    <ul aria-label={workspace(view.look).team} className={cn("f6-dark grid shrink-0 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)]", slim ? "grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(max(10rem,30%),1fr))] font-['Bai_Jamjuree'] text-[16px]" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6")}>
       {STAFF.map(({ id }) => {
         const { icon: Icon, state, done } = now(id, director, view);
         return (
