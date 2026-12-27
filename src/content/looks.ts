@@ -276,5 +276,17 @@ export const OFFICE_VI: Look = {
 export const LOOKS = { office: OFFICE, farm: FARM, night: NIGHT };
 /** The same scene in the same language, with the names as they were written. */
 export const lookOf = (id: Look["id"], lang: Lang): Look => (id === "office" && lang === "vi" ? OFFICE_VI : LOOKS[id]);
-/** Vietnamese browsers start in Vietnamese. */
-export const firstLook = (): Look => lookOf("office", typeof navigator !== "undefined" && /^vi\b/i.test(navigator.language ?? "") ? "vi" : "en");
+
+const CHOSEN = "floor-six:look";
+/** The look and the language you picked, so a reload does not take them away. */
+export function chooseLook({ id, lang }: Look) {
+  try { localStorage.setItem(CHOSEN, JSON.stringify({ id, lang })); } catch { /* private window */ }
+}
+function chosenLook(): Look | null {
+  try {
+    const it = JSON.parse(localStorage.getItem(CHOSEN) ?? "null") as { id?: unknown; lang?: unknown } | null;
+    return Object.values(LOOKS).some(({ id }) => id === it?.id) && (it?.lang === "vi" || it?.lang === "en") ? lookOf(it.id as Look["id"], it.lang) : null;
+  } catch { return null; }
+}
+/** What you picked before. Otherwise Vietnamese browsers start in Vietnamese. */
+export const firstLook = (): Look => chosenLook() ?? lookOf("office", typeof navigator !== "undefined" && /^vi\b/i.test(navigator.language ?? "") ? "vi" : "en");

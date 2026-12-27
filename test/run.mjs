@@ -838,6 +838,19 @@ const tests = {
     assert.equal(director.papers[FINAL].output.title, "Sinh nhật bé Na");
     assert.ok(Object.values(director.papers).some(({ output }) => output.background === "#2f55c4"));
   },
+  async "the look and the language you picked survive a reload"() {
+    const store = new Map();
+    const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) } });
+    try {
+      const { chooseLook, firstLook, lookOf } = await load("/src/content/looks.ts");
+      const usual = firstLook();
+      for (const look of [lookOf("office", "vi"), lookOf("office", "en"), lookOf("farm", "vi")]) { chooseLook(look); assert.equal(firstLook(), look); }
+      for (const wrong of ["{", "null", "4", '{"id":"moon","lang":"vi"}', '{"id":"office","lang":"fr"}']) { store.set("floor-six:look", wrong); assert.equal(firstLook(), usual); }
+    } finally {
+      if (old) Object.defineProperty(globalThis, "localStorage", old); else delete globalThis.localStorage;
+    }
+  },
   async "a job cut off by a reload goes on where it was"() {
     const { isKept } = await load("/src/team/kept.ts");
     const doneOf = (director) => Object.values(director.view.plan?.status ?? {}).filter((status) => status === "done").length;
