@@ -180,10 +180,10 @@ export function Workspace({ director, view, server, held }: { director: Director
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn("flex shrink-0", done ? "h-[17rem] [@media(max-height:50rem)]:hidden" : "h-[17rem]")}>
           <div className={cn("f6-dark relative isolate z-0 shrink-0", strip)}>{room}</div>
-          <div className="flex min-w-0 flex-1 flex-col border-l-2 border-[var(--t2)]">
+          <div className="@container min-w-0 flex-1 border-l-2 border-[var(--t2)]"><div className="flex h-full flex-col @md:flex-row">
             <Team slim director={director} view={view} followed={followed} onPick={(who) => { if (followed === who) watch(null); else open(who); }} />
-            <div className="min-h-0 flex-1"><Log slim director={director} view={view} followed={followed} onWatch={watch} /></div>
-          </div>
+            <div className="min-h-0 min-w-0 flex-1"><Log slim director={director} view={view} followed={followed} onWatch={watch} /></div>
+          </div></div>
         </div>
         <div className="min-h-0 flex-1 border-t-2 border-[var(--t2)]">
           <Details slim director={director} view={view} spin={spin} tab={under ?? (done ? "files" : "map")} onTab={setUnder} picked={picked} onPick={setPicked} followed={followed} onWatch={watch} job={job} onAnother={another} onTake={setTaking} />

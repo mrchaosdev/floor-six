@@ -40,12 +40,38 @@ function now(id: Role, director: Director, view: View): Now {
   return { icon: Minus, state: words.notYet };
 }
 
+/** One line each, for beside the log. Whoever has nothing going on is only a name. */
+function Line({ id, director, view }: { id: Role; director: Director; view: View }) {
+  const { icon: Icon, state, done } = now(id, director, view);
+  return (
+    <>
+      <Portrait id={id} size={1.5} off={view.away.includes(id)} />
+      <span className="shrink-0"><Name id={id} /></span>
+      <span className={cn("ml-auto min-w-0 truncate text-white @max-md:sr-only", Icon === Minus && "sr-only")}>{state}</span>
+      {Icon === Minus ? null : <Icon aria-hidden size={14} strokeWidth={3} className="shrink-0 text-white @max-md:ml-auto" />}
+      {done === undefined ? null : <i aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left" style={{ background: person(id).ink, transform: `scaleX(${done})` }} />}
+    </>
+  );
+}
+
 /** Progress at a glance. Pick someone to follow them and see what they were given. */
 export function Team({ director, view, followed, onPick, slim = false }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void; /** Beside the room instead of under it. */ slim?: boolean }) {
   // Before there is a split a card has nothing to open.
   const idle = !view.plan;
+  if (slim) return (
+    <ul aria-label={workspace(view.look).team} className="f6-dark grid shrink-0 grid-cols-2 gap-px bg-[var(--t1)] font-['Bai_Jamjuree'] text-[15px] text-[var(--t4)] @md:w-[15rem] @md:grid-cols-1 @md:grid-rows-6 @md:border-r-2 @md:border-[var(--t2)]">
+      {STAFF.map(({ id }) => (
+        <li key={id} className="min-w-0">
+          <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={`${person(id).name}: ${now(id, director, view).state}`}
+            className="relative flex h-full min-h-9 w-full items-center gap-2 overflow-hidden bg-[var(--t0)] px-2 text-left enabled:hover:bg-[var(--t5)] disabled:opacity-60 aria-disabled:cursor-default aria-disabled:hover:bg-[var(--t0)] aria-pressed:bg-[var(--t5)]">
+            <Line id={id} director={director} view={view} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <ul aria-label={workspace(view.look).team} className={cn("f6-dark grid shrink-0 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)]", slim ? "grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(max(10rem,30%),1fr))] font-['Bai_Jamjuree'] text-[16px]" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6")}>
+    <ul aria-label={workspace(view.look).team} className={"f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)] sm:grid-cols-3 lg:grid-cols-6"}>
       {STAFF.map(({ id }) => {
         const { icon: Icon, state, done } = now(id, director, view);
         return (
