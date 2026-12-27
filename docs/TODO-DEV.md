@@ -274,7 +274,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 3: bộ não
 
-- [ ] **M3-1 Khung gọi model.** Một giao diện chung: nhắn, công cụ, trả lời từng đoạn, đếm token, hủy giữa chừng.
+- [x] **M3-1 Khung gọi model.** Một giao diện chung: nhắn, công cụ, trả lời từng đoạn, đếm token, hủy giữa chừng.
   - Vùng: `floor-model/src/lib.rs`
   - Chờ: D0-3
   - Xong khi: chạy được với một hãng giả trong test, hủy là dừng ngay.
@@ -282,10 +282,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-model/src/claude.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung, có prompt cache, đối chiếu với tài liệu chính thức lúc làm.
+  - Còn: mới chạy với máy chủ giả, chưa gọi API thật.
 - [ ] **M3-3 Kiểu OpenAI.** GPT, DeepSeek, GLM, Ollama và địa chỉ tự nhập.
   - Vùng: `floor-model/src/openai.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung, chạy thật được với Ollama trên máy.
+  - Còn: mã đã có và qua test với máy chủ giả. Chưa chạy thật với Ollama, chưa có giá, chưa nối vào máy chủ.
 - [ ] **M3-4 Gemini.**
   - Vùng: `floor-model/src/gemini.rs`
   - Chờ: M3-1
@@ -302,19 +304,19 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-core/src/budget.rs`
   - Chờ: M3-6
   - Xong khi: không gọi thêm lượt nào khi đã chạm mức. Có nói rõ lượt đang chạy vẫn có thể vượt một chút.
-- [ ] **M3-8 Công cụ đọc và tìm.**
+- [x] **M3-8 Công cụ đọc và tìm.**
   - Vùng: `floor-tools/src/read.rs`
   - Chờ: R1-5
   - Xong khi: kết quả dài được cắt có báo, agent biết cách đọc tiếp.
-- [ ] **M3-9 Công cụ sửa file.** Chỉ trong worktree của agent.
+- [x] **M3-9 Công cụ sửa file.** Chỉ trong worktree của agent.
   - Vùng: `floor-tools/src/edit.rs`
   - Chờ: R1-7
   - Xong khi: đoạn cần sửa không còn khớp thì báo lỗi, không sửa bừa.
-- [ ] **M3-10 Công cụ chạy lệnh.** Giới hạn thời gian, kích thước, biến môi trường. Dừng là dừng cả tiến trình con.
+- [x] **M3-10 Công cụ chạy lệnh.** Giới hạn thời gian, kích thước, biến môi trường. Dừng là dừng cả tiến trình con.
   - Vùng: `floor-tools/src/run.rs`
   - Chờ: R1-6
   - Xong khi: đúng trên cả Windows, macOS và Linux. Key không lọt vào biến môi trường của lệnh.
-- [ ] **M3-11 Vòng lặp agent.** Nghĩ, gọi công cụ, đọc kết quả, dừng khi đạt.
+- [x] **M3-11 Vòng lặp agent.** Nghĩ, gọi công cụ, đọc kết quả, dừng khi đạt.
   - Vùng: `floor-core/src/agent.rs`
   - Chờ: M3-1, M3-8, M3-9, M3-10
   - Xong khi: tự sửa được một lỗi trong dự án mẫu và chạy test xanh. Có giới hạn số bước, nhận ra khi đang lặp lại chính mình.
@@ -325,23 +327,23 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 4: nhiều agent, duyệt và gộp
 
-- [ ] **T4-1 Trưởng nhóm chia việc.** Đọc dự án trước, chia phần, đoán file mỗi phần sẽ đụng.
+- [x] **T4-1 Trưởng nhóm chia việc.** Đọc dự án trước, chia phần, đoán file mỗi phần sẽ đụng.
   - Vùng: `floor-core/src/plan.rs`
   - Chờ: M3-11
   - Xong khi: việc nhỏ thì chỉ dùng một agent và nói vì sao. Hai phần đụng cùng file thì xếp nối tiếp.
-- [ ] **T4-2 Chạy song song.** Theo thứ tự phụ thuộc, có giới hạn số agent.
+- [x] **T4-2 Chạy song song.** Theo thứ tự phụ thuộc, có giới hạn số agent.
   - Vùng: `floor-core/src/schedule.rs`
   - Chờ: T4-1
   - Xong khi: một agent hỏng chỉ dừng phần của nó và những phần chờ nó.
-- [ ] **T4-3 Người kiểm tra.** Agent mới, không thấy lời giải thích của người viết, tự chạy test.
+- [x] **T4-3 Người kiểm tra.** Agent mới, không thấy lời giải thích của người viết, tự chạy test.
   - Vùng: `floor-core/src/review.rs`
   - Chờ: T4-2
   - Xong khi: bắt được lỗi cài sẵn trong dự án mẫu. Trả lại tối đa hai lần, sau đó hỏi người dùng.
-- [ ] **T4-4 Nhánh nháp để gộp.** Gộp từng phần vào nhánh nháp, chạy test sau mỗi lần.
+- [x] **T4-4 Nhánh nháp để gộp.** Gộp từng phần vào nhánh nháp, chạy test sau mỗi lần.
   - Vùng: `floor-repo/src/merge.rs`
   - Chờ: R1-7, T4-2
   - Xong khi: đụng nhau thì chỉ rõ chỗ và ai viết. Nhánh của người dùng chưa đổi.
-- [ ] **T4-5 Đưa vào dự án.** Chỉ khi người dùng bấm, chọn được từng file.
+- [x] **T4-5 Đưa vào dự án.** Chỉ khi người dùng bấm, chọn được từng file.
   - Vùng: `floor-repo/src/accept.rs`
   - Chờ: T4-4
   - Xong khi: có nút hoàn tác. Dự án đã đổi trong lúc chờ thì báo trước khi đụng vào.
@@ -393,14 +395,16 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 5: an toàn
 
-- [ ] **S5-1 Danh sách lệnh.** Chạy luôn, phải hỏi, cấm hẳn. Người dùng chỉnh được theo dự án.
+- [x] **S5-1 Danh sách lệnh.** Chạy luôn, phải hỏi, cấm hẳn. Người dùng chỉnh được theo dự án.
   - Vùng: `floor-tools/src/policy.rs`
   - Chờ: M3-10
   - Xong khi: lệnh ghép bằng `&&`, `|`, `;`, `$()` hay lệnh gọi lệnh khác không lách được. Không hiểu lệnh thì hỏi.
+  - Còn: chỉnh theo dự án bằng file luật, chưa có màn hình để chỉnh.
 - [ ] **S5-2 Nhốt agent.** Dùng cơ chế của từng hệ điều hành để chỉ ghi được vào worktree.
   - Vùng: `floor-tools/src/sandbox/`
   - Chờ: S5-1
   - Xong khi: có bảng ghi rõ từng hệ chặn được gì, chưa chặn được gì. Máy nào không có thì phải báo cho người dùng, không im lặng bỏ qua.
+  - Còn: chưa làm. `npm test` chạy code do agent viết với quyền của người dùng.
 - [ ] **S5-3 Cất key.** Dùng kho mật khẩu của Windows, macOS và Linux.
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
