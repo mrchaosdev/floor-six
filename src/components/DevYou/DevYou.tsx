@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, LayoutDashboard, Settings, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { money, useDesk } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
@@ -30,7 +30,7 @@ export function DevYou() {
 
   return (
     <section aria-label={say.title} className="dev-you flex min-h-0 flex-1 flex-col">
-      <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2>{book && state ? <span className={cn("pr-2 font-medium", ["approval", "ready"].includes(state) ? "text-[var(--sun)]" : "text-[var(--dim)]")}>{say.states[state]}</span> : null}</div>
+      <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2>{book && state ? <span className={cn("pr-2 font-medium", ["approval", "ready"].includes(state) ? "text-[var(--sun)]" : "text-[var(--dim)]")}>{say.states[state]}</span> : null}<button type="button" onClick={() => open("board")} title={words.board.title} aria-label={words.board.title} className="icon lg:hidden"><LayoutDashboard size={16} /></button><button type="button" onClick={() => open("settings")} title={words.settings.title} aria-label={words.settings.title} className="icon lg:hidden"><Settings size={16} /></button></div>
       <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
         <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
           {asks.map((asked) => <DevAllow key={asked.id} asked={asked} />)}

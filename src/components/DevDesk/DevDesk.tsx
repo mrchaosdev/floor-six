@@ -115,7 +115,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
   const memory = `floor-six-dev-tabs:${project.path}`;
   const [layout, setLayout] = useState<Layout>(() => firstLayout(kept(memory), !session.server || session.store.get().data.jobs.length > 0) ?? (session.server ? openTab(openTab(EMPTY, "file:src/cart.js"), "file:README.md", { quiet: true }) : EMPTY));
   useEffect(() => keep(memory, JSON.stringify(layout)), [memory, layout]);
-  const [panel, setPanel] = useState<Panel>("code");
+  const [panel, setPanel] = useState<Panel>(session.server && !book ? "you" : "code");
   const [below, setBelow] = useState<Below>("log");
   const [target, setTarget] = useState<Desk["target"]>(null);
   const [question, setQuestion] = useState<{ asked: Question; done: (id: string | null) => void } | null>(null);
@@ -202,7 +202,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, tel
     before.current = state;
     if (book?.job.state === "approval") { setDraft(null); show("plan", { quiet: first || docs.dirty().length > 0 }); setBelow("log"); }
     if (book?.job.state === "ready") { setWhose(null); show("diff", { quiet: first || docs.dirty().length > 0 }); }
-    if (book?.job.state === "approval" || book?.job.state === "ready") setPanel("you");
+    if (book?.job.state === "approval" || book?.job.state === "ready" || (book?.job.state === "accepted" && !first)) setPanel("you");
   }, [state]);
   useEffect(() => { setDraft(null); }, [book?.plan]);
 

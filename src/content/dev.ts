@@ -1,6 +1,7 @@
 import type { Lang } from "@/team/jobs";
 import type { PageId } from "@/content/pages";
 import type { AgentState, ErrorCode, GitMark, JobState, LineKind, Role } from "@/dev/wire";
+export type { HintId } from "./dev-desk";
 import { DESK_EN, DESK_VI, MORE_EN, MORE_VI } from "./dev-desk";
 
 const list = (names: string[], and: string) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`);
@@ -28,7 +29,7 @@ const FIRST_EN = {
   editor: {
     loading: "Opening", binary: "This is not a text file, so it cannot be shown here.", tooLarge: "Larger than 5 MB. Open it in another program.", saved: "Saved", save: "Save", saving: "Saving", again: "Try again", close: "Close",
     changed: "Someone else changed this file while you were typing.", gone: "This file is no longer on disk.", compare: "Compare", mine: "Keep mine", theirs: "Take the one on disk", back: "Write it again",
-    mineAsk: "Write over the file on disk?", mineText: "The change that someone else made to it is lost.", place: (line: number, column: number) => `Line ${line}, column ${column}`, chosen: (n: number) => `${n} selected`, cursors: (n: number) => `${n} cursors`, find: "Find", label: (name: string) => `Text of ${name}`,
+    mineAsk: "Write over the file on disk?", mineText: "The change that someone else made to it is lost.", place: (line: number, column: number) => `Line ${line}, column ${column}`, chosen: (n: number) => `${n} selected`, cursors: (n: number) => `${n} cursors`, find: "Find", label: (name: string) => `Text of ${name}. Escape and then Tab leads out of it.`,
     /** The words of the search panel. Empty: it speaks English by itself. */
     phrases: {} as Record<string, string>,
   },
@@ -48,7 +49,7 @@ const FIRST_EN = {
   },
   notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
   brief: {
-    title: "Hand out a job", text: "What should be done?", demo: "The demo has one recorded job.", budget: "At most", go: "Make a plan", next: "Next job",
+    title: "Hand out a job", text: "What should be done?", demoTitle: "Watch a team work", demo: "A team of AI agents splits up a job and works on copies of the project. You approve the plan and the commands, then take the result. This is a recording: no real AI, no cost, nothing on your computer is touched.", demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Make a plan", next: "Next job",
   },
   plan: {
     title: "Plan", version: (n: number) => `version ${n}`, together: (n: number) => (n > 1 ? `${n} at the same time` : "first"), then: (n: number) => (n > 1 ? `then ${n} at the same time` : "then"), who: "Who", name: "Part", brief: "What to do", files: "Files it will touch", done: "Done when", estimate: "about", after: "After", remove: (name: string) => `Leave out ${name}`,
@@ -60,7 +61,7 @@ const FIRST_EN = {
   },
   diff: {
     title: "Changes", all: "Everyone", whose: "Made by", files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`, side: "Side by side", one: "One column", next: "Next change (n)", before: "Previous change (p)", none: "No changes yet.", binary: "Not a text file.", open: "Open the file",
-    take: (name: string) => `Take ${name} along`, accept: (n: number) => `Put ${n} ${n === 1 ? "file" : "files"} into the project`, lines: (path: string) => `Changes in ${path}. n and p go from change to change.`, kinds: { same: "", add: "added", del: "removed" } as Record<LineKind, string>, disk: "On disk", mine: "Yours",
+    take: (name: string) => `Take ${name} along`, accept: (n: number) => `Put ${n} ${n === 1 ? "file" : "files"} into the project`, lines: (path: string) => `Changes in ${path}. n and p go from change to change.`, kinds: { same: "", add: "added", del: "removed" } as Record<LineKind, string>, disk: "On disk", mine: "Yours", part: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`),
   },
   terminal: { title: "Terminal", add: "New terminal", close: (name: string) => `Close ${name}`, label: "Terminal", demo: "Try: ls, cat README.md, git status", ended: "This terminal has ended.", none: "No terminal is open.", copied: "Copied" },
   output: { title: "Commands and tests", none: "What the agents run shows up here.", states: { running: "running", passed: "passed", failed: "failed", stopped: "stopped" }, test: "test" },
@@ -122,7 +123,7 @@ const FIRST_VI: typeof FIRST_EN = {
   editor: {
     loading: "Đang mở", binary: "Không phải file chữ nên không hiện ở đây được.", tooLarge: "File lớn hơn 5 MB. Hãy mở bằng chương trình khác.", saved: "Đã lưu", save: "Lưu", saving: "Đang lưu", again: "Thử lại", close: "Đóng",
     changed: "File này vừa bị đổi ở nơi khác trong lúc bạn đang gõ.", gone: "File này không còn trên đĩa.", compare: "So sánh", mine: "Giữ bản của tôi", theirs: "Lấy bản trên đĩa", back: "Ghi lại file",
-    mineAsk: "Ghi đè lên file trên đĩa?", mineText: "Phần người khác vừa sửa trong file sẽ mất.", place: (line, column) => `Dòng ${line}, cột ${column}`, chosen: (n) => `chọn ${n} ký tự`, cursors: (n) => `${n} con trỏ`, find: "Tìm", label: (name) => `Nội dung ${name}`,
+    mineAsk: "Ghi đè lên file trên đĩa?", mineText: "Phần người khác vừa sửa trong file sẽ mất.", place: (line, column) => `Dòng ${line}, cột ${column}`, chosen: (n) => `chọn ${n} ký tự`, cursors: (n) => `${n} con trỏ`, find: "Tìm", label: (name) => `Nội dung ${name}. Bấm Escape rồi Tab để ra ngoài.`,
     phrases: {
       Find: "Tìm", Replace: "Thay bằng", next: "tiếp", previous: "trước", all: "tất cả", "match case": "phân biệt hoa thường", regexp: "biểu thức", "by word": "nguyên từ", replace: "thay", "replace all": "thay hết", close: "đóng", "Go to line": "Tới dòng", go: "đi",
       "current match": "chỗ đang chọn", "on line": "ở dòng", "replaced match on line $": "đã thay ở dòng $", "replaced $ matches": "đã thay $ chỗ", "Fold line": "Thu gọn", "Unfold line": "Mở ra", "folded code": "đoạn đã thu gọn", unfold: "mở ra", to: "tới", "Folded lines": "Đã thu gọn dòng", "Unfolded lines": "Đã mở dòng", "Selection deleted": "Đã xóa phần chọn", "Control character": "Ký tự điều khiển",
@@ -144,7 +145,7 @@ const FIRST_VI: typeof FIRST_EN = {
   },
   notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
   brief: {
-    title: "Giao việc", text: "Cần làm gì?", demo: "Bản diễn thử có một việc ghi sẵn.", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo",
+    title: "Giao việc", text: "Cần làm gì?", demoTitle: "Xem một đội làm việc", demo: "Một đội agent AI chia nhau một việc và làm trên bản sao của dự án. Bạn duyệt kế hoạch, duyệt lệnh, rồi nhận kết quả. Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo",
   },
   plan: {
     title: "Kế hoạch", version: (n) => `bản ${n}`, together: (n) => (n > 1 ? `${n} phần làm cùng lúc` : "làm trước"), then: (n) => (n > 1 ? `rồi ${n} phần cùng lúc` : "rồi tới"), who: "Ai làm", name: "Phần", brief: "Làm gì", files: "File sẽ đụng", done: "Xong khi", estimate: "khoảng", after: "Sau", remove: (name) => `Bỏ phần ${name}`,
@@ -156,7 +157,7 @@ const FIRST_VI: typeof FIRST_EN = {
   },
   diff: {
     title: "Bản sửa", all: "Cả đội", whose: "Của", files: (n) => `${n} file`, side: "Cạnh nhau", one: "Một cột", next: "Chỗ sửa sau (n)", before: "Chỗ sửa trước (p)", none: "Chưa sửa gì.", binary: "Không phải file chữ.", open: "Mở file",
-    take: (name) => `Nhận cả ${name}`, accept: (n) => `Đưa ${n} file vào dự án`, lines: (path) => `Bản sửa của ${path}. Phím n và p để nhảy qua từng chỗ sửa.`, kinds: { same: "", add: "thêm", del: "bỏ" }, disk: "Trên đĩa", mine: "Của bạn",
+    take: (name) => `Nhận cả ${name}`, accept: (n) => `Đưa ${n} file vào dự án`, lines: (path) => `Bản sửa của ${path}. Phím n và p để nhảy qua từng chỗ sửa.`, kinds: { same: "", add: "thêm", del: "bỏ" }, disk: "Trên đĩa", mine: "Của bạn", part: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`),
   },
   terminal: { title: "Terminal", add: "Thêm terminal", close: (name) => `Đóng ${name}`, label: "Terminal", demo: "Thử: ls, cat README.md, git status", ended: "Terminal này đã đóng.", none: "Chưa mở terminal nào.", copied: "Đã chép" },
   output: { title: "Lệnh và test", none: "Agent chạy lệnh gì sẽ hiện ở đây.", states: { running: "đang chạy", passed: "đạt", failed: "hỏng", stopped: "đã dừng" }, test: "test" },

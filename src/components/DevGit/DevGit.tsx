@@ -7,6 +7,7 @@ import { usePanes } from "@/dev/panes";
 import { errorOf, type DevError } from "@/dev/client";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Agent, GitFile, GitLog, GitStatus } from "@/dev/wire";
+import { DevHint } from "../DevHint";
 import { DevPanes } from "../DevPanes";
 import { MARK } from "../DevDiff/mark";
 
@@ -70,6 +71,7 @@ export function DevGit() {
       {shut ? null : <DevPanes id="git" words={words} />}
       <div className="dev-git-head head">
         <button type="button" data-part="git" aria-expanded={!shut} onClick={() => setShut(!shut)} className="flex h-full items-center gap-1.5"><ChevronDown size={13} aria-hidden className={cn("text-[var(--dim)]", shut && "-rotate-90")} />{say.title}{files.length ? <span className="font-medium text-[var(--sun)]">±{files.length}</span> : null}</button>
+        <DevHint about="git" words={words} />
         {status ? (naming ? (
           <form onSubmit={(event) => { event.preventDefault(); const branch = String(new FormData(event.currentTarget).get("branch") ?? "").trim(); if (branch) void run("switch", { branch, create: true }).then((done) => { if (done) setNaming(false); }); }} className="dev-git-new ml-auto flex min-w-0 flex-1 items-center pl-2">
             <input name="branch" autoFocus aria-label={say.newBranch} placeholder={say.newBranch} spellCheck={false} onKeyDown={(event) => { if (event.key === "Escape") setNaming(false); }} className="field code h-[24px] w-full py-0 text-[12px]" />

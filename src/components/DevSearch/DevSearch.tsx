@@ -13,21 +13,28 @@ type Asked = { q: string; regex: boolean; case: boolean; word: boolean };
 /** What it was before and what we made of it, to take it back. */
 type Done = { path: string; before: string; after: string }[];
 
+/** What was asked and what can be taken back, for when the tab was closed or another one was shown. */
+type Kept = { asked: Asked; into: string; replacing: boolean; done: Done; told: string };
+const NEW: Kept = { asked: { q: "", regex: false, case: false, word: false }, into: "", replacing: false, done: [], told: "" };
+const memory = new Map<string, Kept>();
+
 /** Words in the whole project, and other words in their place. */
 export function DevSearch() {
   const { link, project, words, tell, openFile, docs, ask, goTo } = useDesk();
   const { search: say } = words;
-  const [asked, setAsked] = useState<Asked>({ q: "", regex: false, case: false, word: false });
+  const [before] = useState(() => memory.get(project.id) ?? NEW);
+  const [asked, setAsked] = useState(before.asked);
   const [hits, setHits] = useState<Hits | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [into, setInto] = useState("");
-  const [replacing, setReplacing] = useState(false);
+  const [into, setInto] = useState(before.into);
+  const [replacing, setReplacing] = useState(before.replacing);
   const [left, setLeft] = useState<Set<string>>(new Set());
   const [shut, setShut] = useState<Set<string>>(new Set());
   const [going, setGoing] = useState<{ at: number; of: number } | null>(null);
-  const [done, setDone] = useState<Done>([]);
-  const [told, setTold] = useState("");
+  const [done, setDone] = useState(before.done);
+  const [told, setTold] = useState(before.told);
+  useEffect(() => { memory.set(project.id, { asked, into, replacing, done, told }); }, [project.id, asked, into, replacing, done, told]);
   const stop = useRef<AbortController | null>(null);
   const halt = useRef(false);
   const box = useRef<HTMLDivElement>(null);

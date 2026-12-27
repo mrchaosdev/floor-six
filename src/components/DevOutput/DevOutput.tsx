@@ -6,6 +6,7 @@ import { inkOf } from "@/dev/faces";
 import { Lines, type Piece } from "@/dev/ansi";
 import { placesIn } from "@/dev/places";
 import type { RunState } from "@/dev/wire";
+import { DevHint } from "../DevHint";
 
 const SIGN: Record<RunState, [LucideIcon, string]> = { running: [LoaderCircle, "text-[var(--sun)] animate-[dev-turn_1.6s_linear_infinite] motion-reduce:animate-none"], passed: [Check, "text-[var(--green)]"], failed: [X, "text-[var(--red)]"], stopped: [Square, "text-[var(--dim)]"] };
 const TALL = 19;
@@ -43,7 +44,7 @@ export function DevOutput({ head }: { head: ReactNode }) {
   const shown = Array.from({ length: to - from }, (_, i) => (only ? lines.bad[from + i] : from + i));
   return (
     <section aria-label={say.title} className="dev-output flex h-full min-h-0 flex-col">
-      <div className="dev-output-head head">{head}{lines.bad.length ? <button type="button" aria-pressed={bad} onClick={() => setBad(!bad)} title={bad ? say.everything : say.bad} className={cn("flex h-[22px] items-center gap-1 px-2 font-medium", bad ? "bg-[var(--red)] text-[#14182f]" : "text-[var(--red)] hover:bg-[var(--t5)]")}><TriangleAlert size={12} aria-hidden />{lines.bad.length}<span className="sr-only"> {bad ? say.everything : say.bad}</span></button> : null}</div>
+      <div className="dev-output-head head">{head}<DevHint about="tests" words={words} />{lines.bad.length ? <button type="button" aria-pressed={bad} onClick={() => setBad(!bad)} title={bad ? say.everything : say.bad} className={cn("flex h-[22px] items-center gap-1 px-2 font-medium", bad ? "bg-[var(--red)] text-[#14182f]" : "text-[var(--red)] hover:bg-[var(--t5)]")}><TriangleAlert size={12} aria-hidden />{lines.bad.length}<span className="sr-only"> {bad ? say.everything : say.bad}</span></button> : null}</div>
       {!run ? <p className="px-3 text-[var(--dim)]">{say.none}</p> : (
         <div className="dev-output-body flex min-h-0 flex-1">
           <ul className="w-[38%] max-w-64 flex-none overflow-auto border-r pb-1">

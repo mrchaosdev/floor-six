@@ -303,6 +303,7 @@ export class DemoServer {
     if (this.job) {
       this.past.set(this.job.id, this.changes(null));
       this.whose.set(this.job.id, Object.fromEntries(Object.entries(this.work).map(([id, files]) => [id, Object.keys(files)])));
+      this.rewind();
     }
     this.job = { id: `j${++this.count}`, project: "p1", text: given.text, state: "planning", trust: given.trust, budget: given.budget, spend: { ...NONE }, created: Date.now() };
     this.agents.clear(); this.stopped.clear(); this.held.clear(); this.opened.clear();
@@ -315,6 +316,14 @@ export class DemoServer {
       this.set("failed");
     } else this.next();
     return this.job;
+  }
+
+  /** The one job repairs a mistake, so to play it again the mistake has to be there again. What you changed yourself stays. */
+  private rewind() {
+    const before = this.accepted, made = this.made(null);
+    if (!before) return;
+    for (const text of [this.head, this.index, this.disk]) for (const [path, now] of Object.entries(made)) if (text[path] === (now ?? undefined)) { if (before[path] === undefined) delete text[path]; else text[path] = before[path]; }
+    this.touched(...Object.keys(made));
   }
 
   private next() {

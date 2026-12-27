@@ -13,7 +13,7 @@ export function DevPreview({ path }: { path: string }) {
   const { docs, words, openFile } = useDesk();
   const { preview: say } = words;
   const doc = useSyncExternalStore(docs.subscribe, () => docs.get(path));
-  const [html, setHtml] = useState("");
+  const [html, setHtml] = useState<string | null>(null);
   const kind = /\.svg$/i.test(path) ? "svg" : /\.html?$/i.test(path) ? "html" : "text";
   useEffect(() => { void docs.open(path); }, [docs, path]);
   useEffect(() => {
@@ -35,7 +35,8 @@ export function DevPreview({ path }: { path: string }) {
   return (
     <div className="dev-preview flex h-full min-h-0 flex-col">
       <div className="dev-preview-top flex h-7 flex-none items-center gap-3 border-b px-3 text-[12px] text-[var(--dim)] pointer-coarse:h-11"><span className="code truncate">{path}</span>{kind === "html" ? <span className="truncate">{say.alone}</span> : null}<button type="button" onClick={() => openFile(path)} title={words.diff.open} aria-label={words.diff.open} className="icon ml-auto"><FileCode2 size={14} /></button></div>
-      <iframe title={say.of(path)} srcDoc={html} sandbox={kind === "html" ? "allow-scripts" : kind === "text" ? "allow-popups allow-popups-to-escape-sandbox" : ""} referrerPolicy="no-referrer" className={`min-h-0 w-full flex-1 border-0 ${kind === "html" ? "bg-white" : "bg-[var(--t0)]"}`} />
+      {/* A frame that starts out empty stays empty in some browsers, so it comes with its text. */}
+      {html === null ? null : <iframe title={say.of(path)} srcDoc={html} sandbox={kind === "html" ? "allow-scripts" : kind === "text" ? "allow-popups allow-popups-to-escape-sandbox" : ""} referrerPolicy="no-referrer" className={`min-h-0 w-full flex-1 border-0 ${kind === "html" ? "bg-white" : "bg-[var(--t0)]"}`} />}
     </div>
   );
 }

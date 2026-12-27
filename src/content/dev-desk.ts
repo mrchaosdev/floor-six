@@ -2,8 +2,16 @@ import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
 import type { Paper, Trust } from "@/dev/wire";
 
+export type HintId = "git" | "diff" | "tests" | "trust";
+
 /** The words of the parts that came after the first ones: git, search, papers, settings and the like. */
 export const DESK_EN = {
+  hints: { title: "What do these words mean?", terms: {
+    git: [["Git", "Remembers every earlier version of your project, so you can always go back."], ["Commit", "One saved version, with a line about what changed."], ["Branch", "A line of versions next to the main one, to try something out."], ["Push", "Sends your commits to a site such as GitHub. Agents never do it."]],
+    diff: [["Changes (diff)", "The old and the new text together. Red lines with − go out, green lines with + come in."], ["Merge", "Puts the work of several agents together."], ["Your files", "They only change once you put the result into the project."]],
+    tests: [["Command", "A line that starts a program on the computer."], ["Test", "A small program that checks whether the code does what it should. Passed is good, failed means something is wrong."]],
+    trust: [["Copy (worktree)", "Each agent gets the project in a folder of its own. Yours stays as it is until you accept the result."], ["Command", "A line that starts a program on the computer."], ["Push", "Sends work to a site such as GitHub."]],
+  } as Record<HintId, [string, string][]> },
   panes: { names: { left: "left side", right: "right side", below: "lower part", team: "team", git: "Git", terminal: "terminal", log: "log" } as Record<PaneId, string>, grip: (name: string) => `Size of the ${name}`, usual: "usual size", how: "Pull to resize. Double click for the usual size.", reset: "Usual layout" },
   scene: {
     label: "A cornfield at night. A developer with a whip keeps an eye on the team.", quiet: "Sound off", loud: "Sound on",
@@ -69,6 +77,12 @@ export const MORE_VI: typeof MORE_EN = {
 };
 
 export const DESK_VI: Desk = {
+  hints: { title: "Mấy chữ này là gì?", terms: {
+    git: [["Git", "Nhớ mọi bản cũ của dự án, nên lúc nào cũng quay lại được."], ["Commit", "Một bản đã lưu, kèm một câu nói đã sửa gì."], ["Nhánh (branch)", "Một dòng phiên bản riêng để thử, không đụng tới bản chính."], ["Push", "Gửi các commit lên trang như GitHub. Agent không bao giờ tự làm."]],
+    diff: [["Bản sửa (diff)", "Chữ cũ và chữ mới đặt cùng nhau. Dòng đỏ có dấu − bị bỏ, dòng xanh có dấu + được thêm."], ["Gộp (merge)", "Ghép phần làm của nhiều agent lại với nhau."], ["File của bạn", "Chỉ đổi khi bạn đưa kết quả vào dự án."]],
+    tests: [["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Test", "Chương trình nhỏ kiểm tra xem code chạy đúng chưa. Đạt là đúng, hỏng là còn chỗ sai."]],
+    trust: [["Bản sao (worktree)", "Mỗi agent có một bản của dự án trong thư mục riêng. Bản của bạn giữ nguyên tới khi bạn nhận kết quả."], ["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Push", "Gửi phần đã làm lên trang như GitHub."]],
+  } },
   panes: { names: { left: "cột trái", right: "cột phải", below: "phần dưới", team: "đội", git: "Git", terminal: "terminal", log: "nhật ký" }, grip: (name) => `Kích thước ${name}`, usual: "cỡ mặc định", how: "Kéo để đổi cỡ. Nhấp đúp để về mặc định.", reset: "Về bố cục mặc định" },
   scene: {
     label: "Ruộng ngô ban đêm. Một anh dev cầm roi canh cả đội làm việc.", quiet: "Tắt tiếng", loud: "Bật tiếng",

@@ -91,6 +91,9 @@ const media = (query: string) => typeof matchMedia === "function" && matchMedia(
 /** A finger needs more room than a mouse. */
 export const rowTall = () => (media("(pointer: coarse)") ? 40 : 24);
 
+/** A line of code. */
+export const lineTall = () => (media("(pointer: coarse)") ? 30 : 20);
+
 export const money = (usd: number | null, lang: Lang) => (usd === null ? "?" : `$${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(usd)}`);
 export const short = (tokens: number, lang: Lang) => new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 }).format(tokens);
 export const clock = (at: number) => new Date(at).toTimeString().slice(0, 8);

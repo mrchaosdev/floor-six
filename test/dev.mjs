@@ -238,6 +238,8 @@ const tests = {
     await call("POST", "/jobs", { project: "p1", text: "again", files: [], trust: "askSome", budget: 1 });
     assert.deepEqual((await call("GET", `/jobs/${job.id}/diff`)).body, before);
     assert.ok((await call("GET", `/jobs/${job.id}/diff?agent=tun`)).body.files.length < before.files.length);
+    // The mistake is back, so the demo can play once more and has something to repair again.
+    assert.match((await call("GET", "/projects/p1/file?path=src/tax.js")).body.text, /Math\.floor/);
     await server.close();
   },
   async "a tree of 50,000 files opens, and follows what changes"() {

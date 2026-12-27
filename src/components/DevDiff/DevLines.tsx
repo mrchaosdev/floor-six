@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { CornerDownRight, MessageSquarePlus } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useDesk, useRows } from "@/dev/desk";
+import { lineTall, useDesk, useRows } from "@/dev/desk";
 import { placeOf } from "@/dev/notes";
 import { COLOR_RULES, languageOf, paintLines, type Span } from "@/dev/paint";
 import type { DiffLine, FileDiff } from "@/dev/wire";
@@ -10,7 +10,7 @@ type Cell = { line: DiffLine; spans: Span[] | null } | null;
 /** A note under a line. It is one row high as well; the whole of it is in the title. */
 export type Said = { id: string; line: number | null; quote: string | null; text: ReactNode; full: string; onPress?: () => void };
 type Row = { hunk: string; said?: undefined } | { said: Said; hunk?: undefined } | { hunk?: undefined; said?: undefined; left: Cell; right: Cell };
-const TALL = 20;
+const TALL = lineTall();
 
 /** The lines of a file, coloured as soon as its language has been fetched. */
 function useCells(file: FileDiff): Cell[][] {
@@ -57,7 +57,7 @@ type LineProps = { row: Row; n: number; side: boolean; here: boolean; kinds: Rec
 const Line = memo(function Line({ row, n, side, here, kinds, note, onNote }: LineProps) {
   const style = { top: n * TALL, height: TALL, lineHeight: `${TALL}px` };
   if (row.hunk !== undefined) return <div className="dev-lines-hunk absolute inset-x-0 bg-[var(--t5)] px-3 text-[12px] text-[var(--dim)]" style={style}>{row.hunk}</div>;
-  if (row.said) return <div className="dev-lines-said absolute inset-x-0 flex items-center bg-[#2b2a1c] pl-24 font-[Bai_Jamjuree] text-[12.5px] text-[#ffe3a1]" style={style} title={row.said.full}><CornerDownRight size={12} aria-hidden className="mr-1.5 shrink-0" />{row.said.onPress ? <button type="button" onClick={row.said.onPress} className="min-h-0! truncate hover:text-white">{row.said.text}</button> : <span className="truncate">{row.said.text}</span>}</div>;
+  if (row.said) return <div className="dev-lines-said absolute inset-x-0 flex items-center bg-[#2b2a1c] pl-24 max-sm:pl-3 font-[Bai_Jamjuree] text-[12.5px] text-[#ffe3a1]" style={style} title={row.said.full}><CornerDownRight size={12} aria-hidden className="mr-1.5 shrink-0" />{row.said.onPress ? <button type="button" onClick={row.said.onPress} className="min-h-0! truncate hover:text-white">{row.said.text}</button> : <span className="truncate">{row.said.text}</span>}</div>;
   const can = note && lineOf(row);
   const text = (cell: Cell, which: "old" | "new" | "both") => {
     const kind = cell?.line.kind;
@@ -89,14 +89,15 @@ export function DevLines({ file, side, label, box, said, onSay, at }: Props) {
   const [writing, setWriting] = useState<{ line: number; quote: string } | null>(null);
   const plain = useMemo(() => cells.flatMap((all, n): Row[] => {
     const { oldStart, oldLines, newStart, newLines } = file.hunks[n];
-    return [{ hunk: `@@ -${oldStart},${oldLines} +${newStart},${newLines} @@` }, ...(side ? pairs(all) : all.map((cell): Row => ({ left: cell, right: cell })))];
-  }), [cells, file, side]);
-  // A note stands under the line it is about, wherever that line went.
+    const [start, count] = newLines ? [newStart, newLines] : [oldStart, oldLines];
+    return [{ hunk: words.diff.part(start, start + Math.max(count, 1) - 1) }, ...(side ? pairs(all) : all.map((cell): Row => ({ left: cell, right: cell })))];
+  }), [cells, file, side, words]);
+  // A note stands under the line it is about, wherever that line went, and on top when the line is gone.
   const rows = useMemo(() => {
     if (!said?.length) return plain;
     const lines = plain.flatMap((row) => lineOf(row) ?? []);
     const placed = said.map((one) => ({ one, line: placeOf(one, lines) }));
-    return plain.flatMap((row): Row[] => { const line = lineOf(row)?.line; return line ? [row, ...placed.filter((note) => note.line === line).map(({ one }) => ({ said: one }))] : [row]; });
+    return [...placed.filter(({ line }) => line === null).map(({ one }): Row => ({ said: one })), ...plain.flatMap((row): Row[] => { const line = lineOf(row)?.line; return line ? [row, ...placed.filter((note) => note.line === line).map(({ one }) => ({ said: one }))] : [row]; })];
   }, [plain, said]);
   const { from, to } = useRows(box, rows.length, TALL);
   const long = useMemo(() => file.hunks.reduce((most, { lines }) => lines.reduce((most, { text }) => Math.max(most, text.replaceAll("\t", "    ").length), most), 20), [file]);

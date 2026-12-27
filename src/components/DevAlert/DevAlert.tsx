@@ -13,7 +13,7 @@ const newsOf = (books: Book[]) => new Map(books.flatMap((book): [string, { book:
 
 /** Tells when it is your turn: in the title of the tab always, and through the computer when you asked for that and look at something else. */
 export function DevAlert({ jobs }: { jobs: Book[] }) {
-  const { words, chooseJob, goTo } = useDesk();
+  const { words, project, chooseJob, goTo } = useDesk();
   const { alerts: say } = words;
   const { notify } = useSettings();
   const known = useRef<Set<string> | null>(null);
@@ -28,10 +28,8 @@ export function DevAlert({ jobs }: { jobs: Book[] }) {
       one.onclick = () => { window.focus(); chooseJob(book.job.id); goTo("you"); one.close(); };
     }
   }, [jobs]);
-  useEffect(() => {
-    const usual = document.title.replace(/^\(\d+\) /, "");
-    document.title = waiting ? `(${waiting}) ${usual}` : usual;
-    return () => { document.title = usual; };
-  }, [waiting]);
+  const usual = useRef(document.title);
+  useEffect(() => { document.title = `${waiting ? `(${waiting}) ` : ""}${project.name} · Floor Six`; }, [waiting, project.name]);
+  useEffect(() => { const { current } = usual; return () => { document.title = current; }; }, []);
   return <p role="status" className="sr-only">{waiting ? words.status.waiting(waiting) : ""}</p>;
 }

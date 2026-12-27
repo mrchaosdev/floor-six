@@ -159,11 +159,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevOpen/`
   - Chờ: U2-2
   - Xong khi: người mới hiểu agent sẽ được phép làm gì trước khi bấm mở.
+  - Đã làm phần lớn, còn thiếu: chưa có nút chọn thư mục, phải gõ đường dẫn.
 - [x] **U2-5 Xem bản sửa.** Cũ và mới cạnh nhau hoặc gộp một cột, tô màu code, nhảy qua từng file.
   - Vùng: `src/components/DevDiff/`
   - Chờ: U2-2
   - Xong khi: file 5.000 dòng vẫn cuộn mượt. Dùng được chỉ bằng bàn phím.
-- [ ] **U2-6 Góp ý từng dòng.** Bấm một dòng, gõ góp ý, gửi lại đúng agent đã viết.
+- [x] **U2-6 Góp ý từng dòng.** Bấm một dòng, gõ góp ý, gửi lại đúng agent đã viết.
   - Vùng: `src/components/DevNote/`
   - Chờ: U2-5
   - Xong khi: góp ý bám đúng dòng sau khi agent sửa file. Gom nhiều góp ý gửi một lần được.
@@ -175,15 +176,15 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevAllow/`
   - Chờ: U2-2
   - Xong khi: phím Enter không vô tình đồng ý. Lệnh dài hiện đủ, không bị cắt mất phần nguy hiểm.
-- [ ] **U2-9 Kết quả lệnh và test.** Xem trực tiếp, lọc lỗi, bấm tên file là mở.
+- [x] **U2-9 Kết quả lệnh và test.** Xem trực tiếp, lọc lỗi, bấm tên file là mở.
   - Vùng: `src/components/DevOutput/`
   - Chờ: U2-2
   - Xong khi: 100.000 dòng không làm đơ trang. Mã màu hiện đúng.
-- [ ] **U2-10 Phím tắt và bảng lệnh.** Mở bằng Ctrl+K.
+- [x] **U2-10 Phím tắt và bảng lệnh.** Mở bằng Ctrl+K.
   - Vùng: `src/components/DevKeys/`
   - Chờ: U2-1
   - Xong khi: giao việc, duyệt, dừng, chuyển agent đều làm được không cần chuột. Không chiếm phím tắt của trình duyệt.
-- [ ] **U2-11 Anh dev vẫn ở đó.** Nối sự kiện thật vào cảnh: test hỏng thì quất, chờ lâu thì hối, gộp xong thì nghỉ.
+- [x] **U2-11 Anh dev vẫn ở đó.** Nối sự kiện thật vào cảnh: test hỏng thì quất, chờ lâu thì hối, gộp xong thì nghỉ.
   - Vùng: `src/scene/night.ts`, `src/components/DevScene/`
   - Chờ: U2-2
   - Xong khi: cảnh nhỏ, tắt được tiếng, tôn trọng cài đặt giảm chuyển động.
@@ -198,7 +199,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevTree/`
   - Chờ: U2-2
   - Xong khi: dự án 50.000 file vẫn mượt. Xóa thì vào thùng rác và có hỏi lại.
-- [ ] **U2-14 Trình soạn thảo.** So CodeMirror và Monaco về dung lượng, điện thoại, tiếp cận rồi chọn. Tải riêng, không làm nặng trang Văn phòng.
+- [x] **U2-14 Trình soạn thảo.** So CodeMirror và Monaco về dung lượng, điện thoại, tiếp cận rồi chọn. Tải riêng, không làm nặng trang Văn phòng.
   - Vùng: `src/components/DevEditor/`
   - Chờ: U2-2
   - Xong khi: tô màu ít nhất 15 ngôn ngữ, tìm và thay, nhiều con trỏ, gõ tiếng Việt không lỗi, Ctrl+S lưu.
@@ -210,23 +211,25 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevSearch/`
   - Chờ: U2-14
   - Xong khi: kết quả hiện dần, dừng giữa chừng được.
+  - Đã làm phần lớn, còn thiếu: kết quả hiện một lần, chưa hiện dần.
 - [ ] **U2-17 Bảng git.** File đã đổi, thêm từng đoạn, commit, đổi nhánh.
   - Vùng: `src/components/DevGit/`
   - Chờ: U2-5
   - Xong khi: phân biệt rõ việc mình sửa và việc agent sửa.
+  - Đã làm phần lớn, còn thiếu: chưa thêm được từng đoạn.
 - [x] **U2-18 Terminal.** Nhiều tab, chép, dán, bấm tên file trong kết quả là mở.
   - Vùng: `src/components/DevTerminal/`
   - Chờ: U2-2
   - Xong khi: màu đúng, tiếng Việt đúng, chương trình toàn màn hình như `less` chạy được.
-- [ ] **U2-19 Bảng lỗi.** Gom lỗi từ test, kiểm tra kiểu và lint.
+- [x] **U2-19 Bảng lỗi.** Gom lỗi từ test, kiểm tra kiểu và lint.
   - Vùng: `src/components/DevProblems/`
   - Chờ: U2-9
   - Xong khi: bấm vào lỗi là tới đúng dòng, có nút "Giao cho agent sửa".
-- [ ] **U2-20 Kéo cỡ các ô.** Ẩn, hiện, nhớ lại lần sau.
+- [x] **U2-20 Kéo cỡ các ô.** Ẩn, hiện, nhớ lại lần sau.
   - Vùng: `src/components/DevPanes/`
   - Chờ: U2-1
   - Xong khi: kéo được bằng chuột, ngón tay và bàn phím. Có nút trở về mặc định.
-- [ ] **U2-21 Thanh trạng thái.** Nhánh, lỗi, agent đang chạy, tiền hôm nay.
+- [x] **U2-21 Thanh trạng thái.** Nhánh, lỗi, agent đang chạy, tiền hôm nay.
   - Vùng: `src/components/DevStatus/`
   - Chờ: U2-2
   - Xong khi: mục nào cũng bấm được để tới chỗ tương ứng.
@@ -234,14 +237,16 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevPreview/`
   - Chờ: U2-15
   - Xong khi: trang xem trước bị cô lập, không gọi được máy chủ của Floor Six.
+  - Đã làm phần lớn, còn thiếu: chưa xem được ảnh.
 - [ ] **U2-23 Cài đặt.** Cỡ chữ, màu, phím tắt, quyền mặc định, model cho từng vai.
   - Vùng: `src/components/DevSettings/`
   - Chờ: U2-1
   - Xong khi: tìm được theo tên, có nút trở về mặc định cho từng mục.
+  - Đã làm phần lớn, còn thiếu: chưa chọn được model cho từng vai.
 
 ### Phần giống Antigravity
 
-- [ ] **U2-24 Bàn điều khiển.** Mọi việc của mọi dự án: đang chạy, chờ mình, xong, hỏng.
+- [x] **U2-24 Bàn điều khiển.** Mọi việc của mọi dự án: đang chạy, chờ mình, xong, hỏng.
   - Vùng: `src/components/DevBoard/`
   - Chờ: U2-3
   - Xong khi: việc cần mình luôn ở trên cùng. Đổi qua lại với trình soạn thảo bằng một phím.
@@ -257,11 +262,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevPapers/`
   - Chờ: U2-5, U2-7
   - Xong khi: góp ý được lên từng loại, và biết phiên bản nào trả lời góp ý nào.
-- [ ] **U2-28 Mức tự chủ.** Hỏi mọi thứ, hỏi khi cần, tự làm trong vùng cho phép.
+  - Đã làm phần lớn, còn thiếu: chưa có ảnh chụp.
+- [x] **U2-28 Mức tự chủ.** Hỏi mọi thứ, hỏi khi cần, tự làm trong vùng cho phép.
   - Vùng: `src/components/DevTrust/`
   - Chờ: U2-8
   - Xong khi: mỗi mức nói rõ agent được làm gì. Mức cao nhất vẫn không push, không xóa ngoài worktree.
-- [ ] **U2-29 Báo khi cần.** Trên trang, và báo của hệ điều hành nếu người dùng bật.
+- [x] **U2-29 Báo khi cần.** Trên trang, và báo của hệ điều hành nếu người dùng bật.
   - Vùng: `src/components/DevAlert/`
   - Chờ: U2-24
   - Xong khi: chỉ báo khi xong, hỏng hoặc chờ duyệt.
@@ -418,7 +424,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 6: diễn thử và dạy
 
-- [ ] **L6-1 Bản diễn trên web.** Dự án mẫu và một lần chạy ghi sẵn, không cần máy chủ.
+- [x] **L6-1 Bản diễn trên web.** Dự án mẫu và một lần chạy ghi sẵn, không cần máy chủ.
   - Vùng: `src/dev/demo/`
   - Chờ: U2-1 tới U2-9, U2-13, U2-14
   - Xong khi: chạy trên GitHub Pages, ghi rõ là diễn thử, duyệt và góp ý vẫn bấm được.
@@ -501,6 +507,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: các component `Dev*`
   - Chờ: đợt 2
   - Xong khi: đạt WCAG 2.1 AA ở những màn hình chính.
+  - Đã làm phần lớn, còn thiếu: đo được tương phản, bàn phím và cỡ 200%; chưa thử trình đọc màn hình.
 - [ ] **D8-7 Tài liệu và video.** Cài đặt, cách an toàn hoạt động, giới hạn đã biết.
   - Vùng: `docs/`, `README.md`
   - Chờ: D8-2

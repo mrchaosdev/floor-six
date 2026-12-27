@@ -25,9 +25,9 @@ const Lessons = lazy(() => import("../Lessons").then((all) => ({ default: all.Le
 const Staff = lazy(() => import("../Staff").then((all) => ({ default: all.Staff })));
 const PlanYourOwn = lazy(() => import("../PlanYourOwn").then((all) => ({ default: all.PlanYourOwn })));
 const SharedPlan = lazy(() => import("../PlanCard").then((all) => ({ default: all.SharedPlan })));
-const DevDesk = lazy(() => import("../DevDesk").then((all) => ({ default: all.DevDesk })));
+const DevDesk = lazy(() => Promise.all([import("../DevDesk"), import("@/styles/dev.css")]).then(([all]) => ({ default: all.DevDesk })));
 
-/** The new 3AM is only there for who asks for it, until it is finished. */
+/** The Rust server opens the page with ?dev=1, which goes straight to the desk. */
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
 
 /** Six pages and one team. The room is always there, also behind another page, so a job goes on while you look around. */
@@ -70,8 +70,8 @@ export function FloorSix() {
     return () => window.removeEventListener("beforeunload", stay);
   }, [paid]);
 
-  /** The desk of the developer takes the whole screen. */
-  const desk = DEV && look.id === "night" && page === "work";
+  /** At three in the morning the desk of the developer takes the whole screen, unless a job from another page is on the floor. */
+  const desk = (view.phase === "idle" || director.auto) && look.id === "night" && page === "work";
 
   const take = (plan: OwnPlan, next: "work" | "plan") => {
     swapIn(plan);

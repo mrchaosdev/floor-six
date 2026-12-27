@@ -33,7 +33,7 @@ export function DevTop({ director, look, lang, words, store, project, book, onLa
         </div>
       ) : null}
       {store.link.demo ? <span title={top.demoWhy} className="border border-[var(--t3)] px-2 py-px font-semibold text-[var(--sun)]">{top.demo}</span> : null}
-      {store.link.demo ? <span className="min-w-0 truncate text-[var(--dim)] max-[94rem]:hidden">{top.demoWhy}</span> : null}
+      {store.link.demo && book ? <span className="min-w-0 truncate text-[var(--dim)] max-[94rem]:hidden">{top.demoWhy}</span> : null}
       {line.state === "off" ? <p role="status" className="flex min-w-0 items-center gap-2 text-[var(--red)]"><Unplug size={14} aria-hidden className="shrink-0" /><span className="truncate max-sm:hidden">{top.off}</span><button type="button" onClick={() => store.retry()} className="soft"><RotateCw size={13} aria-hidden />{top.retry}</button></p> : null}
       <div className="dev-top-end ml-auto flex items-center gap-3">
         {spend ? <span title={top.spend} className="flex items-center gap-2 max-sm:hidden"><b className="font-semibold text-white">{money(spend.usd, lang)}</b>{book?.job.budget ? <><i aria-hidden className="h-1.5 w-14 bg-[var(--t5)]"><i className="block h-full bg-[var(--sun)]" style={{ width: `${share * 100}%` }} /></i><span className="text-[var(--dim)]">/ {money(book.job.budget, lang)}</span></> : null}<span className="text-[var(--dim)] max-xl:hidden">{short(spend.input + spend.output, lang)} {top.tokens}</span></span> : null}

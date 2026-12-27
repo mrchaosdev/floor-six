@@ -6,6 +6,7 @@ import { diffOf } from "@/dev/diff";
 import { callOf, inkOf } from "@/dev/faces";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Diff } from "@/dev/wire";
+import { DevHint } from "../DevHint";
 import { DevLines, type Said } from "./DevLines";
 import { MARK } from "./mark";
 import { keepSide, wantsSide } from "./side";
@@ -62,6 +63,7 @@ export default function DevDiff() {
         <label className="flex items-center gap-2 text-[var(--dim)]"><span className="max-sm:sr-only">{say.whose}</span><select value={whose ?? ""} onChange={(event) => showDiff(event.target.value || null)} className="field font-semibold"><option value="">{say.all}</option>{makers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
         {files.length ? <span className="code text-[12px] whitespace-nowrap max-sm:hidden">{say.files(files.length)} <span className="text-[var(--green)]">+{files.reduce((sum, { added }) => sum + added, 0)}</span> <span className="text-[var(--red)]">−{files.reduce((sum, { removed }) => sum + removed, 0)}</span></span> : null}
         <span className="ml-auto flex">
+          <DevHint about="diff" words={words} />
           <button type="button" onClick={() => press("p")} title={say.before} aria-label={say.before} className="icon"><ArrowUp size={14} /></button>
           <button type="button" onClick={() => press("n")} title={say.next} aria-label={say.next} className="icon"><ArrowDown size={14} /></button>
           <button type="button" onClick={swap} title={side ? say.one : say.side} aria-label={side ? say.one : say.side} className="icon">{side ? <Rows2 size={14} /> : <Columns2 size={14} />}</button>
