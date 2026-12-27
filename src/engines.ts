@@ -4,6 +4,8 @@ import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import { MAKER, type Maker, type Tier } from "./staff";
 import { MODELS, type Use } from "./cost";
+import type { Lang } from "./jobs";
+import { Trouble, type Hint } from "./trouble";
 
 const env = process.env;
 /** Change these to use other models, and add their prices in cost.ts. Haiku, sonnet and opus are the names of the three sizes. */
@@ -13,12 +15,34 @@ export const models = (): Record<Maker, Record<Tier, string>> => ({
   gemini: { haiku: env.FLOOR_SIX_GEMINI_SMALL ?? MODELS.gemini.haiku, sonnet: env.FLOOR_SIX_GEMINI_MEDIUM ?? MODELS.gemini.sonnet, opus: env.FLOOR_SIX_GEMINI_LARGE ?? MODELS.gemini.opus },
 });
 
-export class Problem extends Error {}
+/** Something we can put into words, in both languages. */
+export class Problem extends Trouble {
+  readonly vi: string;
+  constructor(en: string, vi: string, hint?: Hint) {
+    super(en, hint);
+    this.vi = vi;
+  }
+}
+const noKey = (maker: Maker) => new Problem(`There is no ${MAKER[maker].name} key yet.`, `Chưa có key của ${MAKER[maker].name}.`, { down: true });
+const declined = (maker: Maker) => new Problem(`${MAKER[maker].name} declined this request.`, `${MAKER[maker].name} từ chối yêu cầu này.`, { all: true });
+const broke = (maker: Maker) => new Problem(`The connection to ${MAKER[maker].name} broke off.`, `Mất kết nối với ${MAKER[maker].name} giữa chừng.`, { again: true, down: true });
+const noCredit = (maker: Maker) => new Problem(`The ${MAKER[maker].name} account has run out of credit.`, `Tài khoản ${MAKER[maker].name} hết tiền.`, { down: true });
+const early = (maker: Maker, why: string, hint?: Hint) => new Problem(`${MAKER[maker].name} stopped early (${why}).`, `${MAKER[maker].name} dừng giữa chừng (${why}).`, hint);
+const REFUSED = /polic|safety|prohibited|invalid_prompt|blocked|usage guidelines/i;
+const BROKE = /insufficient_quota|billing|credit balance|credit_balance/i;
+/** An error a maker reports in the middle of an answer. */
+const reported = (maker: Maker, code: unknown, message = "unknown") => {
+  const all = `${code ?? ""} ${message}`;
+  if (REFUSED.test(all)) return declined(maker);
+  if (BROKE.test(all)) return noCredit(maker);
+  return new Problem(`${MAKER[maker].name} answered with an error: ${message}`, `${MAKER[maker].name} báo lỗi: ${message}`, { again: true });
+};
 
+// The office tries again by itself, where you can see it. The SDKs would do it in silence.
 /** Your key from the form, else the one on the server. Claude also takes the sign-in made by `ant auth login`. */
-const claude = (key?: string) => (key ? new Anthropic({ apiKey: key, authToken: null }) : new Anthropic());
-const gpt = (key = env.OPENAI_API_KEY) => { if (!key) throw new Problem("No API key yet."); return new OpenAI({ apiKey: key }); };
-const gemini = (key = env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY) => { if (!key) throw new Problem("No API key yet."); return new GoogleGenAI({ apiKey: key }); };
+const claude = (key?: string) => (key ? new Anthropic({ apiKey: key, authToken: null, maxRetries: 0 }) : new Anthropic({ maxRetries: 0 }));
+const gpt = (key = env.OPENAI_API_KEY) => { if (!key) throw noKey("gpt"); return new OpenAI({ apiKey: key, maxRetries: 0 }); };
+const gemini = (key = env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY) => { if (!key) throw noKey("gemini"); return new GoogleGenAI({ apiKey: key }); };
 
 /** Asks for one model by name, which costs nothing and shows that the key works. */
 export async function reach(maker: Maker, key?: string): Promise<void> {
@@ -86,8 +110,8 @@ const askClaude: Engine = async ({ model, key, signal, system, input, schema, ef
   used(claudeUses(message, model));
   const stop = message.stop_reason as string;
   if (stop === "schema_enforcement_failed") return null;
-  if (stop === "refusal") throw new Problem("Claude declined this request.");
-  if (stop !== "end_turn") throw new Problem(`Claude stopped early (${stop}).`);
+  if (stop === "refusal") throw declined("claude");
+  if (stop !== "end_turn") throw early("claude", stop);
   return message.content.filter((block) => block.type === "text").at(-1)?.text ?? "";
 };
 
@@ -116,16 +140,16 @@ const askGpt: Engine = async ({ model, key, signal, system, input, schema, effor
   let said = "";
   for await (const event of stream) {
     if (event.type === "response.output_text.delta") { said += event.delta; text(event.delta); }
-    if (event.type === "error") throw new Problem(`GPT answered with an error: ${event.message}`);
+    if (event.type === "error") throw reported("gpt", event.code, event.message);
     if (event.type !== "response.completed" && event.type !== "response.incomplete" && event.type !== "response.failed") continue;
     const { response } = event;
     if (response.usage) used([gptUse(response.model, response.usage)]);
-    if (event.type === "response.failed") throw new Problem(`GPT answered with an error: ${response.error?.message ?? "unknown"}`);
-    if (event.type === "response.incomplete") throw new Problem(`GPT stopped early (${response.incomplete_details?.reason ?? "unknown"}).`);
-    if (response.output.some((item) => item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Problem("GPT declined this request.");
+    if (event.type === "response.failed") throw reported("gpt", response.error?.code, response.error?.message);
+    if (event.type === "response.incomplete") throw response.incomplete_details?.reason === "content_filter" ? declined("gpt") : early("gpt", response.incomplete_details?.reason ?? "unknown");
+    if (response.output.some((item) => item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw declined("gpt");
     return said;
   }
-  throw new Problem("GPT’s answer stopped halfway.");
+  throw broke("gpt");
 };
 
 type GeminiCounts = { total_input_tokens?: number; total_cached_tokens?: number; total_output_tokens?: number; total_thought_tokens?: number };
@@ -142,40 +166,53 @@ const askGemini: Engine = async ({ model, key, signal, system, input, schema, ef
       generation_config: { thinking_level: effort, max_output_tokens: 16_000 },
       response_format: { type: "text", mime_type: "application/json", schema },
     },
-    { signal },
+    { signal, maxRetries: 0 },
   );
   used([nothingYet(model)]);
   start();
   let said = "";
   for await (const event of stream) {
     if (event.event_type === "step.delta" && event.delta.type === "text") { said += event.delta.text; text(event.delta.text); }
-    if (event.event_type === "error") throw new Problem(`Gemini answered with an error: ${event.error?.message ?? "unknown"}`);
+    if (event.event_type === "error") throw reported("gemini", event.error?.code, event.error?.message);
     if (event.event_type !== "interaction.completed") continue;
     const { usage, status } = event.interaction;
     if (usage) used([geminiUse(model, usage)]);
-    if (status !== "completed") throw new Problem(`Gemini stopped early (${status}).`);
+    if (status !== "completed") throw early("gemini", status, { again: status === "failed" || status === "cancelled" });
     return said;
   }
-  throw new Problem("Gemini’s answer stopped halfway.");
+  throw broke("gemini");
 };
 
 export const ENGINES: Record<Maker, Engine> = { claude: askClaude, gpt: askGpt, gemini: askGemini };
 
-/** What went wrong, in words for whoever is looking at the page. */
-export function explain(error: unknown, maker: Maker = "claude"): string {
-  if (error instanceof Problem) return error.message;
-  const name = MAKER[maker].name;
-  if (error instanceof SyntaxError) return `${name}’s answer could not be read.`;
-  const { status, message } = error as { status?: unknown; message?: string };
-  if (typeof status === "number") {
-    if (status === 401 || (maker === "gemini" && status === 400 && /api key/i.test(message ?? ""))) return `The ${name} API key was not accepted.`;
-    if (status === 403) return `This ${name} API key may not use the model.`;
-    if (status === 404) return `This ${name} account cannot use one of the models.`;
-    if (status === 429) return `${name}: too many requests at once, or the credit has run out. Wait a minute and try again.`;
-    if (status === 400) return `${name} did not accept the request: ${message}`;
-    return `${name} answered with an error (${status}).`;
-  }
-  // The Claude SDK throws a plain error when it finds nothing to sign in with.
-  if (maker === "claude" && !(error instanceof Anthropic.APIError)) return "No API key yet.";
-  return `Could not reach ${name}.`;
+/** Seconds a maker asks us to stay away. */
+const waitOf = (headers: unknown) => {
+  const said = headers instanceof Headers ? headers.get("retry-after") : null;
+  if (!said) return undefined;
+  const seconds = Number.isNaN(Number(said)) ? (Date.parse(said) - Date.now()) / 1000 : Number(said);
+  return seconds > 0 ? Math.min(3600, Math.ceil(seconds)) : undefined;
+};
+function problemOf(error: unknown, maker: Maker): Problem {
+  if (error instanceof Problem) return error;
+  const { name } = MAKER[maker];
+  if (error instanceof SyntaxError) return new Problem(`${name}’s answer could not be read.`, `Không đọc được câu trả lời của ${name}.`, { again: true });
+  if (error instanceof Anthropic.CredentialsError) return noKey(maker);
+  const { status, message = "", headers, code, type } = error as { status?: unknown; message?: string; headers?: unknown; code?: unknown; type?: unknown };
+  // A broken stream, no network, a name that does not resolve. Claude can also report an error halfway, without a status.
+  if (typeof status !== "number") return REFUSED.test(message) ? declined(maker) : broke(maker);
+  const all = `${String(code ?? "")} ${String(type ?? "")} ${message}`;
+  if (status === 402 || BROKE.test(all)) return noCredit(maker);
+  if (status === 401 || (maker === "gemini" && status === 400 && /api key/i.test(message))) return new Problem(`The ${name} API key was not accepted.`, `${name} không nhận API key này.`, { down: true });
+  if (status === 400 && REFUSED.test(all)) return declined(maker);
+  if (status === 403) return new Problem(`This ${name} API key may not use the model.`, `API key ${name} này không được dùng model đó.`, { down: true });
+  if (status === 404) return new Problem(`This ${name} account cannot use one of the models.`, `Tài khoản ${name} này không dùng được một trong các model.`);
+  if (status === 429) return new Problem(`${name} gets too many requests at once.`, `${name} đang nhận quá nhiều lượt gọi.`, { again: true, down: true, wait: waitOf(headers) });
+  if (status === 408 || status === 409 || status >= 500) return new Problem(`${name} is having trouble (${status}).`, `${name} đang trục trặc (${status}).`, { again: true, down: true, wait: waitOf(headers) });
+  return new Problem(`${name} did not accept the request: ${message}`, `${name} không nhận yêu cầu: ${message}`);
+}
+
+/** What went wrong, in words for whoever is looking at the page, and what can be done about it. */
+export function explain(error: unknown, maker: Maker = "claude", lang: Lang = "en"): Hint & { error: string } {
+  const problem = problemOf(error, maker);
+  return { error: lang === "vi" ? problem.vi : problem.message, ...problem.hint };
 }

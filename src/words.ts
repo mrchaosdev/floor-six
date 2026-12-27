@@ -41,6 +41,10 @@ export const WORDS: Record<Lang, Words> = {
     report: (done: number, all: number, busy: string[], waits: [string, string][]) =>
       `${done} of ${all} parts are done. ${busy.length ? `${list(busy, "and")} ${busy.length > 1 ? "are" : "is"} working.` : ""} ${waits.map(([who, on]) => `${who} is waiting for ${on}.`).join(" ")}`.trim(),
     failed: (reason: string) => `Something broke and I stopped the job: ${reason}`,
+    again: (reason) => `${reason} Trying again.`, trying: "Trying again", waiting: "Waiting to try again", resumed: "going again",
+    stepsIn: (from, to) => `${from} is out for now, so ${to} takes over.`,
+    held: (who, reason, auto) => `${who ? `${who} is` : "I am"} stuck: ${reason} The rest carries on and nothing finished is lost. ${auto ? "I keep trying." : "I need you for this one."}`,
+    retrying: "Trying again now.",
   },
   vi: {
     start: "Nhận việc. Để mình lên bảng task.",
@@ -73,6 +77,10 @@ export const WORDS: Record<Lang, Words> = {
     report: (done, all, busy, waits) =>
       `Xong ${done}/${all} phần. ${busy.length ? `${list(busy, "và")} đang làm.` : ""} ${waits.map(([who, on]) => `${who} đang chờ ${on.replace(" and ", " và ")}.`).join(" ")}`.trim(),
     failed: (reason) => `Có lỗi nên mình dừng việc: ${reason}`,
+    again: (reason) => `${reason} Đang thử lại.`, trying: "Đang thử lại", waiting: "Chờ thử lại", resumed: "chạy tiếp được rồi",
+    stepsIn: (from, to) => `${from} đang không chạy được, nên ${to} làm thay.`,
+    held: (who, reason, auto) => `Phần của ${who ?? "mình"} đang kẹt: ${reason} Các phần khác vẫn làm tiếp, phần đã xong vẫn còn. ${auto ? "Mình sẽ tự thử lại." : "Chỗ này cần bạn giúp."}`,
+    retrying: "Đang thử lại ngay.",
   },
 };
 
@@ -85,6 +93,8 @@ export type Words = {
   passed: (who: string | null, file: string) => string; already: (who: string, off: boolean) => string;
   goes: (who: string, again: boolean) => string; comes: (who: string, again: boolean) => string;
   report: (done: number, all: number, busy: string[], waits: [string, string][]) => string; failed: (reason: string) => string;
+  again: (reason: string) => string; trying: string; waiting: string; resumed: string; retrying: string;
+  stepsIn: (from: string, to: string) => string; held: (who: string | null, reason: string, auto: boolean) => string;
 };
 
 /** Short messages that mean the same thing whatever the job is. */
@@ -99,6 +109,9 @@ export function intentOf(text: string): "yes" | "no" | "stop" | "hello" | "statu
   if (/\b(back|come in)\b/.test(t) || /(làm lại|quay lại|đi làm)/.test(t)) return "back";
   return null;
 }
+
+/** Go on with whatever is stuck. */
+export const retries = (text: string) => /^(retry|try again|go on|continue|resume|thử lại|thu lai|thử lại đi|chạy tiếp|chay tiep|làm tiếp|lam tiep|tiếp|tiếp tục|tiep tuc)[.! ]*$/i.test(text.trim());
 
 /** “All opus”, “dùng toàn haiku”, “tiết kiệm”: one model for everybody. */
 export function tierOf(text: string): Tier | null {

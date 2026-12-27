@@ -22,7 +22,11 @@ const ownSources = (): Source[] => [
 ];
 
 export const PATH = "/api/floor-six";
-const LIMIT = { body: 200_000, ask: 2000, calls: 150, minutes: 10, source: 40_000 };
+const LIMIT = { body: 200_000, ask: 2000, calls: 150, minutes: 10, source: 40_000, answer: 5 * 60_000 };
+/** While a model thinks there is nothing to say, so this tells the page that the line is still open. */
+const BEAT = 15_000;
+/** Asking another maker would not change these. */
+const OURS = { all: true };
 
 const text = { type: "string" };
 const object = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
@@ -67,11 +71,13 @@ type Call = Model & { key?: string; signal: AbortSignal; meter: Meter };
 /** One structured answer, from an agent that knows only what is in this request. `onText` gets the JSON as it is written, `onStart` when it starts over. */
 async function answer<T>({ maker, tier, key, signal, meter }: Call, system: string, input: unknown, schema: Record<string, unknown>, effort: "low" | "medium", onText?: (part: string) => void, onStart?: () => void): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const said = await ENGINES[maker]({ model: models()[maker][tier], key, signal, system, input: JSON.stringify(input), schema, effort, used: (uses) => meter(String(attempt), uses), text: (part) => onText?.(part), start: () => onStart?.() });
-    if (said === "") throw new Problem("The answer was empty.");
+    const late = AbortSignal.timeout(LIMIT.answer);
+    const said = await ENGINES[maker]({ model: models()[maker][tier], key, signal: AbortSignal.any([signal, late]), system, input: JSON.stringify(input), schema, effort, used: (uses) => meter(String(attempt), uses), text: (part) => onText?.(part), start: () => onStart?.() })
+      .catch((error: unknown) => { throw late.aborted ? new Problem("There was no full answer within five minutes.", "Năm phút rồi mà chưa trả lời xong.", { again: true }) : error; });
+    if (said === "") throw new Problem("The answer was empty.", "Câu trả lời trống.", { again: true });
     if (said !== null) return JSON.parse(said) as T;
   }
-  throw new Problem("The answer did not have the right shape, twice.");
+  throw new Problem("The answer did not have the right shape, twice.", "Câu trả lời sai định dạng, hai lần liền.");
 }
 
 type Body = {
@@ -83,15 +89,15 @@ type Read = { name: string; q: string };
 /** Fetches one of your APIs. The agent only ever sees the answer, never the address or the key. */
 async function readSource({ url, header, secret }: Source, q: string, signal: AbortSignal): Promise<string> {
   const address = url.replaceAll("{q}", encodeURIComponent(q));
-  if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) throw new Problem("That is not a web address.");
+  if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) throw new Problem("That is not a web address.", "Đó không phải địa chỉ web.", OURS);
   let response: Response;
   try {
     // A redirect could carry the key to somewhere else.
     response = await fetch(address, { headers: { accept: "application/json, text/*", ...(header && secret ? { [header]: secret } : {}) }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
   } catch {
-    throw new Problem("No answer from that address.");
+    throw new Problem("No answer from that address.", "Địa chỉ đó không trả lời.", OURS);
   }
-  if (!response.ok) throw new Problem(`It answered ${response.status}.`);
+  if (!response.ok) throw new Problem(`It answered ${response.status}.`, `Địa chỉ đó trả lời ${response.status}.`, OURS);
   const parts: Uint8Array[] = [];
   let size = 0;
   for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
@@ -125,7 +131,7 @@ async function plan(call: Call, body: Body, sources: Source[]): Promise<Job | { 
     // Only earlier parts can be waited for, so nobody ends up waiting in a circle.
     tasks.push({ ...task, who: who === "make" ? (makers++ % 2 ? "make2" : "make1") : who, reads, sources: reads.map((read) => read.name), file, id: file, needs: [...new Set(task.needs)].filter((need) => tasks.some((other) => other.id === need)) });
   }
-  if (!tasks.length) throw new Problem("There was nothing to split up. Try saying what you want to have at the end.");
+  if (!tasks.length) throw new Problem("There was nothing to split up. Try saying what you want to have at the end.", "Không có gì để chia. Bạn thử nói rõ cuối cùng muốn có gì.", OURS);
   return { ask: body.ask!, lang: body.lang === "vi" ? "vi" : "en", plan: made.plan, assumed: made.assumed, careful: made.careful, tasks };
 }
 
@@ -163,7 +169,7 @@ async function answerStep(call: Call, body: Body, sources: Source[], tell: Tell)
 
   const schema = task && OUTPUTS[task.type];
   const kind = task && STAFF.some((item) => item.id === task.who) ? kindOf(task.who) : undefined;
-  if (!task || !schema || !kind || !(kind in JOBS_OF)) throw new Problem("Unknown part.");
+  if (!task || !schema || !kind || !(kind in JOBS_OF)) throw new Problem("Unknown part.", "Không rõ phần việc này.", OURS);
   // The checker reads the source again too, not only what was written about it.
   const data: Record<string, string> = {};
   for (const { name, q } of (task.reads ?? []).slice(0, 4)) {
@@ -190,7 +196,7 @@ async function answerStep(call: Call, body: Body, sources: Source[], tell: Tell)
       { request: body.ask, part: slip, papers: body.inputs, data, wishes: body.wishes, work: body.output }, VERDICT, "low",
     );
   }
-  throw new Problem("Unknown step.");
+  throw new Problem("Unknown step.", "Không rõ bước này.", OURS);
 }
 
 async function read(request: IncomingMessage): Promise<Body> {
@@ -198,10 +204,10 @@ async function read(request: IncomingMessage): Promise<Body> {
   const parts: Buffer[] = [];
   for await (const part of request as AsyncIterable<Buffer>) {
     size += part.length;
-    if (size > LIMIT.body) throw new Problem("That is too long.");
+    if (size > LIMIT.body) throw new Problem("That is too long.", "Nội dung gửi đi quá dài.", OURS);
     parts.push(part);
   }
-  try { return JSON.parse(Buffer.concat(parts).toString("utf8")) as Body; } catch { throw new Problem("That was not JSON."); }
+  try { return JSON.parse(Buffer.concat(parts).toString("utf8")) as Body; } catch { throw new Problem("That was not JSON.", "Dữ liệu gửi lên không phải JSON.", OURS); }
 }
 
 const calls = new Map<string, number[]>();
@@ -230,9 +236,10 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     response.end(JSON.stringify(body));
   };
   const local = isLocal(request);
+  const lang: Lang = /[?&]lang=vi\b/.test(request.url ?? "") ? "vi" : "en";
   const ready = async (keys: Partial<Record<Maker, string>> = {}) => {
     const makers = Object.fromEntries(await Promise.all(MAKERS.map(async (maker) => {
-      try { await reach(maker, keys[maker]); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker) }]; }
+      try { await reach(maker, keys[maker]); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker, lang).error }]; }
     }))) as Record<Maker, { live: boolean; reason?: string }>;
     return send(200, { live: MAKERS.some((maker) => makers[maker].live), makers, models: models(), local, sources: ownSources().map(({ name }) => name) });
   };
@@ -241,7 +248,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
   // Other websites must not be able to spend your credits through a visitor's browser.
   const origin = request.headers.origin;
   if (origin && URL.canParse(origin) && new URL(origin).host !== request.headers.host) return send(403, { error: "Wrong origin." });
-  if (tooMany(request.socket.remoteAddress ?? "")) return send(429, { error: "Too many requests. Wait a few minutes." });
+  if (tooMany(request.socket.remoteAddress ?? "")) return send(429, { error: lang === "vi" ? "Máy chủ này nhận quá nhiều lượt gọi." : "This server gets too many requests.", again: true, all: true, wait: 60 });
 
   const abort = new AbortController();
   response.on("close", () => abort.abort());
@@ -255,6 +262,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     response.write(`${JSON.stringify(value)}\n`);
   };
   let maker: Maker = "claude";
+  let beat: ReturnType<typeof setInterval> | undefined;
   try {
     const body = await read(request);
     const keys: Partial<Record<Maker, string>> = {};
@@ -269,14 +277,17 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
       try {
         return send(200, { sample: (await readSource(source, "test", abort.signal)).slice(0, 300) });
       } catch (error) {
-        return send(200, { error: explain(error) });
+        return send(200, { error: explain(error, maker, lang).error });
       }
     }
     const tier = TIERS.find((item) => item === body.tier) ?? "opus";
-    if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > LIMIT.ask || (body.text?.length ?? 0) > LIMIT.ask) throw new Problem("Say it in one or two sentences.");
+    if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > LIMIT.ask || (body.text?.length ?? 0) > LIMIT.ask) throw new Problem("Say it in one or two sentences.", "Bạn nói gọn trong một hai câu nhé.", OURS);
+    beat = setInterval(() => line({}), BEAT);
     line({ done: await answerStep({ maker, key: keys[maker], tier, signal: abort.signal, meter: (call, uses) => line({ use: { call, uses } }) }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
   } catch (error) {
-    if (!abort.signal.aborted) line({ error: explain(error, maker) });
+    if (!abort.signal.aborted) line(explain(error, maker, lang));
+  } finally {
+    clearInterval(beat);
   }
   response.end();
 }

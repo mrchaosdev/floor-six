@@ -4,10 +4,11 @@ import { kindOf, type Final, type Job, type Lang, type Task } from "./jobs";
 import type { Draft, Output } from "./outputs";
 import { scriptCrew, type Brief, type Crew, type Parts } from "./crew";
 import { modelId, type Meter, type Spend, type Step } from "./cost";
+import { Trouble } from "./trouble";
 import { playCrack, type Boss } from "./night";
 import { LOOKS, SAMPLES, firstLook, lookOf, type Look } from "./looks";
 import { lesson } from "./lesson";
-import { intentOf, langOf, makerIn, renameOf, skipsBoard, tierOf } from "./words";
+import { intentOf, langOf, makerIn, renameOf, retries, skipsBoard, tierOf } from "./words";
 
 type Face = "up" | "down" | "left" | "right";
 export type Actor = {
@@ -25,11 +26,16 @@ export const FINAL = "final";
 /** The talk between you and the lead. It outlives the job; a plan keeps the state it ended in. */
 export type Message = { id: number; from: "you" | "lead"; text: string; plan?: Plan };
 export type Phase = "idle" | "planning" | "asking" | "working" | "merging" | "done";
+/** A piece of work that keeps failing, and waits while the others carry on. `next` is when it tries again by itself, in Date.now() time: 0 while it is trying, null when only you can help. */
+export type Stuck = { id: number; who: Role; part: string | null; step: Step; reason: string; next: number | null };
 export type View = { phase: Phase; plan: Plan | null; bars: Bar[]; time: number; lines: Line[]; chat: Message[]; away: Role[]; live: boolean; look: Look; striking: boolean; paused: boolean; models: Record<Role, Tier>; makers: Record<Role, Maker>;
   /** Makers there is a key for. The demo pretends to have them all. */
   ready: readonly Maker[];
   /** Every call to a model since the page opened, and the number of the job on the floor. */
-  spends: Spend[]; job: number };
+  spends: Spend[]; job: number;
+  stuck: Stuck[] };
+/** Is anyone stuck on this part, its maker or the checker? */
+export const isStuck = (view: View, part: string) => view.stuck.some((item) => item.part === part);
 /** One piece of paper on the table. */
 export type Paper = { draft: Draft | null; output: Output | null; missed: string };
 
@@ -64,7 +70,7 @@ export class Director {
   private sleep = (seconds: number) => new Promise<void>((go) => { this.waits.push({ at: this.now + seconds, go }); });
   readonly script: Crew = scriptCrew(this.sleep, () => this.now, () => SAMPLES);
   crew: Crew = this.script;
-  view: View = { phase: "idle", plan: null, bars: [], time: 0, lines: [], away: [], live: false, look: LOOKS.office, striking: false, paused: false, spends: [], job: 0, ready: MAKERS, makers: Object.fromEntries(STAFF.map(({ id }) => [id, "claude"])) as Record<Role, Maker>, models: Object.fromEntries(STAFF.map(({ id, tier }) => [id, tier])) as Record<Role, Tier>, chat: [{ id: -1, from: "lead", text: LOOKS.office.hello }] };
+  view: View = { phase: "idle", plan: null, bars: [], time: 0, lines: [], away: [], live: false, look: LOOKS.office, striking: false, paused: false, spends: [], job: 0, stuck: [], ready: MAKERS, makers: Object.fromEntries(STAFF.map(({ id }) => [id, "claude"])) as Record<Role, Maker>, models: Object.fromEntries(STAFF.map(({ id, tier }) => [id, tier])) as Record<Role, Tier>, chat: [{ id: -1, from: "lead", text: LOOKS.office.hello }] };
   onView: (view: View) => void = () => {};
   private count = 0;
   private begun = 0;
@@ -73,6 +79,16 @@ export class Director {
   private movers = new Map<Actor, { path: Spot[]; go: () => void }>();
   private answer: (() => void) | null = null;
   private calls = new AbortController();
+  /** Real seconds before the same maker is asked again, one for each extra try. */
+  patience = [2, 6];
+  /** Real seconds between tries once nobody could do it. After the last one it waits for you. */
+  later = [30, 60, 120, 300, 600, 900];
+  /** Makers that are out, and until when, so nobody else wastes a call on them. */
+  private down = new Map<Maker, number>();
+  /** How to get everything that is stuck going again. */
+  private wakes = new Map<number, () => void>();
+  /** What the lead has already said about who steps in. */
+  private told = new Set<string>();
   /** What you asked to change, by task: still to do, and everything so far. */
   private notes: Record<string, string[]> = {};
   private wishes: Record<string, string[]> = {};
@@ -138,6 +154,9 @@ export class Director {
   private clear() {
     this.calls.abort();
     this.calls = new AbortController();
+    this.wakes.clear();
+    this.told.clear();
+    this.view = { ...this.view, stuck: [] };
     this.waits = [];
     this.movers.clear();
     this.answer = null;
@@ -175,10 +194,112 @@ export class Director {
     };
   }
   /** Waits for the crew, unless the job was dropped in the meantime. */
-  private from<T>(meter: Meter, work: (signal: AbortSignal, meter: Meter) => Promise<T>): Promise<T> {
+  private once<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const { signal } = this.calls;
-    return new Promise((done, fail) => { work(signal, meter).then((value) => { if (!signal.aborted) done(value); }, (error) => { if (!signal.aborted) fail(error); }); });
+    return new Promise((done, fail) => { work(signal).then((value) => { if (!signal.aborted) done(value); }, (error) => { if (!signal.aborted) fail(error); }); });
   }
+  /** Real time, unlike `sleep`: a maker does not recover faster because the office does. */
+  private rest = (seconds: number, signal = this.calls.signal) => new Promise<void>((go) => {
+    const timer = setTimeout(go, seconds * 1000);
+    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  });
+  /**
+   * Gets one answer, whatever it takes: the same maker again, then another one that is connected, then waiting until something changes.
+   * Only this piece of work waits. Every try gets a line of its own on the bill, because every try may cost money.
+   */
+  private async from<T>(who: Role, step: Step, part: string | null, wanted: () => Model, work: (signal: AbortSignal, meter: Meter, model: Model) => Promise<T>): Promise<T> {
+    const go = (model: Model) => this.once((signal) => work(signal, this.bill(who, step, part), model));
+    if (!this.crew.live) return go(wanted());
+    const id = this.count++;
+    const actor = this.actor(who);
+    const usual = actor.busy;
+    // While you talk to the lead, she may be busy with something else.
+    const show = (text: string) => { if (step !== "talk") actor.busy = text; };
+    let held = false;
+    for (let times = 0; ; times++) {
+      const { maker: first, tier } = wanted();
+      const all = [first, ...this.connected.filter((maker) => maker !== first)].filter((maker, _, list) => this.connected.includes(maker) || list.length === 1);
+      const up = all.filter((maker) => (this.down.get(maker) ?? 0) < Date.now());
+      let last = new Trouble("?");
+      for (const maker of held ? all : up.length ? up : all.slice(0, 1)) {
+        if (maker !== first && !held) this.stepsIn(who, step, part, first, maker);
+        for (let n = 0; ; n++) {
+          show(usual);
+          try {
+            const value = await go({ maker, tier });
+            this.down.delete(maker);
+            this.wakes.delete(id);
+            if (held) {
+              if (maker !== first) this.stepsIn(who, step, part, first, maker);
+              this.tell({ stuck: this.view.stuck.filter((item) => item.id !== id) });
+              this.print("note", who, this.words.resumed);
+            }
+            return value;
+          } catch (error) {
+            last = error instanceof Trouble ? error : new Trouble(error instanceof Error ? error.message : String(error), { all: true });
+          }
+          const { again, wait = 0 } = last.hint;
+          const pause = this.patience[n];
+          // Nobody sits through a long wait when somebody else can do it.
+          if (!again || held || pause === undefined || wait > 20) break;
+          this.print("note", who, this.words.again(last.message));
+          show(this.words.trying);
+          await this.rest(Math.max(pause, wait));
+        }
+        if (last.hint.all) break;
+        if (last.hint.down) this.down.set(maker, Date.now() + (last.hint.again ? Math.max(120, last.hint.wait ?? 0) : 600) * 1000);
+      }
+      const { again, all: ours, wait = 0 } = last.hint;
+      // Nothing is lost yet when the split fails, and a remark can be made again.
+      if ((step === "plan" && ours && !again) || step === "talk") throw last;
+      const next = again && times < this.later.length ? Math.max(this.later[times], wait) : null;
+      show(this.words.waiting);
+      // Nobody took over after all.
+      if (!held) this.give(step, part, first);
+      if (await this.hold({ id, who, part, step, reason: last.message, next: next === null ? null : Date.now() + next * 1000 }, held)) times = -1;
+      held = true;
+    }
+  }
+  /** Waits for the clock, or for you. True when it was you. */
+  private hold(stuck: Stuck, known: boolean): Promise<boolean> {
+    const { signal } = this.calls;
+    const others = this.view.stuck.filter(({ id }) => id !== stuck.id);
+    if (!known) {
+      this.print("note", stuck.who, `${this.words.waiting}: ${stuck.reason}`);
+      // One fault often stops several people at once. The lead tells you once.
+      if (!others.some(({ reason }) => reason === stuck.reason)) this.say("lead", this.words.held(this.name(stuck.who), stuck.reason, stuck.next !== null));
+    }
+    this.tell({ stuck: [...others, stuck].sort((a, b) => a.id - b.id) });
+    return new Promise((go) => {
+      const wake = (you: boolean) => {
+        if (signal.aborted || !this.wakes.delete(stuck.id)) return;
+        this.tell({ stuck: this.view.stuck.map((item) => (item.id === stuck.id ? { ...item, next: 0 } : item)) });
+        go(you);
+      };
+      this.wakes.set(stuck.id, () => wake(true));
+      if (stuck.next !== null) void this.rest((stuck.next - Date.now()) / 1000, signal).then(() => wake(false));
+    });
+  }
+  /** Somebody else’s model takes over. For a part that stays so, and the board shows it. */
+  private stepsIn(who: Role, step: Step, part: string | null, from: Maker, to: Maker) {
+    this.give(step, part, to);
+    const words = this.words.stepsIn(MAKER[from].name, MAKER[to].name);
+    this.print("note", who, words);
+    if (step === "talk" || this.told.has(`${from} ${to}`)) return;
+    this.told.add(`${from} ${to}`);
+    this.say("lead", words);
+  }
+  private give(step: Step, part: string | null, maker: Maker) {
+    const { plan } = this.view;
+    if (plan && part && (step === "make" || step === "fix") && plan.maker[part] !== maker) this.board({ ...plan, maker: { ...plan.maker, [part]: maker } });
+  }
+  /** Try everything that is stuck again, now. */
+  retry() {
+    this.down.clear();
+    for (const wake of [...this.wakes.values()]) wake();
+  }
+  /** Is this part waiting for a model? Then it can still be given another one. */
+  held = (part: string) => this.view.stuck.some((item) => item.part === part && (item.step === "make" || item.step === "fix"));
   private fail(error: unknown) {
     const { plan } = this.view;
     this.clear();
@@ -242,10 +363,14 @@ export class Director {
   private make(actor: Actor, task: Task, kind: "work" | "fix", change?: { note: string }) {
     const { job } = this.view.plan!;
     const paper = this.papers[task.id];
-    const brief: Brief = { job, task, inputs: this.inputs(task), wishes: this.wishes[task.id] ?? [], tier: this.view.plan!.tier[task.id], maker: this.view.plan!.maker[task.id], previous: change && paper.output ? paper.output : undefined, note: change?.note };
-    paper.draft = null;
+    const model = (): Model => ({ tier: this.view.plan!.tier[task.id], maker: this.view.plan!.maker[task.id] });
+    const brief: Brief = { job, task, inputs: this.inputs(task), wishes: this.wishes[task.id] ?? [], ...model(), previous: change && paper.output ? paper.output : undefined, note: change?.note };
     return this.busy(actor, kind, change ? `Changing: ${task.title}` : task.title, change ? this.look.said.changing : task.doing, (progress) =>
-      this.from(this.bill(actor.id, kind === "fix" ? "fix" : "make", task.id), (signal, meter) => this.crew.make(brief, { progress, step: (command) => { if (!signal.aborted) this.print("run", actor.id, command); }, draft: (draft) => { if (!signal.aborted) paper.draft = draft; } }, signal, meter)),
+      this.from(actor.id, kind === "fix" ? "fix" : "make", task.id, model, (signal, meter, now) => {
+        // Half a paper from a try that broke off is no use to anyone.
+        paper.draft = null;
+        return this.crew.make({ ...brief, ...now }, { progress, step: (command) => { if (!signal.aborted) this.print("run", actor.id, command); }, draft: (draft) => { if (!signal.aborted) paper.draft = draft; } }, signal, meter);
+      }),
     ).then((output) => { paper.output = output; paper.draft = null; });
   }
   private modelOf = (id: string) => { const { tier, maker } = this.view.plan!; return modelId({ tier: tier[id], maker: maker[id] }); };
@@ -425,6 +550,7 @@ export class Director {
   connect(makers: readonly Maker[]) {
     this.connected = makers;
     this.settle();
+    this.retry();
   }
 
   /** Yes to the board. */
@@ -437,17 +563,20 @@ export class Director {
   setTier(id: string, tier: Tier, maker?: Maker) {
     const { plan } = this.view;
     if (plan) this.board({ ...plan, tier: { ...plan.tier, [id]: cheaper(tier, this.view.models.lead) }, maker: { ...plan.maker, [id]: maker ?? plan.maker[id] } });
+    if (this.held(id)) this.retry();
   }
   /** Another model for a person, from now on. Nobody gets a bigger one than the lead, whoever makes it. */
   setModel(id: Role, tier: Tier | null, maker?: Maker) {
     if (tier) this.picked[id] = tier;
     if (maker) this.chosen[id] = maker;
     this.settle();
+    this.retry();
   }
   /** Another maker for each of them. The sizes stay. */
   setMakers(makers: Record<Role, Maker>) {
     this.chosen = { ...makers };
     this.settle();
+    this.retry();
   }
   model = (id: Role): Model => ({ tier: this.view.models[id], maker: this.view.makers[id] });
   /** Works out who has which model, and passes it on to the parts nobody has started. */
@@ -464,7 +593,7 @@ export class Director {
     const { plan } = this.view;
     if (!plan) return;
     // What you picked on the board stays, unless the person it belongs to was given something else.
-    const free = plan.job.tasks.filter(({ id }) => plan.status[id] === "todo" || plan.status[id] === "waiting");
+    const free = plan.job.tasks.filter(({ id }) => plan.status[id] === "todo" || plan.status[id] === "waiting" || this.held(id));
     this.board({
       ...plan,
       tier: { ...plan.tier, ...Object.fromEntries(free.filter(({ id }) => old.models[plan.owner[id]] !== this.view.models[plan.owner[id]] || old.models.lead !== this.view.models.lead).map((task) => [task.id, this.tierFor(task, plan.owner[task.id])])) },
@@ -494,6 +623,8 @@ export class Director {
       for (const { id } of STAFF) this.setModel(id, id === "lead" ? null : tier, maker ?? undefined);
       return reply(words.models([maker && MAKER[maker].name, tier].filter(Boolean).join(" ")));
     }
+    const { stuck } = this.view;
+    if (stuck.length && (intent === "yes" || retries(text))) { this.retry(); return reply(words.retrying); }
     if (this.open && intent !== "stop") return this.run(`${this.open}\n${text}`, false, null, true);
     if (intent === "yes") return this.approve();
     if (intent === "no") return reply(phase === "asking" ? words.keep : words.fine);
@@ -505,16 +636,17 @@ export class Director {
       if (this.hired.has(target.id) !== off) return reply(words.already(target.name, off));
       return this.setHired(target.id, !off);
     }
-    if (intent === "status" && plan && phase === "working") {
+    if (intent === "status" && plan && (phase === "working" || stuck.length)) {
       const waits = this.actors.filter((actor) => actor.waitsFor).map((actor): [string, string] => [person(actor.id).name, actor.waitsFor]);
       const done = Object.values(plan.status).filter((status) => status === "done").length;
-      return reply(words.report(done, plan.job.tasks.length, this.actors.filter((actor) => actor.busy).map((actor) => person(actor.id).name), waits));
+      const busy = this.actors.filter((actor) => actor.busy && !stuck.some(({ who }) => who === actor.id)).map((actor) => person(actor.id).name);
+      return reply([words.report(done, plan.job.tasks.length, busy, waits), ...stuck.map(({ who, reason, next }) => words.held(this.name(who), reason, next !== null))].join(" "));
     }
-    if (phase === "planning") return reply(words.splitting);
+    if (phase === "planning" && (!stuck.length || intent === "status")) return reply(words.splitting);
     if (plan && phase !== "idle") {
       try {
         const outputs = Object.fromEntries(Object.entries(this.papers).flatMap(([id, { output }]) => (output ? [[id, output]] : [])));
-        const heard = await this.from(this.bill("lead", "talk", null), (signal, meter) => this.crew.hear(text, plan.job, outputs, { ...this.model("lead"), started: phase !== "asking" }, signal, meter));
+        const heard = await this.from("lead", "talk", null, () => this.model("lead"), (signal, meter, model) => this.crew.hear(text, plan.job, outputs, { ...model, started: phase !== "asking" }, signal, meter));
         if (heard.kind === "answer") return reply(heard.text);
         if (heard.kind === "split") return this.run(`${plan.job.ask}\n${text}`, false, null, true);
         if (heard.kind === "change") return this.change(this.task(heard.task), heard.note);
@@ -590,7 +722,7 @@ export class Director {
     const lead = this.actor("lead");
     const meeting = this.log("lead", "plan", "Making the task board");
     this.print("run", "lead", "split request.txt");
-    const [job] = await Promise.all([this.given ?? this.from(this.bill("lead", "plan", null), (signal, meter) => this.crew.plan(ask, this.lang, { ...this.model("lead"), mayAsk }, signal, meter)), ...this.team().map((actor) => this.walk(actor, MEETING[actor.id]))]);
+    const [job] = await Promise.all([this.given ?? this.from("lead", "plan", null, () => this.model("lead"), (signal, meter, model) => this.crew.plan(ask, this.lang, { ...model, mayAsk }, signal, meter)), ...this.team().map((actor) => this.walk(actor, MEETING[actor.id]))]);
     if ("question" in job) {
       meeting();
       this.goBack();
@@ -686,7 +818,7 @@ export class Director {
   private queue = Promise.resolve();
   private waiting = 0;
   /** Stand in line, hand it over, hear what the checker says. */
-  private async atChecker(actor: Actor, part: string, file: string, label: string, look: (signal: AbortSignal, meter: Meter) => ReturnType<Crew["check"]>) {
+  private async atChecker(actor: Actor, part: string, file: string, label: string, look: (signal: AbortSignal, meter: Meter, model: Model) => ReturnType<Crew["check"]>) {
     const reviewer = this.actor("review");
     actor.paper = true;
     const place = this.waiting++;
@@ -702,7 +834,7 @@ export class Director {
     await this.walk(actor, line(0));
     actor.paper = false;
     this.print("run", "review", `read ${file}`);
-    const { problem, seen } = await this.busy(reviewer, "check", `Checking: ${label}`, this.look.said.checking, () => this.from(this.bill("review", "check", part), look));
+    const { problem, seen } = await this.busy(reviewer, "check", `Checking: ${label}`, this.look.said.checking, () => this.from("review", "check", part, this.checkModel, look));
     this.waiting--;
     if (problem) {
       this.print("bad", "review", `${file}: ${problem}`, actor.id);
@@ -720,16 +852,16 @@ export class Director {
   private async review(actor: Actor, task: Task) {
     const paper = this.papers[task.id];
     delete this.known[task.id];
-    const brief = (): Brief => ({ job: this.view.plan!.job, task, inputs: this.inputs(task), wishes: this.wishes[task.id] ?? [], tier: this.checkTier(), maker: this.view.makers.review });
+    const brief = (model = this.checkModel()): Brief => ({ job: this.view.plan!.job, task, inputs: this.inputs(task), wishes: this.wishes[task.id] ?? [], ...model });
     if (!this.hired.has("review")) {
       // With nobody checking, the script knows what slipped through.
-      if (!this.crew.live) paper.missed = (await this.from(() => {}, (signal, meter) => this.crew.check(brief(), paper.output!, signal, meter))).problem ?? "";
+      if (!this.crew.live) paper.missed = (await this.once((signal) => this.crew.check(brief(), paper.output!, signal, () => {}))).problem ?? "";
       return;
     }
     for (let back = 0; ; back++) {
       this.mark(task.id, "checking");
       this.print("pass", actor.id, task.file, "review");
-      const problem = await this.atChecker(actor, task.id, task.file, task.title, (signal, meter) => this.crew.check(brief(), paper.output!, signal, meter));
+      const problem = await this.atChecker(actor, task.id, task.file, task.title, (signal, meter, model) => this.crew.check(brief(model), paper.output!, signal, meter));
       if (!problem) {
         if (!this.notes[task.id]?.length) return;
         // Something you asked for while it was being checked.
@@ -761,7 +893,7 @@ export class Director {
       await this.changes(actor, task);
     }
   }
-  private checkTier = () => (this.view.plan!.job.careful && !this.picked.review ? this.view.models.lead : this.view.models.review);
+  private checkModel = (): Model => ({ tier: this.view.plan!.job.careful && !this.picked.review ? this.view.models.lead : this.view.models.review, maker: this.view.makers.review });
 
   /** The lead puts the parts together, and the checker reads the result as if for the first time. */
   private async finish() {
@@ -784,13 +916,16 @@ export class Director {
       await this.walk(lead, seat("lead"));
       this.print("run", "lead", `merge ${parts.length} files`);
       paper.output = await this.busy(lead, note ? "fix" : "work", "Putting it together", this.look.said.merging, () =>
-        this.from(this.bill("lead", "merge", FINAL), (signal, meter) => this.crew.merge(job, parts, { ...this.model("lead"), known, note }, (draft) => { if (!signal.aborted) paper.draft = draft; }, signal, meter)));
+        this.from("lead", "merge", FINAL, () => this.model("lead"), (signal, meter, model) => {
+          paper.draft = null;
+          return this.crew.merge(job, parts, { ...model, known, note }, (draft) => { if (!signal.aborted) paper.draft = draft; }, signal, meter);
+        }));
       paper.draft = null;
       if (checked) {
         this.mark(FINAL, "checking");
         this.print("pass", "lead", this.look.said.result, "review");
         this.print("note", "review", this.look.said.fresh);
-        const problem = await this.atChecker(lead, FINAL, this.look.said.result, "The result", (signal, meter) => this.crew.checkFinal(job, parts, paper.output as Final, { tier: this.checkTier(), maker: this.view.makers.review, known }, signal, meter));
+        const problem = await this.atChecker(lead, FINAL, this.look.said.result, "The result", (signal, meter, model) => this.crew.checkFinal(job, parts, paper.output as Final, { ...model, known }, signal, meter));
         lead.mood = "";
         if (problem && back < 2) { back++; note = problem; this.say("lead", this.words.back(this.look.said.result, problem, null)); continue; }
         if (problem) paper.output = { ...(paper.output as Final), review: [problem, ...(paper.output as Final).review] };

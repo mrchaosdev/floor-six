@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject, type CSSProperties } from "react";
 import { ArrowUp, Download, FastForward, Gift, Maximize2, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { FINAL, type Director, type Line, type Plan, type Status, type View } from "./director";
+import { FINAL, isStuck, type Director, type Line, type Plan, type Status, type View } from "./director";
 import { Bill, Session, Total } from "./Bill";
 import { Flow, partOf } from "./Flow";
 import { modelId } from "./cost";
@@ -40,6 +40,36 @@ function Scroll({ mark, label, className, children }: { mark: unknown; label: st
   return (
     <div ref={box} role="log" aria-label={label} tabIndex={0} className={cn("f6-log min-h-0 flex-1 overflow-y-auto", className)}
       onScroll={({ currentTarget: it }) => { stay.current = it.scrollHeight - it.scrollTop - it.clientHeight < 40; }}>{children}</div>
+  );
+}
+
+/** Whatever keeps failing, when it tries again by itself, and a button for the impatient. */
+function StuckBox({ director, view }: { director: Director; view: View }) {
+  const words = lesson(view.look.lang).stuck;
+  const { stuck, plan } = view;
+  const count = (next: number) => { const left = Math.max(0, Math.ceil((next - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; };
+  return (
+    <div role="group" aria-label={words.title} className="border-2 border-dashed border-[#ffdc5e] px-3.5 py-3">
+      <p className="font-semibold text-[#ffdc5e]">{words.title}</p>
+      <ul className="mt-1.5 grid gap-2">
+        {stuck.map(({ id, who, part, reason, next }) => {
+          const task = plan?.job.tasks.find((item) => item.id === part);
+          return (
+            <li key={id} className="[overflow-wrap:anywhere]">
+              <Name id={who} />{task ? ` ${task.file}` : ""}: <span className="text-white">{reason}</span>
+              {/* The clock ticks every second: not something to read out. */}
+              <span className="block text-[15px]" aria-hidden={Boolean(next)}>{next === null ? words.yours : next === 0 ? words.trying : words.next(count(next))}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[15px]">{words.pick}</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" disabled={stuck.every(({ next }) => next === 0)} onClick={() => director.retry()} className="bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] enabled:hover:bg-[var(--hot2)] disabled:opacity-60">{words.retry}</button>
+        <a href="#api" className="underline decoration-2 underline-offset-4 hover:text-white">{view.look.ui.connect}</a>
+        <button type="button" onClick={() => void director.listen(view.look.lang === "vi" ? "Dừng" : "Stop")} className="underline decoration-2 underline-offset-4 hover:text-white">{words.stop}</button>
+      </div>
+    </div>
   );
 }
 
@@ -84,7 +114,7 @@ function Chat({ director, view, server, spin }: { director: Director; view: View
             <span aria-hidden className="shrink-0 whitespace-pre" style={now === "doing" || now === "fixing" ? { color: person(plan.owner[task.id]).ink } : undefined}>{MARK[now] || `[${spin}]`}</span>
             <span className="w-[var(--who)] shrink-0"><Name id={plan.owner[task.id]} /></span>
             <span className="min-w-0 truncate text-white">{task.title}</span>
-            <span className="ml-auto shrink-0 pl-1">{ui.status[now]}</span>
+            <span className="ml-auto shrink-0 pl-1">{plan === view.plan && isStuck(view, task.id) ? <span className="text-[#ffdc5e]">{lesson(look.lang).stuck.label}</span> : ui.status[now]}</span>
           </li>
         );
       })}
@@ -103,13 +133,13 @@ function Chat({ director, view, server, spin }: { director: Director; view: View
           </span>
         ) : <a href="#api" className="pr-4 underline decoration-2 underline-offset-4 hover:text-white">{ui.connect}</a>}
       </div>
-      <Scroll mark={`${view.chat.length}${view.phase}`} label={ui.chat} className="flex flex-col gap-3.5 px-5 py-4">
+      <Scroll mark={`${view.chat.length}${view.phase}${view.stuck.length}`} label={ui.chat} className="flex flex-col gap-3.5 px-5 py-4">
         {view.chat.map((item, i) => item.from === "you" ? (
           <p key={item.id} className="ml-10 self-end bg-[var(--hot)] px-3.5 py-2 font-medium text-[var(--on-hot)]">{item.text}</p>
         ) : (
           <div key={item.id} className={item.plan ? "w-full" : "mr-6"}>{view.chat[i - 1]?.from === "lead" ? null : <Name id="lead" />}<p className="text-white">{item.text}</p>{item.plan ? board(item.plan) : null}</div>
         ))}
-        {view.phase === "planning" ? <p aria-hidden>{spin}</p> : null}
+        {view.stuck.length ? <StuckBox director={director} view={view} /> : view.phase === "planning" ? <p aria-hidden>{spin}</p> : null}
         {view.phase === "asking" ? <button type="button" onClick={() => director.approve()} className={cn(button, "self-start")}>{ui.run}</button> : null}
         {view.phase === "done" && view.plan ? <button type="button" onClick={() => save(director, view.plan!)} className={cn(button, "flex items-center gap-2 self-start")}><Download size={17} />{ui.download}</button> : null}
         {view.phase === "idle" || view.phase === "done" ? <div role="group" aria-label={ui.try} className="grid justify-items-start gap-2">{look.jobs.filter((item) => item.ask !== view.plan?.job.ask).map((item) => <button key={item.ask} type="button" onClick={() => send(item.ask)} className="border-2 border-[var(--t3)] px-3 py-1 text-left hover:border-white hover:text-white">{item.ask}</button>)}</div> : null}
@@ -190,10 +220,10 @@ function Board({ director, view, plan, spin }: { director: Director; view: View;
         <tbody>
           {plan.job.tasks.map((task) => {
             const status = plan.status[task.id];
-            const free = status === "todo" || status === "waiting";
+            const free = status === "todo" || status === "waiting" || director.held(task.id);
             return (
               <tr key={task.id} className="border-t border-[var(--t2)]">
-                <td className="whitespace-nowrap">{mark(status)} {code(plan, task.id)}</td>
+                <td className="whitespace-nowrap">{isStuck(view, task.id) ? <span className="text-[#ffdc5e]">{lesson(view.look.lang).stuck.label}</span> : mark(status)} {code(plan, task.id)}</td>
                 <td className="text-white">{task.title}{task.sources?.length ? <span className="text-[var(--t4)]"> (api: {task.sources.join(", ")})</span> : null}</td>
                 <td><Name id={plan.owner[task.id]} /></td>
                 <td>

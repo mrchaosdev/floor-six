@@ -21,6 +21,7 @@ type Lesson = {
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
   };
   makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string };
+  stuck: { label: string; title: string; trying: string; next: (time: string) => string; yours: string; retry: string; stop: string; pick: string };
   cost: {
     byMaker: string; sizes: [string, string, string];
     tab: string; head: string[]; all: string; steps: Record<Step, string>; where: string; what: string; whatNote: string;
@@ -65,6 +66,7 @@ const EN: Lesson = {
     noKey: "no key yet", missing: (name) => `There is no key for ${name} yet. Add it under “Your API”.`, key: (name) => `${name} API key`, on: "Connected", off: "Not connected", server: "with the key on the server",
     reads: "Each agent sends your request, its papers and its data to the company that makes its model. Jobs may use every maker that is connected.",
   },
+  stuck: { label: "stuck", title: "Waiting for a model", trying: "Trying again", next: (time) => `Tries again in ${time}`, yours: "This will not fix itself", retry: "Try now", stop: "Stop the job", pick: "Finished parts are kept. You can also add a key, or pick another model." },
   cost: {
     byMaker: "By maker", sizes: ["Small", "Medium", "Large"],
     tab: "Cost", head: ["Who", "Model", "Cost", "", "Calls", "Tokens read", "Tokens written"], all: "This job", steps: { plan: "Splitting", make: "First versions", check: "Checking", fix: "Fixing", merge: "Putting together", talk: "Your messages" },
@@ -116,6 +118,7 @@ const VI: Lesson = {
     noKey: "chưa có key", missing: (name) => `Chưa có key của ${name}. Thêm key ở phần nối API.`, key: (name) => `API key của ${name}`, on: "Đã nối", off: "Chưa nối", server: "bằng key trên máy chủ",
     reads: "Mỗi agent gửi yêu cầu, tài liệu và dữ liệu của phần đó tới hãng làm ra model nó dùng. Một việc có thể dùng mọi hãng đã nối.",
   },
+  stuck: { label: "kẹt", title: "Đang chờ model", trying: "Đang thử lại", next: (time) => `Tự thử lại sau ${time}`, yours: "Chỗ này không tự hết được", retry: "Thử lại ngay", stop: "Dừng việc", pick: "Phần đã xong vẫn còn. Bạn cũng có thể nối thêm key, hoặc chọn model khác." },
   cost: {
     byMaker: "Theo từng hãng", sizes: ["Nhỏ", "Vừa", "Lớn"],
     tab: "Chi phí", head: ["Ai", "Model", "Chi phí", "", "Lượt gọi", "Token đọc", "Token viết"], all: "Cả việc này", steps: { plan: "Chia việc", make: "Làm lần đầu", check: "Kiểm tra", fix: "Sửa lại", merge: "Gộp lại", talk: "Tin nhắn của bạn" },

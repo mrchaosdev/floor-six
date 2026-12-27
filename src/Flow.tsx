@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { FINAL, type Director, type Plan, type Status, type View } from "./director";
+import { FINAL, isStuck, type Director, type Plan, type Status, type View } from "./director";
 import type { Task } from "./jobs";
 import { modelId, sum, total } from "./cost";
 import { lesson, toPrompt } from "./lesson";
@@ -30,7 +30,9 @@ function rows(tasks: Task[]) {
 }
 
 /** The part worth looking at, when nobody has picked one. */
-function current({ phase }: View, plan: Plan): string {
+function current({ phase, stuck }: View, plan: Plan): string {
+  const [first] = stuck;
+  if (first) return first.who === "review" ? "review" : first.part ?? "lead";
   if (phase === "merging" || phase === "done") return FINAL;
   if (phase !== "working") return "lead";
   const at = (status: Status) => plan.job.tasks.find((task) => plan.status[task.id] === status)?.id;
@@ -79,14 +81,15 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
   edges.push({ id: "end", path: `M ${x(columns - 2)} 50 L ${x(columns - 1)} 50`, color: person("lead").ink, state: final === "done" ? "on" : final === "todo" ? "off" : "moving" });
 
   const node = (id: string, [column, top]: Point, who: Role, title: string, status: Status, away = false) => {
-    const busy = status === "doing" || status === "checking" || status === "fixing";
+    const stuck = id === "lead" ? view.stuck.some((item) => item.step === "plan") : id === "review" ? view.stuck.some((item) => item.who === "review") : id === FINAL ? isStuck(view, id) : director.held(id);
+    const busy = !stuck && (status === "doing" || status === "checking" || status === "fixing");
     const { ink, name } = person(who);
     return (
       <li key={id} className="absolute w-[6.9rem] min-[90rem]:w-[7.7rem] -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(column)}%`, top: `${top}%` }}>
         <button type="button" aria-pressed={selected === id} onClick={() => onPick(id)}
           className={cn("block w-full border-2 px-1.5 py-1 text-left text-[13px] min-[90rem]:px-2 min-[90rem]:text-[14px] leading-tight outline-offset-2 aria-pressed:outline-[3px] aria-pressed:outline-white", busy ? "text-[#1c1e2c]" : "bg-[var(--t1)] text-white hover:bg-[var(--t5)]", (status === "todo" || status === "waiting" || away) && "border-dashed")}
-          style={{ borderColor: status === "fixing" ? "#ff8d85" : ink, background: status === "fixing" ? "#ff8d85" : busy ? ink : undefined }}>
-          <span className="flex justify-between gap-1 font-semibold whitespace-nowrap" style={busy ? undefined : { color: ink }}><span className="truncate">{away ? words.nobody : name}</span><span className="shrink-0 font-normal">{away || id === "lead" ? "" : ui.status[status]}</span></span>
+          style={{ borderColor: stuck ? "#ffdc5e" : status === "fixing" ? "#ff8d85" : ink, borderStyle: stuck ? "dashed" : undefined, background: busy && status === "fixing" ? "#ff8d85" : busy ? ink : undefined }}>
+          <span className="flex justify-between gap-1 font-semibold whitespace-nowrap" style={busy ? undefined : { color: ink }}><span className="truncate">{away ? words.nobody : name}</span><span className="shrink-0 font-normal">{away ? "" : stuck ? words.stuck.label : id === "lead" ? "" : ui.status[status]}</span></span>
           <span className="line-clamp-2">{title}</span>
         </button>
       </li>

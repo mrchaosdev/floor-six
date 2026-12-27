@@ -80,15 +80,22 @@ export function FloorSix() {
   const watch = (id: Role | null) => { follow.current = id; setFollowed(id); };
 
   const ask = useCallback(async () => {
-    const answer = await liveReady();
+    const answer = await liveReady(director.look.lang);
     // The server may use other models than the usual ones.
     for (const maker of MAKERS) if (answer?.models?.[maker]) Object.assign(MODELS[maker], answer.models[maker]);
     setServer(answer);
+    // A job on the floor outlives a bad moment of the server: it waits, and nothing finished is thrown away.
+    if (director.view.live && !answer?.live && director.view.phase !== "idle") return answer;
     director.connect(connected(answer));
     if (Boolean(answer?.live) !== director.view.live) director.setCrew(answer?.live ? liveCrew : director.script);
     return answer;
   }, [director]);
   useEffect(() => { void ask(); }, [ask]);
+  useEffect(() => {
+    const back = () => director.retry();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [director]);
   // ?look=night or ?look=farm opens that one straight away.
   useEffect(() => { const wanted = Object.values(LOOKS).find(({ id }) => id === new URLSearchParams(location.search).get("look")); if (wanted) director.setLook(wanted); }, [director]);
 

@@ -41,6 +41,22 @@ async function untilReal(director, done) {
   while (!done() && Date.now() - begin < 30_000) { director.tick(0.1); await wait(1); }
   assert.ok(done(), `stuck while ${director.view.phase}: ${director.view.chat.at(-1).text}`);
 }
+/** A job with real agents, up to the point where the test takes over. Waiting goes fast here. */
+async function live(options, makers, test, times = {}) {
+  const api = await pretend(options);
+  const director = Object.assign(office(), { patience: [0.05, 0.05], ...times });
+  try {
+    director.setCrew(liveCrew);
+    director.connect(makers);
+    director.setMakers(Object.fromEntries(Object.keys(director.view.makers).map((id) => [id, makers[0]])));
+    director.askFirst = false;
+    void director.listen("Write a letter about the move");
+    await test(director, api);
+  } finally {
+    director.setCrew(director.script);
+    api.stop();
+  }
+}
 const office = () => Object.assign(new Director(), { still: true });
 
 const tests = {
@@ -125,25 +141,100 @@ const tests = {
       } finally { api.stop(); }
     }
   },
-  async "a call that breaks off still counts, and says it is not all"() {
+  async "a call that breaks off still counts, and is made again by itself"() {
     for (const maker of ["claude", "gpt", "gemini"]) {
-      const api = await pretend({ broken: "make" });
-      try {
-        const director = office();
-        director.setCrew(liveCrew);
-        director.connect([maker]);
-        director.askFirst = false;
-        void director.listen("Write a letter about the move");
-        await untilReal(director, () => director.view.phase === "idle" && director.view.plan);
-        const made = director.view.spends.filter((spend) => spend.step === "make");
-        assert.equal(made.length, 1);
-        assert.ok(made[0].uses[0].partial);
-        assert.equal(made[0].uses[0].input, maker === "claude" ? 1000 : 0);
-        const before = director.view.spends.length;
+      await live({ trouble: ({ step, nth }) => (step === "make" && nth === 0 ? "cut" : undefined) }, [maker], async (director, api) => {
+        await untilReal(director, () => director.view.phase === "done");
+        const { spends } = director.view;
+        assert.equal(spends.length, api.asked.length);
+        const [cut, ...others] = spends.filter((spend) => spend.step === "make");
+        assert.equal(others.length, 2);
+        assert.ok(cut.uses[0].partial && !others.some(({ uses }) => uses[0].partial));
+        assert.equal(cut.uses[0].input, maker === "claude" ? 1000 : 0);
         director.setCrew(director.script);
-        assert.equal(director.view.spends.length, before);
-      } finally { api.stop(); }
+        assert.equal(director.view.spends.length, spends.length);
+      });
     }
+  },
+  async "a maker that is busy is asked three times, then another one steps in"() {
+    for (const [out, other] of [["claude", "gpt"], ["gpt", "gemini"], ["gemini", "claude"]]) {
+      await live({ trouble: ({ maker, step }) => (maker === out && step === "make" ? 529 : undefined) }, [out, other], async (director, api) => {
+        await untilReal(director, () => director.view.phase === "done");
+        const first = api.asked.filter((call) => call.step === "make");
+        assert.deepEqual(first.map((call) => call.maker).slice(0, 4), [out, out, out, other]);
+        assert.equal(director.view.plan.maker["facts.md"], other);
+        assert.equal(director.view.chat.filter(({ text }) => /takes over/.test(text)).length, 1);
+        assert.equal(director.view.stuck.length, 0);
+      });
+    }
+  },
+  async "a key that stops working is not tried again, and a new one picks up where it broke"() {
+    let dead = true;
+    await live({ trouble: ({ step }) => (dead && step === "check" ? 401 : undefined) }, ["claude"], async (director, api) => {
+      await untilReal(director, () => director.view.stuck.length);
+      const [stuck] = director.view.stuck;
+      assert.deepEqual([stuck.who, stuck.next, director.view.phase], ["review", null, "working"]);
+      assert.equal(api.asked.filter((call) => call.step === "check").length, 1);
+      assert.ok(director.papers["facts.md"].output);
+      dead = false;
+      director.connect(["claude"]);
+      await untilReal(director, () => director.view.phase === "done");
+      assert.equal(api.asked.filter((call) => call.step === "plan").length, 1);
+      // Two first versions and one correction: nothing was made twice.
+      assert.equal(api.asked.filter((call) => call.step === "make").length, 3);
+    });
+  },
+  async "when nobody answers it waits, tries again by itself, and keeps what is done"() {
+    let out = true;
+    await live({ trouble: ({ step }) => (out && step === "merge" ? 503 : undefined) }, ["claude", "gemini"], async (director, api) => {
+      await untilReal(director, () => director.view.stuck.length);
+      assert.ok(director.view.stuck[0].next > Date.now());
+      assert.equal(api.asked.filter((call) => call.step === "merge").length, 6);
+      out = false;
+      await untilReal(director, () => director.view.phase === "done");
+      assert.equal(api.asked.filter((call) => call.step === "merge").length, 7);
+      assert.equal(api.asked.filter((call) => call.step === "make").length, 3);
+    }, { later: [0.3] });
+  },
+  async "a declined request is never taken to another maker"() {
+    for (const maker of ["claude", "gpt"]) await live({ trouble: ({ step }) => (step === "make" ? "refuse" : undefined) }, [maker, "gemini"], async (director, api) => {
+      await untilReal(director, () => director.view.stuck.length);
+      await wait(100);
+      assert.equal(director.view.stuck[0].next, null);
+      assert.deepEqual(api.asked.filter((call) => call.step === "make").map((call) => call.maker), [maker]);
+    });
+  },
+  async "another model picked on the board gets a stuck part going"() {
+    await live({ trouble: ({ maker, step }) => (maker === "claude" && step === "make" ? 402 : undefined) }, ["claude"], async (director) => {
+      await untilReal(director, () => director.view.stuck.length);
+      assert.match(director.view.stuck[0].reason, /credit/);
+      assert.ok(director.held("facts.md"));
+      director.connected = ["claude", "gpt"];
+      director.setTier("facts.md", "haiku", "gpt");
+      await untilReal(director, () => director.view.phase === "done");
+    });
+  },
+  async "stopping while something is stuck really stops"() {
+    await live({ trouble: ({ step }) => (step === "make" ? 500 : undefined) }, ["claude"], async (director, api) => {
+      await untilReal(director, () => director.view.stuck.length);
+      void director.listen("stop");
+      const { length } = api.asked;
+      await wait(400);
+      assert.deepEqual([director.view.stuck.length, director.view.phase, api.asked.length], [0, "idle", length]);
+    }, { later: [0.2, 0.2] });
+  },
+  async "a server that goes away is waited for, not blamed on the maker"() {
+    await live({}, ["claude", "gpt"], async (director, api) => {
+      await untilReal(director, () => api.asked.some((call) => call.step === "make"));
+      const { fetch } = globalThis;
+      globalThis.fetch = (url, init) => (String(url).startsWith("/") ? Promise.reject(new TypeError("Failed to fetch")) : fetch(url, init));
+      await untilReal(director, () => director.view.stuck.length);
+      assert.match(director.view.stuck[0].reason, /server/);
+      globalThis.fetch = fetch;
+      void director.listen("try again");
+      await untilReal(director, () => director.view.phase === "done");
+      assert.deepEqual([...new Set(api.asked.map((call) => call.maker))], ["claude"]);
+    });
   },
   "other makers count in their own way"() {
     const gpt = gptUse("gpt-6.2-sol", { input_tokens: 12_000, output_tokens: 500, input_tokens_details: { cached_tokens: 4000, cache_write_tokens: 7000 } });

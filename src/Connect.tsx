@@ -40,7 +40,7 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
     const source: Source = { name: read("name"), url: read("url"), about: read("about"), header: read("header") || undefined, secret: read("secret") || undefined };
     setAsking(true);
     setAnswer(null);
-    const result = await trySource(source);
+    const result = await trySource(source, look.lang);
     setAsking(false);
     setAnswer(result);
     if (!result.error) { keep([...sources.filter((item) => item.name !== source.name), source]); form.reset(); }
