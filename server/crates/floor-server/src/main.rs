@@ -1,8 +1,234 @@
-use tokio::net::TcpListener;
+use floor_core::problem::Result;
+use floor_repo::{open, root::Root, write::SystemBin};
+use floor_server::{
+    events,
+    guard::Guard,
+    http::{App, router},
+};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode, Stdio},
+    sync::Arc,
+    time::Duration,
+};
+use tokio::{net::TcpListener, runtime::Runtime, time::timeout};
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
-    let listener = TcpListener::bind(("127.0.0.1", 4777)).await?;
-    println!("Floor Six: http://{}/", listener.local_addr()?);
-    axum::serve(listener, floor_server::http::router()).await
+const PORT: u16 = 4777;
+/// How many ports after the wanted one are tried.
+const MORE: u16 = 50;
+/// How long whoever is still busy may take when the server stops.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+const HELP: &str = "Floor Six, the server of the developer mode.
+
+  --port <number>   The port to listen on, 4777 when not given. The next free one is used when it is taken.
+  --page <folder>   The folder of the built page, ./dist when not given.
+  --no-open         Do not open the browser.
+  --help            Show this.";
+
+struct Wanted {
+    port: u16,
+    page: Option<PathBuf>,
+    open: bool,
+}
+
+/// Nothing when only the help was asked for.
+fn read_flags(
+    mut words: impl Iterator<Item = String>,
+) -> std::result::Result<Option<Wanted>, String> {
+    let mut wanted = Wanted {
+        port: PORT,
+        page: None,
+        open: true,
+    };
+    while let Some(word) = words.next() {
+        let mut value = |what: &str| words.next().ok_or(format!("{word} needs {what}."));
+        match word.as_str() {
+            "--port" => {
+                wanted.port = value("a number")?
+                    .parse()
+                    .map_err(|_| "--port needs a number up to 65535.")?;
+            }
+            "--page" => wanted.page = Some(value("a folder")?.into()),
+            "--no-open" => wanted.open = false,
+            "--help" | "-h" => return Ok(None),
+            _ => return Err(format!("{word} is not known. Try --help.")),
+        }
+    }
+    Ok(Some(wanted))
+}
+
+async fn listen(port: u16) -> io::Result<TcpListener> {
+    let mut at = port;
+    loop {
+        // Windows also says "not allowed" for a port that another program keeps for itself.
+        match TcpListener::bind(("127.0.0.1", at)).await {
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::AddrInUse | io::ErrorKind::PermissionDenied
+                ) && at < port.saturating_add(MORE) =>
+            {
+                at += 1;
+            }
+            done => return done,
+        }
+    }
+}
+
+/// Without a shell in between, which would read signs in the address as its own.
+fn open_browser(address: &str) {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("rundll32.exe");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    } else if cfg!(target_os = "macos") {
+        Command::new("open")
+    } else {
+        Command::new("xdg-open")
+    };
+    let done = command
+        .arg(address)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if done.is_err() {
+        eprintln!("The browser could not be opened. Open the address above yourself.");
+    }
+}
+
+/// Ctrl+C, a closed window, or the computer that shuts down.
+async fn asked_to_stop() -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
+        let (mut pause, mut close, mut shutdown) = (ctrl_break()?, ctrl_close()?, ctrl_shutdown()?);
+        tokio::select! {
+            done = tokio::signal::ctrl_c() => done?,
+            _ = pause.recv() => {}
+            _ = close.recv() => {}
+            _ = shutdown.recv() => {}
+        }
+    }
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let (mut end, mut hang_up) = (
+            signal(SignalKind::terminate())?,
+            signal(SignalKind::hangup())?,
+        );
+        tokio::select! {
+            done = tokio::signal::ctrl_c() => done?,
+            _ = end.recv() => {}
+            _ = hang_up.recv() => {}
+        }
+    }
+    Ok(())
+}
+
+fn page(wanted: Option<&Path>) -> Option<Root> {
+    let folder = wanted.unwrap_or(Path::new("dist"));
+    let root = Root::new(folder)
+        .ok()
+        .filter(|root| root.dir().join("index.html").is_file());
+    if root.is_none() {
+        eprintln!(
+            "There is no page in {}, so only the api answers. Build it with npm run build, or name its folder with --page.",
+            folder.display()
+        );
+    }
+    root
+}
+
+async fn serve(wanted: Wanted) -> Result<()> {
+    let listener = listen(wanted.port).await?;
+    let port = listener.local_addr()?.port();
+    let token = events::random()?;
+    let data = open::data_folder().unwrap_or_else(|| std::env::temp_dir().join("floor-six"));
+    let app = Arc::new(App::new(
+        Guard::new(port, token.clone()),
+        events::random()?,
+        page(wanted.page.as_deref()),
+        &data,
+        Box::new(SystemBin),
+    ));
+    let mut stop = app.stop.subscribe();
+    let server = axum::serve(listener, router(app.clone())).with_graceful_shutdown(async move {
+        let _ = stop.wait_for(|stop| *stop).await;
+    });
+    let mut server = tokio::spawn(server.into_future());
+    let address = format!("http://127.0.0.1:{port}/?dev=1#token={token}");
+    println!("{address}");
+    if wanted.open {
+        open_browser(&address);
+    }
+    tokio::select! {
+        done = &mut server => return Ok(done.map_err(io::Error::other)??),
+        asked = asked_to_stop() => asked?,
+    }
+    println!("Stopping.");
+    app.stop.send_replace(true);
+    let _ = tokio::task::spawn_blocking(move || app.terminals.close_all()).await;
+    let _ = timeout(PATIENCE, server).await;
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let wanted = match read_flags(std::env::args().skip(1)) {
+        Ok(Some(wanted)) => wanted,
+        Ok(None) => {
+            println!("{HELP}");
+            return ExitCode::SUCCESS;
+        }
+        Err(why) => {
+            eprintln!("{why}");
+            return ExitCode::from(2);
+        }
+    };
+    let done = Runtime::new().map_err(Into::into).and_then(|runtime| {
+        let done = runtime.block_on(serve(wanted));
+        // A commit that is being written may finish; nothing may hold the program forever.
+        runtime.shutdown_timeout(PATIENCE);
+        done
+    });
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Floor Six had to stop: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flags(words: &[&str]) -> std::result::Result<Option<Wanted>, String> {
+        read_flags(words.iter().map(ToString::to_string))
+    }
+
+    #[test]
+    fn flags_are_read() {
+        let wanted = flags(&["--port", "4780", "--page", "a b", "--no-open"])
+            .unwrap()
+            .unwrap();
+        assert_eq!((wanted.port, wanted.open), (4780, false));
+        assert_eq!(wanted.page.as_deref(), Some(Path::new("a b")));
+        assert!(flags(&["--help"]).unwrap().is_none());
+        for wrong in [&["--port"][..], &["--port", "99999"], &["x"]] {
+            assert!(flags(wrong).is_err(), "{wrong:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_taken_port_gives_the_next_one() {
+        let first = listen(47_000).await.unwrap().local_addr().unwrap().port();
+        let taken = TcpListener::bind(("127.0.0.1", first)).await.unwrap();
+        let next = listen(first).await.unwrap().local_addr().unwrap().port();
+        assert!(next > first);
+        drop(taken);
+    }
 }

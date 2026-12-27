@@ -1,3 +1,5 @@
 //! The server of the developer mode. `docs/dev-api.md` says what it answers.
 
+pub mod events;
+pub mod guard;
 pub mod http;

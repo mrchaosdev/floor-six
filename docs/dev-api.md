@@ -8,7 +8,7 @@ The shapes live in `server/crates/floor-core/src/wire.rs`. `src/dev/wire.ts` is 
 - It opens the page as `http://127.0.0.1:4777/?dev=1#token=...`. The page keeps the token in `sessionStorage`, takes it out of the address, and sends it with every call as `x-floor-six-token`. The token is new each time the server starts.
 - `Host` must be `127.0.0.1` or `localhost` with the right port. `Origin`, when a browser sends one, must be the page itself. Anything else is refused before the token is looked at.
 - Bodies are JSON in UTF-8, at most 16 MB. Fields without a value are `null`, never missing.
-- Paths inside a project start at its folder and use `/`. A path that leads out, through `..`, a link or a junction, gets `outside`.
+- Paths inside a project start at its folder and use `/`. A path that leads out, through `..`, a link or a junction, gets `outside`. The folder `.git` is left alone: `notAllowed`.
 - Times are milliseconds since 1970, money is in dollars. An amount that is not known is `null`; nobody guesses.
 
 A call that fails answers with a status and an `ApiError`:
@@ -71,7 +71,7 @@ A call that fails answers with a status and an `ApiError`:
 {"paths":["src/tax.js","test/tax.test.js"],"cut":false}
 ```
 
-A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its content. Lines end in `\n` on the wire; a save puts back what the file had. A file with mixed endings keeps the ending of each line that did not change.
+A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its content. Lines end in `\n` on the wire; a save puts back what the file had. A file with mixed endings keeps the ending of each line that did not change. A save that would make a file larger than 5 MB gets `tooLarge`. Folders that are missing on the way to a new file are made.
 
 ```json FileText
 {"path":"src/tax.js","state":"text","text":"export const RATE = 0.1;\n","stamp":"b1946ac9","size":26,"eol":"crlf","encoding":"utf8"}
@@ -101,7 +101,7 @@ A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its c
 {"path":"src/old.js"}
 ```
 
-`column` and `length` count UTF-16 units, as the editor does. Lines and columns start at 1.
+`column` and `length` count UTF-16 units, as the editor does. Lines and columns start at 1. `text` is the line, at most its first 400 characters. An expression that cannot be read gets `badRequest`, with the reason in `detail`.
 
 ```json Hits
 {"hits":[{"path":"src/tax.js","line":1,"column":14,"length":4,"text":"export const RATE = 0.1;"}],"files":1,"cut":false}
@@ -120,7 +120,7 @@ All are `POST /api/dev/projects/{id}/git/{what}`, and only run when the person p
 | `log` | `GitAskLog` | `GitLog` |
 | `diff` | `GitAskDiff` | `Diff` |
 
-A folder without git answers `noGit`. When git itself refuses, its words are in `detail`.
+A folder without git answers `noGit`. When git itself refuses, its words are in `detail`. When the project is a folder inside a repository, only the files of that folder are shown, and a commit is refused while files outside it are staged.
 
 ```json GitStatus
 {"branch":"main","branches":["main","night"],"ahead":1,"behind":0,"files":[{"path":"src/tax.js","from":null,"staged":null,"unstaged":"changed"},{"path":"src/b.js","from":"src/a.js","staged":"renamed","unstaged":null}]}
@@ -163,7 +163,9 @@ A folder without git answers `noGit`. When git itself refuses, its words are in 
 | `DELETE /api/dev/terminals/{id}` | | `204`. Everything that was started in it ends too |
 | `GET /api/dev/terminals/{id}/socket` | | A WebSocket |
 
-A browser cannot send its own header with a WebSocket, so the token goes along as a protocol: `new WebSocket(url, ["floor-six", "token." + token])`. The server answers with `floor-six`. On connecting, the last part of what was printed is sent again. What the shell prints comes as binary, in pieces that may end halfway a character. Everything else is text: `TerminalIn` from the page, `TerminalOut` to it.
+A browser cannot send its own header with a WebSocket, so the token goes along as a protocol: `new WebSocket(url, ["floor-six", "token." + token])`. The server answers with `floor-six`. On connecting, the last part of what was printed is sent again. What the shell prints comes as binary, in pieces that may end halfway a character. Everything else is text: `TerminalIn` from the page, `TerminalOut` to it. A page that cannot keep up is cut off, and gets the last part when it connects again.
+
+`shell` is `PowerShell`, `Git Bash` or `Command Prompt` on Windows, and `zsh`, `bash`, `fish` or `sh` elsewhere. One that is not there gets `badRequest`, with the ones there are in `detail`. When a shell ends, `exit` is the last message before the socket closes, and `terminalClosed` comes as an event. It is then no longer in the list.
 
 ```json OpenTerminal
 {"project":"p1","shell":null,"cols":120,"rows":30}

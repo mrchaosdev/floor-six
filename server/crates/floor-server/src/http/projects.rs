@@ -1,0 +1,206 @@
+//! The addresses of projects: files, search and git.
+
+use super::{
+    App,
+    reply::{Answer, Body, Done, Failure, parse, unreadable, work},
+};
+use axum::{
+    Json,
+    body::Bytes,
+    extract::{Path, Query, State, rejection::BytesRejection},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use floor_core::{
+    problem::Result,
+    wire::{
+        ApiError, ErrorCode, EventBody, FileText, Found, GitCommit, GitPaths, Hits, MakeEntry,
+        MoveEntry, OpenProject, Project, SaveFile, Saved, TrashEntry, Tree,
+    },
+};
+use floor_repo::{
+    files::{self, Search},
+    git,
+    root::Root,
+    write,
+};
+use serde::Deserialize;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+type Here = State<Arc<App>>;
+
+/// One change at a time, so that two saves of the same file cannot both be the first.
+fn alone(turn: &Mutex<()>) -> MutexGuard<'_, ()> {
+    turn.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub async fn open(State(app): Here, Body(wanted): Body<OpenProject>) -> Answer<Project> {
+    let project = work(move || {
+        let project = app.projects.open(&wanted.path)?;
+        app.events.say(EventBody::Project {
+            project: project.clone(),
+        });
+        Ok(project)
+    });
+    Ok(Json(project.await?))
+}
+
+pub async fn list(State(app): Here) -> Answer<Vec<Project>> {
+    Ok(Json(work(move || Ok(app.projects.list())).await?))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Asked {
+    path: String,
+    q: String,
+    regex: String,
+    case: String,
+    word: String,
+}
+
+pub async fn tree(
+    State(app): Here,
+    Path(id): Path<String>,
+    Query(asked): Query<Asked>,
+) -> Answer<Tree> {
+    let tree = work(move || files::tree(&app.projects.root(&id)?, &asked.path));
+    Ok(Json(tree.await?))
+}
+
+pub async fn find(
+    State(app): Here,
+    Path(id): Path<String>,
+    Query(asked): Query<Asked>,
+) -> Answer<Found> {
+    let found = work(move || Ok(files::find(&app.projects.root(&id)?, &asked.q)));
+    Ok(Json(found.await?))
+}
+
+pub async fn read(
+    State(app): Here,
+    Path(id): Path<String>,
+    Query(asked): Query<Asked>,
+) -> Answer<FileText> {
+    let file = work(move || files::read(&app.projects.root(&id)?, &asked.path));
+    Ok(Json(file.await?))
+}
+
+pub async fn search(
+    State(app): Here,
+    Path(id): Path<String>,
+    Query(asked): Query<Asked>,
+) -> Answer<Hits> {
+    let wanted = Search {
+        words: asked.q,
+        regex: asked.regex == "1",
+        case: asked.case == "1",
+        word: asked.word == "1",
+    };
+    let hits = work(move || files::search(&app.projects.root(&id)?, &wanted));
+    Ok(Json(hits.await?))
+}
+
+/// Does one change to the files of a project and tells every page which ones.
+async fn change<T: Send + 'static>(
+    app: Arc<App>,
+    id: String,
+    how: impl FnOnce(&App, &Root) -> Result<(T, Vec<String>)> + Send + 'static,
+) -> std::result::Result<T, Failure> {
+    work(move || {
+        let root = app.projects.root(&id)?;
+        let _turn = alone(&app.turn);
+        let (given, paths) = how(&app, &root)?;
+        app.events.say(EventBody::Disk {
+            project: id,
+            paths,
+            all: false,
+        });
+        Ok(given)
+    })
+    .await
+}
+
+pub async fn save(
+    State(app): Here,
+    Path(id): Path<String>,
+    Body(wanted): Body<SaveFile>,
+) -> Answer<Saved> {
+    let saved = change(app, id, move |_, root| {
+        let saved = write::save(root, &wanted)?;
+        let path = saved.path.clone();
+        Ok((saved, vec![path]))
+    });
+    Ok(Json(saved.await?))
+}
+
+pub async fn make(State(app): Here, Path(id): Path<String>, Body(wanted): Body<MakeEntry>) -> Done {
+    let how = move |_: &App, root: &Root| Ok(((), vec![write::make(root, &wanted)?]));
+    change(app, id, how).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn shift(
+    State(app): Here,
+    Path(id): Path<String>,
+    Body(wanted): Body<MoveEntry>,
+) -> Done {
+    let how = move |_: &App, root: &Root| Ok(((), write::shift(root, &wanted)?.into()));
+    change(app, id, how).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn trash(
+    State(app): Here,
+    Path(id): Path<String>,
+    Body(wanted): Body<TrashEntry>,
+) -> Done {
+    let how =
+        move |app: &App, root: &Root| Ok(((), vec![write::trash(root, &wanted.path, &*app.bin)?]));
+    change(app, id, how).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `status`, `log` and `diff` only look. The others change something, one after the other.
+pub async fn git(
+    State(app): Here,
+    Path((id, what)): Path<(String, String)>,
+    body: std::result::Result<Bytes, BytesRejection>,
+) -> std::result::Result<Response, Failure> {
+    let body = body.map_err(unreadable)?;
+    work(move || {
+        let root = app.projects.root(&id)?;
+        match what.as_str() {
+            "status" => return Ok(Json(git::status(&root)?).into_response()),
+            "log" => return Ok(Json(git::log(&root, &parse(&body)?)?).into_response()),
+            "diff" => return Ok(Json(git::diff(&root, &parse(&body)?)?).into_response()),
+            _ => {}
+        }
+        let _turn = alone(&app.turn);
+        let status = match what.as_str() {
+            "stage" => git::stage(&root, &parse::<GitPaths>(&body)?.paths)?,
+            "unstage" => git::unstage(&root, &parse::<GitPaths>(&body)?.paths)?,
+            "commit" => git::commit(&root, &parse::<GitCommit>(&body)?.message)?,
+            "switch" => {
+                let status = git::switch(&root, &parse(&body)?)?;
+                app.events.say(EventBody::Disk {
+                    project: id.clone(),
+                    paths: Vec::new(),
+                    all: true,
+                });
+                status
+            }
+            _ => {
+                return Err(ApiError::new(
+                    ErrorCode::NotFound,
+                    "There is nothing at this address.",
+                ));
+            }
+        };
+        if let Ok(project) = app.projects.now(&id) {
+            app.events.say(EventBody::Project { project });
+        }
+        Ok(Json(status).into_response())
+    })
+    .await
+}
