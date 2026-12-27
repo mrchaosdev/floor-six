@@ -5,13 +5,14 @@ import { useDesk } from "@/dev/desk";
 import { KEYS, freeKey, keyName, type KeyId } from "@/dev/keys";
 import { usePanes, usualPanes } from "@/dev/panes";
 import { USUAL, setSettings, useSettings, type Settings } from "@/dev/settings";
+import { DevLimit } from "../DevLimit";
 import { DevTrust } from "../DevTrust";
 
 const flat = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /** Everything that can be set, found by its name, each with a way back. */
 export function DevSettings() {
-  const { words, say: speak } = useDesk();
+  const { words, say: speak, link } = useDesk();
   const { settings: say } = words;
   const now = useSettings();
   const panes = usePanes();
@@ -45,6 +46,8 @@ export function DevSettings() {
     { id: "tone", name: say.names.tone, control: choice(say.names.tone, [["night", say.tones.night], ["black", say.tones.black]], now.tone, (tone) => setSettings({ tone })), ...usual("tone") },
     { id: "trust", name: say.names.trust, what: say.next, control: <div className="dev-settings-trust w-full max-w-md"><DevTrust name="dev-settings-trust" value={now.trust} words={words} onChange={(trust) => setSettings({ trust })} /></div>, ...usual("trust") },
     { id: "budget", name: say.names.budget, what: say.next, control: <span className="flex items-center gap-1">$<input type="number" min={0.05} step={0.05} value={now.budget} aria-label={say.names.budget} onChange={(event) => { const budget = event.target.valueAsNumber; if (budget > 0) setSettings({ budget }); }} className="field w-24 text-right" /></span>, ...usual("budget") },
+    // The recording on the web spends nothing.
+    ...(link.demo ? [] : [{ id: "day", name: say.names.day, control: <DevLimit />, changed: false, back: () => {} }]),
     { id: "sound", name: say.names.sound, control: yes(say.names.sound, now.sound, (sound) => setSettings({ sound })), ...usual("sound") },
     { id: "notify", name: say.names.notify, what: say.notifyWhat, control: yes(say.names.notify, now.notify, (on) => void notify(on)), ...usual("notify") },
     { id: "panes", name: say.names.panes, what: words.panes.how, control: <span className="text-[var(--dim)]">{Object.keys(panes.sizes).length || panes.hidden.length ? say.moved : words.panes.usual}</span>, changed: Boolean(Object.keys(panes.sizes).length || panes.hidden.length), back: usualPanes },

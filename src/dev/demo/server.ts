@@ -1,4 +1,4 @@
-import type { Agent, ApiError, Approve, Control, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, NewJob, NewNotes, Note, Project, Terminal } from "../wire.ts";
+import type { Agent, ApiError, Approve, Control, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, NewJob, NewNotes, Note, Project, PutLimit, Terminal } from "../wire.ts";
 import { diffOf, eolOf } from "../diff.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
@@ -82,6 +82,8 @@ export class DemoServer {
   close() { clearTimeout(this.timer); this.listeners.clear(); }
 
   /** One call of `docs/dev-api.md`. `path` comes with its query and without `/api/dev`. */
+  private limit: number | null = null;
+
   handle(method: string, path: string, body?: unknown): Reply {
     try {
       const url = new URL(path, "http://demo");
@@ -105,6 +107,13 @@ export class DemoServer {
       return this.inProject(method, sub, more, query, body);
     }
     if (what === "terminals") return this.terminal(method, id, body as { project: string; shell: string | null });
+    if (at === "GET limit") return { usd: this.limit, spend: { input: 0, cached: 0, output: 0, usd: 0 } } satisfies DayLimit;
+    if (at === "PUT limit") {
+      const { usd } = body as PutLimit;
+      if (usd !== null && !(usd > 0)) throw new Refused("badRequest", "The limit has to be more than nothing.");
+      this.limit = usd;
+      return undefined;
+    }
     if (what === "keys") { if (method === "GET") return [{ maker: "claude", saved: !this.badKey }]; return undefined; }
     if (at === "POST jobs") return this.start(body as NewJob);
     if (at === "GET jobs") return [...this.jobs.values()].reverse();

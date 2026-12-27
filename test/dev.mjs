@@ -250,6 +250,12 @@ const tests = {
     for (const name of ["Ctrl+T", "Ctrl+W", "F5", "F12", "Ctrl+C", "A", "Shift+A", "Enter"]) assert.equal(freeKey(name), false, name);
     for (const name of ["Ctrl+K", "F4", "F8", "F9", "Ctrl+Shift+F", "Ctrl+`"]) assert.equal(freeKey(name), true, name);
   },
+  async "the limit for a day can be set and taken away"() {
+    const { server, call } = await wholeJob({});
+    for (const usd of [2, null]) { assert.equal((await call("PUT", "/limit", { usd })).status, 204); assert.equal((await call("GET", "/limit")).body.usd, usd); }
+    assert.equal((await call("PUT", "/limit", { usd: 0 })).status, 400);
+    await server.close();
+  },
   async "the changes of an earlier job can still be read"() {
     const { server, call, job } = await wholeJob({});
     const before = (await call("GET", `/jobs/${job.id}/diff`)).body;
