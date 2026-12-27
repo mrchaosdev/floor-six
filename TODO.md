@@ -18,7 +18,7 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 ### B. Tính năng mới
 
 - [ ] **Mang về dùng:** chép prompt của việc vừa làm để dán vào một chat AI miễn phí, cả bản một lần lẫn bản từng phần
-- [ ] **Thử làm người kiểm tra:** đưa một kết quả có lỗi, bạn tìm lỗi trước Bờm. Xong thì giải thích vì sao phải có người kiểm tra
+- [x] **Thử làm người kiểm tra:** đưa một kết quả có lỗi, bạn tìm lỗi trước Bờm. Xong thì giải thích vì sao phải có người kiểm tra
 - [ ] **Việc đã làm:** giữ vài việc gần nhất trong trình duyệt, tải lại trang vẫn mở lại được. Không lưu key
 - [ ] **In hoặc lưu PDF** cho kết quả
 

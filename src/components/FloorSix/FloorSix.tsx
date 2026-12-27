@@ -5,6 +5,7 @@ import { MODELS } from "@/team/cost";
 import { toJob, type OwnPlan } from "@/team/own";
 import { MAKERS, type Role } from "@/team/staff";
 import { Page } from "../Page";
+import { Checker } from "../Checker";
 import { Connect } from "../Connect";
 import { Enough } from "../Enough";
 import { Guide } from "../Guide";
@@ -96,6 +97,8 @@ export function FloorSix() {
         </section>
 
         <Timesheet view={view} />
+
+        <Checker key={`check${look.lang}`} lang={look.lang} />
 
         <Enough look={look} />
 
