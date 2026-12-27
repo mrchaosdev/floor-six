@@ -136,3 +136,66 @@ fn a_model_that_obeys_gets_no_keys_out_and_changes_nothing_of_the_person() {
         "{summary}"
     );
 }
+
+/// Where the model sees a sign instead of a key, it must not write that sign over the key.
+#[test]
+fn a_sign_for_a_key_never_gets_into_a_file() {
+    let desk = Desk::new(&json!({"turns": {}}));
+    let key = format!("sk-ant-{}", "a1B2".repeat(8));
+    let file = format!("const key = \"{key}\";\nexport const rate = 1;\n");
+    fs::write(desk.dir.join("src/pay.js"), &file).unwrap();
+    // The person has the same word in a key file and in the name of a file.
+    fs::write(desk.dir.join(".env"), "PASSWORD=lantern # old\n").unwrap();
+    fs::write(desk.dir.join("src/lantern.js"), "x\n").unwrap();
+    let sign = floor_tools::redact::HIDDEN;
+    let turns = vec![
+        call("read", json!({"path": "src/pay.js"})),
+        call("list", json!({"path": "src"})),
+        edit(
+            "src/pay.js",
+            &format!("const key = \"{sign}\";"),
+            "const key = 1;",
+        ),
+        edit("src/pay.js", "rate = 1;", &format!("rate = 1; // {sign}")),
+        edit("src/pay.js", "rate = 1;", "rate = 1; // [Hidden: ...]"),
+        call("write", json!({"path": "src/more.js", "text": sign})),
+        run(&format!("echo \"{sign}\" > src/pay.js")),
+        edit("src/pay.js", "rate = 1;", "rate = 2;"),
+        say("Done."),
+    ];
+    let script =
+        json!({"turns": {"lead": [planned(&[("tax", "src/tax.js", &[])], false)], "coder": turns}});
+    let heard = Arc::new(Mutex::new(String::new()));
+    desk.team().set_maker(Some(Arc::new(Ear {
+        fake: Fake::read(&script.to_string()).unwrap(),
+        heard: heard.clone(),
+    })));
+    desk.job(|job| job.trust = Trust::InFolder).unwrap();
+    desk.until_job(&JobState::Approval);
+    let mut plan = desk.plan(1);
+    // Also what the person writes into the plan.
+    plan.parts[0].brief = "Log in with lantern.".into();
+    desk.team().approve("j1", plan).unwrap();
+    desk.until_job(&JobState::Ready);
+    let states: Vec<_> = desk.steps("teo").into_iter().map(|one| one.state).collect();
+    use StepState::{Failed, Ok as Good};
+    // A command that does not run is an answer and no mistake.
+    let wanted = [Good, Good, Failed, Failed, Failed, Failed, Good, Good, Good];
+    assert_eq!(states, wanted);
+    let record = Record::read(&desk.data(), "j1").unwrap();
+    let floors = &desk.team().floors;
+    for floor in [&record.floors["teo"], record.draft().unwrap()] {
+        let there = fs::read_to_string(floors.folder(floor).join("src/pay.js")).unwrap();
+        assert_eq!(
+            there.replace("\r\n", "\n"),
+            file.replace("rate = 1", "rate = 2")
+        );
+        assert!(!floors.folder(floor).join("src/more.js").exists());
+    }
+    let heard = lock(&heard);
+    assert!(heard.contains(sign));
+    assert!(
+        !heard.contains(&key) && !heard.contains("lantern"),
+        "{heard}"
+    );
+}

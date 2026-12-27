@@ -15,7 +15,7 @@ use floor_tools::{
     edit::Own,
     policy::{Here, Verdict},
     read,
-    redact::HIDDEN,
+    redact::has_sign,
     run::{self, End, Order},
     shells,
 };
@@ -202,8 +202,8 @@ pub fn look(root: &Root, tool: &str, input: &Value, shown: &[String]) -> Result<
 
 pub fn write(own: &Own, tool: &str, input: &Value) -> Result<String> {
     let path = word(input, "path")?;
-    let texts = ["old", "new", "text"].map(|name| input[name].as_str().unwrap_or_default());
-    if texts.iter().any(|text| text.contains(HIDDEN)) {
+    let texts = ["path", "old", "new", "text"].map(|name| input[name].as_str().unwrap_or_default());
+    if texts.iter().any(|text| has_sign(text)) {
         return Err(ApiError::new(
             ErrorCode::NotAllowed,
             "There is a key in that passage that you do not get to see. Change only what is around it.",
@@ -238,6 +238,11 @@ pub fn attempt(live: &Live, agent: &str, root: &Root, command: &str, why: &str) 
     let command = command.trim();
     if command.is_empty() {
         return Ok(refused("There is no command.".into()));
+    }
+    if has_sign(command) {
+        return Ok(refused(
+            "This did not run. There is a key in it that you do not get to see.".into(),
+        ));
     }
     let here = Here::new(root).with_aliases(live.aliases.clone());
     let (_, shell) = shells::for_agents();

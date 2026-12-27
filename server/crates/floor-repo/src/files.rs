@@ -34,7 +34,7 @@ const MOST_ENTRIES: usize = 10_000;
 const MOST_NAMES: usize = 100;
 const MOST_HITS: usize = 2000;
 /// How much of a line goes along with a hit.
-const LONGEST_LINE: usize = 400;
+pub const LONGEST_LINE: usize = 400;
 /// Somebody may open a whole drive. What was found by then is given, marked as cut.
 const PATIENCE: Duration = Duration::from_secs(15);
 /// The virus scanner of Windows looks at every file that is opened for the first time, about 250 in a second however many wait.

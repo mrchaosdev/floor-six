@@ -167,6 +167,18 @@ fn a_second_server_only_looks() {
 }
 
 #[test]
+fn a_lock_that_is_free_in_a_moment_is_waited_for() {
+    let all = tempfile::tempdir().unwrap();
+    let first = Store::open(all.path()).unwrap();
+    let ends = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(first);
+    });
+    assert!(Store::open(all.path()).unwrap().is_mine());
+    ends.join().unwrap();
+}
+
+#[test]
 fn what_was_going_on_waits_after_a_start() {
     let all = tempfile::tempdir().unwrap();
     let store = Store::open(all.path()).unwrap();

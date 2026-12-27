@@ -1,7 +1,12 @@
 //! Runs one command of an agent: for a limited time, with a limited output, without the settings of the person that
 //! may be keys, and without leaving anything behind. Whether it may run at all is decided in [`crate::policy`].
 
-use crate::{policy::Shell, shells, tree::Tree};
+use crate::{
+    policy::Shell,
+    redact::{cut_end, cut_start},
+    shells,
+    tree::Tree,
+};
 use floor_core::{
     problem::Result,
     wire::{ApiError, ErrorCode},
@@ -196,14 +201,22 @@ impl Kept {
         if self.left_out > 0 {
             // At the ends of lines: half a key would not be known as one any more.
             let ends = |one: &u8| *one == b'\n';
-            if let Some(at) = all.iter().rposition(ends) {
-                self.left_out += all.len() - at - 1;
-                all.truncate(at + 1);
-            }
-            if let Some(at) = self.last.iter().position(ends) {
-                self.left_out += at + 1;
-                self.last.drain(..=at);
-            }
+            let keep = match all.iter().rposition(ends) {
+                Some(at) => at + 1,
+                None => cut_end(&String::from_utf8_lossy(&all)).len().min(all.len()),
+            };
+            self.left_out += all.len() - keep;
+            all.truncate(keep);
+            let skip = match self.last.iter().position(ends) {
+                Some(at) => at + 1,
+                None => {
+                    let last = String::from_utf8_lossy(self.last.make_contiguous()).into_owned();
+                    let rest = cut_start(&last).len();
+                    self.last.len().saturating_sub(rest)
+                }
+            };
+            self.left_out += skip;
+            self.last.drain(..skip);
             all.extend(
                 format!(
                     "\n[{} bytes are left out here. Print less to see them.]\n",

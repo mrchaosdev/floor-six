@@ -20,11 +20,14 @@ use std::{
     io,
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 use tables::broken;
 
 const FILE: &str = "jobs.db";
+/// How long to wait for another server to let go of the jobs.
+const PATIENCE: Duration = Duration::from_secs(2);
 /// What the commands of one job may print into the database, in bytes. The page still gets all of it.
 const MOST_PRINTED: usize = 16 * 1024 * 1024;
 
@@ -161,6 +164,22 @@ fn write(deed: &Transaction, job: i64, told: &Told) -> Result<()> {
     Ok(())
 }
 
+/// Takes the lock. One that is not free may be so in a moment: on Unix a program that was started right when the last
+/// server ended has a copy of it until it runs, and a server that was told to stop may still be at it.
+fn is_free(lock: &File) -> io::Result<bool> {
+    let begun = Instant::now();
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(true),
+            Err(fs::TryLockError::WouldBlock) if begun.elapsed() < PATIENCE => {
+                thread::sleep(Duration::from_millis(50));
+            }
+            Err(fs::TryLockError::WouldBlock) => return Ok(false),
+            Err(fs::TryLockError::Error(error)) => return Err(error),
+        }
+    }
+}
+
 impl Store {
     /// Opens the file in `folder`, or makes it, and brings it to the structure of today.
     pub fn open(folder: &Path) -> Result<Self> {
@@ -170,11 +189,7 @@ impl Store {
             .truncate(false)
             .write(true)
             .open(folder.join("jobs.lock"))?;
-        let mine = match lock.try_lock() {
-            Ok(()) => true,
-            Err(fs::TryLockError::WouldBlock) => false,
-            Err(fs::TryLockError::Error(error)) => return Err(io::Error::into(error)),
-        };
+        let mine = is_free(&lock)?;
         let file = folder.join(FILE);
         let mut line = Connection::open(&file).map_err(broken)?;
         line.busy_timeout(Duration::from_secs(5)).map_err(broken)?;

@@ -1,12 +1,12 @@
 //! What an agent may look at in its folder. Long answers are cut, and say how to go on.
 
-use crate::policy::is_secret;
+use crate::{policy::is_secret, redact::cut_end};
 use floor_core::{
     problem::Result,
     wire::{ApiError, EntryKind, ErrorCode, FileState},
 };
 use floor_repo::{
-    files::{self, Search},
+    files::{self, LONGEST_LINE, Search},
     root::{Root, clean},
 };
 
@@ -41,7 +41,7 @@ fn allowed(root: &Root, path: &str, shown: &[String]) -> Result<String> {
 
 fn short(line: &str) -> String {
     match line.char_indices().nth(LONGEST) {
-        Some((at, _)) => format!("{} [this line goes on]", &line[..at]),
+        Some((at, _)) => format!("{} [this line goes on]", cut_end(&line[..at])),
         None => line.into(),
     }
 }
@@ -160,7 +160,10 @@ pub fn search(root: &Root, words: &str, regex: bool, from: usize) -> Result<Stri
         if out.len() > LARGEST {
             break;
         }
-        out.push_str(&format!("{}:{}: {}\n", hit.path, hit.line, hit.text.trim()));
+        // A longer line comes without its end.
+        let whole = hit.text.chars().count() < LONGEST_LINE;
+        let text = if whole { &hit.text } else { cut_end(&hit.text) };
+        out.push_str(&format!("{}:{}: {}\n", hit.path, hit.line, text.trim()));
         last = n + 1;
     }
     if last < hits.len() || found.cut {
@@ -190,6 +193,14 @@ mod tests {
         let long: String = (1..=1000).map(|n| format!("line {n}\n")).collect();
         fs::write(dir.join("long.txt"), long).unwrap();
         fs::write(dir.join("wide.txt"), "ẩ".repeat(5000)).unwrap();
+        // A key right where lines are cut.
+        for (name, before) in [("cut400.js", 370), ("cut1000.js", 970)] {
+            let text = format!(
+                "begin {}\"quiet-as-a-mouse-in-the-attic\"",
+                "x ".repeat(before / 2)
+            );
+            fs::write(dir.join(name), text).unwrap();
+        }
         fs::write(dir.join(".env"), "needle KEY=1\n").unwrap();
         fs::write(all.path().join("out.txt"), "needle").unwrap();
         let root = Root::new(&dir).unwrap();
@@ -253,6 +264,16 @@ mod tests {
             );
         }
         assert!(!search(&root, "KEY", false, 1).unwrap().contains("KEY"));
+        let found = search(&root, "begin", false, 1).unwrap();
+        assert!(
+            found.contains("cut400.js:1: begin x") && !found.contains("quiet"),
+            "{found}"
+        );
+        let line = read(&root, "cut1000.js", 1, 1, &[]).unwrap();
+        assert!(
+            line.contains("goes on") && !line.contains("quiet"),
+            "{line}"
+        );
         assert!(read(&root, "long.txt", 5000, 10, &[]).is_err());
         let shown = [".env".to_owned()];
         assert!(read(&root, ".env", 1, 10, &shown).unwrap().contains("KEY"));

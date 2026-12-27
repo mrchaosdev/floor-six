@@ -56,7 +56,7 @@ pub fn as_text(diff: &Diff) -> String {
         if file.binary {
             out.push_str("(not text)\n");
         }
-        for hunk in &file.hunks {
+        'file: for hunk in &file.hunks {
             out.push_str(&format!("@@ line {}\n", hunk.new_start));
             for line in &hunk.lines {
                 let sign = match line.kind {
@@ -65,6 +65,10 @@ pub fn as_text(diff: &Diff) -> String {
                     LineKind::Del => '-',
                 };
                 out.push_str(&format!("{sign}{}\n", line.text));
+                // One file alone can be megabytes.
+                if out.len() > LONGEST {
+                    break 'file;
+                }
             }
         }
         if out.len() > LONGEST {

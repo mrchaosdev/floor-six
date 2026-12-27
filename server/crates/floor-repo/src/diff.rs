@@ -70,6 +70,8 @@ pub struct Changes {
     top: PathBuf,
     prefix: String,
     files: Vec<Change>,
+    /// Between two moments of the same folder, so its own bytes count and not the line endings of somebody else.
+    exact: bool,
 }
 
 /// One file to put into the project, and which hunks of it by their place in the list. Nothing takes them all.
@@ -245,9 +247,17 @@ impl Changes {
             top: floor.top.clone(),
             prefix: floor.prefix.clone(),
             files,
+            exact: false,
         };
         changes.read()?;
         Ok(changes)
+    }
+
+    /// For putting a folder back to how it was itself: byte for byte, wherever git kept the bytes. Where the project lets
+    /// git change line endings, a file with both kinds comes back with one kind.
+    pub fn exactly(mut self) -> Self {
+        self.exact = true;
+        self
     }
 
     fn read(&mut self) -> Result<()> {
@@ -327,6 +337,12 @@ impl Changes {
     fn merged(&self, file: &Change, mine: &[u8], picked: Option<&[usize]>) -> Result<Vec<u8>> {
         if file.old.as_ref().map(|blob| &blob.id) == file.new.as_ref().map(|blob| &blob.id) {
             return Ok(mine.to_vec());
+        }
+        if self.exact
+            && let (Some(old), Some(new)) = (&file.old, &file.new)
+            && self.as_file(old, file.from.as_deref().unwrap_or(&file.path))? == mine
+        {
+            return self.as_file(new, &file.path);
         }
         if let Some(texts) = &file.texts
             && texts.old != texts.new
