@@ -34,6 +34,19 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.deepEqual([director.view.phase, director.view.plan, director.view.back?.kind], ["idle", null, "none"], `${ask}: nobody acts as if`);
     }
   },
+  async "a page without a server is asked nothing, and gets no key"() {
+    const { connection, liveReady, listModels } = await load("/src/team/live.ts");
+    const [real, was] = [globalThis.fetch, globalThis.location];
+    let asked = 0;
+    globalThis.fetch = async () => { asked++; throw new Error("nobody there"); };
+    try {
+      connection.keys = { claude: "typed-by-somebody" };
+      globalThis.location = { hostname: "mrchaosdev.github.io" };
+      assert.deepEqual([await liveReady("vi"), await listModels({ url: "http://x", model: "y" }, "typed"), asked], [null, [], 0]);
+      globalThis.location = { hostname: "localhost" };
+      assert.deepEqual([await liveReady("vi"), asked], [null, 1]);
+    } finally { globalThis.fetch = real; globalThis.location = was; connection.keys = {}; }
+  },
   async "a result becomes a Word and an Excel file that open, count and stay safe"() {
     const [{ toDocx }, { toXlsx, numberIn }, { fileName }, { unzipSync, strFromU8 }] = [await load("/src/team/export/docx.ts"), await load("/src/team/export/xlsx.ts"), await load("/src/team/export/save.ts"), await import("fflate")];
     for (const [cell, lang, value, sign] of [["250.000 đ", "vi", 250000, "đ"], ["1,5 triệu", "vi", 1.5e6, "đ"], ["2 tỷ", "vi", 2e9, "đ"], ["55%", "vi", 0.55, "%"], ["0,75", "vi", 0.75, ""], ["$1,040", "en", 1040, "$"], ["$12.50", "en", 12.5, "$"], ["1,050", "en", 1050, ""]]) assert.deepEqual(numberIn(cell, lang), { value, sign }, cell);

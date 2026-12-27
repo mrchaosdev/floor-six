@@ -17,8 +17,12 @@ export type Server = { live: boolean; reason?: string; local: boolean; sources: 
 /** Who can be put to work. */
 export const connected = (server: Server | null | undefined): Maker[] => MAKERS.filter((maker) => server?.makers?.[maker].live);
 
+/** GitHub Pages runs no server, so nothing is asked there, and no key that somebody typed goes there. */
+const isStatic = () => /\.github\.io$/.test(globalThis.location?.hostname ?? "");
+
 /** Is there a server behind the page, and which makers can it reach? */
 export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
+  if (isStatic()) return null;
   try {
     const response = await fetch(at(lang), Object.keys(connection.keys).length || connection.other ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: connection.keys, other: connection.other }) } : { headers: { accept: "application/json" } });
     // On a static host this address answers with the page itself.
@@ -32,6 +36,7 @@ export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
 
 /** The models at an address of your own, to pick from. Empty when it cannot say. */
 export async function listModels(other: Other, key?: string): Promise<string[]> {
+  if (isStatic()) return [];
   try {
     const response = await fetch(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "models", other, keys: { other: key || undefined } }) });
     return ((await response.json()) as { models?: string[] }).models ?? [];
@@ -42,9 +47,11 @@ export async function listModels(other: Other, key?: string): Promise<string[]> 
 
 /** Reads one source once, so you know it works before a job needs it. */
 export async function trySource(source: Source, lang: Lang = "en"): Promise<{ sample?: string; error?: string }> {
+  const nobody = { error: lang === "vi" ? "Trang này không có máy chủ phía sau." : "There is no server behind this page." };
+  if (isStatic()) return nobody;
   try {
     const response = await fetch(at(lang), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "source", sources: [source] }) });
-    if (!response.headers.get("content-type")?.includes("application/json")) return { error: lang === "vi" ? "Trang này không có máy chủ phía sau." : "There is no server behind this page." };
+    if (!response.headers.get("content-type")?.includes("application/json")) return nobody;
     return (await response.json()) as { sample?: string; error?: string };
   } catch {
     return { error: lang === "vi" ? "Máy chủ không trả lời." : "The server did not answer." };
