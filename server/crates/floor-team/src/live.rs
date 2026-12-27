@@ -1,0 +1,681 @@
+//! One job while it runs: who is at work, what may go on, what waits for the person. Everything that happens goes
+//! through [`Live::tell`].
+
+use floor_core::{
+    problem::Result,
+    store::{Store, Told},
+    wire::{
+        Agent, AgentState, ApiError, Ask, AskAnswer, ErrorCode, EventBody, Job, JobState, Note,
+        NoteReply, Plan, Role, Run, Spend, Step, Trust,
+    },
+};
+use floor_model::{Count, Maker};
+use floor_repo::{root::Root, worktree::Floors};
+use floor_tools::policy::Policy;
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, AtomicU32, Ordering},
+    },
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tokio::{runtime::Handle, sync::watch};
+
+pub const LEAD: &str = "hai";
+pub const CHECKER: &str = "bom";
+pub const CODERS: &[(&str, &str)] = &[("teo", "Tèo"), ("tun", "Tủn"), ("ti", "Tí")];
+
+/// How often somebody who waits looks up.
+const LOOK: Duration = Duration::from_millis(40);
+
+pub fn name_of(agent: &str) -> &str {
+    match agent {
+        LEAD => "Anh Hai",
+        CHECKER => "Bờm",
+        id => CODERS
+            .iter()
+            .find(|(one, _)| *one == id)
+            .map_or(id, |(_, name)| name),
+    }
+}
+
+pub fn lock<T>(it: &Mutex<T>) -> MutexGuard<'_, T> {
+    it.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as u64)
+}
+
+/// The model of each role.
+#[derive(Debug, Clone)]
+pub struct Models {
+    pub lead: String,
+    pub coder: String,
+    pub checker: String,
+}
+
+fn is_busy(state: &JobState) -> bool {
+    matches!(
+        state,
+        JobState::Planning | JobState::Working | JobState::Merging
+    )
+}
+
+/// Why somebody stops before the work is done.
+#[derive(Debug, Clone)]
+pub enum Halt {
+    /// The person said so, or the program ends.
+    Stopped,
+    Failed(ApiError),
+}
+
+impl From<ApiError> for Halt {
+    fn from(error: ApiError) -> Self {
+        Self::Failed(error)
+    }
+}
+
+pub type Going<T> = std::result::Result<T, Halt>;
+
+struct Switch {
+    stop: watch::Sender<bool>,
+    pause: bool,
+}
+
+#[derive(Default)]
+struct Switches {
+    all: HashMap<String, Switch>,
+    /// For the ones that come later.
+    stop: bool,
+    pause: bool,
+}
+
+impl Switches {
+    fn of(&mut self, agent: &str) -> &mut Switch {
+        let (stop, pause) = (self.stop, self.pause);
+        self.all.entry(agent.to_owned()).or_insert_with(|| Switch {
+            stop: watch::channel(stop).0,
+            pause,
+        })
+    }
+}
+
+/// Numbers that go on after a restart, so that nothing gets the name of something older.
+#[derive(Default)]
+struct Counts {
+    steps: Mutex<HashMap<String, u32>>,
+    files: Mutex<HashMap<String, u32>>,
+    runs: AtomicU32,
+    asks: AtomicU32,
+    notes: AtomicU32,
+}
+
+pub type Tell = Arc<dyn Fn(&str, Told) + Send + Sync>;
+
+pub struct Live {
+    pub id: String,
+    pub project: Root,
+    /// The command that runs its tests.
+    pub test: Option<String>,
+    pub floors: Arc<Floors>,
+    pub data: PathBuf,
+    pub maker: Arc<dyn Maker>,
+    pub models: Models,
+    pub policy: Policy,
+    pub aliases: HashMap<String, String>,
+    pub handle: Handle,
+    store: Arc<Store>,
+    tell: Tell,
+    job: Mutex<Job>,
+    /// What the job goes on with after a rest.
+    rest: Mutex<Option<JobState>>,
+    plan: Mutex<Option<Plan>>,
+    agents: Mutex<HashMap<String, Agent>>,
+    switches: Mutex<Switches>,
+    counts: Counts,
+    /// Commands that the person allowed for the whole job.
+    allowed: Mutex<HashSet<String>>,
+    open: Mutex<HashMap<String, Option<AskAnswer>>>,
+    /// Notes of the person that nobody has read yet, for the agents that can still do something about them.
+    mail: Mutex<HashMap<String, Vec<Note>>>,
+    /// The program ends. Nothing is told any more, so that the job can go on after the next start.
+    leaving: AtomicBool,
+}
+
+/// What a job needs to begin, besides itself.
+pub struct Setup {
+    pub project: Root,
+    pub test: Option<String>,
+    pub floors: Arc<Floors>,
+    pub data: PathBuf,
+    pub maker: Arc<dyn Maker>,
+    pub models: Models,
+    pub policy: Policy,
+    pub aliases: HashMap<String, String>,
+    pub handle: Handle,
+    pub store: Arc<Store>,
+    pub tell: Tell,
+}
+
+impl Live {
+    /// `past` is everything that happened in it up to now.
+    pub fn new(job: Job, setup: Setup, past: &[Told]) -> Self {
+        let counts = Counts::default();
+        let mut agents = HashMap::new();
+        let mut plan = None;
+        for told in past {
+            let agent = told.agent.clone().unwrap_or_default();
+            match &told.body {
+                EventBody::Step { step } => {
+                    let mut steps = lock(&counts.steps);
+                    let last = steps.entry(agent).or_default();
+                    *last = step.n.max(*last);
+                }
+                EventBody::Files { version, .. } => {
+                    lock(&counts.files).insert(agent, *version);
+                }
+                EventBody::Run { run } if run.state == floor_core::wire::RunState::Running => {
+                    counts.runs.fetch_add(1, Ordering::Relaxed);
+                }
+                EventBody::Ask { .. } => drop(counts.asks.fetch_add(1, Ordering::Relaxed)),
+                EventBody::Note { note } if note.reply.is_none() => {
+                    counts.notes.fetch_add(1, Ordering::Relaxed);
+                }
+                EventBody::Agent { agent } => {
+                    agents.insert(agent.id.clone(), agent.clone());
+                }
+                EventBody::Plan { plan: one } => plan = Some(one.clone()),
+                _ => {}
+            }
+        }
+        Self {
+            id: job.id.clone(),
+            project: setup.project,
+            test: setup.test,
+            floors: setup.floors,
+            data: setup.data,
+            maker: setup.maker,
+            models: setup.models,
+            policy: setup.policy,
+            aliases: setup.aliases,
+            handle: setup.handle,
+            store: setup.store,
+            tell: setup.tell,
+            job: Mutex::new(job),
+            rest: Mutex::default(),
+            plan: Mutex::new(plan),
+            agents: Mutex::new(agents),
+            switches: Mutex::default(),
+            counts,
+            allowed: Mutex::default(),
+            open: Mutex::default(),
+            mail: Mutex::default(),
+            leaving: AtomicBool::new(false),
+        }
+    }
+
+    // ---- what happens ----
+
+    pub fn tell(&self, agent: Option<&str>, body: EventBody) {
+        if self.leaving.load(Ordering::Relaxed) {
+            return;
+        }
+        let told = Told {
+            agent: agent.map(str::to_owned),
+            at: now(),
+            body,
+        };
+        (self.tell)(&self.id, told);
+    }
+
+    pub fn job(&self) -> Job {
+        lock(&self.job).clone()
+    }
+
+    /// Tells the job as it is.
+    pub fn again(&self) {
+        self.change_job(|_| ());
+    }
+
+    pub fn state(&self) -> JobState {
+        lock(&self.job).state.clone()
+    }
+
+    pub fn trust(&self) -> Trust {
+        lock(&self.job).trust.clone()
+    }
+
+    fn change_job(&self, how: impl FnOnce(&mut Job)) {
+        // Told under the lock, so that the last one told is the last one there is.
+        let mut job = lock(&self.job);
+        how(&mut job);
+        self.tell(None, EventBody::Job { job: job.clone() });
+    }
+
+    /// While the job rests, the new state waits until it goes on.
+    pub fn set_state(&self, state: JobState) {
+        let mut rest = lock(&self.rest);
+        let busy = is_busy(&state);
+        if busy && rest.is_some() {
+            *rest = Some(state);
+            return;
+        }
+        *rest = None;
+        if !busy {
+            self.pause(None, false);
+        }
+        self.change_job(|job| job.state = state);
+    }
+
+    /// The whole job. False when there is nothing going on that could rest.
+    pub fn rest(&self) -> bool {
+        let mut rest = lock(&self.rest);
+        let state = self.state();
+        if !is_busy(&state) {
+            return false;
+        }
+        *rest = Some(state);
+        self.pause(None, true);
+        self.change_job(|job| job.state = JobState::Paused);
+        true
+    }
+
+    pub fn go_on(&self) {
+        let mut rest = lock(&self.rest);
+        if let Some(state) = rest.take() {
+            self.change_job(|job| job.state = state);
+        }
+        self.pause(None, false);
+    }
+
+    pub fn plan(&self) -> Option<Plan> {
+        lock(&self.plan).clone()
+    }
+
+    pub fn has_plan(&self, plan: Plan) {
+        let mut last = lock(&self.plan);
+        self.tell(None, EventBody::Plan { plan: plan.clone() });
+        *last = Some(plan);
+    }
+
+    fn model_of(&self, agent: &str) -> &str {
+        match agent {
+            LEAD => &self.models.lead,
+            CHECKER => &self.models.checker,
+            _ => &self.models.coder,
+        }
+    }
+
+    fn change_agent(&self, id: &str, how: impl FnOnce(&mut Agent)) {
+        let mut agents = lock(&self.agents);
+        let new = !agents.contains_key(id);
+        let agent = agents.entry(id.to_owned()).or_insert_with(|| Agent {
+            id: id.into(),
+            name: name_of(id).into(),
+            role: match id {
+                LEAD => Role::Lead,
+                CHECKER => Role::Checker,
+                _ => Role::Coder,
+            },
+            model: self.model_of(id).into(),
+            state: AgentState::Waiting,
+            part: None,
+            doing: String::new(),
+            waits_for: Vec::new(),
+            spend: Spend {
+                input: 0,
+                cached: 0,
+                output: 0,
+                usd: Some(0.0),
+            },
+        });
+        let before = agent.clone();
+        how(agent);
+        if new || *agent != before {
+            self.tell(
+                Some(id),
+                EventBody::Agent {
+                    agent: agent.clone(),
+                },
+            );
+        }
+    }
+
+    pub fn is(&self, agent: &str, state: AgentState, doing: &str) {
+        self.change_agent(agent, |agent| {
+            agent.state = state;
+            agent.doing = doing.into();
+            agent.waits_for.clear();
+        });
+    }
+
+    pub fn waits(&self, agent: &str, whom: Vec<String>) {
+        self.change_agent(agent, |agent| {
+            agent.state = AgentState::Waiting;
+            agent.doing.clear();
+            agent.waits_for = whom;
+        });
+    }
+
+    pub fn has_part(&self, agent: &str, part: &str) {
+        self.change_agent(agent, |agent| agent.part = Some(part.into()));
+    }
+
+    /// Everybody who was still at it when the job ended.
+    pub fn send_home(&self, state: &AgentState) {
+        let all: Vec<String> = lock(&self.agents)
+            .values()
+            .filter(|agent| {
+                !matches!(
+                    agent.state,
+                    AgentState::Done | AgentState::Stopped | AgentState::Failed
+                )
+            })
+            .map(|agent| agent.id.clone())
+            .collect();
+        for id in all {
+            self.is(&id, state.clone(), "");
+        }
+    }
+
+    pub fn trouble(&self, agent: Option<&str>, error: &ApiError, retry_in: Option<u64>) {
+        self.tell(
+            agent,
+            EventBody::Trouble {
+                code: error.code.clone(),
+                message: error.to_string(),
+                retry_in,
+            },
+        );
+    }
+
+    pub fn next_step(&self, agent: &str) -> u32 {
+        let mut steps = lock(&self.counts.steps);
+        let n = steps.entry(agent.to_owned()).or_default();
+        *n += 1;
+        *n
+    }
+
+    pub fn step(&self, agent: &str, step: Step) {
+        self.tell(Some(agent), EventBody::Step { step });
+    }
+
+    pub fn next_run(&self) -> String {
+        let n = self.counts.runs.fetch_add(1, Ordering::Relaxed) + 1;
+        format!("{}-c{n}", self.id)
+    }
+
+    pub fn run(&self, agent: &str, run: Run) {
+        self.tell(Some(agent), EventBody::Run { run });
+    }
+
+    /// The version of the work of an agent: up by one, or as it is.
+    pub fn files_version(&self, agent: &str, up: bool) -> u32 {
+        let mut files = lock(&self.counts.files);
+        let version = files.entry(agent.to_owned()).or_default();
+        *version += u32::from(up);
+        *version
+    }
+
+    // ---- money ----
+
+    /// No other question to a model when the limit is reached. The one before may have gone a little over it.
+    pub fn may_spend(&self) -> Result<()> {
+        let job = lock(&self.job);
+        let Some(budget) = job.budget else {
+            return Ok(());
+        };
+        let why = match job.spend.usd {
+            None => "Nobody knows the price of this model, so the limit cannot be kept.",
+            Some(usd) if usd >= budget => "The limit for this job is reached.",
+            Some(_) => return Ok(()),
+        };
+        Err(ApiError::new(ErrorCode::Budget, why))
+    }
+
+    pub fn pay(&self, agent: &str, count: &Count) {
+        if *count == Count::default() {
+            return;
+        }
+        let model = self.model_of(agent).to_owned();
+        let cost = count.spend(self.maker.price(&model, count));
+        // The bill is kept even when the program is about to end.
+        let Ok(all) = self.store.pay(&self.id, agent, &model, &cost, now()) else {
+            return;
+        };
+        self.change_job(|job| job.spend = all);
+        if let Ok(own) = self.store.spent_by(&self.id, agent) {
+            self.change_agent(agent, |agent| agent.spend = own);
+        }
+    }
+
+    // ---- stopping and resting ----
+
+    /// For a call to a model, which ends at once.
+    pub fn stop_line(&self, agent: &str) -> watch::Receiver<bool> {
+        lock(&self.switches).of(agent).stop.subscribe()
+    }
+
+    pub fn is_stopped(&self, agent: &str) -> bool {
+        *lock(&self.switches).of(agent).stop.borrow()
+    }
+
+    pub fn is_over(&self) -> bool {
+        lock(&self.switches).stop
+    }
+
+    /// Between two steps: rests as long as the person wants, and goes home when told to.
+    pub fn breathe(&self, agent: &str) -> Going<()> {
+        let mut before = None;
+        loop {
+            {
+                let mut switches = lock(&self.switches);
+                let switch = switches.of(agent);
+                if *switch.stop.borrow() {
+                    return Err(Halt::Stopped);
+                }
+                if !switch.pause {
+                    break;
+                }
+            }
+            if before.is_none() {
+                before = lock(&self.agents).get(agent).cloned();
+                self.change_agent(agent, |agent| agent.state = AgentState::Paused);
+            }
+            thread::sleep(LOOK);
+        }
+        if let Some(before) = before {
+            self.change_agent(agent, |agent| {
+                agent.state = before.state;
+                agent.waits_for = before.waits_for;
+            });
+        }
+        Ok(())
+    }
+
+    /// Waits, and still hears a stop.
+    pub fn sleep(&self, agent: &str, how_long: Duration) -> Going<()> {
+        let mut left = how_long;
+        while !left.is_zero() {
+            if self.is_stopped(agent) {
+                return Err(Halt::Stopped);
+            }
+            let now = left.min(LOOK);
+            thread::sleep(now);
+            left -= now;
+        }
+        Ok(())
+    }
+
+    pub fn stop(&self, agent: Option<&str>) {
+        let mut switches = lock(&self.switches);
+        match agent {
+            Some(agent) => drop(switches.of(agent).stop.send_replace(true)),
+            None => {
+                switches.stop = true;
+                for switch in switches.all.values() {
+                    switch.stop.send_replace(true);
+                }
+            }
+        }
+    }
+
+    pub fn pause(&self, agent: Option<&str>, pause: bool) {
+        let mut switches = lock(&self.switches);
+        match agent {
+            Some(agent) => switches.of(agent).pause = pause,
+            None => {
+                switches.pause = pause;
+                for switch in switches.all.values_mut() {
+                    switch.pause = pause;
+                }
+            }
+        }
+    }
+
+    /// The program ends, the job does not.
+    pub fn leave(&self) {
+        self.leaving.store(true, Ordering::Relaxed);
+        self.stop(None);
+    }
+
+    pub fn knows(&self, agent: &str) -> bool {
+        lock(&self.agents).contains_key(agent)
+    }
+
+    // ---- questions to the person ----
+
+    /// Whether a command may run. Waits for the answer as long as it takes.
+    pub fn may(&self, agent: &str, command: &str, cwd: &str, why: &str, risk: &str) -> Going<bool> {
+        if lock(&self.allowed).contains(command) {
+            return Ok(true);
+        }
+        let n = self.counts.asks.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = format!("{}-q{n}", self.id);
+        lock(&self.open).insert(id.clone(), None);
+        self.is(agent, AgentState::Asking, command);
+        let ask = Ask {
+            id: id.clone(),
+            command: command.into(),
+            cwd: cwd.into(),
+            why: why.into(),
+            risk: risk.into(),
+        };
+        self.tell(Some(agent), EventBody::Ask { ask });
+        let answer = loop {
+            if let Some(Some(answer)) = lock(&self.open).get(&id) {
+                break Some(answer.clone());
+            }
+            if self.is_stopped(agent) {
+                break None;
+            }
+            thread::sleep(LOOK);
+        };
+        lock(&self.open).remove(&id);
+        let Some(answer) = answer else {
+            // Nobody waits for it any more.
+            let answer = AskAnswer::No;
+            self.tell(Some(agent), EventBody::Answered { ask: id, answer });
+            return Err(Halt::Stopped);
+        };
+        if answer == AskAnswer::Job {
+            lock(&self.allowed).insert(command.into());
+        }
+        self.is(agent, AgentState::Working, command);
+        Ok(answer != AskAnswer::No)
+    }
+
+    /// False when nobody waits for this one.
+    pub fn answer(&self, id: &str, answer: &AskAnswer) -> bool {
+        let mut open = lock(&self.open);
+        match open.get_mut(id) {
+            Some(given @ None) => {
+                *given = Some(answer.clone());
+                self.tell(
+                    None,
+                    EventBody::Answered {
+                        ask: id.into(),
+                        answer: answer.clone(),
+                    },
+                );
+                true
+            }
+            _ => false,
+        }
+    }
+
+    // ---- notes of the person ----
+
+    pub fn next_note(&self) -> String {
+        let n = self.counts.notes.fetch_add(1, Ordering::Relaxed) + 1;
+        format!("{}-n{n}", self.id)
+    }
+
+    /// From now on this agent reads notes.
+    pub fn open_mail(&self, agent: &str) {
+        lock(&self.mail).entry(agent.to_owned()).or_default();
+    }
+
+    /// False when this agent does not read notes, or not any more.
+    pub fn post(&self, note: &Note) -> bool {
+        match lock(&self.mail).get_mut(&note.note.agent) {
+            Some(mail) => {
+                mail.push(note.clone());
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn read_mail(&self, agent: &str) -> Vec<Note> {
+        lock(&self.mail)
+            .get_mut(agent)
+            .map(std::mem::take)
+            .unwrap_or_default()
+    }
+
+    /// Closes it, unless there is something in it: then that comes back, and it stays open.
+    pub fn close_mail(&self, agent: &str) -> Vec<Note> {
+        let mut mail = lock(&self.mail);
+        match mail.get_mut(agent) {
+            Some(notes) if !notes.is_empty() => std::mem::take(notes),
+            _ => {
+                mail.remove(agent);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Nobody reads the notes of this agent any more, or of anybody. Whoever wrote one is told.
+    pub fn return_mail(&self, agent: Option<&str>) {
+        let returned: Vec<Note> = {
+            let mut mail = lock(&self.mail);
+            match agent {
+                Some(agent) => mail.remove(agent).unwrap_or_default(),
+                None => mail.drain().flat_map(|(_, notes)| notes).collect(),
+            }
+        };
+        for note in returned {
+            let version = self.files_version(&note.note.agent, false);
+            let why = "The agent stopped before it read this.";
+            self.reply(&note, false, why, version);
+        }
+    }
+
+    pub fn reply(&self, note: &Note, changed: bool, text: &str, version: u32) {
+        let mut note = note.clone();
+        note.reply = Some(NoteReply {
+            changed,
+            text: text.into(),
+            version,
+        });
+        let agent = note.note.agent.clone();
+        self.tell(Some(&agent), EventBody::Note { note });
+    }
+}

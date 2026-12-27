@@ -1,5 +1,9 @@
 //! Terminals of the person at the keyboard. Agents do not run anything in here.
 
+use crate::{
+    shells::{git_folder, on_path},
+    tree,
+};
 use floor_core::{
     problem::Result,
     wire::{ApiError, ErrorCode, OpenTerminal, Terminal},
@@ -47,13 +51,6 @@ struct Shell {
     args: &'static [&'static str],
 }
 
-fn on_path(program: &str) -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?)
-        .filter(|folder| folder.is_absolute())
-        .map(|folder| folder.join(program))
-        .find(|file| file.is_file())
-}
-
 /// The shells of this computer, the usual one first.
 fn shells() -> Vec<Shell> {
     let mut all = Vec::new();
@@ -67,19 +64,7 @@ fn shells() -> Vec<Shell> {
             args: &["-NoLogo"],
         });
         // Not simply `bash` from the path: that may be the one of Linux inside Windows.
-        let git = on_path("git.exe");
-        let near = git.iter().flat_map(|git| git.ancestors().skip(1));
-        let usual = ["ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
-            .into_iter()
-            .filter_map(std::env::var_os)
-            .flat_map(|folder| {
-                let folder = PathBuf::from(folder);
-                [folder.join("Git"), folder.join("Programs\\Git")]
-            });
-        let bash = near
-            .map(Path::to_path_buf)
-            .chain(usual)
-            .find(|folder| folder.join("git-bash.exe").is_file())
+        let bash = git_folder()
             .map(|folder| folder.join("bin\\bash.exe"))
             .filter(|bash| bash.is_file());
         all.extend(bash.map(|program| Shell {
@@ -145,124 +130,6 @@ fn choose(wanted: Option<&str>) -> Result<Shell> {
         ApiError::new(ErrorCode::BadRequest, "That shell is not on this computer.")
             .with(format!("There is: {}", names.join(", "))),
     )
-}
-
-/// Everything that was started in a terminal, so that nothing stays behind when it ends.
-#[cfg(windows)]
-mod tree {
-    use portable_pty::Child;
-    use win32job::{ExtendedLimitInfo, Job};
-
-    /// Windows ends whatever is in the job when this is dropped, also when the server itself is killed.
-    pub struct Tree {
-        _job: Option<Job>,
-    }
-
-    impl Tree {
-        pub fn of(child: &dyn Child, _tty: Option<String>) -> Self {
-            let hold = || {
-                let mut limits = ExtendedLimitInfo::new();
-                limits.limit_kill_on_job_close();
-                let job = Job::create_with_limit_info(&limits).ok()?;
-                job.assign_process(child.as_raw_handle()? as isize).ok()?;
-                Some(job)
-            };
-            Self { _job: hold() }
-        }
-
-        pub fn end(self) {}
-    }
-
-    pub fn hang_up(_shell: Option<u32>, _tty: Option<&str>) {}
-}
-
-#[cfg(unix)]
-mod tree {
-    use portable_pty::Child;
-    use rustix::process::{Pid, Signal, kill_process};
-    use std::{collections::HashSet, process::Command, thread, time::Duration};
-
-    pub struct Tree {
-        tty: Option<String>,
-    }
-
-    impl Tree {
-        pub fn of(_child: &dyn Child, tty: Option<String>) -> Self {
-            Self { tty }
-        }
-
-        /// The shell is gone, and its number may belong to somebody else by now. What still sits at the terminal is ours.
-        pub fn end(self) {
-            hang_up(None, self.tty.as_deref());
-        }
-    }
-
-    /// Everything below `shell`, and everything at the terminal `tty` even when its parent is gone.
-    fn members(shell: Option<u32>, tty: Option<&str>) -> Vec<i32> {
-        let Ok(out) = Command::new("ps")
-            .args(["-A", "-o", "pid=,ppid=,tty="])
-            .output()
-        else {
-            return shell
-                .and_then(|pid| pid.try_into().ok())
-                .into_iter()
-                .collect();
-        };
-        let out = String::from_utf8_lossy(&out.stdout);
-        let all: Vec<(i32, i32, &str)> = out
-            .lines()
-            .filter_map(|line| {
-                let mut words = line.split_whitespace();
-                Some((
-                    words.next()?.parse().ok()?,
-                    words.next()?.parse().ok()?,
-                    words.next().unwrap_or_default(),
-                ))
-            })
-            .collect();
-        let mut found: HashSet<i32> = shell
-            .and_then(|pid| pid.try_into().ok())
-            .into_iter()
-            .collect();
-        found.extend(
-            all.iter()
-                .filter(|(_, _, at)| Some(*at) == tty)
-                .map(|(pid, _, _)| *pid),
-        );
-        loop {
-            let before = found.len();
-            for (pid, parent, _) in &all {
-                if found.contains(parent) {
-                    found.insert(*pid);
-                }
-            }
-            if found.len() == before {
-                break;
-            }
-        }
-        // Never everybody, never the first process, never the server.
-        let me = std::process::id() as i32;
-        found
-            .into_iter()
-            .filter(|pid| *pid > 1 && *pid != me)
-            .collect()
-    }
-
-    /// Asks everything to go, and makes it go when it does not.
-    pub fn hang_up(shell: Option<u32>, tty: Option<&str>) {
-        let all = members(shell, tty);
-        for signal in [Signal::HUP, Signal::KILL] {
-            for pid in &all {
-                if let Some(pid) = Pid::from_raw(*pid) {
-                    let _ = kill_process(pid, signal);
-                }
-            }
-            if all.is_empty() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
-    }
 }
 
 /// Questions of a program to the terminal. Printed a second time they would be answered a second time, into the shell.

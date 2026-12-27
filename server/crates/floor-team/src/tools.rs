@@ -1,0 +1,293 @@
+//! The tools as the models see them, and what they do.
+
+use crate::{
+    live::{Going, Live},
+    plan,
+};
+use floor_core::{
+    problem::Result,
+    wire::{ApiError, ErrorCode, EventBody, Run, RunState},
+};
+use floor_model::Tool;
+use floor_repo::root::Root;
+use floor_tools::{
+    edit::Own,
+    policy::{Here, Verdict},
+    read,
+    run::{self, End, Order},
+    shells,
+};
+use serde_json::{Value, json};
+use std::time::Duration;
+
+/// A command that takes longer than this is not one that an agent waits for.
+const PATIENCE: Duration = Duration::from_secs(600);
+
+fn text(about: &str) -> Value {
+    json!({"type": "string", "description": about})
+}
+
+fn number(about: &str) -> Value {
+    json!({"type": "integer", "minimum": 1, "description": about})
+}
+
+fn tool(name: &'static str, about: &'static str, needed: &[&str], fields: Value) -> Tool {
+    Tool {
+        name,
+        about,
+        input: json!({"type": "object", "required": needed, "properties": fields}),
+    }
+}
+
+pub fn looking() -> Vec<Tool> {
+    vec![
+        tool(
+            "list",
+            "The files and folders in one folder.",
+            &["path"],
+            json!({
+                "path": text("From the top of the project. Empty for the top itself."),
+                "from": number("Where to go on in a long list."),
+            }),
+        ),
+        tool(
+            "read",
+            "Lines of a file, each with its number and a tab in front, which are not part of the file.",
+            &["path"],
+            json!({
+                "path": text("From the top of the project."),
+                "from": number("The first line."),
+                "lines": number("How many lines, at most 400."),
+            }),
+        ),
+        tool(
+            "search",
+            "Finds words in all files of the project.",
+            &["words"],
+            json!({
+                "words": text("What to look for."),
+                "regex": {"type": "boolean", "description": "The words are a regular expression."},
+                "from": number("Where to go on in a long list."),
+            }),
+        ),
+    ]
+}
+
+pub fn running() -> Tool {
+    tool(
+        "run",
+        "Runs a command in the top folder of the project and gives what it prints. Some commands wait for the person first.",
+        &["command", "why"],
+        json!({
+            "command": text("One line for sh."),
+            "why": text("One sentence for the person: what it is good for."),
+        }),
+    )
+}
+
+pub fn writing() -> Vec<Tool> {
+    vec![
+        tool(
+            "edit",
+            "Replaces one passage of a file. The old passage has to be in the file exactly once, letter by letter.",
+            &["path", "old", "new"],
+            json!({
+                "path": text("From the top of the project."),
+                "old": text("The passage as it is now, without line numbers, with enough around it to be the only one."),
+                "new": text("What stands there afterwards."),
+            }),
+        ),
+        tool(
+            "write",
+            "Makes a new file.",
+            &["path", "text"],
+            json!({
+                "path": text("From the top of the project."),
+                "text": text("All of it."),
+            }),
+        ),
+        tool(
+            "remove",
+            "Takes away one file.",
+            &["path"],
+            json!({"path": text("From the top of the project.")}),
+        ),
+        tool(
+            "answer_note",
+            "Answers a note of the person, after you did something about it or decided not to.",
+            &["id", "changed", "text"],
+            json!({
+                "id": text("The id of the note."),
+                "changed": {"type": "boolean"},
+                "text": text("What is different now, or why nothing is."),
+            }),
+        ),
+    ]
+}
+
+pub fn planning() -> Tool {
+    Tool {
+        name: "plan",
+        about: "Hands in the plan. That ends your work.",
+        input: plan::schema(),
+    }
+}
+
+pub fn judging() -> Tool {
+    tool(
+        "verdict",
+        "Hands in your judgement. That ends your work.",
+        &["passed", "notes"],
+        json!({
+            "passed": {"type": "boolean"},
+            "notes": {"type": "array", "description": "What has to change. Empty when it passed.", "items": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                    "path": text("The file, from the top of the project."),
+                    "line": number("In the new file."),
+                    "text": text("What is wrong, with an example."),
+                },
+            }},
+        }),
+    )
+}
+
+/// How a step is called on the page.
+pub fn shown(tool: &str, input: &Value) -> (&'static str, String) {
+    let word = |name: &str| input[name].as_str().unwrap_or_default().to_owned();
+    match tool {
+        "list" => {
+            let path = word("path");
+            ("read", if path.is_empty() { ".".into() } else { path })
+        }
+        "read" => ("read", word("path")),
+        "search" => ("search", word("words")),
+        "edit" | "write" | "remove" => ("edit", word("path")),
+        "run" => ("run", word("command")),
+        _ => ("say", tool.replace('_', " ")),
+    }
+}
+
+pub fn word<'a>(input: &'a Value, name: &str) -> Result<&'a str> {
+    input[name].as_str().ok_or_else(|| {
+        ApiError::new(
+            ErrorCode::BadRequest,
+            format!("{name} is missing, or is not text."),
+        )
+    })
+}
+
+fn count(input: &Value, name: &str, usual: usize) -> usize {
+    input[name].as_u64().map_or(usual, |n| n as usize)
+}
+
+pub fn look(root: &Root, tool: &str, input: &Value) -> Result<String> {
+    let from = count(input, "from", 1);
+    match tool {
+        "list" => read::list(root, input["path"].as_str().unwrap_or_default(), from),
+        "read" => read::read(root, word(input, "path")?, from, count(input, "lines", 400)),
+        _ => {
+            let regex = input["regex"].as_bool().unwrap_or(false);
+            read::search(root, word(input, "words")?, regex, from)
+        }
+    }
+}
+
+pub fn write(own: &Own, tool: &str, input: &Value) -> Result<String> {
+    let path = word(input, "path")?;
+    match tool {
+        "edit" => own
+            .replace(path, word(input, "old")?, word(input, "new")?)
+            .map(|path| format!("{path} is changed.")),
+        "write" => own
+            .create(path, word(input, "text")?)
+            .map(|path| format!("{path} is there now.")),
+        _ => own.remove(path).map(|path| format!("{path} is gone.")),
+    }
+}
+
+pub fn place_of(root: &Root) -> String {
+    root.dir().to_string_lossy().replace('\\', "/")
+}
+
+pub struct Tried {
+    pub text: String,
+    /// Nothing when it did not run.
+    pub good: Option<bool>,
+}
+
+/// A command that an agent asked for: judged first, then asked about when it has to be, then run.
+pub fn attempt(live: &Live, agent: &str, root: &Root, command: &str, why: &str) -> Going<Tried> {
+    let refused = |text: String| Tried { text, good: None };
+    let command = command.trim();
+    if command.is_empty() {
+        return Ok(refused("There is no command.".into()));
+    }
+    let here = Here::new(root).with_aliases(live.aliases.clone());
+    let (_, shell) = shells::for_agents();
+    match live
+        .policy
+        .judge(command, shell, &here)
+        .under(&live.trust())
+    {
+        Verdict::Never { why } => {
+            return Ok(refused(format!("This did not run, and never will. {why}")));
+        }
+        Verdict::Ask { risk, .. } => {
+            if !live.may(agent, command, &place_of(root), why, &risk)? {
+                return Ok(refused("The person said no. Do without it.".into()));
+            }
+        }
+        Verdict::Run => {}
+    }
+    // The answer may have taken hours.
+    live.breathe(agent)?;
+    carry_out(live, agent, root, command)
+}
+
+/// Runs a command that may run, and shows it to the person.
+pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<Tried> {
+    let mut shown = Run {
+        id: live.next_run(),
+        command: command.into(),
+        cwd: place_of(root),
+        state: RunState::Running,
+        code: None,
+        test: live.test.as_deref() == Some(command),
+    };
+    live.run(agent, shown.clone());
+    let order = Order {
+        line: command,
+        folder: root.dir(),
+        patience: PATIENCE,
+    };
+    let ran = run::run(&order, &|| live.is_stopped(agent), &mut |text| {
+        live.tell(
+            Some(agent),
+            EventBody::Output {
+                run: shown.id.clone(),
+                text: text.into(),
+            },
+        );
+    });
+    shown.state = match &ran {
+        Ok(ran) if ran.end == End::Stopped => RunState::Stopped,
+        Ok(ran) if ran.code == Some(0) => RunState::Passed,
+        _ => RunState::Failed,
+    };
+    shown.code = ran.as_ref().ok().and_then(|ran| ran.code);
+    live.run(agent, shown);
+    let ran = ran?;
+    let end = match (ran.end, ran.code) {
+        (End::Stopped, _) => return Err(crate::live::Halt::Stopped),
+        (End::TooLong, _) => "It took more than ten minutes and was stopped.".to_owned(),
+        (End::Ended, Some(0)) => "It ended well, with code 0.".to_owned(),
+        (End::Ended, Some(code)) => format!("It failed, with code {code}."),
+        (End::Ended, None) => "It was ended by the computer.".to_owned(),
+    };
+    Ok(Tried {
+        good: Some(ran.end == End::Ended && ran.code == Some(0)),
+        text: format!("{end}\n{}", ran.text),
+    })
+}

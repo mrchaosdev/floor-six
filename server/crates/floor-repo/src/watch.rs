@@ -64,11 +64,13 @@ impl Drop for Watch {
 impl Watch {
     /// Comes back when it watches, or after two seconds when the project is so large that this takes longer.
     pub fn new(root: &Root, tell: impl Fn(News) + Send + 'static) -> Self {
-        // Linux counts every folder, also below `node_modules`, and has a limit. So there only the ones that matter are watched.
-        Self::with(root, cfg!(target_os = "linux"), tell)
+        Self::with(root, false, tell)
     }
 
     fn with(root: &Root, by_folder: bool, tell: impl Fn(News) + Send + 'static) -> Self {
+        // Linux watches single folders and has a limit for them, so there only the ones that matter are watched. And it
+        // never tells what was written into a new folder before that was watched: `below` looks for that itself.
+        let by_folder = by_folder || cfg!(target_os = "linux");
         let (stop, words) = mpsc::channel();
         let (ready, is_ready) = mpsc::channel();
         let (root, hand) = (root.clone(), stop.clone());

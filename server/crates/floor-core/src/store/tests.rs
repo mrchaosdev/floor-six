@@ -304,7 +304,7 @@ fn works_until_it_is_killed() {
     store
         .tell(&id, &told(None, 1, EventBody::Job { job: about }))
         .unwrap();
-    for n in 1.. {
+    for n in 1..=u32::MAX {
         store
             .tell(&id, &told(Some("teo"), 1, step(n, StepState::Running)))
             .unwrap();

@@ -110,11 +110,16 @@ impl Events {
 
     /// Something in a job. Comes back at once, however many pages listen.
     pub fn tell(&self, job: Option<String>, agent: Option<String>, body: EventBody) {
+        self.tell_at(now(), job, agent, body);
+    }
+
+    /// Something that may have happened before this server started.
+    pub fn tell_at(&self, at: u64, job: Option<String>, agent: Option<String>, body: EventBody) {
         let mut kept = self.kept();
         let seq = kept.latest() + 1;
         let event = Event {
             seq,
-            at: now(),
+            at,
             job,
             agent,
             body,

@@ -1,5 +1,6 @@
 //! The addresses.
 
+mod jobs;
 mod page;
 mod projects;
 pub mod reply;
@@ -18,23 +19,40 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
-    routing::{any, delete, get, post},
+    routing::{delete, get, post, put},
 };
 use floor_core::{
-    store::Store,
-    wire::{ApiError, ErrorCode, EventBody, Health, Job, JobState, KeyState, Sandbox},
+    store::{Store, Told},
+    wire::{ApiError, ErrorCode, EventBody, Health, JobState, Sandbox},
 };
+use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, root::Root, worktree::Floors, write::Bin};
+use floor_team::{DRAFT, Models, Team};
 use floor_tools::pty::Terminals;
-use reply::{Answer, Asked, Failure, work};
+use reply::{Asked, Failure};
 use serde::Deserialize;
 use std::{
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
 };
-use tokio::sync::watch;
+use tokio::{runtime::Handle, sync::watch};
 
 const LARGEST_BODY: usize = 16 * 1024 * 1024;
+/// Jobs whose events are told again after a start, and that can still be undone.
+const RECENT: usize = 20;
+
+fn models(fake: bool) -> Models {
+    let [lead, coder, checker] = if fake {
+        ["fake"; 3]
+    } else {
+        ["claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-6"]
+    };
+    Models {
+        lead: lead.into(),
+        coder: coder.into(),
+        checker: checker.into(),
+    }
+}
 
 /// Everything the addresses need.
 pub struct App {
@@ -42,14 +60,20 @@ pub struct App {
     /// The folder with the built page. Without one there is only the api.
     pub page: Option<Root>,
     pub events: Arc<Events>,
-    pub projects: Projects,
+    pub projects: Arc<Projects>,
     pub terminals: Terminals,
     pub bin: Box<dyn Bin>,
     pub log: Arc<Log>,
     pub watches: Watches,
     /// Nothing when the file cannot be used. Files, git and terminals go on without it.
-    pub store: Option<Store>,
-    pub floors: Floors,
+    pub store: Option<Arc<Store>>,
+    pub floors: Arc<Floors>,
+    /// Nothing without the store.
+    pub team: Option<Team>,
+    /// Whether there is somebody to ask, by a key or by a script.
+    pub has_key: AtomicBool,
+    /// It plays a script, and no real model is ever asked.
+    pub fake: bool,
     /// Whoever changes files waits here for their turn.
     pub files: Mutex<()>,
     /// Whoever changes the index of git waits here. Apart from the files: a hook may run all tests before a commit, and saving must go on.
@@ -59,7 +83,7 @@ pub struct App {
 }
 
 impl App {
-    /// `data` is where it remembers which projects were open.
+    /// `data` is where it remembers which projects were open. With `fake` a script answers instead of a model.
     pub fn new(
         guard: Guard,
         run: String,
@@ -67,14 +91,42 @@ impl App {
         data: &Path,
         bin: Box<dyn Bin>,
         log: Arc<Log>,
+        fake: Option<Fake>,
     ) -> Self {
         let store = Store::open(data).map_err(|error| log.error("jobs", error));
+        let store = store.ok().map(Arc::new);
+        let projects = Arc::new(Projects::new(data));
+        let floors = Arc::new(Floors::new(data));
         let events = Arc::new(Events::new(run));
+        let is_fake = fake.is_some();
+        let team = store.as_ref().map(|store| {
+            let (own, pages, log, turn) =
+                (store.clone(), events.clone(), log.clone(), Mutex::new(()));
+            let tell = move |job: &str, told: Told| {
+                // One after the other, so that both have the same order.
+                let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Err(error) = own.tell(job, &told) {
+                    log.error("jobs", error);
+                }
+                pages.tell_at(told.at, Some(job.into()), told.agent, told.body);
+            };
+            let team = Team::new(
+                store.clone(),
+                floors.clone(),
+                projects.clone(),
+                data.into(),
+                models(is_fake),
+                Arc::new(tell),
+                Handle::current(),
+            );
+            team.set_maker(fake.map(|fake| Arc::new(fake) as Arc<dyn Maker>));
+            team
+        });
         let told = events.clone();
         Self {
             guard,
             page,
-            projects: Projects::new(data),
+            projects,
             terminals: Terminals::new(move |id| {
                 told.say(EventBody::TerminalClosed { id: id.into() });
             }),
@@ -82,31 +134,54 @@ impl App {
             bin,
             log,
             watches: Watches::default(),
-            store: store.ok(),
-            floors: Floors::new(data),
+            store,
+            floors,
+            team,
+            has_key: AtomicBool::new(is_fake),
+            fake: is_fake,
             files: Mutex::new(()),
             index: Mutex::new(()),
             stop: watch::channel(false).0,
         }
     }
 
-    /// After a start: puts to rest what a run before this one was in the middle of, and removes the folders of agents that nobody needs any more.
+    /// After a start, before anybody can ask for something: puts to rest what a run before this one was in the middle of,
+    /// and tells the pages what happened in the last jobs.
+    pub fn wake(&self) {
+        let Some(store) = &self.store else { return };
+        let told = store.wake(now()).and_then(|_| {
+            let mut jobs = store.jobs()?;
+            jobs.truncate(RECENT);
+            for job in jobs.into_iter().rev() {
+                for Told { agent, at, body } in store.events(&job.id)? {
+                    self.events.tell_at(at, Some(job.id.clone()), agent, body);
+                }
+            }
+            Ok(())
+        });
+        if let Err(error) = told {
+            self.log.error("jobs", error);
+        }
+    }
+
+    /// Removes the folders of agents that nobody needs any more.
     pub fn clean_up(&self) {
         // Without the list, or with another server at work on it, nobody here knows which ones are needed.
         let Some(store) = self.store.as_ref().filter(|store| store.is_mine()) else {
             return;
         };
-        if let Err(error) = store.wake(now()) {
-            self.log.error("jobs", error);
-        }
         let jobs = match store.jobs() {
             Ok(jobs) => jobs,
             Err(error) => return self.log.error("jobs", error),
         };
-        // Work that was not accepted stays, also of a job that failed or was stopped.
+        // Work that was not accepted stays, also of a job that failed or was stopped. What was accepted lately may be undone
+        // and accepted again, and the draft is needed for that.
         let failed = self.floors.sweep(|floor| {
             jobs.iter()
-                .any(|job| job.id == floor.job && job.state != JobState::Accepted)
+                .position(|job| job.id == floor.job)
+                .is_some_and(|at| {
+                    jobs[at].state != JobState::Accepted || (floor.agent == DRAFT && at < RECENT)
+                })
         });
         for (floor, error) in failed {
             self.log.error(&format!("floor {}", floor.key), error);
@@ -132,12 +207,17 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/terminals", get(terminals::list).post(terminals::open))
         .route("/terminals/{id}", delete(terminals::close))
         .route("/terminals/{id}/socket", get(terminals::socket))
-        // Nobody works here yet.
-        .route("/jobs", get(jobs).post(later))
-        .route("/jobs/{*rest}", any(later))
-        .route("/asks/{*rest}", any(later))
-        .route("/keys", get(async || Json(Vec::<KeyState>::new())))
-        .route("/keys/{*rest}", any(later));
+        .route("/jobs", get(jobs::list).post(jobs::open))
+        .route("/jobs/{id}/approve", post(jobs::approve))
+        .route("/jobs/{id}/control", post(jobs::control))
+        .route("/jobs/{id}/notes", post(jobs::notes))
+        .route("/jobs/{id}/diff", get(jobs::diff))
+        .route("/jobs/{id}/accept", post(jobs::accept))
+        .route("/jobs/{id}/undo", post(jobs::undo))
+        .route("/jobs/{id}/checkpoints/{n}", post(jobs::checkpoint))
+        .route("/asks/{id}", post(jobs::answer))
+        .route("/keys", get(jobs::keys))
+        .route("/keys/{maker}", put(jobs::put_key).delete(jobs::drop_key));
     Router::new()
         .nest("/api/dev", dev)
         .fallback(page::page)
@@ -179,13 +259,6 @@ async fn careful(State(app): State<Arc<App>>, request: Request, next: Next) -> R
     answer
 }
 
-async fn later() -> Failure {
-    Failure(ApiError::new(
-        ErrorCode::NotNow,
-        "This server cannot do jobs yet.",
-    ))
-}
-
 async fn health() -> Json<Health> {
     Json(Health {
         version: env!("CARGO_PKG_VERSION").into(),
@@ -196,11 +269,6 @@ async fn health() -> Json<Health> {
                 .into(),
         },
     })
-}
-
-async fn jobs(State(app): State<Arc<App>>) -> Answer<Vec<Job>> {
-    let jobs = work(move || app.store.as_ref().map_or(Ok(Vec::new()), Store::jobs));
-    Ok(Json(jobs.await?))
 }
 
 #[derive(Deserialize)]

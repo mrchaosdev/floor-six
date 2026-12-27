@@ -1,0 +1,477 @@
+//! The jobs from outside: begin one, say yes, stop it, take what came of it.
+
+use crate::{
+    live::{CHECKER, CODERS, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, now},
+    plan::arrange,
+    practice,
+    work::{Record, build, folder, guarded, think},
+};
+use floor_core::{
+    problem::Result,
+    store::Store,
+    wire::{
+        AgentState, AnswerAsk, ApiError, Control, ControlAction, Diff, ErrorCode, EventBody, Job,
+        JobState, NewJob, NewNotes, Note, Plan,
+    },
+};
+use floor_model::{Count, Hear, Maker, Question, Reply};
+use floor_repo::{
+    accept::{self, made},
+    git,
+    open::Projects,
+    root::{Root, clean},
+    worktree::{Floor, Floors},
+};
+use floor_tools::policy::{Policy, Rules};
+use futures_util::future::BoxFuture;
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard},
+    thread,
+    time::{Duration, Instant},
+};
+use tokio::runtime::Handle;
+
+/// Jobs at work at the same time. Each has up to three agents and runs the tests again and again.
+const MOST: usize = 3;
+/// Of a job or a note, in bytes.
+const LONGEST: usize = 50_000;
+
+fn not_now(why: &str) -> ApiError {
+    ApiError::new(ErrorCode::NotNow, why)
+}
+
+fn wrong(why: &str) -> ApiError {
+    ApiError::new(ErrorCode::BadRequest, why)
+}
+
+fn nobody() -> ApiError {
+    ApiError::new(ErrorCode::NotFound, "Nobody here is called that.")
+}
+
+/// Whoever is the maker at the moment. A key may come or go while a job rests.
+#[derive(Default)]
+struct Hand(Mutex<Option<Arc<dyn Maker>>>);
+
+impl Hand {
+    fn now(&self) -> Result<Arc<dyn Maker>> {
+        lock(&self.0).clone().ok_or_else(|| {
+            ApiError::new(
+                ErrorCode::BadKey,
+                "There is no key for a model yet. Add one in the settings.",
+            )
+        })
+    }
+}
+
+impl Maker for Hand {
+    fn name(&self) -> &str {
+        "whoever there is a key for"
+    }
+
+    fn ask<'a>(&'a self, question: &'a Question, hear: Hear<'a>) -> BoxFuture<'a, Result<Reply>> {
+        Box::pin(async move { self.now()?.ask(question, hear).await })
+    }
+
+    fn price(&self, model: &str, count: &Count) -> Option<f64> {
+        self.now().ok()?.price(model, count)
+    }
+}
+
+/// The jobs that somebody works on right now.
+type Busy = Arc<Mutex<Vec<String>>>;
+
+pub struct Team {
+    store: Arc<Store>,
+    floors: Arc<Floors>,
+    projects: Arc<Projects>,
+    /// Our own folder.
+    data: PathBuf,
+    models: Models,
+    tell: Tell,
+    handle: Handle,
+    hand: Arc<Hand>,
+    live: Mutex<HashMap<String, Arc<Live>>>,
+    busy: Busy,
+    /// Whoever begins, ends or moves on a job waits here.
+    turn: Mutex<()>,
+}
+
+impl Team {
+    pub fn new(
+        store: Arc<Store>,
+        floors: Arc<Floors>,
+        projects: Arc<Projects>,
+        data: PathBuf,
+        models: Models,
+        tell: Tell,
+        handle: Handle,
+    ) -> Self {
+        Self {
+            store,
+            floors,
+            projects,
+            data,
+            models,
+            tell,
+            handle,
+            hand: Arc::default(),
+            live: Mutex::default(),
+            busy: Arc::default(),
+            turn: Mutex::default(),
+        }
+    }
+
+    pub fn set_maker(&self, maker: Option<Arc<dyn Maker>>) {
+        *lock(&self.hand.0) = maker;
+    }
+
+    fn turn(&self) -> MutexGuard<'_, ()> {
+        lock(&self.turn)
+    }
+
+    /// The job as it is worked on, or made ready again from what was written down.
+    fn live(&self, id: &str) -> Result<Arc<Live>> {
+        let mut all = lock(&self.live);
+        if let Some(live) = all.get(id) {
+            return Ok(live.clone());
+        }
+        let job = self.store.job(id)?;
+        let past = self.store.events(id)?;
+        let project = self.projects.root(&job.project)?;
+        let own = self
+            .data
+            .join("rules")
+            .join(format!("{}.json", job.project));
+        let theirs = project.dir().join(".floor-six/rules.json");
+        let setup = Setup {
+            test: self.projects.now(&job.project)?.test,
+            policy: Policy::new(Rules::read(&own)?, Rules::read(&theirs)?),
+            aliases: git::aliases(&project),
+            project,
+            floors: self.floors.clone(),
+            data: self.data.clone(),
+            maker: self.hand.clone(),
+            models: self.models.clone(),
+            handle: self.handle.clone(),
+            store: self.store.clone(),
+            tell: self.tell.clone(),
+        };
+        let live = Arc::new(Live::new(job, setup, &past));
+        all.insert(id.into(), live.clone());
+        Ok(live)
+    }
+
+    fn is_busy(&self, id: &str) -> bool {
+        lock(&self.busy).iter().any(|one| one == id)
+    }
+
+    /// Whether work may begin at all.
+    fn may_begin(&self, project: &Root) -> Result<()> {
+        practice::check(project, &self.data)?;
+        self.hand.now()?;
+        if lock(&self.busy).len() >= MOST {
+            return Err(not_now(
+                "Three jobs are going on already. Wait for one of them, or stop it.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Works on a job on a thread of its own. `then` is its state when that goes well.
+    fn begin(
+        &self,
+        live: &Arc<Live>,
+        then: JobState,
+        how: impl FnOnce(&Live) -> Going<()> + Send + 'static,
+    ) -> Result<()> {
+        let (live, busy) = (live.clone(), self.busy.clone());
+        let id = live.id.clone();
+        lock(&busy).push(id.clone());
+        let started = thread::Builder::new().name(id.clone()).spawn(move || {
+            let (state, home) = match guarded(|| how(&live)) {
+                Ok(()) => (then, None),
+                Err(Halt::Stopped) => (JobState::Stopped, Some(AgentState::Stopped)),
+                Err(Halt::Failed(error)) => {
+                    live.trouble(None, &error, None);
+                    (JobState::Failed, Some(AgentState::Failed))
+                }
+            };
+            if let Some(home) = home {
+                live.send_home(&home);
+            }
+            live.return_mail(None);
+            // Before the state is told: whoever reads it may want to go on at once.
+            lock(&busy).retain(|one| *one != live.id);
+            live.set_state(state);
+        });
+        if let Err(error) = started {
+            lock(&self.busy).retain(|one| *one != id);
+            return Err(error.into());
+        }
+        Ok(())
+    }
+
+    pub fn new_job(&self, mut wanted: NewJob) -> Result<Job> {
+        let project = self.projects.root(&wanted.project)?;
+        if wanted.text.trim().is_empty() {
+            return Err(wrong("Say what the job is."));
+        }
+        if wanted.text.len() > LONGEST {
+            return Err(ApiError::new(ErrorCode::TooLarge, "The job is too long."));
+        }
+        if wanted
+            .budget
+            .is_some_and(|one| !one.is_finite() || one <= 0.0)
+        {
+            return Err(wrong("The limit has to be more than nothing."));
+        }
+        for file in &mut wanted.files {
+            *file = clean(file)?;
+        }
+        let _turn = self.turn();
+        self.may_begin(&project)?;
+        let job = self.store.new_job(&wanted, now())?;
+        let live = self.live(&job.id)?;
+        // The store has written it down by itself, and the page does not know it yet.
+        live.again();
+        let files = wanted.files;
+        self.begin(&live, JobState::Approval, move |live| {
+            think(live, &files, &[])
+        })?;
+        Ok(job)
+    }
+
+    pub fn approve(&self, id: &str, plan: Plan) -> Result<()> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        if live.state() != JobState::Approval {
+            return Err(not_now("There is no plan that waits for a yes."));
+        }
+        let last = live
+            .plan()
+            .ok_or_else(|| not_now("There is no plan yet."))?;
+        if plan.version != last.version {
+            return Err(ApiError::new(
+                ErrorCode::Changed,
+                "There is a newer plan than this one.",
+            ));
+        }
+        let mut plan = arrange(plan)?;
+        self.may_begin(&live.project)?;
+        let changed = plan != last;
+        plan.version += u32::from(changed);
+        let mut record = Record::read(&self.data, id)?;
+        record.plan = Some(plan.clone());
+        record.write(&self.data, id)?;
+        // From the first moment on, also while the tests run before anybody begins.
+        for part in plan.parts.iter().filter(|part| part.agent != CHECKER) {
+            live.open_mail(&part.agent);
+        }
+        if changed {
+            live.has_plan(plan);
+        }
+        live.set_state(JobState::Working);
+        self.begin(&live, JobState::Ready, build)
+    }
+
+    pub fn control(&self, id: &str, wanted: &Control) -> Result<()> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        let state = live.state();
+        if matches!(
+            state,
+            JobState::Ready | JobState::Accepted | JobState::Stopped | JobState::Failed
+        ) {
+            return Err(not_now("This job is over."));
+        }
+        // Nothing goes on without the lead, so that one stands for all.
+        if let Some(agent) = wanted.agent.as_deref().filter(|agent| *agent != LEAD) {
+            if !live.knows(agent) {
+                return Err(nobody());
+            }
+            match wanted.action {
+                ControlAction::Stop => live.stop(Some(agent)),
+                ControlAction::Pause => live.pause(Some(agent), true),
+                ControlAction::Resume => live.pause(Some(agent), false),
+            }
+            return Ok(());
+        }
+        match wanted.action {
+            ControlAction::Stop if self.is_busy(id) => live.stop(None),
+            ControlAction::Stop => {
+                live.send_home(&AgentState::Stopped);
+                live.set_state(JobState::Stopped);
+            }
+            ControlAction::Pause => {
+                if !live.rest() && state != JobState::Paused {
+                    return Err(not_now("Nobody is at work."));
+                }
+            }
+            ControlAction::Resume if state != JobState::Paused => {
+                return Err(not_now("The job does not rest."));
+            }
+            ControlAction::Resume if self.is_busy(id) => live.go_on(),
+            // The server ended in between. What is finished stays finished.
+            ControlAction::Resume => {
+                self.may_begin(&live.project)?;
+                if Record::read(&self.data, id)?.plan.is_some() {
+                    live.set_state(JobState::Working);
+                    return self.begin(&live, JobState::Ready, build);
+                }
+                let files = self.store.files(id)?;
+                live.set_state(JobState::Planning);
+                return self.begin(&live, JobState::Approval, move |live| {
+                    think(live, &files, &[])
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub fn notes(&self, id: &str, wanted: NewNotes) -> Result<Vec<Note>> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        if wanted.notes.is_empty() || wanted.notes.len() > 100 {
+            return Err(wrong("Send between one and a hundred notes."));
+        }
+        for note in &wanted.notes {
+            let agent = note.agent.as_str();
+            if ![LEAD, CHECKER].contains(&agent) && !CODERS.iter().any(|(id, _)| *id == agent) {
+                return Err(nobody());
+            }
+            if note.text.trim().is_empty() || note.text.len() > LONGEST {
+                return Err(wrong("A note needs some words, and not too many."));
+            }
+        }
+        let planned = live.state() == JobState::Approval;
+        if planned && wanted.notes.iter().any(|note| note.agent == LEAD) {
+            self.may_begin(&live.project)?;
+        }
+        let mut plan = Vec::new();
+        let mut all = Vec::new();
+        for note in wanted.notes {
+            let note = Note {
+                id: live.next_note(),
+                note,
+                reply: None,
+            };
+            let agent = note.note.agent.as_str();
+            live.tell(Some(agent), EventBody::Note { note: note.clone() });
+            if planned && agent == LEAD {
+                plan.push(note.clone());
+            } else if !live.post(&note) {
+                let why = match agent {
+                    LEAD => "The lead only reads notes about a plan that waits for your yes.",
+                    CHECKER => "The checker makes up its own mind. Write to whoever made it.",
+                    _ => "This agent is not at work, so nothing was changed.",
+                };
+                live.reply(&note, false, why, note.note.version);
+            }
+            all.push(note);
+        }
+        if !plan.is_empty() {
+            let files = self.store.files(id)?;
+            live.set_state(JobState::Planning);
+            self.begin(&live, JobState::Approval, move |live| {
+                let done = think(live, &files, &plan);
+                if done.is_err() {
+                    // Nobody waits for an answer that never comes.
+                    for note in &plan {
+                        live.reply(note, false, "There is no new plan.", note.note.version);
+                    }
+                }
+                done
+            })?;
+        }
+        Ok(all)
+    }
+
+    pub fn answer(&self, id: &str, answer: &AnswerAsk) -> Result<()> {
+        // The number of the job is in front.
+        let job = id.split('-').next().unwrap_or_default();
+        let live = lock(&self.live).get(job).cloned();
+        if live.is_some_and(|live| live.answer(id, &answer.answer)) {
+            Ok(())
+        } else {
+            Err(not_now("Nobody waits for this answer any more."))
+        }
+    }
+
+    fn is_there(&self, floor: &Floor) -> Result<()> {
+        if self.floors.list().contains(floor) {
+            return Ok(());
+        }
+        Err(ApiError::new(
+            ErrorCode::NotFound,
+            "This work was cleaned up already.",
+        ))
+    }
+
+    /// What one agent changed, or everything together.
+    pub fn diff(&self, id: &str, agent: Option<&str>) -> Result<Diff> {
+        self.store.job(id)?;
+        let record = Record::read(&self.data, id)?;
+        let floor = match agent {
+            None => record.draft.as_ref(),
+            Some(agent) => record.floors.get(agent),
+        };
+        let Some(floor) = floor else {
+            return Ok(Diff { files: Vec::new() });
+        };
+        self.is_there(floor)?;
+        Ok(made(&self.floors, floor)?.shown())
+    }
+
+    /// Puts the draft into the project, only because the person pressed it. Whoever calls this keeps everybody else from
+    /// changing files meanwhile. Gives back the project and the paths that changed.
+    pub fn accept(&self, id: &str, files: Option<&[String]>) -> Result<(String, Vec<String>)> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        if live.state() != JobState::Ready {
+            return Err(not_now("There is nothing to accept."));
+        }
+        practice::check(&live.project, &self.data)?;
+        let record = Record::read(&self.data, id)?;
+        let draft = record.draft()?;
+        self.is_there(draft)?;
+        let keep = folder(&self.data, id).join("undo");
+        // Still there: the program ended in the middle of this. First back to the beginning.
+        if let Err(error) = accept::undo(&live.project, &keep)
+            && error.code != ErrorCode::NotNow
+        {
+            return Err(error);
+        }
+        let paths = accept::accept(&self.floors, draft, &live.project, files, &keep)?;
+        live.set_state(JobState::Accepted);
+        Ok((live.job().project, paths))
+    }
+
+    pub fn undo(&self, id: &str) -> Result<(String, Vec<String>)> {
+        let _turn = self.turn();
+        let live = self.live(id)?;
+        if live.state() != JobState::Accepted {
+            return Err(not_now("Nothing of this job is in the project."));
+        }
+        let paths = accept::undo(&live.project, &folder(&self.data, id).join("undo"))?;
+        live.set_state(JobState::Ready);
+        Ok((live.job().project, paths))
+    }
+
+    /// The program ends. The jobs rest until somebody goes on with them after the next start.
+    pub fn leave(&self, patience: Duration) {
+        // Nobody begins anything any more.
+        let _turn = self.turn();
+        for live in lock(&self.live).values() {
+            live.leave();
+        }
+        let until = Instant::now() + patience;
+        while !lock(&self.busy).is_empty() && Instant::now() < until {
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

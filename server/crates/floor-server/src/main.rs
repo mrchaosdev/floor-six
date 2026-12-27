@@ -1,4 +1,5 @@
 use floor_core::problem::Result;
+use floor_model::fake::Fake;
 use floor_repo::{open, root::Root, write::SystemBin};
 use floor_server::{
     events,
@@ -6,8 +7,9 @@ use floor_server::{
     http::{App, router},
     log::Log,
 };
+use floor_team::practice;
 use std::{
-    io,
+    fs, io,
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
     sync::Arc,
@@ -26,12 +28,16 @@ const HELP: &str = "Floor Six, the server of the developer mode.
   --port <number>   The port to listen on, 4777 when not given. The next free one is used when it is taken.
   --page <folder>   The folder of the built page, ./dist when not given.
   --no-open         Do not open the browser.
+  --practice        Make a new copy of a small shop with mistakes in it, and open it. Agents only work on such copies for now.
   --help            Show this.";
 
 struct Wanted {
     port: u16,
     page: Option<PathBuf>,
     open: bool,
+    practice: bool,
+    /// Not in the help: a script that answers instead of a model, for trying things out without a key.
+    fake: Option<PathBuf>,
 }
 
 /// Nothing when only the help was asked for.
@@ -42,6 +48,8 @@ fn read_flags(
         port: PORT,
         page: None,
         open: true,
+        practice: false,
+        fake: None,
     };
     while let Some(word) = words.next() {
         let mut value = |what: &str| words.next().ok_or(format!("{word} needs {what}."));
@@ -53,6 +61,8 @@ fn read_flags(
             }
             "--page" => wanted.page = Some(value("a folder")?.into()),
             "--no-open" => wanted.open = false,
+            "--practice" => wanted.practice = true,
+            "--fake-model" => wanted.fake = Some(value("a file")?.into()),
             "--help" | "-h" => return Ok(None),
             _ => return Err(format!("{word} is not known. Try --help.")),
         }
@@ -153,6 +163,10 @@ fn log_panics(log: &Arc<Log>) {
 }
 
 async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
+    let fake = match &wanted.fake {
+        Some(file) => Some(Fake::read(&fs::read_to_string(file)?)?),
+        None => None,
+    };
     let listener = listen(wanted.port).await?;
     let port = listener.local_addr()?.port();
     let token = events::random()?;
@@ -164,7 +178,14 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
         data,
         Box::new(SystemBin),
         log,
+        fake,
     ));
+    app.wake();
+    if wanted.practice {
+        let folder = practice::make(data)?;
+        app.projects.open(&folder.to_string_lossy())?;
+        println!("Practice copy: {}", folder.display());
+    }
     let cleaner = app.clone();
     tokio::task::spawn_blocking(move || cleaner.clean_up());
     let mut stop = app.stop.subscribe();
@@ -183,7 +204,13 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     }
     println!("Stopping.");
     app.stop.send_replace(true);
-    let _ = tokio::task::spawn_blocking(move || app.terminals.close_all()).await;
+    let _ = tokio::task::spawn_blocking(move || {
+        if let Some(team) = &app.team {
+            team.leave(PATIENCE);
+        }
+        app.terminals.close_all();
+    })
+    .await;
     let _ = timeout(PATIENCE, server).await;
     Ok(())
 }

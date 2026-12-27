@@ -252,6 +252,35 @@ pub(crate) fn start(call: &Call) -> Result<Vec<u8>> {
     Err(ApiError::new(ErrorCode::GitRefused, "Git refused.").with(words.trim()))
 }
 
+/// The short names for git that are set up here, by the person or by the repository.
+pub fn aliases(root: &Root) -> HashMap<String, String> {
+    // Git ends with an error when there is not a single one.
+    let out = look(root.dir(), &["config", "-z", "--get-regexp", r"^alias\."]).unwrap_or_default();
+    String::from_utf8_lossy(&out)
+        .split('\0')
+        .filter_map(|one| one.strip_prefix("alias.")?.split_once('\n'))
+        .map(|(name, line)| (name.to_owned(), line.to_owned()))
+        .collect()
+}
+
+/// A repository of its own for a folder that we made ourselves, with everything in it as the first commit.
+pub fn begin(dir: &Path, message: &str) -> Result<()> {
+    run(dir, &["init", "-q", "-b", "main"], "")?;
+    // Only for this repository. Its owner may not have told git who they are, and nothing should ask for a signature.
+    for (name, value) in [
+        ("user.name", "Practice"),
+        ("user.email", "practice@localhost"),
+        ("commit.gpgsign", "false"),
+        ("core.autocrlf", "false"),
+    ] {
+        run(dir, &["config", name, value], "")?;
+    }
+    run(dir, &["add", "-A"], "")?;
+    let mut call = Call::new(dir, &["commit", "-q", "-F", "-"]).no_hooks();
+    call.input = message.as_bytes();
+    start(&call).map(drop)
+}
+
 /// Without asking git, whose answer depends on the language of the computer.
 pub fn is_repo(dir: &Path) -> bool {
     dir.ancestors().any(|at| at.join(".git").exists())

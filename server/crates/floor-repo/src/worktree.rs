@@ -148,7 +148,34 @@ fn tree(dir: &Path, place: &[&str], index: &Path) -> Result<String> {
     Ok(word(&ask(&["write-tree"])?))
 }
 
+/// Files that stand still, as a commit that no branch has.
+fn commit(top: &Path, tree: &str, after: Option<&str>) -> Result<String> {
+    let mut args = vec!["commit-tree", tree, "-m", "The files as they were"];
+    if let Some(after) = after {
+        args.extend(["-p", after]);
+    }
+    let mut call = quiet(top, &args);
+    // Not everybody has told git who they are, and nobody ever gets to see this one.
+    for name in ["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"] {
+        call.env.push((name, "floor-six".into()));
+    }
+    for name in ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"] {
+        call.env.push((name, "floor-six@localhost".into()));
+    }
+    Ok(word(&git::start(&call)?))
+}
+
 impl Start {
+    /// From the files of a floor, as [`Floors::snapshot`] gave them, for whoever goes on from there.
+    pub fn at(floor: &Floor, tree: &str) -> Result<Self> {
+        Ok(Self {
+            project: floor.project.clone(),
+            top: floor.top.clone(),
+            prefix: floor.prefix.clone(),
+            commit: commit(&floor.top, tree, Some(&floor.start))?,
+        })
+    }
+
     /// Where the project is now. It writes objects into the store of git and changes nothing else.
     pub fn now(root: &Root) -> Result<Self> {
         let Place { top, prefix } = git::place(root)?;
@@ -156,19 +183,7 @@ impl Start {
         let index = top.join(ask(&["rev-parse", "--git-path", "index"])?);
         let tree = tree(&top, &[], &index)?;
         let head = ask(&["rev-parse", "--verify", "-q", "HEAD^{commit}"]);
-        let mut args = vec!["commit-tree", &tree, "-m", "The files as they were"];
-        if let Ok(head) = &head {
-            args.extend(["-p", head]);
-        }
-        let mut call = quiet(&top, &args);
-        // Not everybody has told git who they are, and nobody ever gets to see this one.
-        for name in ["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"] {
-            call.env.push((name, "floor-six".into()));
-        }
-        for name in ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"] {
-            call.env.push((name, "floor-six@localhost".into()));
-        }
-        let commit = word(&git::start(&call)?);
+        let commit = commit(&top, &tree, head.ok().as_deref())?;
         Ok(Self {
             project: root.dir().into(),
             top,
@@ -614,7 +629,7 @@ mod tests {
         let at = PathBuf::from(at);
         let root = Root::new(&at.join("Dự án của tôi")).unwrap();
         let floors = Floors::new(&at.join("data"));
-        for n in 0.. {
+        for n in 0..=u32::MAX {
             let start = Start::now(&root).unwrap();
             let floor = floors.make(&start, "j1", &format!("a{n}")).unwrap();
             if n % 2 == 0 {

@@ -1,0 +1,1 @@
+You lead the team, and the work is finished. Tell the person what was done, in at most five short sentences that somebody who does not program understands: what was wrong, what is different now, what the tests say, and what is still open. Only what is in the facts you get. Do not call a tool.

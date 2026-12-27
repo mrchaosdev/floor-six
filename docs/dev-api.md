@@ -198,7 +198,18 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 | `GET /api/dev/jobs/{id}/diff?agent=` | | `Diff` of one agent, or of everything put together |
 | `POST /api/dev/jobs/{id}/accept` | `Accept` | `204`, or `changed` when the project moved on in the meantime |
 | `POST /api/dev/jobs/{id}/undo` | | `204`, or `changed` |
-| `POST /api/dev/jobs/{id}/checkpoints/{n}` | | `204`. Only files of this job go back |
+| `POST /api/dev/jobs/{id}/checkpoints/{n}` | | `204`. Only files of this job go back. Not built yet: always `notNow` |
+
+Agents cannot be locked into their folder yet. Until then a job is only taken for a practice copy, and `POST /jobs` answers `notAllowed` for any other project, whatever the maker and the trust. A practice copy lies in the temporary folder of the computer or in `practice` of our data folder, is the top of a repository of its own without any remote, and has the name `corner-shop` in its `package.json`. The server makes one with `--practice` and opens it. There is no call for it.
+
+- `POST /jobs` answers `badKey` when no model can be asked, and `notNow` when three jobs are going on.
+- `approve` puts the plan in order first: parts that touch the same file go one after the other, and the check comes last. When that or the person changed something, the plan comes again as an event with the next `version`. A plan from which the check was removed is carried out without anybody checking.
+- `control` for `hai` is for the whole job, because nothing goes on without the lead. When only the checker is stopped, the rest goes on unchecked, and the summary says so. After the server was restarted a busy job is `paused`; `resume` goes on, and parts that were put together already are not done again.
+- `notes` for `hai` about a plan that waits for a yes give a new plan. Notes for a coder are read before its next step. Any other note is answered at once with `changed: false`.
+- A part that was sent back twice and is still not right becomes an `ask`: `once` takes it as it is, `no` leaves it out. Its `command` is then a sentence, not a command.
+- A `merge` with `conflict` and no `conflicts` means that the tests passed before and failed with this part. The part goes back to its agent.
+- `accept` works in the state `ready` only, and `undo` in `accepted`. After `undo` the job is `ready` again.
+- Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used.
 
 ```json NewJob
 {"project":"p1","text":"The total is wrong when two coupons are used. Fix it and add a test.","budget":0.5,"trust":"askSome","files":["src/cart.js"]}
@@ -238,7 +249,7 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 
 ## Keys
 
-`PUT /api/dev/keys/{maker}` with `PutKey` and `DELETE /api/dev/keys/{maker}` both give `204`. `GET /api/dev/keys` gives `KeyState[]`. No call gives a key back.
+`PUT /api/dev/keys/{maker}` with `PutKey` and `DELETE /api/dev/keys/{maker}` both give `204`. `GET /api/dev/keys` gives `KeyState[]`. No call gives a key back. `claude` is the only maker for now. A key is only kept in the memory of the server and is gone when it ends, so `saved` means that there is one. A server that plays a script instead of a model says `saved` and takes no key: `notAllowed`.
 
 ```json PutKey
 {"key":"not-a-real-key"}
@@ -252,7 +263,7 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 
 `GET /api/dev/events?after=0` is a stream of server-sent events. Read it with `fetch`, because `EventSource` cannot send the token. Each message has the `seq` as its `id` and an `Event` as its `data`; a line with only `:` comes every 15 seconds to show that the line is open. `after` is the last `seq` you have. The state of the page is what you get by playing the events in order, so a page that comes back asks for what it missed and is right again.
 
-- `hello` comes first on every connection, with `seq` 0. When `run` is not the one you had, or `latest` is lower than your last `seq`, the server was restarted: forget everything and connect with `after=0`.
+- `hello` comes first on every connection, with `seq` 0. When `run` is not the one you had, or `latest` is lower than your last `seq`, the server was restarted: forget everything and connect with `after=0`. The events of the last 20 jobs are told again after a restart, with the times they had.
 - `gap` also has `seq` 0. It means that the events after yours are no longer all kept: forget everything, what follows is a fresh start.
 - `job`, `agent`, `plan`, `run`, `note` and `step` carry the whole thing. A later one with the same `id` (a step: the same agent and `n`) replaces the earlier one. `output` is added to what its run already printed.
 - `disk` tells of every file that changes in an open project, whoever changes it: this page, an editor, a build, git in a terminal. What git ignores is left out. Many changes at once become a few events; with `all` there were too many to name, so read again whatever is on the screen. A save by the page may be told twice.

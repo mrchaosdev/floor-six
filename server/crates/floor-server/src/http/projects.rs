@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 type Here = State<Arc<App>>;
 
 /// One change at a time, so that two saves of the same file cannot both be the first.
-fn alone(turn: &Mutex<()>) -> MutexGuard<'_, ()> {
+pub fn alone(turn: &Mutex<()>) -> MutexGuard<'_, ()> {
     turn.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

@@ -13,6 +13,7 @@ axum = { version = "0.8.9", features = ["ws"] }
 floor-core = { version = "0.1.0", path = "../floor-core" }
 floor-model = { version = "0.1.0", path = "../floor-model" }
 floor-repo = { version = "0.1.0", path = "../floor-repo" }
+floor-team = { version = "0.1.0", path = "../floor-team" }
 floor-tools = { version = "0.1.0", path = "../floor-tools" }
 futures-util = "0.3.34"
 getrandom = { version = "0.4.4", features = ["std"] }

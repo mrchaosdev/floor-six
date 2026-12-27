@@ -466,6 +466,32 @@ impl Changes {
         Ok(steps)
     }
 
+    /// The files that do not fit any more, because `root` says something else there than the agent saw. Changes nothing.
+    pub fn clashes(&self, root: &Root) -> Result<Vec<String>> {
+        let first = match self.plan(root, None) {
+            Ok(_) => return Ok(Vec::new()),
+            Err(error) if error.code == ErrorCode::Changed => error,
+            Err(error) => return Err(error),
+        };
+        let mut all = Vec::new();
+        for file in &self.files {
+            let pick = Pick {
+                path: file.path.clone(),
+                hunks: None,
+            };
+            match self.plan(root, Some(&[pick])) {
+                Err(error) if error.code == ErrorCode::Changed => all.push(file.path.clone()),
+                Err(error) => return Err(error),
+                Ok(_) => {}
+            }
+        }
+        if all.is_empty() {
+            // Each one fits alone, and together they do not.
+            all.extend(first.detail);
+        }
+        Ok(all)
+    }
+
     /// Puts the change into the project, all of it or only `picks`. Either everything goes in or nothing does.
     /// `keep` is a new folder of ours that then holds what is needed to undo it. Gives back the paths that changed.
     pub fn apply(&self, root: &Root, picks: Option<&[Pick]>, keep: &Path) -> Result<Vec<String>> {

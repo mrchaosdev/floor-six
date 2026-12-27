@@ -2,6 +2,7 @@ use super::*;
 use axum::{
     body::to_bytes,
     http::{Method, StatusCode},
+    routing::any,
 };
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -24,6 +25,10 @@ struct Server {
 }
 
 fn server() -> Server {
+    playing(None)
+}
+
+fn playing(fake: Option<Fake>) -> Server {
     let all = tempfile::tempdir().unwrap();
     let page = all.path().join("page");
     fs::create_dir_all(page.join("learn")).unwrap();
@@ -38,7 +43,7 @@ fn server() -> Server {
     let data = all.path().join("data");
     let log = Arc::new(Log::new(&data));
     log.hide("key-of-this-run");
-    let app = App::new(guard, "run".into(), page, &data, Box::new(NoBin), log);
+    let app = App::new(guard, "run".into(), page, &data, Box::new(NoBin), log, fake);
     let app = Arc::new(app);
     Server {
         router: router(app.clone()),
@@ -185,8 +190,30 @@ async fn every_failure_is_an_api_error() {
             400,
             "badRequest",
         ),
-        (Method::POST, "/jobs", json!({}), 409, "notNow"),
-        (Method::PUT, "/keys/claude", json!({}), 409, "notNow"),
+        (Method::POST, "/jobs", json!({}), 400, "badRequest"),
+        (Method::PUT, "/keys/claude", json!({}), 400, "badRequest"),
+        (
+            Method::PUT,
+            "/keys/other",
+            json!({"key": "x"}),
+            404,
+            "notFound",
+        ),
+        (Method::POST, "/jobs/j9/undo", json!(null), 404, "notFound"),
+        (
+            Method::POST,
+            "/asks/j9-q1",
+            json!({"answer": "no"}),
+            409,
+            "notNow",
+        ),
+        (
+            Method::POST,
+            "/jobs/j1/checkpoints/1",
+            json!(null),
+            409,
+            "notNow",
+        ),
     ];
     for (method, path, body, status, code) in fails {
         let (got, error) = server.call(method, path, body).await;
@@ -196,7 +223,7 @@ async fn every_failure_is_an_api_error() {
     let answer = server.raw(Method::POST, "/api/dev/projects", long).await;
     assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
     let (_, keys) = server.call(Method::GET, "/keys", Value::Null).await;
-    assert_eq!(keys, json!([]));
+    assert_eq!(keys, json!([{"maker": "claude", "saved": false}]));
 }
 
 #[tokio::test]
@@ -354,6 +381,7 @@ async fn after_a_crash_only_the_folders_that_are_needed_stay() {
         server.app.floors.make(&start, &job.id, "teo").unwrap();
     }
     server.app.floors.make(&start, "j9", "teo").unwrap();
+    server.app.wake();
     server.app.clean_up();
     let left: Vec<_> = server
         .app
@@ -368,4 +396,117 @@ async fn after_a_crash_only_the_folders_that_are_needed_stay() {
         (&jobs[0]["id"], &jobs[2]["state"]),
         (&json!("j3"), &json!("paused"))
     );
+}
+
+#[tokio::test]
+async fn a_key_is_never_told_back() {
+    let server = server();
+    let key = "sk-ant-FAKEfake0123456789";
+    let is_there = async || {
+        let (_, keys) = server.call(Method::GET, "/keys", Value::Null).await;
+        assert!(!keys.to_string().contains("FAKE"));
+        keys[0]["saved"].as_bool().unwrap()
+    };
+    for wrong in [
+        json!(key),
+        json!({"key": [key]}),
+        json!({"key": format!("{key} x")}),
+    ] {
+        let (status, error) = server.call(Method::PUT, "/keys/claude", wrong).await;
+        assert_eq!(status, 400);
+        assert!(!error.to_string().contains("FAKE"), "{error}");
+    }
+    assert!(!is_there().await);
+    let body = json!({ "key": key });
+    assert_eq!(server.call(Method::PUT, "/keys/claude", body).await.0, 204);
+    assert!(is_there().await);
+    // Not in any file.
+    let grep = |dir: &Path| {
+        let mut open = vec![dir.to_owned()];
+        while let Some(dir) = open.pop() {
+            for entry in fs::read_dir(dir).unwrap().flatten() {
+                if entry.path().is_dir() {
+                    open.push(entry.path());
+                } else if let Ok(bytes) = fs::read(entry.path()) {
+                    assert!(!String::from_utf8_lossy(&bytes).contains("FAKEfake"));
+                }
+            }
+        }
+    };
+    grep(&server.all.path().join("data"));
+    let gone = server
+        .call(Method::DELETE, "/keys/claude", Value::Null)
+        .await;
+    assert_eq!(gone.0, 204);
+    assert!(!is_there().await);
+}
+
+/// The whole way over the wire, with a script in the place of a model.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_goes_from_a_sentence_into_the_project() {
+    let mut script: Value =
+        serde_json::from_str(include_str!("../../../floor-team/scripts/repair.json")).unwrap();
+    script["wait"] = json!(0);
+    let server = playing(Some(Fake::read(&script.to_string()).unwrap()));
+    let copy = floor_team::practice::make(&server.all.path().join("data")).unwrap();
+    let real = server.all.path().join("real");
+    fs::create_dir(&real).unwrap();
+    for (path, id) in [(&copy, "p1"), (&real, "p2")] {
+        let body = json!({"path": path.to_str().unwrap()});
+        let (_, opened) = server.call(Method::POST, "/projects", body).await;
+        assert_eq!(opened["id"], id);
+    }
+    let job = |project| json!({"project": project, "text": "Repair it.", "budget": 0.5, "trust": "askSome", "files": []});
+    let (status, error) = server.call(Method::POST, "/jobs", job("p2")).await;
+    assert_eq!((status, &error["code"]), (403, &json!("notAllowed")));
+    let key = server.call(Method::PUT, "/keys/claude", json!({"key": "x"}));
+    assert_eq!(key.await.0, 403);
+    let (status, made) = server.call(Method::POST, "/jobs", job("p1")).await;
+    assert_eq!((status, &made["id"]), (200, &json!("j1")));
+
+    let stop = server.app.stop.subscribe();
+    let mut line = Box::pin(server.app.events.listen(0, stop));
+    let mut heard = String::new();
+    let mut hear = async |what: &str| {
+        while !heard.contains(what) {
+            let piece = tokio::time::timeout(std::time::Duration::from_secs(60), line.next());
+            let piece = piece.await.unwrap().unwrap().unwrap();
+            heard.push_str(std::str::from_utf8(&piece).unwrap());
+        }
+        heard.clone()
+    };
+    let text = hear(r#""state":"approval""#).await;
+    let plan = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "))
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .find(|event| event["body"]["kind"] == "plan")
+        .unwrap()["body"]["plan"]
+        .clone();
+    let early = server.call(Method::POST, "/jobs/j1/accept", json!({"files": null}));
+    assert_eq!(early.await.0, 409);
+    let approve = server.call(Method::POST, "/jobs/j1/approve", json!({ "plan": plan }));
+    assert_eq!(approve.await.0, 204);
+    let text = hear(r#""state":"ready""#).await;
+    for kind in [
+        "step", "run", "output", "files", "review", "merge", "summary",
+    ] {
+        assert!(text.contains(&format!(r#""kind":"{kind}""#)), "{kind}");
+    }
+    let (_, diff) = server
+        .call(Method::GET, "/jobs/j1/diff?agent=teo", Value::Null)
+        .await;
+    assert_eq!(diff["files"][0]["path"], "src/tax.js");
+    let accept = server.call(Method::POST, "/jobs/j1/accept", json!({"files": null}));
+    assert_eq!(accept.await.0, 204);
+    let tax = || fs::read_to_string(copy.join("src/tax.js")).unwrap();
+    assert!(tax().contains("Math.round"));
+    assert_eq!(
+        server
+            .call(Method::POST, "/jobs/j1/undo", Value::Null)
+            .await
+            .0,
+        204
+    );
+    assert!(tax().contains("Math.floor"));
 }
