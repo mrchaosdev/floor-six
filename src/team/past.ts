@@ -11,7 +11,7 @@ export const PAST_LIMIT = 6;
 const TYPES: Output["type"][] = ["text", "table", "poster", "chart", "page", "floor", "final"];
 
 const isText = (value: unknown): value is string => typeof value === "string";
-const isOutput = (value: unknown): value is Output => Boolean(value) && typeof value === "object" && TYPES.includes((value as Output).type);
+export const isOutput = (value: unknown): value is Output => Boolean(value) && typeof value === "object" && TYPES.includes((value as Output).type);
 /** What is kept may be from an older version, or changed by hand. */
 export function isFinished(value: unknown): value is Finished {
   const it = value as Finished | null;

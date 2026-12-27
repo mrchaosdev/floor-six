@@ -38,6 +38,7 @@ export const WORDS: Record<Lang, Words> = {
     taken: (name) => `We already have a ${name}. Pick another name.`,
     splitting: "One second, I am still splitting it up.",
     later: "Noted, and it goes into the prompt under “Take it home”. If you meant a new job, press “Cancel job” first and give it again.",
+    onward: (done, all) => (done ? `${done} of ${all} parts were done before the page closed. We carry on with the rest.` : "We pick it up where we left it."),
     anew: (ask: string) => `Changed. Every part starts again from: ${ask}`,
     cannot: "Noted. The free version cannot write that itself, so I put it in the prompt under “Take it home” for another AI to do. Here I can change numbers, a colour or one word.",
     report: (done: number, all: number, busy: string[], waits: [string, string][]) =>
@@ -76,6 +77,7 @@ export const WORDS: Record<Lang, Words> = {
     taken: (name) => `Có người tên ${name} rồi, chọn tên khác nhé.`,
     splitting: "Chờ chút, mình đang chia việc.",
     later: "Cả đội đang dở việc này nên mình ghi ý đó vào câu lệnh ở “Mang về dùng”. Nếu là việc mới thì bấm “Bỏ việc này” rồi giao lại nhé.",
+    onward: (done, all) => (done ? `Trước lúc trang đóng đã xong ${done}/${all} phần. Cả đội làm tiếp phần còn lại.` : "Cả đội làm tiếp từ chỗ đang dở."),
     anew: (ask: string) => `Mình sửa lại rồi. Phần nào cũng làm lại theo: ${ask}`,
     cannot: "Mình ghi lại rồi. Bản miễn phí chưa tự viết thêm được, nên ý này nằm sẵn trong câu lệnh ở “Mang về dùng” để AI khác làm. Ở đây mình đổi được con số, màu hoặc một từ.",
     report: (done, all, busy, waits) =>
@@ -90,7 +92,7 @@ export const WORDS: Record<Lang, Words> = {
 
 export type Words = {
   renamed: (old: string, name: string) => string; taken: (name: string) => string;
-  start: string; unchecked: string; go: string; merging: string; nothing: string; keep: string; fine: string; stopped: string; hello: string; me: string; splitting: string; cannot: string; later: string; anew: (ask: string) => string;
+  start: string; unchecked: string; go: string; merging: string; nothing: string; keep: string; fine: string; stopped: string; hello: string; me: string; splitting: string; cannot: string; later: string; onward: (done: number, all: number) => string; anew: (ask: string) => string;
   off: (who: string, to: string | null) => string; back: (file: string, note: string, who: string | null) => string; board: (n: number) => string; ready: (left: number) => string;
   models: (tier: string) => string; raised: (who: string, tier: string) => string; stuck: (file: string) => string;
   strike: string; treated: string;

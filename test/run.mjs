@@ -784,6 +784,57 @@ const tests = {
     assert.equal(money(15000, true), "15.000 đ");
     assert.equal(money(1200, false), "$1200");
   },
+  async "a job cut off by a reload goes on where it was"() {
+    const { isKept } = await load("/src/team/kept.ts");
+    const doneOf = (director) => Object.values(director.view.plan?.status ?? {}).filter((status) => status === "done").length;
+    // What the browser gives back is a copy, not the same object.
+    const reload = (director) => { const kept = JSON.parse(JSON.stringify(director.unfinished())); assert.ok(isKept(kept)); return [office(), kept]; };
+    const own = toJob({ ask: "Dọn nhà", parts: [{ id: "own-1", title: "Phòng", goal: "Đủ phòng", kind: "gather", type: "text", needs: [] }, { id: "own-2", title: "Chia", goal: "Ai cũng có việc", kind: "make", type: "text", needs: ["own-1"] }] }, "vi");
+    for (const [name, begin] of [["sample", (it) => it.listen("Open my bakery on Saturday")], ["library", (it) => it.listen("Tổ chức sinh nhật cho 20 người, 5 triệu")], ["own", (it) => it.lead(own)]]) {
+      const first = office();
+      assert.equal(first.unfinished(), null);
+      void begin(first);
+      await until(first, () => first.view.phase === "asking");
+      // Closed before your yes: it asks again.
+      const [asked, waiting] = reload(first);
+      void asked.resume(waiting);
+      await until(asked, () => asked.view.phase === "asking");
+      asked.approve();
+      await until(asked, () => doneOf(asked) >= 1);
+      // Closed halfway: what is done stays, and nobody makes it twice.
+      const [second, half] = reload(asked);
+      const had = Object.keys(half.done);
+      assert.ok(had.length && had.length < half.job.tasks.length + 1, name);
+      const made = [];
+      const make = second.crew.make;
+      second.crew.make = (brief, ...rest) => { made.push(brief.task.id); return make(brief, ...rest); };
+      void second.resume(half);
+      await until(second, () => second.view.phase === "done");
+      assert.ok(!made.some((id) => had.includes(id)), `${name} made ${made} again`);
+      assert.deepEqual([...new Set([...had, ...made])].sort(), half.job.tasks.map(({ id }) => id).sort());
+      // The same result as without a break.
+      const whole = office();
+      void begin(whole);
+      await until(whole, () => whole.view.phase === "asking");
+      whole.approve();
+      await until(whole, () => whole.view.phase === "done");
+      for (const id of [...half.job.tasks.map((task) => task.id), FINAL]) assert.deepEqual(second.papers[id].output, whole.papers[id].output, `${name} ${id}`);
+      assert.equal(second.unfinished(), null);
+      // Numbers can still be changed afterwards.
+      if (name === "library") {
+        void second.listen("thêm 5 khách");
+        await until(second, () => second.view.phase === "asking");
+        assert.match(second.view.plan.job.ask, /25 người/);
+      }
+    }
+    // Changed by hand or from another version: never on the floor.
+    const it = office();
+    void it.listen("Open my bakery on Saturday");
+    await until(it, () => it.view.phase === "asking");
+    const good = JSON.parse(JSON.stringify(it.unfinished()));
+    const bad = (change) => { const copy = structuredClone(good); change(copy); return copy; };
+    for (const wrong of [null, {}, [], "x", bad((k) => { k.version = 2; }), bad((k) => { k.job.tasks = []; }), bad((k) => { k.job.tasks[0].needs = ["rush"]; }), bad((k) => { k.job.tasks[0].needs = ["gone"]; }), bad((k) => { k.job.tasks[1].id = k.job.tasks[0].id; }), bad((k) => { k.job.tasks[0].who = "boss"; }), bad((k) => { k.done = { street: 4 }; }), bad((k) => { k.look = "moon"; })]) assert.equal(isKept(wrong), false);
+  },
   async "a change in the free version is worked in everywhere, or kept for later, and never costs the job"() {
     const { revise, answerTo } = await load("/src/team/revise.ts");
     const { kindOfAsk } = await load("/src/team/library/match.ts");

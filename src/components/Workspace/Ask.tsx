@@ -1,8 +1,9 @@
-import { Cake, Croissant, Mountain, PartyPopper, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { Cake, Croissant, Mountain, PartyPopper, Play, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
 import type { Director, View } from "@/team/director";
 import { workspace } from "@/content/workspace";
 import { type Server, liveCrew } from "@/team/live";
 import { person } from "@/team/staff";
+import type { Kept } from "@/team/kept";
 import { Past } from "../Past";
 import { Field } from "./Field";
 
@@ -12,14 +13,26 @@ const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, Tr
 const IDEAS: Record<View["look"]["lang"], LucideIcon[]> = { en: [Cake], vi: [Cake, Mountain, Wallet] };
 
 /** Before a job there is one question, a few jobs to try and nothing else. `note` is what the lead said last, when that was to you. */
-export function Ask({ director, view, server, typed, onType, onSend, note }: { director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string }) {
+export function Ask({ director, view, server, typed, onType, onSend, note, open, onOpen, onDrop }: { director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string; open: Kept | null; onOpen: () => void; onDrop: () => void }) {
   const { look } = view;
   const words = workspace(look);
   const lead = person("lead").name;
   // A question from the lead is the thing to answer now, so the jobs to try step aside.
   const asked = /[?？]/.test(note);
   return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] lg:w-[19rem] lg:overflow-y-auto">
+    <div className="flex min-w-0 shrink-0 flex-col gap-2 bg-[var(--soft)] px-4 py-3 text-[var(--t0)] lg:w-[20rem] lg:overflow-y-auto xl:w-[24rem] xl:px-6 xl:py-5">
+      {open && !asked ? (
+        <section aria-label={words.open} className="border-[3px] border-[var(--ink)] bg-white p-2.5 leading-snug">
+          <h2 className="font-semibold">{words.open}</h2>
+          <p className="[overflow-wrap:anywhere]">{open.job.ask.split("\n", 1)[0]}</p>
+          <p className="text-base">{open.asked ? words.openAsked : words.openDone(Object.keys(open.done).length, open.job.tasks.length)}</p>
+          {open.real && !server?.live ? <p className="mt-1 text-base font-semibold"><a href="#api" className="underline decoration-2 underline-offset-4 hover:no-underline">{words.openReal}</a></p> : null}
+          <div className="mt-2 flex gap-2">
+            <button type="button" disabled={server === undefined || (open.real && !server?.live)} onClick={onOpen} className="f6-key mb-1 flex min-h-11 flex-1 items-center justify-center gap-2 px-3 disabled:opacity-60"><Play size={17} aria-hidden />{words.onward}</button>
+            <button type="button" onClick={onDrop} className="f6-key plain mb-1 min-h-11 px-3">{words.drop}</button>
+          </div>
+        </section>
+      ) : null}
       {asked ? (
         <>
           <h2 className="f6-big text-[2.2rem]">{words.asks(lead)}</h2>

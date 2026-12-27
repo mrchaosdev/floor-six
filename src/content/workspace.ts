@@ -8,6 +8,7 @@ type Workspace = {
   question: string; give: string; type: string; orTry: string; ideas: string[]; demoFree: string; liveCosts: string; live: string; script: string; connect: string;
   asks: (who: string) => string; reply: (who: string) => string; send: string;
   playing: string;
+  open: string; openDone: (done: number, all: number) => string; openAsked: string; openReal: string; onward: string; drop: string;
   steps: [string, string, string]; now: string[]; stop: string; full: string; leave: string;
   approve: (who: string, parts: number) => string; ok: string; orChange: string; change: string;
   working: string; queued: (who: string) => string; waitsFor: (who: string) => string; checking: (who: string) => string; fixing: string; done: string;
@@ -20,6 +21,7 @@ const EN: Workspace = {
   section: "Work", title: "One job, six helpers", intro: "Say what you need. {lead} splits the work, the team does it, and you get one result.", go: "Start working",
   question: "What should the team do?", give: "Give the job", type: "Type it in your own words", orTry: "Or try one of these", ideas: ["Plan a birthday for 20 people with $300"], demoFree: "This is a free demo. No key needed.", liveCosts: "Real AI is on. Every job costs you money.", live: "Real AI", script: "Free demo", connect: "Connect your API",
   asks: (who) => `${who} asks you`, reply: (who) => `Answer ${who}`, send: "Send",
+  open: "You left this unfinished", openDone: (done, all) => `${done} of ${all} parts are done`, openAsked: "Waiting for your approval", openReal: "It uses real AI. Connect your API again to go on.", onward: "Continue", drop: "Drop it",
   playing: "Playing an example by itself. Press here to give your own job.",
   steps: ["Give the job", "You approve", "Get the result"], now: [], stop: "Cancel job", full: "Fill the screen", leave: "Leave full screen",
   approve: (who, parts) => `${who} split the job into ${parts === 1 ? "1 part" : `${parts} parts`}. Does that look right?`, ok: "Looks good, start", orChange: "Want it different? Type it here", change: "Want to change something?",
@@ -33,6 +35,7 @@ const VI: Workspace = {
   section: "Chỗ làm việc", title: "Một việc, sáu người giúp", intro: "Bạn nói cần gì. {lead} chia việc, cả đội cùng làm, bạn nhận một kết quả.", go: "Vào làm việc",
   question: "Bạn muốn cả đội làm gì?", give: "Giao việc", type: "Gõ theo cách của bạn", orTry: "Hoặc chọn thử một việc", ideas: ["Tổ chức sinh nhật cho 20 người, 5 triệu", "Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "Chia lương 12 triệu cho cả tháng"], demoFree: "Đây là bản chạy thử miễn phí, không cần key.", liveCosts: "AI thật đang bật. Mỗi việc đều tốn tiền của bạn.", live: "AI thật", script: "Chạy thử", connect: "Nối API của bạn",
   asks: (who) => `${who} hỏi bạn`, reply: (who) => `Trả lời ${who}`, send: "Gửi",
+  open: "Việc này đang làm dở", openDone: (done, all) => `Đã xong ${done}/${all} phần`, openAsked: "Đang chờ bạn duyệt", openReal: "Việc này dùng AI thật. Bạn nối lại API rồi làm tiếp nhé.", onward: "Làm tiếp", drop: "Bỏ",
   playing: "Đang tự chạy ví dụ. Bấm vào đây để tự giao việc.",
   steps: ["Giao việc", "Bạn duyệt", "Nhận kết quả"], now: ["", "", "Những phần không cần nhau thì làm cùng lúc. Cả đội làm nhanh là nhờ chỗ này."], stop: "Bỏ việc này", full: "Phóng to toàn màn hình", leave: "Thu nhỏ lại",
   approve: (who, parts) => `${who} chia việc thành ${parts} phần. Bạn thấy ổn không?`, ok: "Ổn, làm đi", orChange: "Muốn sửa gì thì gõ vào đây", change: "Muốn đổi gì?",

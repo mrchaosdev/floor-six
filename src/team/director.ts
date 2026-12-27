@@ -9,6 +9,7 @@ import { playCrack, type Boss } from "../scene/night";
 import { LOOKS, SAMPLES, firstLook, lookOf, type Look } from "../content/looks";
 import { lesson } from "../content/lesson";
 import { answerTo } from "./revise";
+import type { Kept } from "./kept";
 import { intentOf, langOf, makerIn, renameOf, retries, skipsBoard, tierOf } from "../content/words";
 
 type Face = "up" | "down" | "left" | "right";
@@ -107,6 +108,8 @@ export class Director {
   private given: Job | null = null;
   /** The job you already said yes to, before it got here. */
   private agreed: Job | null = null;
+  /** A job from before the page closed, until it is on the floor again. */
+  private kept: Kept | null = null;
   /** A request the lead has a question about. */
   private open: string | null = null;
   private desks = new Map<Role, Promise<void>>();
@@ -711,10 +714,33 @@ export class Director {
     return this.run(job.ask, false, job);
   }
 
+  /** All it takes to go on with this job after the page has closed. */
+  unfinished(): Kept | null {
+    const { phase, plan, look, live, job, spends } = this.view;
+    if (!plan || phase === "idle" || phase === "planning" || phase === "done") return null;
+    const done = Object.fromEntries(plan.job.tasks.flatMap(({ id }) => { const output = this.papers[id]?.output; return plan.status[id] === "done" && output ? [[id, output]] : []; }));
+    return { version: 1, look: look.id, lang: look.lang, real: live, asked: phase === "asking", job: plan.job, done, wishes: this.wishes, known: this.known, tier: plan.tier, maker: plan.maker, spends: spends.filter((spend) => spend.job === job) };
+  }
+  /** Goes on with one of those: what was done stays done. */
+  resume(kept: Kept) {
+    this.setLook(lookOf(kept.look, kept.lang));
+    this.crew.resume?.(kept.job);
+    this.lang = kept.job.lang;
+    this.agreed = null;
+    this.say("you", kept.job.ask.split("\n", 1)[0]);
+    const { tasks } = kept.job;
+    const run = this.run(kept.job.ask, false, kept.job, false, this.words.onward(tasks.filter(({ id }) => kept.done[id]).length, tasks.length));
+    // The day has begun, but nobody has looked at the plan yet.
+    this.kept = kept;
+    this.tell({ spends: [...this.view.spends, ...kept.spends.map((spend) => ({ ...spend, id: `${this.count++}-kept`, job: this.view.job }))] });
+    return run;
+  }
+
   /** `same` keeps the bill going: the job was only asked again in other words. */
   private async run(ask: string, mayAsk = true, given: Job | null = null, same = false, say = this.words.start) {
     this.clear();
     this.given = given;
+    this.kept = null;
     this.begun = this.now;
     this.papers = {};
     for (const actor of this.actors) {
@@ -757,7 +783,22 @@ export class Director {
       tier: Object.fromEntries(job.tasks.map((task) => [task.id, this.tierFor(task, owner[task.id])])),
       maker: Object.fromEntries(job.tasks.map(({ id }) => [id, this.view.makers[owner[id]]])),
     };
-    this.papers = Object.fromEntries([...job.tasks.map((task) => task.id), FINAL].map((id) => [id, { draft: null, output: null, missed: "" }]));
+    const { kept } = this;
+    this.kept = null;
+    const had = kept?.done ?? {};
+    if (kept) {
+      const ready = ({ id }: Task) => !this.crew.live || this.view.ready.includes(kept.maker[id]);
+      for (const task of job.tasks) {
+        if (had[task.id]) plan.status[task.id] = "done";
+        if (kept.tier[task.id]) plan.tier[task.id] = cheaper(kept.tier[task.id], this.view.models.lead);
+        if (kept.maker[task.id] && ready(task)) plan.maker[task.id] = kept.maker[task.id];
+        // Whoever starts over has to hear again what you asked for.
+        if (!had[task.id] && kept.wishes[task.id]) this.notes[task.id] = [...kept.wishes[task.id]];
+      }
+      this.wishes = structuredClone(kept.wishes);
+      this.known = Object.fromEntries(Object.entries(kept.known).filter(([id]) => had[id]));
+    }
+    this.papers = Object.fromEntries([...job.tasks.map((task) => task.id), FINAL].map((id) => [id, { draft: null, output: had[id] ?? null, missed: "" }]));
     lead.paper = true;
     this.tell({ plan });
     this.say("lead", job.plan, plan);
@@ -766,7 +807,7 @@ export class Director {
     meeting();
 
     // Real agents cost money, so those ask all the same.
-    if (this.askFirst && !skipsBoard(ask) && (this.agreed !== job || this.crew.live)) {
+    if (this.askFirst && !skipsBoard(ask) && (!kept || kept.asked) && (this.agreed !== job || this.crew.live)) {
       // At 3 am nobody wants to click. The script starts by itself; real agents cost money and always wait.
       const alone = this.look.id === "night" && !this.crew.live;
       this.say("lead", alone ? "Sếp không nói gì là em chạy luôn đấy." : this.words.board(job.tasks.length));
@@ -780,7 +821,8 @@ export class Director {
       lead.say = "";
       this.say("lead", this.words.go);
     }
-    for (const task of job.tasks) {
+    const left = job.tasks.filter(({ id }) => !had[id]);
+    for (const task of left) {
       if (owner[task.id] === "lead") this.print("note", "lead", this.look.said.takes(task.file));
       else this.print("pass", "lead", `${task.title} (${this.modelOf(task.id)})`, owner[task.id]);
       await this.sleep(0.45);
@@ -791,7 +833,8 @@ export class Director {
     // Everybody at once, except where one piece needs another
     const finish = new Map<string, () => void>();
     const finished = new Map(job.tasks.map((task) => [task.id, new Promise<void>((go) => finish.set(task.id, go))]));
-    const owners = Object.values(owner);
+    for (const { id } of job.tasks) if (had[id]) finish.get(id)!();
+    const owners = left.map(({ id }) => owner[id]);
     for (const actor of this.team()) if (!owners.includes(actor.id)) void this.walk(actor, seat(actor.id));
     let cups = 0;
 
@@ -825,7 +868,7 @@ export class Director {
       void this.walk(actor, seat(actor.id));
       free();
     };
-    await Promise.all(job.tasks.map(doTask));
+    await Promise.all(left.map(doTask));
     await this.finish();
   }
 

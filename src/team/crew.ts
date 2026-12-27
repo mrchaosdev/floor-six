@@ -37,6 +37,8 @@ export type Crew = {
   live: boolean;
   /** Split a request into parts, or ask one question first when the answer would change them. */
   plan: (ask: string, lang: Lang, how: Model & { mayAsk: boolean }, signal: AbortSignal, meter: Meter) => Promise<Job | { question: string }>;
+  /** Hand back a job from before the page closed, so it can go on where it was. */
+  resume?: (job: Job) => void;
   /** Do one part, or change it. Report commands and half-finished work as you go. */
   make: (brief: Brief, desk: Desk, signal: AbortSignal, meter: Meter) => Promise<Output>;
   /** Hold one part against its goal and what it was made from. */
@@ -92,7 +94,7 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   let final: ScriptedJob["final"];
   /** Made from the request itself, so a changed request makes it anew. */
   let worked = false;
-  type Made = Awaited<ReturnType<typeof scriptedJob>>;
+  type Made = Awaited<ReturnType<typeof scriptedJob>> & { worked?: boolean };
   let made: Made | null = null;
   /** The same job with a word changed all over, for when it is asked for again. */
   let remade: Made | null = null;
@@ -117,18 +119,32 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   return {
     live: false,
     async plan(ask, lang, { tier, maker }, signal, meter) {
-      const again = remade?.ask === ask ? remade : null;
+      const again: Made | null = remade?.ask === ask ? remade : null;
       remade = null;
-      const job = again ?? named(await scriptedJob(ask, lang, samples()));
+      const job: Made = again ?? named(await scriptedJob(ask, lang, samples()));
       // Fetching the examples takes a moment, and another job may have come in since.
       if (signal.aborted) return job;
       final = job.final;
+      // It goes along with the job, for when that is picked up again after the page closed.
+      worked = job.worked = !again && !samples().some((sample) => sample.ask.toLowerCase() === ask.toLowerCase());
       made = job;
-      worked = !again && !samples().some((sample) => sample.ask.toLowerCase() === ask.toLowerCase());
       scripts.clear();
       for (const task of job.tasks) scripts.set(task.id, task);
       meter("0", guess({ tier, maker }, ask, job.tasks.map(({ who, title, goal, file, needs, brief }) => ({ who, title, goal, file, needs, brief })), 1500));
       return job;
+    },
+    resume(job) {
+      const whole = job as Made;
+      remade = null;
+      scripts.clear();
+      made = null;
+      worked = false;
+      // Your own split never had a script.
+      if (!whole.final || !whole.tasks.every((task) => task.output && Array.isArray(task.steps) && task.seconds > 0)) return;
+      final = whole.final;
+      made = whole;
+      worked = whole.worked === true;
+      for (const task of whole.tasks) scripts.set(task.id, task);
     },
     async make({ job, task, tier, maker, inputs, previous, note }, desk, _signal, meter) {
       const bill = (output: Output) => { meter("0", guess({ tier, maker }, { ask: job.ask, title: task.title, goal: task.goal, inputs, previous, note }, output)); return output; };

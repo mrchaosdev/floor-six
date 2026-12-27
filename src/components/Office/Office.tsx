@@ -182,6 +182,8 @@ export function Office({ director, follow, label, className, onPick }: { directo
         // Bubbles stay inside the window; whoever is off screen says nothing.
         const inside = Math.min(host.clientWidth - half - 6, Math.max(half + 6, x));
         if (x < -30 || x > host.clientWidth + 30) tag.style.visibility = "hidden";
+        // Nor does the top of the window cut them off: they come down over the speaker's head instead.
+        bubble.style.marginBottom = bubble.hidden ? "" : `${Math.min(9, Math.round(offY + (who.y - 0.42) * T * scale) - bubble.offsetHeight - 4)}px`;
         tag.style.transform = `translate(${Math.round(inside)}px, ${Math.round(offY + (who.y - 0.42) * T * scale)}px)`;
         badge.hidden = !!hush || !who.mood || !!text || !!who.busy;
         badge.textContent = who.mood === "fixing" ? "!" : director.still ? "..." : ".".repeat(1 + (Math.floor(time / 400) % 3));

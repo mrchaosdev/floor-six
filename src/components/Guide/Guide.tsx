@@ -5,7 +5,7 @@ import type { View } from "@/team/director";
 import { workspace } from "@/content/workspace";
 
 /** Where you are, in three steps anyone knows. Buttons go at the end. */
-export function Guide({ view, children }: { view: View; children?: ReactNode }) {
+export function Guide({ view, sentence, children }: { view: View; sentence?: string; children?: ReactNode }) {
   const words = workspace(view.look);
   const { phase } = view;
   const at = phase === "planning" ? 0 : phase === "asking" ? 1 : 2;
@@ -21,6 +21,7 @@ export function Guide({ view, children }: { view: View; children?: ReactNode }) 
           );
         })}
       </ol>
+      {sentence ? <p aria-live="polite" title={sentence} className="line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight">{sentence}</p> : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
     </div>
   );

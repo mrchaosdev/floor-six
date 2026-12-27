@@ -7,10 +7,16 @@ import { Field } from "./Field";
 import { useArrive } from "./useArrive";
 
 /** The split, and the yes it waits for. Nothing else asks for attention while this is up. */
-export function Approve({ director, view, plan, typed, onType, onSend }: { director: Director; view: View; plan: Plan; typed: string; onType: (text: string) => void; onSend: (text: string) => void }) {
+export function Approve({ director, view, plan, typed, onType, onSend, slim = false }: { director: Director; view: View; plan: Plan; typed: string; onType: (text: string) => void; onSend: (text: string) => void; /** Next to the talk, which already shows the split. */ slim?: boolean }) {
   const words = workspace(view.look);
   const heading = useArrive<HTMLHeadingElement>();
   const title = words.approve(person("lead").name, plan.job.tasks.length);
+  if (slim) return (
+    <section aria-label={title} className="flex shrink-0 flex-col gap-2 border-t-[3px] border-[var(--ink)] bg-[var(--soft)] px-3 pt-2.5 pb-2 font-['Bai_Jamjuree'] text-[17px] text-[var(--t0)]">
+      <h2 ref={heading} tabIndex={-1} aria-live="polite" className="leading-snug font-semibold outline-none">{title}</h2>
+      <button type="button" onClick={() => director.approve()} className="f6-key mb-1 flex min-h-[3.25rem] items-center justify-center gap-2 text-xl focus-visible:!outline-[var(--ink)]"><Play aria-hidden size={20} strokeWidth={3} />{words.ok}</button>
+    </section>
+  );
   return (
     <section aria-label={title} className="flex w-full flex-col gap-2.5 border-[3px] border-[var(--ink)] bg-[var(--soft)] p-3 text-[var(--t0)] lg:max-h-full lg:w-[40rem] lg:p-4 lg:overflow-y-auto lg:shadow-[0_8px_0_var(--ink)]">
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="outline-none text-xl leading-snug font-semibold">{title}</h2>

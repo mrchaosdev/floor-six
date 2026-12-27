@@ -1,4 +1,5 @@
 import { Check, Hammer, Hourglass, Minus, Moon, Search, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { workspace } from "@/content/workspace";
 import { FINAL, type Director, type View } from "@/team/director";
 import { STAFF, person, type Role } from "@/team/staff";
@@ -40,11 +41,11 @@ function now(id: Role, director: Director, view: View): Now {
 }
 
 /** Progress at a glance. Pick someone to follow them and see what they were given. */
-export function Team({ director, view, followed, onPick }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void }) {
+export function Team({ director, view, followed, onPick, slim = false }: { director: Director; view: View; followed: Role | null; onPick: (id: Role) => void; /** Beside the room instead of under it. */ slim?: boolean }) {
   // Before there is a split a card has nothing to open.
   const idle = !view.plan;
   return (
-    <ul aria-label={workspace(view.look).team} className="f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)] sm:grid-cols-3 lg:grid-cols-6">
+    <ul aria-label={workspace(view.look).team} className={cn("f6-dark grid shrink-0 grid-cols-2 gap-1 bg-[var(--t1)] p-1 text-[var(--t4)]", slim ? "font-['Bai_Jamjuree'] text-[16px]" : "sm:grid-cols-3 lg:grid-cols-6")}>
       {STAFF.map(({ id }) => {
         const { icon: Icon, state, done } = now(id, director, view);
         return (

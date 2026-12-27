@@ -30,7 +30,7 @@ export function Talk({ director, view }: { director: Director; view: View }) {
     <div onPointerDown={() => { director.auto = false; }} className="flex min-h-0 flex-1 flex-col">
       <Scroll mark={`${view.chat.length}${view.phase}`} label={`${ui.chat} ${person("lead").name}`} className="flex flex-col gap-3 px-3 py-2.5">
         {view.chat.map((item, i) => item.from === "you" ? (
-          <p key={item.id} className="ml-8 shrink-0 self-end border-2 border-[var(--t3)] px-2.5 py-1 text-white">{item.text}</p>
+          <p key={item.id} className="ml-8 shrink-0 self-end bg-[var(--hot)] px-2.5 py-1 font-medium text-[var(--on-hot)] [overflow-wrap:anywhere]">{item.text}</p>
         ) : (
           <div key={item.id} className="shrink-0">{view.chat[i - 1]?.from === "lead" ? null : <Name id="lead" />}<p>{item.text}</p>{item.plan ? board(item.plan) : null}</div>
         ))}

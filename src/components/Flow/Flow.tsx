@@ -123,7 +123,7 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
   return (
     <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       <div className="min-w-0 shrink-0 overflow-x-auto lg:flex-1 lg:shrink lg:overflow-y-auto">
-        <div className="relative m-3" style={{ minWidth: `${columns * 7.1}rem`, height: `max(${tasks.length * 4.6}rem, 15rem)` }}>
+        <div className="relative m-3 lg:my-1.5" style={{ minWidth: `${columns * 7.1}rem`, height: `max(${tasks.length * 4.2}rem, 14rem)` }}>
           <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
             {edges.map(({ id, path, color, state }) => <path key={id} d={path} fill="none" vectorEffect="non-scaling-stroke" stroke={state === "off" ? "var(--t3)" : color} strokeWidth={state === "off" ? 2 : 3} strokeDasharray={state === "on" ? undefined : state === "off" ? "2 6" : "8 6"} className={state === "moving" ? "f6-run" : state === "back" ? "f6-run f6-back" : undefined} />)}
           </svg>
@@ -134,7 +134,7 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
             {node(FINAL, [columns - 1, 50], "lead", words.result, final)}
           </ul>
         </div>
-        <p className="px-4 pb-3 text-[15px]">{words.tap}</p>
+        <p className="px-4 pb-3 text-[15px] lg:[@media(max-height:62rem)]:hidden">{words.tap}</p>
       </div>
       <div className="shrink-0 border-t-2 border-[var(--t2)] bg-[var(--t1)] px-4 py-3 text-[15px] lg:w-[17rem] min-[90rem]:w-[19rem] lg:overflow-y-auto lg:border-t-0 lg:border-l-2">
         <p className="flex items-baseline justify-between gap-3"><b className="font-semibold" style={{ color: person(who).ink }}>{person(who).name}</b><span>{model}{spent.length ? <span className="text-white"> {total(sum(spent), spent.some(({ real }) => real), view.look.lang)}</span> : null}</span></p>
