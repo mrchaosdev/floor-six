@@ -10,17 +10,17 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 
 - [x] DeepSeek, GLM và hãng khác kiểu OpenAI (Ollama, Arkadian nếu API của họ theo kiểu này)
 - [x] Văn phòng mới: gạch bông, cửa chớp, khay trà. Cả trang dùng chung một tông màu
-- [ ] Khu làm việc ba bước: giao việc, bạn duyệt, nhận kết quả. Phần kỹ thuật nằm sau "Xem chi tiết"
-- [ ] Khoảng 12 loại việc hay gặp, kết quả dùng được mà không cần key
+- [x] Khu làm việc ba bước: giao việc, bạn duyệt, nhận kết quả. Phần kỹ thuật nằm sau "Xem chi tiết"
+- [x] Khoảng 12 loại việc hay gặp, kết quả dùng được mà không cần key
 - [ ] Gộp lại, cho một người mới tinh dùng thử, đẩy lên `main`, chụp trang thật
-- [ ] Làm lại ảnh xem trước, icon và GIF trong README theo giao diện mới
+- [x] Làm lại ảnh xem trước, icon và GIF trong README theo giao diện mới
 
 ### B. Tính năng mới
 
-- [ ] **Mang về dùng:** chép prompt của việc vừa làm để dán vào một chat AI miễn phí, cả bản một lần lẫn bản từng phần
+- [x] **Mang về dùng:** chép prompt của việc vừa làm để dán vào một chat AI miễn phí, cả bản một lần lẫn bản từng phần
 - [x] **Thử làm người kiểm tra:** đưa một kết quả có lỗi, bạn tìm lỗi trước Bờm. Xong thì giải thích vì sao phải có người kiểm tra
-- [ ] **Việc đã làm:** giữ vài việc gần nhất trong trình duyệt, tải lại trang vẫn mở lại được. Không lưu key
-- [ ] **In hoặc lưu PDF** cho kết quả
+- [x] **Việc đã làm:** giữ vài việc gần nhất trong trình duyệt, tải lại trang vẫn mở lại được. Không lưu key
+- [x] **In hoặc lưu PDF** cho kết quả
 
 ### C. Cài bằng một lệnh
 

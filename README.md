@@ -10,12 +10,16 @@ Most agent tools show you the answer. Floor Six shows you the work:
 
 - **See who knows what.** Every agent gets only its own slip. Click one to see what it was given, what it cannot see and what it hands over.
 - **Watch mistakes get caught.** The poster says Sunday, the checker sends it back. Send the checker home and see what slips through.
+- **Do the checking yourself.** Four short drafts, some with a slip. Then take a checking prompt home.
 - **Find out when one agent is enough.** Change the number of parts and agents, and compare the time.
-- **Plan a job yourself.** Get advice on your split, let the team run it, then copy it as a prompt.
+- **Plan a job yourself.** Get advice on your split, then let the team run it.
+- **Take it home for free.** Print the result, paste it into a document, or copy a prompt that makes any free AI chat split, do and check your job the same way.
 - **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
+
+Type your own job and you get prepared material for it: a party, a trip, a CV, a budget and eight more, worked out with the numbers you typed, or a worksheet for anything else. No AI writes that, and the page says so. The last six jobs stay in your browser.
 
 The page plays a scripted demo, and its costs are estimates. Run it yourself to put real models to work: Claude, GPT, Gemini, DeepSeek, GLM, or any API that talks like OpenAI, such as [Ollama](https://ollama.com) on your own computer. That part is new. It has run with a real Ollama model; the paid APIs have so far been tested against a stand-in, not the real ones.
 
@@ -42,7 +46,7 @@ Keys can also go in `.env.local` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMI
 
 Your own data: add an address in the same form, or in `ownSources` in `src/server/server.ts`. Other models or a gateway: `FLOOR_SIX_HAIKU`, `FLOOR_SIX_SONNET`, `FLOOR_SIX_OPUS` and `ANTHROPIC_BASE_URL`; for the others `FLOOR_SIX_GPT_SMALL`, `_MEDIUM`, `_LARGE`, and the same three with `GEMINI`, `DEEPSEEK` or `GLM` in place of `GPT`. Add the price of a new model in `src/team/cost.ts`, or the page says it does not know it. The list was last checked on 27 December 2026.
 
-When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reloading the page still loses the job.
+When a call fails, only that part waits. It tries the same maker again after 2 and 6 seconds, then the other makers that are connected, then again after half a minute and at growing intervals. A new key, another model or **Try now** gets it going at once. Every try is on the bill. A request that a maker declines is not taken to another one. Change the times with `patience` and `later` in `src/team/director.ts`. Reloading the page loses a job that is still running; finished ones are under “Jobs you did”.
 
 `npm run dev` and `npm run preview` answer `/api/floor-six` themselves. A static host does not: there, run `handle` from `src/server/server.ts` as a server function at the same address, behind your own sign-in. To use other agents, write your own `Crew` (see `src/team/crew.ts`).
 
@@ -73,6 +77,9 @@ Parts that only one component uses live in its folder, such as `components/Works
 - `src/components/Enough`, `src/team/schedule.ts`: one agent or a team, as arithmetic
 - `src/components/PlanYourOwn`, `src/team/own.ts`: plan a job yourself, with advice
 - `src/team/share.ts`, `src/components/PlanCard`: a plan as a link, and what the link opens
+- `src/team/library`: the prepared material for everyday jobs, and how a request is matched to it
+- `src/components/TakeHome`, `src/components/Past`, `src/team/past.ts`: taking a result along, and the jobs you did
+- `src/components/Checker`, `src/content/checker.ts`: the checking game
 - `src/content/lesson.ts`: every explanation, in English and Vietnamese
 
 `npm test` checks the arithmetic, the advice, a full scripted run, and real runs against a stand-in for the APIs, including what happens when they fail. What comes next is in `TODO.md`.
