@@ -24,7 +24,8 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 
 ### C. Cài bằng một lệnh
 
-- [ ] Kèm giấy phép của các thư viện đã gộp, soát gói, rồi đăng lên npm để chạy bằng `npx floor-six`
+- [x] Kèm giấy phép của các thư viện đã gộp (`licenses.md`), soát gói: 668 KB, không kéo thêm thư viện nào
+- [ ] Đăng lên npm để chạy bằng `npx floor-six`. Tên còn trống. Cần chủ dự án chạy `npm login`, rồi bỏ `"private": true`
 
 ## 1. Chạy thử với API thật
 

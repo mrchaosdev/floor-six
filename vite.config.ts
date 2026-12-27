@@ -10,5 +10,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), tailwindcss(), agentServer()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // The program people install brings everything along in one file, so nothing else has to be downloaded.
-  ...(isSsrBuild ? { ssr: { noExternal: true as const }, build: { copyPublicDir: false, minify: "esbuild" as const, target: "node22" } } : {}),
+  // Their licences ask to travel with the code, so both builds write them down next to it.
+  build: { license: { fileName: "licenses.md" }, ...(isSsrBuild ? { copyPublicDir: false, minify: "esbuild" as const, target: "node22" } : {}) },
+  ...(isSsrBuild ? { ssr: { noExternal: true as const } } : {}),
 }));
