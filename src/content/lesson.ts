@@ -22,7 +22,7 @@ type Lesson = {
     share: { share: string; copied: string; paste: string; byHand: string; peek: string; peekTitle: string; title: string; broken: string; close: string; watch: string; edit: string; back: string; first: string; then: string; together: (n: number) => string; noGoal: string; finish: string; unchecked: string };
   };
   makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string;
-    pick: string; address: string; model: string; optionalKey: string; ollama: string; fillOllama: string; onlyLocal: string };
+    pick: string; address: string; model: string; optionalKey: string; ollama: string; fillOllama: string; onlyLocal: string; installed: string; connectedHere: string; connectedOwn: string };
   stuck: { label: string; title: string; trying: string; next: (time: string) => string; yours: string; retry: string; stop: string; pick: string };
   cost: {
     byMaker: string; sizes: [string, string, string];
@@ -55,7 +55,7 @@ const EN: Lesson = {
   bold: "Run it again without {review}", unchecked: "Nobody checked this run. Open the files and look for the mistake that got through.", again: "Bring {review} back and run it again",
   own: {
     title: "Now you are the lead", intro: "This plan has a few mistakes in it. Fix them, or write your own, then send it to the floor and see how it goes.", ask: "What do you want to have at the end?", name: "Name of this part", goal: "Done when", goalHint: "Has 20 names, each with an address", who: "Who does it", type: "Makes a", waits: "Waits for", add: "Add a part", full: "Five parts is plenty. More parts means more to put together.", remove: "Remove part", coach: "Before you run it", fine: "Clear parts, goals someone can check, and no needless waiting. Run it.", one: "One agent", team: "This team", steps: (n) => `${n} steps`,
-    run: "Run it on the floor", copy: "Copy as a prompt", reset: "Start over with the example", live: "Live AI is on, so this uses your credits.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
+    run: "Run it on the floor", copy: "Copy as a prompt", reset: "Start over with the example", live: "Live AI is on. Paid makers use your credits; a model on your own computer is free.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
     kinds: { gather: "Gathers", analyse: "Analyses", make: "Makes" }, types: { text: "Text", table: "Table", poster: "Poster", page: "Page" },
     share: {
       share: "Share this plan", copied: "Link copied", paste: "Paste it to a friend. The plan is inside the link, so nothing is uploaded.", byHand: "The browser did not allow copying. Take the link from here:", peek: "See what they will see", peekTitle: "What your friend will see",
@@ -71,8 +71,9 @@ const EN: Lesson = {
   makers: {
     title: "Mix the makers", intro: "Claude, GPT, Gemini, DeepSeek, GLM and models of your own can work on one team. A checker from another maker may catch what the first one overlooks.", all: (name) => `All ${name}`, mix: "Mix Claude, GPT and Gemini",
     noKey: "no key yet", missing: (name) => `There is no key for ${name} yet. Add it under “Your API”.`, key: (name) => `${name} API key`, on: "Connected", off: "Not connected", server: "with the key on the server",
-    reads: "Each agent sends your request, its papers and its data to the company that makes its model. Jobs may use every maker that is connected.",
+    reads: "Each agent sends your request, its papers and its data to whoever runs its model: the company that makes it, or the address you typed for Other. A model on your own computer keeps them there. Jobs may use every maker that is connected.",
     pick: "Press a maker to connect it.", address: "Address", model: "Model name", optionalKey: "Key, if it needs one", ollama: "Any API that talks like OpenAI. Ollama: http://localhost:11434/v1", fillOllama: "Fill in Ollama", onlyLocal: "An address of your own only works when Floor Six runs on your computer.",
+    installed: "Models there. Press one:", connectedHere: "Connected. The next job is real and runs on your own computer, with no credits used.", connectedOwn: "Connected. The next job is real and goes to the address for Other.",
   },
   stuck: { label: "stuck", title: "Waiting for a model", trying: "Trying again", next: (time) => `Tries again in ${time}`, yours: "This will not fix itself", retry: "Try now", stop: "Stop the job", pick: "Finished parts are kept. You can also add a key, or pick another model." },
   cost: {
@@ -113,7 +114,7 @@ const VI: Lesson = {
   bold: "Chạy lại mà không có {review}", unchecked: "Lần này không ai kiểm tra. Mở các file ra và tìm lỗi đã lọt qua.", again: "Gọi {review} về rồi chạy lại",
   own: {
     title: "Giờ bạn làm trưởng nhóm", intro: "Kế hoạch này có vài lỗi. Sửa lại hoặc viết kế hoạch của bạn, rồi cho cả đội chạy thử xem sao.", ask: "Khi xong việc bạn muốn có gì?", name: "Tên phần việc", goal: "Xong khi", goalHint: "Đủ 20 tên, tên nào cũng có địa chỉ", who: "Ai làm", type: "Làm ra", waits: "Phải chờ", add: "Thêm một phần", full: "Năm phần là đủ. Càng nhiều phần thì gộp lại càng mất công.", remove: "Xóa phần", coach: "Trước khi chạy", fine: "Các phần rõ ràng, tiêu chí kiểm tra được, không ai chờ thừa. Chạy được rồi.", one: "Một agent", team: "Cả đội này", steps: (n) => `${n} bước`,
-    run: "Cho cả đội chạy", copy: "Chép thành prompt", reset: "Làm lại từ ví dụ", live: "AI thật đang bật nên lần chạy này tốn tiền của bạn.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
+    run: "Cho cả đội chạy", copy: "Chép thành prompt", reset: "Làm lại từ ví dụ", live: "AI thật đang bật. Hãng trả phí sẽ trừ tiền của bạn; model chạy trên máy bạn thì miễn phí.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
     kinds: { gather: "Tìm dữ kiện", analyse: "Phân tích", make: "Làm ra" }, types: { text: "Bài viết", table: "Bảng", poster: "Poster", page: "Trang web" },
     share: {
       share: "Chia sẻ kế hoạch này", copied: "Đã chép link", paste: "Dán gửi cho bạn bè. Kế hoạch nằm ngay trong link, không tải lên đâu cả.", byHand: "Trình duyệt không cho chép. Bạn lấy link ở đây:", peek: "Xem thử người nhận sẽ thấy gì", peekTitle: "Người nhận sẽ thấy thế này",
@@ -129,8 +130,9 @@ const VI: Lesson = {
   makers: {
     title: "Trộn nhiều hãng", intro: "Claude, GPT, Gemini, DeepSeek, GLM và model của riêng bạn làm chung một đội được. Người kiểm tra dùng model hãng khác có thể thấy lỗi mà hãng đầu bỏ qua.", all: (name) => `Toàn ${name}`, mix: "Trộn Claude, GPT, Gemini",
     noKey: "chưa có key", missing: (name) => `Chưa có key của ${name}. Thêm key ở phần nối API.`, key: (name) => `API key của ${name}`, on: "Đã nối", off: "Chưa nối", server: "bằng key trên máy chủ",
-    reads: "Mỗi agent gửi yêu cầu, tài liệu và dữ liệu của phần đó tới hãng làm ra model nó dùng. Một việc có thể dùng mọi hãng đã nối.",
+    reads: "Mỗi agent gửi yêu cầu, tài liệu và dữ liệu của phần đó tới nơi chạy model nó dùng: hãng làm ra model, hoặc địa chỉ bạn nhập cho Hãng khác. Model chạy trên máy bạn thì dữ liệu ở lại trên máy. Một việc có thể dùng mọi hãng đã nối.",
     pick: "Bấm vào một hãng để nối.", address: "Địa chỉ", model: "Tên model", optionalKey: "Key, nếu cần", ollama: "API nào nói giống OpenAI cũng được. Ollama: http://localhost:11434/v1", fillOllama: "Điền sẵn Ollama", onlyLocal: "Địa chỉ riêng chỉ chạy khi Floor Six chạy trên máy của bạn.",
+    installed: "Model có ở đó. Bấm để chọn:", connectedHere: "Nối được rồi. Việc sau là làm thật, chạy trên máy của bạn, không tốn tiền.", connectedOwn: "Nối được rồi. Việc sau là làm thật và gửi tới địa chỉ của Hãng khác.",
   },
   stuck: { label: "kẹt", title: "Đang chờ model", trying: "Đang thử lại", next: (time) => `Tự thử lại sau ${time}`, yours: "Chỗ này không tự hết được", retry: "Thử lại ngay", stop: "Dừng việc", pick: "Phần đã xong vẫn còn. Bạn cũng có thể nối thêm key, hoặc chọn model khác." },
   cost: {

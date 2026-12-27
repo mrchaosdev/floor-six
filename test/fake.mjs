@@ -12,7 +12,7 @@ const LISTED = ["llama3.2:latest", "deepseek-flash", "deepseek-v4-pro", "glm-5.3
  * `trouble` gets every call and may spoil it: a status, "cut" to break off halfway, or "refuse".
  * The OpenAI-like ones can also answer "blank", "wrong" (another shape), "fenced" or "thinking", or a { status, code } of their own.
  */
-export function fakeApi({ trouble = () => undefined } = {}) {
+export function fakeApi({ trouble = () => undefined, noList = false } = {}) {
   const asked = [];
   /** Every request to an OpenAI-like address, with the key that came with it. */
   const seen = [];
@@ -22,6 +22,8 @@ export function fakeApi({ trouble = () => undefined } = {}) {
     const [, compatible] = COMPATIBLE.exec(request.url) ?? [];
     if (compatible || request.url.startsWith("/env/")) seen.push({ method: request.method, url: request.url, key: request.headers.authorization, headers: request.headers });
     if (request.url.startsWith("/away/")) { response.writeHead(307, { location: "/other/v1/models" }); return response.end(); }
+    // Z.ai does not promise a list of models.
+    if (noList && request.method === "GET" && request.url.startsWith("/glm/")) { response.writeHead(404); return response.end(); }
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
       return response.end(JSON.stringify(compatible || request.url.startsWith("/env/") ? { object: "list", data: LISTED.map((id) => ({ id, object: "model" })) } : { id: "model", name: "models/model" }));
@@ -38,7 +40,7 @@ export function fakeApi({ trouble = () => undefined } = {}) {
     asked.push({ maker, model, step, sent, wrong });
     if (wrong?.status) {
       response.writeHead(wrong.status, { "content-type": "application/json" });
-      return response.end(JSON.stringify({ error: { code: wrong.code, message: "Something is wrong" } }));
+      return response.end(JSON.stringify({ error: { code: wrong.code, message: wrong.message ?? "Something is wrong" } }));
     }
     if (typeof wrong === "number") {
       response.writeHead(wrong, { "content-type": "application/json" });
@@ -57,6 +59,8 @@ export function fakeApi({ trouble = () => undefined } = {}) {
       const say = (delta, finish_reason = null, more = {}) => chunk({ choices: [{ index: 0, delta, finish_reason }], ...more });
       const said = wrong === "blank" ? "   " : wrong === "wrong" ? JSON.stringify({ heading: "Part" }) : wrong === "fenced" ? "```json\n" + answer + "\n```" : wrong === "thinking" ? "<think>{\"secret\": 1}</think>\n" + answer : answer;
       say({ role: "assistant", reasoning_content: "SECRET THOUGHTS" });
+      // An error can also arrive in the middle of the stream.
+      if (wrong?.midway) { response.write(`data: ${JSON.stringify({ error: wrong.midway })}\n\n`); return response.end(); }
       say({ content: said.slice(0, 5) });
       if (cuts) return cut();
       for (let at = 5; at < said.length; at += 40) say({ content: said.slice(at, at + 40) });

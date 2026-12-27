@@ -1,5 +1,5 @@
 import { COFFEE, DOOR, MEETING, line, open, route, seat, type Spot } from "../scene/world";
-import { MAKER, MAKERS, STAFF, above, cheaper, mentioned, named, person, recall, rename, type Maker, type Model, type Role, type Tier } from "./staff";
+import { MAKERS, makerName, STAFF, above, cheaper, mentioned, named, person, recall, rename, type Maker, type Model, type Role, type Tier } from "./staff";
 import { kindOf, type Final, type Job, type Lang, type Task } from "./jobs";
 import type { Draft, Output } from "./outputs";
 import { scriptCrew, type Brief, type Crew, type Parts } from "./crew";
@@ -285,7 +285,7 @@ export class Director {
   /** Somebody else’s model takes over. For a part that stays so, and the board shows it. */
   private stepsIn(who: Role, step: Step, part: string | null, from: Maker, to: Maker) {
     this.give(step, part, to);
-    const words = this.words.stepsIn(MAKER[from].name, MAKER[to].name);
+    const words = this.words.stepsIn(makerName(from, this.lang), makerName(to, this.lang));
     this.print("note", who, words);
     if (step === "talk" || this.told.has(`${from} ${to}`)) return;
     this.told.add(`${from} ${to}`);
@@ -619,11 +619,11 @@ export class Director {
     }
     const [target] = mentioned(text);
     const maker = makerIn(text);
-    if (maker && !this.view.ready.includes(maker)) return reply(lesson(this.lang).makers.missing(MAKER[maker].name));
+    if (maker && !this.view.ready.includes(maker)) return reply(lesson(this.lang).makers.missing(makerName(maker, this.lang)));
     const tier = tierOf(text);
     if (tier || maker) {
       for (const { id } of STAFF) this.setModel(id, id === "lead" ? null : tier, maker ?? undefined);
-      return reply(words.models([maker && MAKER[maker].name, tier].filter(Boolean).join(" ")));
+      return reply(words.models([maker && makerName(maker, this.lang), tier].filter(Boolean).join(" ")));
     }
     const { stuck } = this.view;
     if (stuck.length && (intent === "yes" || retries(text))) { this.retry(); return reply(words.retrying); }

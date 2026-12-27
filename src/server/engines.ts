@@ -1,4 +1,5 @@
 /** How the server talks to each maker. All of them get the same instructions, the same material and the same schema, and answer with JSON. */
+import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
@@ -39,12 +40,16 @@ const broke = (maker: Maker) => new Problem(`The connection to ${MAKER[maker].na
 const noCredit = (maker: Maker) => new Problem(`The ${MAKER[maker].name} account has run out of credit.`, `Tài khoản ${makerName(maker, "vi")} hết tiền.`, { down: true });
 const early = (maker: Maker, why: string, hint?: Hint) => new Problem(`${MAKER[maker].name} stopped early (${why}).`, `${makerName(maker, "vi")} dừng giữa chừng (${why}).`, hint);
 const REFUSED = /polic|safety|prohibited|invalid_prompt|blocked|usage guidelines/i;
-const BROKE = /insufficient_quota|billing|credit balance|credit_balance/i;
+const BROKE = /insufficient_quota|insufficient.?balance|billing|credit balance|credit_balance/i;
+/** Some makers echo the key they were sent. No message leaves the server with one in it. */
+const SECRETS = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "DEEPSEEK_API_KEY", "ZAI_API_KEY", "FLOOR_SIX_OTHER_KEY"];
+const clean = (message: string, keys: (string | undefined)[]) =>
+  [...keys, ...SECRETS.map((name) => env[name])].reduce<string>((text, key) => (key && key.trim().length >= 4 ? text.replaceAll(key.trim(), "[key]") : text), message).replace(/Bearer\s+[^\s"',;]+/gi, "Bearer [key]");
 /** An error a maker reports in the middle of an answer. */
 const reported = (maker: Maker, code: unknown, message = "unknown") => {
   const all = `${code ?? ""} ${message}`;
   if (REFUSED.test(all)) return declined(maker);
-  if (BROKE.test(all)) return noCredit(maker);
+  if (code === "402" || code === 402 || BROKE.test(all)) return noCredit(maker);
   return new Problem(`${MAKER[maker].name} answered with an error: ${message}`, `${MAKER[maker].name} báo lỗi: ${message}`, { again: true });
 };
 
@@ -57,8 +62,10 @@ const gemini = (key = env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY) => { if (!key) t
 /** Where the three makers that talk like OpenAI are, and the key for each. */
 function endpoint(maker: "deepseek" | "glm" | "other", key?: string, other?: Target): { url: string; key: string } {
   if (maker === "other") {
+    // What was typed is never topped up from the server: half of one and half of the other could send a key astray.
     const found = otherAt(other);
     if (!found) throw new Problem("There is no address and model for Other yet.", "Hãng khác chưa có địa chỉ và tên model.", { down: true });
+    if (!URL.canParse(found.url) || !/^https?:$/.test(new URL(found.url).protocol)) throw new Problem("That address is not a web address. It starts with http:// or https://.", "Địa chỉ đó không phải địa chỉ web. Nó bắt đầu bằng http:// hoặc https://.", { down: true });
     return found;
   }
   const [url, own] = maker === "deepseek" ? [env.DEEPSEEK_BASE_URL ?? "https://api.deepseek.com", env.DEEPSEEK_API_KEY] : [env.ZAI_BASE_URL ?? "https://api.z.ai/api/paas/v4", env.ZAI_API_KEY];
@@ -74,9 +81,20 @@ const compatible = ({ url, key }: { url: string; key: string }) => new OpenAI({
   fetch: (to, init) => fetch(to, { ...init, redirect: "error", headers: { accept: "application/json", "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) } }),
 });
 
+/** What an address of your own has to offer, so the model can be picked rather than remembered. */
+export async function listOther(other: Target): Promise<string[]> {
+  const { data } = await compatible(endpoint("other", undefined, other)).models.list({ timeout: 8000, maxRetries: 0 });
+  return Array.isArray(data) ? data.slice(0, 200).map(({ id }) => String(id)) : [];
+}
+
+/** Keys that answered lately where asking costs money, by their hash and until when. */
+const proven = new Map<string, number>();
+const PROVEN = 10 * 60_000;
+
 /** Is the key good, and is the model there? Listing models costs nothing. */
 async function reachCompatible(maker: "deepseek" | "glm" | "other", key?: string, other?: Target) {
-  const client = compatible(endpoint(maker, key, other));
+  const at = endpoint(maker, key, other);
+  const client = compatible(at);
   const options = { timeout: 8000, maxRetries: 0 };
   let listed: string[];
   try {
@@ -88,10 +106,15 @@ async function reachCompatible(maker: "deepseek" | "glm" | "other", key?: string
     if (missing && maker === "other") throw new Problem("Nothing answers at that address. It usually ends in /v1.", "Địa chỉ đó không trả lời đúng. Thường nó kết thúc bằng /v1.", { down: true });
     // Z.ai does not say it can list models. If it cannot, one word from the cheapest model is the cheapest proof.
     if (!missing || maker !== "glm") throw error;
+    const hash = createHash("sha256").update(`${at.url} ${at.key}`).digest("hex");
+    // The page asks on every load, and this way of asking is paid for.
+    if ((proven.get(hash) ?? 0) > Date.now()) return;
     await client.chat.completions.create({ model: models().glm.haiku, messages: [{ role: "user", content: "Hi" }], max_tokens: 1 }, options);
+    proven.set(hash, Date.now() + PROVEN);
     return;
   }
   const wanted = otherAt(other)?.model;
+  if (maker === "other" && !wanted) throw new Problem("Pick or type a model.", "Chọn hoặc gõ tên một model.", { down: true });
   // Ollama adds ":latest" to a name typed without a tag.
   if (maker === "other" && !listed.includes(wanted!) && !listed.includes(`${wanted}:latest`)) {
     const has = listed.slice(0, 5).join(", ") || "-";
@@ -262,18 +285,18 @@ const askCompatible = (maker: "deepseek" | "glm" | "other"): Engine => async ({ 
     response_format: { type: "json_object" as const },
     // GLM puts the usage on its last piece without being asked.
     ...(maker !== "glm" ? { stream_options: { include_usage: true } } : {}),
-    // A server of your own has its own limits and switches, so it gets none of these.
-    ...(maker === "other" ? {} : maker === "deepseek" && tier === "haiku" ? { max_tokens: 16_000, thinking: { type: "disabled" } } : { max_tokens: 16_000, reasoning_effort: thinking as "low" | "high" }),
+    // A server of your own has its own limits. Thinking is switched off there, or a small context is all thought and no answer.
+    ...(maker === "other" ? { reasoning_effort: "none" as const } : maker === "deepseek" && tier === "haiku" ? { max_tokens: 16_000, thinking: { type: "disabled" } } : { max_tokens: 16_000, reasoning_effort: thinking as "low" | "high" }),
   };
   const stream = await client.chat.completions.create({ ...plain, ...extras }, { signal }).catch((error: unknown) => {
-    // Not every server of your own knows these two.
-    if (maker === "other" && (error as { status?: number }).status === 400) return client.chat.completions.create(plain, { signal });
+    // Not every server of your own knows these three.
+    if (maker === "other" && [400, 422].includes((error as { status?: number }).status!)) return client.chat.completions.create(plain, { signal });
     throw error;
   });
   used([nothingYet(model)]);
   start();
   let said = "";
-  let shown = 0;
+  let shown = "";
   let stop: string | null = null;
   for await (const chunk of stream) {
     if (chunk.usage) used([compatibleUse(model, chunk.usage)]);
@@ -282,13 +305,16 @@ const askCompatible = (maker: "deepseek" | "glm" | "other"): Engine => async ({ 
     if (choice?.delta?.content) {
       said += choice.delta.content;
       const draft = visible(said);
-      if (draft.length > shown) { text(draft.slice(shown)); shown = draft.length; }
+      // A closing tag on its own shows only now that what came before it was thinking.
+      if (!draft.startsWith(shown)) { start(); shown = ""; }
+      if (draft.length > shown.length) { text(draft.slice(shown.length)); shown = draft; }
     }
     stop = choice?.finish_reason ?? stop;
   }
   if (!stop) throw broke(maker);
   if (stop === "content_filter" || stop === "sensitive") throw declined(maker);
   if (stop === "insufficient_system_resource" || stop === "network_error" || stop === "aborted") throw early(maker, stop, { again: true, down: true });
+  if (stop === "length" && maker === "other") throw new Problem("The model ran out of room before it finished. Raise its context length or pick another model.", "Model hết chỗ trước khi trả lời xong. Hãy tăng context length của nó hoặc chọn model khác.");
   if (stop !== "stop") throw early(maker, stop);
   // Blank, not JSON or the wrong shape: all of these are asked again.
   return jsonOf(said, schema);
@@ -309,14 +335,16 @@ function problemOf(error: unknown, maker: Maker): Problem {
   const ten = makerName(maker, "vi");
   if (error instanceof SyntaxError) return new Problem(`${name}’s answer could not be read.`, `Không đọc được câu trả lời của ${ten}.`, { again: true });
   if (error instanceof Anthropic.CredentialsError) return noKey(maker);
+  if (maker === "other" && error instanceof OpenAI.APIConnectionError) return new Problem("Nothing answers at this address. Is Ollama running?", "Không có gì trả lời ở địa chỉ này. Ollama đã bật chưa?", { again: true, down: true });
   const { status, message = "", headers, code, type } = error as { status?: unknown; message?: string; headers?: unknown; code?: unknown; type?: unknown };
-  // A broken stream, no network, a name that does not resolve. Claude can also report an error halfway, without a status.
-  if (typeof status !== "number") return REFUSED.test(message) ? declined(maker) : broke(maker);
   // Z.ai puts its own number in the body: 1113 and 1309 mean nothing left to pay with, 1301 means it would not do it.
   if (maker === "glm" && (code === "1113" || code === "1309")) return noCredit(maker);
   if (maker === "glm" && code === "1301") return declined(maker);
   const all = `${String(code ?? "")} ${String(type ?? "")} ${message}`;
-  if (status === 402 || BROKE.test(all)) return noCredit(maker);
+  // Also halfway through an answer, where there is no status, only what the maker wrote.
+  if (status === 402 || code === 402 || code === "402" || BROKE.test(all)) return noCredit(maker);
+  // A broken stream, no network, a name that does not resolve. Claude can also report an error halfway, without a status.
+  if (typeof status !== "number") return REFUSED.test(message) ? declined(maker) : broke(maker);
   if (status === 401 || (maker === "gemini" && status === 400 && /api key/i.test(message))) return new Problem(`The ${name} API key was not accepted.`, `${ten} không nhận API key này.`, { down: true });
   if (status === 400 && REFUSED.test(all)) return declined(maker);
   if (status === 403) return new Problem(`This ${name} API key may not use the model.`, `API key ${ten} này không được dùng model đó.`, { down: true });
@@ -327,7 +355,7 @@ function problemOf(error: unknown, maker: Maker): Problem {
 }
 
 /** What went wrong, in words for whoever is looking at the page, and what can be done about it. */
-export function explain(error: unknown, maker: Maker = "claude", lang: Lang = "en"): Hint & { error: string } {
+export function explain(error: unknown, maker: Maker = "claude", lang: Lang = "en", keys: (string | undefined)[] = []): Hint & { error: string } {
   const problem = problemOf(error, maker);
-  return { error: lang === "vi" ? problem.vi : problem.message, ...problem.hint };
+  return { error: clean(lang === "vi" ? problem.vi : problem.message, keys), ...problem.hint };
 }

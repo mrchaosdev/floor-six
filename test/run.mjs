@@ -6,7 +6,7 @@ import { counts, fakeApi, message } from "./fake.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, compatibleUse, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
+const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
 const [{ fits, jsonOf }, { makerIn }, { total }] = await Promise.all(["/src/server/check.ts", "/src/content/words.ts", "/src/team/cost.ts"].map(load));
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
@@ -303,7 +303,7 @@ const tests = {
           assert.deepEqual(sent.response_format, { type: "json_object" });
           assert.match(sent.messages[0].content, /JSON Schema:\n\{"type":"object"/);
           assert.equal(Boolean(sent.stream_options), maker !== "glm");
-          if (maker === "other") assert.deepEqual([sent.max_tokens, sent.thinking, sent.reasoning_effort], [undefined, undefined, undefined]);
+          if (maker === "other") assert.deepEqual([sent.max_tokens, sent.thinking, sent.reasoning_effort], [undefined, undefined, "none"]);
           else if (maker === "deepseek" && sent.thinking) assert.deepEqual(sent.thinking, { type: "disabled" });
           else assert.ok(["low", "high"].includes(sent.reasoning_effort));
         }
@@ -385,7 +385,7 @@ const tests = {
   async "a server of your own that does not know response_format is asked without it"() {
     await live({ trouble: ({ maker }) => (maker === "other" ? undefined : 500) }, ["other"], async () => {});
     let refused = 0;
-    const api = await pretend({ trouble: () => (refused++ % 2 ? undefined : 400) });
+    const api = await pretend({ trouble: () => (refused % 2 ? (refused++, undefined) : refused++ % 4 ? 422 : 400) });
     try {
       const director = office();
       director.setCrew(liveCrew);
@@ -393,8 +393,9 @@ const tests = {
       director.askFirst = false;
       void director.listen("Write a letter about the move");
       await untilReal(director, () => director.view.phase === "done");
-      assert.ok(api.asked.filter((call) => call.wrong === 400).every(({ sent }) => sent.response_format && sent.stream_options));
-      assert.ok(api.asked.filter((call) => !call.wrong).every(({ sent }) => !sent.response_format && !sent.stream_options));
+      assert.ok(api.asked.some((call) => call.wrong === 422));
+      assert.ok(api.asked.filter((call) => call.wrong).every(({ sent }) => sent.response_format && sent.stream_options));
+      assert.ok(api.asked.filter((call) => !call.wrong).every(({ sent }) => !sent.response_format && !sent.stream_options && !sent.reasoning_effort));
       director.setCrew(director.script);
     } finally { api.stop(); }
   },
@@ -405,6 +406,80 @@ const tests = {
         assert.match(director.view.stuck[0].reason, words);
       });
     }
+  },
+  async "no key leaves the server in a message, whoever echoes it"() {
+    const secrets = { claude: "K-CLAUDE", gpt: "K-GPT", gemini: "K-GEMINI", deepseek: "K-DEEP", glm: "K-GLM", other: "K-OTH" };
+    for (const status of [400, 422]) for (const maker of Object.keys(secrets)) {
+      let echo = `bad key Bearer ${secrets[maker]} ${secrets[maker]} env-secret-1 Bearer someone-else`;
+      const api = await pretend({ trouble: () => ({ status, message: echo }) });
+      process.env.ZAI_API_KEY = "env-secret-1";
+      try {
+        const said = await (await fetch(api.here, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "plan", ask: "x", maker, keys: { [maker]: secrets[maker] }, other: { url: `${api.address}/other/v1`, model: "llama3.2" } }) })).text();
+        assert.ok(api.asked.length && /"error"/.test(said), `${maker} ${said}`);
+        assert.doesNotMatch(said, /K-[A-Z]{3}|env-secret|someone-else/, `${maker} ${status}`);
+      } finally { delete process.env.ZAI_API_KEY; api.stop(); }
+    }
+    assert.equal(explain(new Error("x"), "gpt", "en").error.includes("x"), false);
+  },
+  async "a bad address is complained about, never swapped for the server's"() {
+    const api = await pretend();
+    Object.assign(process.env, { FLOOR_SIX_OTHER_URL: `${api.address}/env/v1`, FLOOR_SIX_OTHER_KEY: "server-key", FLOOR_SIX_OTHER_MODEL: "llama3.2" });
+    const post = async (body, headers) => (await fetch(api.here, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).text();
+    try {
+      for (const url of ["file:///etc/passwd", "ftp://example.com/v1", "", "not an address", 5]) {
+        const other = { url, model: "llama3.2" };
+        assert.match(JSON.parse(await post({ step: "ready", keys: { other: "page-key" }, other })).makers.other.reason, /not a web address/, String(url));
+        assert.match(await post({ step: "plan", ask: "x", maker: "other", keys: { other: "page-key" }, other }), /not a web address/);
+      }
+      assert.deepEqual(api.seen.filter((call) => /^\/(env|other)\//.test(call.url)), []);
+      // Passed on by a proxy or a tunnel means not from here.
+      for (const header of ["x-real-ip", "forwarded", "x-forwarded-host", "cf-connecting-ip", "via", "x-forwarded-for"]) {
+        assert.equal(JSON.parse(await post({ step: "ready" }, { [header]: "203.0.113.9" })).local, false, header);
+        assert.deepEqual(JSON.parse(await post({ step: "models", other: { url: `${api.address}/other/v1` } }, { [header]: "a" })).models, []);
+      }
+      assert.ok(JSON.parse(await post({ step: "models", other: { url: `${api.address}/other/v1` } })).models.includes("llama3.2:latest"));
+    } finally {
+      for (const name of ["FLOOR_SIX_OTHER_URL", "FLOOR_SIX_OTHER_KEY", "FLOOR_SIX_OTHER_MODEL"]) delete process.env[name];
+      api.stop();
+    }
+  },
+  async "nothing listening, no room and no money are each called what they are"() {
+    const api = await pretend();
+    try {
+      for (const [lang, words] of [["", /Is Ollama running/], ["?lang=vi", /Ollama đã bật chưa/]]) {
+        const answer = await (await fetch(api.here + lang, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", other: { url: "http://127.0.0.1:9/v1", model: "a" } }) })).json();
+        assert.match(answer.makers.other.reason, words);
+      }
+    } finally { api.stop(); }
+    for (const [maker, trouble, words] of [["other", "length", /ran out of room.*context length/], ["deepseek", { midway: { message: "Insufficient Balance" } }, /credit/], ["glm", { midway: { code: "1113", message: "x" } }, /credit/], ["other", { midway: { code: 402, message: "x" } }, /credit/]]) {
+      await live({ trouble: ({ step }) => (step === "make" ? trouble : undefined) }, [maker], async (director) => {
+        await untilReal(director, () => director.view.stuck.length);
+        assert.match(director.view.stuck[0].reason, words);
+      });
+    }
+  },
+  "a closing think tag on its own hides what came before"() {
+    const schema = { type: "object", properties: { a: { type: "string" } }, required: ["a"] };
+    assert.equal(jsonOf('I could write {"a":1} here.</think>\n{"a":"yes"}', schema), '{"a":"yes"}');
+    assert.equal(jsonOf('{"a":"</think>"}', schema), '{"a":"</think>"}');
+  },
+  async "Vietnamese chat calls the other maker by its Vietnamese name"() {
+    const director = office();
+    director.setCrew(liveCrew);
+    director.connect(["gpt"]);
+    void director.listen("dùng toàn hãng khác");
+    assert.match(director.view.chat.at(-1).text, /Hãng khác/);
+    director.connect(["gpt", "other"]);
+    void director.listen("dùng toàn hãng khác");
+    assert.match(director.view.chat.at(-1).text, /Hãng khác/);
+    director.setCrew(director.script);
+  },
+  async "GLM without a list is asked for a word once, not on every page load"() {
+    const api = await pretend({ noList: true });
+    try {
+      for (let i = 0; i < 3; i++) assert.equal((await (await fetch(api.here, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: { glm: "once-key" } }) })).json()).makers.glm.live, true);
+      assert.equal(api.seen.filter((call) => call.method === "POST" && call.url.startsWith("/glm/")).length, 1);
+    } finally { api.stop(); }
   },
   "the new names are understood"() {
     for (const [said, maker] of [["use all deepseek", "deepseek"], ["dùng toàn glm", "glm"], ["all z.ai", "glm"], ["use all ollama", "other"], ["dùng toàn hãng khác", "other"], ["use all gpt", "gpt"]]) assert.equal(makerIn(said), maker, said);

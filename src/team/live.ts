@@ -35,6 +35,16 @@ export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
   }
 }
 
+/** The models at an address of your own, to pick from. Empty when it cannot say. */
+export async function listModels(other: Other, key?: string): Promise<string[]> {
+  try {
+    const response = await fetch(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "models", other, keys: { other: key || undefined } }) });
+    return ((await response.json()) as { models?: string[] }).models ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Reads one source once, so you know it works before a job needs it. */
 export async function trySource(source: Source, lang: Lang = "en"): Promise<{ sample?: string; error?: string }> {
   try {

@@ -15,9 +15,11 @@ export function fits(value: unknown, { type, anyOf, enum: values, properties = {
   return !type || typeof value === type || (type === "integer" && Number.isInteger(value));
 }
 
-/** The answer from its first brace on, without thinking or a code fence in front. Empty until there is a brace, and it only grows. */
+/** The answer from its first brace on, without thinking or a code fence in front. Empty until there is a brace. */
 export function visible(said: string): string {
-  const answer = said.replace(/^\s*<think>[\s\S]*?(<\/think>|$)/, "");
+  let answer = said.replace(/^\s*<think>[\s\S]*?(<\/think>|$)/, "");
+  // Some templates open the tag themselves, so only the closing one arrives.
+  if (!/^\s*(```\w*\s*)?\{/.test(answer)) answer = answer.replace(/^[\s\S]*<\/think>/, "");
   const from = answer.indexOf("{");
   return from < 0 ? "" : answer.slice(from);
 }

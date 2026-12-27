@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { connection, trySource, type Server, type Source } from "@/team/live";
+import { connected, connection, trySource, type Server, type Source } from "@/team/live";
 import { lesson } from "@/content/lesson";
 import type { Look } from "@/content/looks";
 import { Field } from "./Field";
@@ -13,6 +13,9 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<{ sample?: string; error?: string } | null>(null);
   const none = !server;
+  // With only an address of your own there may be no bill and no company at the other end.
+  const only = connected(server).join() === "other";
+  const here = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(connection.other?.url ?? "");
 
   const keep = (list: Source[]) => { connection.sources = list; setSources(list); };
   const add = async (event: FormEvent<HTMLFormElement>) => {
@@ -37,7 +40,7 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
         <div className="grid content-start gap-6">
           <Makers look={look} server={server} onChange={onChange} />
           <p className="max-w-[50ch] text-base">{ui.keyHint} {words.reads}</p>
-          {server?.live ? <p className="font-semibold">{ui.connected}</p> : null}
+          {server?.live ? <p className="font-semibold">{only ? (here ? words.connectedHere : words.connectedOwn) : ui.connected}</p> : null}
         </div>
         <div>
           <h3 className="f6-big text-4xl">{ui.dataTitle}</h3>

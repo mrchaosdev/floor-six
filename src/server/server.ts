@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { kindOf, type Final, type Job, type Lang, type Task } from "../team/jobs";
 import type { Meter } from "../team/cost";
-import { ENGINES, Problem, explain, models, reach, type Target } from "./engines";
+import { ENGINES, Problem, explain, listOther, models, reach, type Target } from "./engines";
 import type { Source } from "../team/live";
 import type { Output } from "../team/outputs";
 import { MAKERS, STAFF, TIERS, names, readNames, type Kind, type Maker, type Model, type Names} from "../team/staff";
@@ -219,20 +219,22 @@ function tooMany(who: string) {
   return recent.length > LIMIT.calls;
 }
 
+/** A proxy or a tunnel on this computer adds one of these, and then the caller is somewhere else. */
+const PASSED_ON = ["x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded", "cf-connecting-ip", "via"];
 /** Someone at this computer, and not a visitor from outside or another website using their browser. */
 function isLocal(request: IncomingMessage) {
   const from = (request.socket.remoteAddress ?? "").replace("::ffff:", "");
-  return (from === "::1" || from.startsWith("127.")) && !request.headers["x-forwarded-for"] && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(request.headers.host ?? "");
+  return (from === "::1" || from.startsWith("127.")) && !PASSED_ON.some((name) => request.headers[name]) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(request.headers.host ?? "");
 }
 const isSource = (it: Source | undefined): it is Source =>
   Boolean(it && [it.name, it.url, it.about].every((value) => typeof value === "string" && value.length < 500) && it.name && [it.header, it.secret].every((value) => value === undefined || (typeof value === "string" && value.length < 4000)));
 
 /** The address typed into the page, with the key typed for it. Only for whoever runs the server, like the sources. */
 function typedOther(other: Body["other"], key = ""): Target | undefined {
-  const { url, model } = other ?? {};
-  if (typeof url !== "string" || typeof model !== "string" || !model.trim() || url.length > 500 || model.length > 200) return undefined;
-  const address = url.trim();
-  return URL.canParse(address) && /^https?:$/.test(new URL(address).protocol) ? { url: address, model: model.trim(), key } : undefined;
+  if (!other || typeof other !== "object") return undefined;
+  // Anything typed counts, good or not, so a bad address is complained about instead of quietly swapped for the server’s.
+  const field = (value: unknown, most: number) => (typeof value === "string" && value.length <= most ? value.trim() : "");
+  return { url: field(other.url, 500), model: field(other.model, 200), key };
 }
 
 /** GET says whether the crew can work. POST does one step and streams it back as lines of JSON. */
@@ -247,7 +249,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
   const lang: Lang = /[?&]lang=vi\b/.test(request.url ?? "") ? "vi" : "en";
   const ready = async (keys: Partial<Record<Maker, string>> = {}, other?: Target) => {
     const makers = Object.fromEntries(await Promise.all(MAKERS.map(async (maker) => {
-      try { await reach(maker, keys[maker], other); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker, lang).error }]; }
+      try { await reach(maker, keys[maker], other); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker, lang, [keys[maker], other?.key]).error }]; }
     }))) as Record<Maker, { live: boolean; reason?: string }>;
     return send(200, { live: MAKERS.some((maker) => makers[maker].live), makers, models: models(other), local, sources: ownSources().map(({ name }) => name) });
   };
@@ -270,13 +272,15 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     response.write(`${JSON.stringify(value)}\n`);
   };
   let maker: Maker = "claude";
+  const keys: Partial<Record<Maker, string>> = {};
   let beat: ReturnType<typeof setInterval> | undefined;
   try {
     const body = await read(request);
-    const keys: Partial<Record<Maker, string>> = {};
     for (const it of MAKERS) { const key = body.keys?.[it]; if (typeof key === "string" && key.trim() && key.length < 400) keys[it] = key.trim(); }
     const other = local ? typedOther(body.other, keys.other) : undefined;
     if (body.step === "ready") return await ready(keys, other);
+    // What the address typed so far has on offer. Without one, or from outside, there is nothing to list.
+    if (body.step === "models") return send(200, { models: other ? await listOther(other).catch(() => []) : [] });
     maker = MAKERS.find((item) => item === body.maker) ?? "claude";
     // Addresses from the form are only fetched for whoever runs the server. On a public one they could reach into your network.
     const sources = [...ownSources(), ...(local && Array.isArray(body.sources) ? body.sources.filter(isSource).slice(0, 8) : [])];
@@ -286,7 +290,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
       try {
         return send(200, { sample: (await readSource(source, "test", abort.signal)).slice(0, 300) });
       } catch (error) {
-        return send(200, { error: explain(error, maker, lang).error });
+        return send(200, { error: explain(error, maker, lang, Object.values(keys)).error });
       }
     }
     const tier = TIERS.find((item) => item === body.tier) ?? "opus";
@@ -294,7 +298,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     beat = setInterval(() => line({}), BEAT);
     line({ done: await answerStep({ maker, key: keys[maker], other, tier, signal: abort.signal, meter: (call, uses) => line({ use: { call, uses } }) }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
   } catch (error) {
-    if (!abort.signal.aborted) line(explain(error, maker, lang));
+    if (!abort.signal.aborted) line(explain(error, maker, lang, Object.values(keys)));
   } finally {
     clearInterval(beat);
   }
