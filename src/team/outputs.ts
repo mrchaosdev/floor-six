@@ -35,7 +35,9 @@ export function readPartial(text: string): Record<string, unknown> | null {
     else if (c === ",") safe = { at: i, open };
   }
   const whole = escaped ? text.slice(0, -1) : text;
-  for (const attempt of [whole + (quoted ? '"' : "") + open, text.slice(0, safe.at) + safe.open]) {
+  // The 4 of 45000 is not a price yet.
+  const cut = !quoted && /[\d.]$/.test(text);
+  for (const attempt of [...(cut ? [] : [whole + (quoted ? '"' : "") + open]), text.slice(0, safe.at) + safe.open]) {
     try {
       const value: unknown = JSON.parse(attempt);
       return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;

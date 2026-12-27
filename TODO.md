@@ -45,9 +45,9 @@ Mọi thứ mới chỉ được thử với API giả lập trong `test/fake.mj
 
 ## 3. Giữ kết quả khi tải lại trang
 
-- [ ] Lưu cả việc đang chạy dở, không chỉ việc đã xong
-- [ ] Mở lại trang thì chạy tiếp từ phần còn dở
-- [ ] Không lưu key: sau khi tải lại, trang hỏi key lần nữa
+- [x] Lưu cả việc đang chạy dở, không chỉ việc đã xong
+- [x] Mở lại trang thì chạy tiếp từ phần còn dở
+- [x] Không lưu key: sau khi tải lại, trang hỏi key lần nữa
 
 ## 4. Đưa lên mạng
 
