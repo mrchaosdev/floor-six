@@ -1,42 +1,29 @@
 import { useState } from "react";
-import { Check, Copy, Play, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Copy, Play, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
 import { lesson, toPrompt } from "@/content/lesson";
-import { OWN_LIMIT, coach, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
+import { KINDS, OWN_LIMIT, TYPES, coach, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
 import { PAINT } from "@/lib/paint";
 import { alone, schedule } from "@/team/schedule";
 import { person, type Kind, type Role } from "@/team/staff";
+import { SharePlan } from "../SharePlan";
+import { hasAside, save, saved, swapBack } from "./saved";
 
-const SAVED = "floor-six:plan";
-const TYPES: OwnType[] = ["text", "table", "poster", "page"];
-const KINDS: Kind[] = ["gather", "analyse", "make"];
-
-function saved(): OwnPlan | null {
-  try {
-    const plan = JSON.parse(localStorage.getItem(SAVED) ?? "null") as OwnPlan | null;
-    if (!plan || typeof plan.ask !== "string" || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > OWN_LIMIT) return null;
-    const ids: string[] = [];
-    for (const part of plan.parts) {
-      if (![part.id, part.title, part.goal].every((value) => typeof value === "string") || !KINDS.includes(part.kind) || !TYPES.includes(part.type) || !Array.isArray(part.needs) || !part.needs.every((id) => ids.includes(id))) return null;
-      ids.push(part.id);
-    }
-    return plan;
-  } catch { return null; }
-}
 let count = 0;
 const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
 
 const box = "block w-full border-[3px] border-[var(--ink)] bg-white px-3 py-2 text-[#26283a] placeholder:text-[#5d6078]";
 
-/** You split the job yourself. The coach tells you what will go wrong, and the floor lets you find out. */
-export function PlanYourOwn({ director, view }: { director: Director; view: View }) {
+/** You split the job yourself. The coach tells you what will go wrong, and the floor lets you find out. `given` came with a link, for browsers that save nothing. */
+export function PlanYourOwn({ director, view, given }: { director: Director; view: View; given?: OwnPlan }) {
   const { lang } = view.look;
   const vi = lang === "vi";
   const words = lesson(lang).own;
-  const [plan, setPlan] = useState<OwnPlan>(() => saved() ?? words.sample);
+  const [plan, setPlan] = useState<OwnPlan>(() => saved() ?? given ?? words.sample);
+  const [aside, setAside] = useState(hasAside);
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
-  const keep = (next: OwnPlan) => { setPlan(next); setCopied(""); try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { /* private window */ } };
+  const keep = (next: OwnPlan) => { setPlan(next); setCopied(""); save(next); };
   const change = (id: string, next: Partial<OwnPart>) => keep({ ...plan, parts: plan.parts.map((part) => (part.id === id ? { ...part, ...next } : part)) });
   const { parts } = plan;
 
@@ -104,7 +91,9 @@ export function PlanYourOwn({ director, view }: { director: Director; view: View
           </dl>
           <div className="mt-6 grid gap-3">
             <button type="button" disabled={!ready} onClick={run} className="flex items-center justify-center gap-2 bg-[var(--hot2)] px-4 py-2.5 text-lg font-semibold text-[#1c1e2c] enabled:hover:bg-white disabled:opacity-50"><Play size={19} />{words.run}</button>
+            <SharePlan view={view} plan={plan} disabled={!ready} className="bg-white text-lg text-[#1c1e2c] enabled:hover:bg-[var(--cool)]" />
             <button type="button" disabled={!ready} onClick={() => void copy()} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[#1c1e2c] disabled:opacity-50"><Copy size={17} />{words.copy}</button>
+            {aside ? <button type="button" onClick={() => { const mine = swapBack(); if (mine) keep(mine); setAside(hasAside()); }} className="flex items-center justify-center gap-2 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 size={17} />{words.share.back}</button> : null}
             <button type="button" onClick={() => keep(words.sample)} className="flex items-center justify-center gap-2 py-1 text-[var(--t4)] hover:text-white"><X size={16} />{words.reset}</button>
             <p role="status" className="text-base">{copied === "yes" ? lesson(lang).copied : copied === "no" ? lesson(lang).copyFailed : view.live ? words.live : words.script}</p>
           </div>

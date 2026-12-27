@@ -4,6 +4,9 @@ import type { Kind } from "./staff";
 
 /** A plan you made yourself. */
 export type OwnType = "text" | "table" | "poster" | "page";
+/** Links store the place in these two lists, so only add at the end. */
+export const TYPES: OwnType[] = ["text", "table", "poster", "page"];
+export const KINDS: Kind[] = ["gather", "analyse", "make"];
 export type OwnPart = { id: string; title: string; goal: string; kind: Kind; type: OwnType; needs: string[] };
 export type OwnPlan = { ask: string; parts: OwnPart[] };
 export const OWN_LIMIT = 5;

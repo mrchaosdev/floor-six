@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LOOKS } from "@/content/looks";
 import { connected, liveCrew, liveReady, type Server } from "@/team/live";
 import { MODELS } from "@/team/cost";
+import { toJob, type OwnPlan } from "@/team/own";
 import { MAKERS, type Role } from "@/team/staff";
 import { Page } from "../Page";
 import { Connect } from "../Connect";
 import { Enough } from "../Enough";
 import { Guide } from "../Guide";
-import { PlanYourOwn } from "../PlanYourOwn";
+import { SharedPlan } from "../PlanCard";
+import { PlanYourOwn, swapIn } from "../PlanYourOwn";
 import { Terminal } from "../Terminal";
 import { Header } from "../Header";
 import { LookPicker } from "../LookPicker";
@@ -17,6 +19,7 @@ import { Questions } from "../Questions";
 import { Footer } from "../Footer";
 import { CSS } from "./css";
 import { useDirector } from "./useDirector";
+import { useSharedPlan } from "./useSharedPlan";
 
 /** You talk to the lead, the lead makes a task board, and you watch the others do it. */
 export function FloorSix() {
@@ -24,6 +27,8 @@ export function FloorSix() {
   const [followed, setFollowed] = useState<Role | null>(null);
   const [server, setServer] = useState<Server | null | undefined>(undefined);
   const [director, view] = useDirector();
+  const [shared, closeShared] = useSharedPlan();
+  const [given, setGiven] = useState<{ plan?: OwnPlan; count: number }>({ count: 0 });
   const { look } = view;
   const { ui } = look;
   const watch = (id: Role | null) => { follow.current = id; setFollowed(id); };
@@ -57,6 +62,15 @@ export function FloorSix() {
     return () => window.removeEventListener("beforeunload", stay);
   }, [paid]);
 
+  const take = (plan: OwnPlan, to: "floor" | "plan") => {
+    swapIn(plan);
+    setGiven({ plan, count: given.count + 1 });
+    closeShared();
+    if (to === "floor") void director.lead(toJob(plan, look.lang), true);
+    // Closing the card hands the page back first.
+    requestAnimationFrame(() => document.getElementById(to)?.scrollIntoView({ behavior: director.still ? "auto" : "smooth" }));
+  };
+
   return (
     <Page
       fonts={["Handjet:wght@500..700", "Bai+Jamjuree:wght@400;500;600", "M+PLUS+1+Code:wght@400..700"]}
@@ -78,14 +92,14 @@ export function FloorSix() {
             <div className="sm:hidden"><LookPicker director={director} look={look} /></div>
           </div>
           <Guide key={look.id + look.lang} director={director} view={view} />
-          <Terminal director={director} view={view} server={server} followed={followed} follow={follow} onWatch={watch} />
+          <Terminal director={director} view={view} server={server} followed={followed} follow={follow} onWatch={watch} held={shared !== null} />
         </section>
 
         <Timesheet view={view} />
 
         <Enough look={look} />
 
-        <PlanYourOwn key={look.lang} director={director} view={view} />
+        <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} />
 
         <Staff director={director} view={view} />
 
@@ -95,6 +109,7 @@ export function FloorSix() {
       </main>
 
       <Footer ui={ui} />
+      {shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "floor")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}
       </div>
     </Page>
   );

@@ -6,7 +6,7 @@ import { counts, fakeApi, message } from "./fake.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts"].map(load));
+const [{ claudeUses: usesOf, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** Turns the office clock until something is true. */
@@ -70,6 +70,48 @@ const tests = {
       const { slots } = schedule([[], [0], [], [2], [0, 1]], workers);
       for (let lane = 0; lane <= workers + 1; lane++) slots.filter((slot) => slot.lane === lane).sort((a, b) => a.from - b.from).forEach((slot, i, all) => assert.ok(!i || slot.from >= all[i - 1].to));
     }
+  },
+  "a plan survives the trip through a link"() {
+    for (const lang of ["en", "vi"]) {
+      const { sample } = lesson(lang).own;
+      assert.deepEqual(fromHash(toHash(sample)), sample);
+      assert.deepEqual(planOf(toJob(sample, lang)), sample);
+    }
+    const full = { ask: "ế🎂".repeat(100), parts: Array.from({ length: 5 }, (_, i) => ({ id: `own-${i + 1}`, title: `${i}`.padEnd(60, "ộ"), goal: "ữ".repeat(140), kind: "make", type: "page", needs: i > 1 ? ["own-1", `own-${i}`] : [] })) };
+    assert.deepEqual(fromHash(toHash(full)), full);
+    assert.match(toHash(full), /^#plan=[\w-]+z$/);
+    assert.deepEqual(waves(full), [[0, 1], [2], [3], [4]]);
+    // Ids from the builder are long and random. The link does not carry them.
+    const odd = { ask: "x", parts: [{ ...full.parts[0], id: "own-m1-0" }, { ...full.parts[1], id: "own-m1-7", needs: ["own-m1-0"] }] };
+    assert.deepEqual(fromHash(toHash(odd)).parts.map(({ id, needs }) => [id, needs]), [["own-1", []], ["own-2", ["own-1"]]]);
+  },
+  async "a plan from a link starts after one yes, unless it costs money"() {
+    const director = office();
+    void director.lead(toJob(lesson("en").own.sample, "en"), true);
+    await until(director, () => ["asking", "working"].includes(director.view.phase));
+    assert.equal(director.view.phase, "working");
+    const paid = office();
+    paid.setCrew({ ...liveCrew });
+    void paid.lead(toJob(lesson("en").own.sample, "en"), true);
+    await until(paid, () => ["asking", "working"].includes(paid.view.phase));
+    assert.equal(paid.view.phase, "asking");
+    paid.setCrew(paid.script);
+  },
+  "a link from your own computer opens the public page"() {
+    const { sample } = lesson("en").own;
+    assert.ok(toLink(sample, { hostname: "localhost", origin: "http://localhost:5173", pathname: "/" }).startsWith("https://mrchaosdev.github.io/floor-six/#plan="));
+    assert.ok(toLink(sample, { hostname: "a.example", origin: "https://a.example", pathname: "/six/" }).startsWith("https://a.example/six/#plan="));
+  },
+  "a damaged or made up link is refused"() {
+    const hash = toHash(lesson("vi").own.sample);
+    assert.equal(fromHash("#plan"), null);
+    assert.equal(fromHash("#floor"), null);
+    for (let n = 6; n < hash.length; n++) assert.equal(fromHash(hash.slice(0, n)), "broken");
+    const forge = (value) => fromHash(`#plan=${Buffer.from(JSON.stringify(value)).toString("base64url")}z`);
+    const part = ["a", "b", 0, 0, []];
+    assert.equal(forge([1, "x", [part]]).parts.length, 1);
+    for (const bad of [null, {}, [2, "x", [part]], [1, "x", []], [1, "x", Array(6).fill(part)], [1, 5, [part]], [1, " ", [part]], [1, "x", [["", "b", 0, 0, []]]], [1, "x", [["a", "b", 9, 0, []]]], [1, "x", [["a", "b", "map", 0, []]]], [1, "x", [["a", "b", 0, "at", []]]], [1, "x", [["a", "b", 0, 0, [0]]]], [1, "x", [["a", "b", 0, 0, [-1]]]], [1, "x", [["a", "b", 0, 0]]]]) assert.equal(forge(bad), "broken", JSON.stringify(bad));
+    assert.equal(forge([1, "y".repeat(999), [part]]).ask.length, 300);
   },
   "the coach finds the mistakes in the example"() {
     for (const lang of ["en", "vi"]) assert.deepEqual(coach(lesson(lang).own.sample, lang === "vi").map(({ id }) => id), ["vague2", "goal3", "chain"]);

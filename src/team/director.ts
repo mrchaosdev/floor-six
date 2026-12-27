@@ -104,6 +104,8 @@ export class Director {
   private connected: readonly Maker[] = [];
   /** A plan you made yourself, which the lead takes as it is. */
   private given: Job | null = null;
+  /** The job you already said yes to, before it got here. */
+  private agreed: Job | null = null;
   /** A request the lead has a question about. */
   private open: string | null = null;
   private desks = new Map<Role, Promise<void>>();
@@ -692,7 +694,8 @@ export class Director {
   }
 
   /** Runs your own plan. */
-  lead(job: Job) {
+  lead(job: Job, agreed = false) {
+    this.agreed = agreed ? job : null;
     this.lang = job.lang;
     this.say("you", job.ask);
     return this.run(job.ask, false, job);
@@ -752,7 +755,8 @@ export class Director {
     if (!this.hired.has("review")) this.say("lead", this.words.unchecked);
     meeting();
 
-    if (this.askFirst && !skipsBoard(ask)) {
+    // Real agents cost money, so those ask all the same.
+    if (this.askFirst && !skipsBoard(ask) && (this.agreed !== job || this.crew.live)) {
       // At 3 am nobody wants to click. The script starts by itself; real agents cost money and always wait.
       const alone = this.look.id === "night" && !this.crew.live;
       this.say("lead", alone ? "Sếp không nói gì là em chạy luôn đấy." : this.words.board(job.tasks.length));

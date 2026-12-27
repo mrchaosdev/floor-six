@@ -7,18 +7,22 @@ import { type Server, liveCrew } from "@/team/live";
 import { person } from "@/team/staff";
 import { MARK } from "./mark";
 import { save } from "./result";
+import { planOf } from "@/team/share";
+import { SharePlan } from "../SharePlan";
 import { Name } from "./Name";
 import { Scroll } from "./Scroll";
 import { StuckBox } from "./StuckBox";
 
 /** The talk with the lead, the only one you speak to. */
-export function Chat({ director, view, server, spin }: { director: Director; view: View; server: Server | null | undefined; spin: string }) {
+export function Chat({ director, view, server, spin, held }: { director: Director; view: View; server: Server | null | undefined; spin: string; held: boolean }) {
   const [typed, setTyped] = useState("");
   const touched = useRef(false);
   const { look } = view;
   const { ui } = look;
   const known = useRef(server);
   known.current = server;
+  const waiting = useRef(held);
+  waiting.current = held;
 
   const send = (text: string) => {
     if (!text.trim()) return;
@@ -27,17 +31,17 @@ export function Chat({ director, view, server, spin }: { director: Director; vie
     void director.listen(text.trim());
   };
 
-  // Left alone, the scripted demo types its first job itself. Live agents cost money, so they wait for you.
+  // Left alone, the scripted demo types its first job itself. Live agents cost money, so they wait for you. It also makes way for a plan from a link.
   useEffect(() => {
     const { ask } = look.jobs[0];
     let n = 0;
     let timer = setTimeout(function type() {
-      if (touched.current || director.view.live) { if (!touched.current) setTyped(""); return; }
-      if (document.hidden || known.current === undefined) { timer = setTimeout(type, 400); return; }
+      if (touched.current || director.view.live || director.view.phase !== "idle") { if (!touched.current) setTyped(""); return; }
+      if (document.hidden || known.current === undefined || waiting.current) { timer = setTimeout(type, 400); return; }
       n = director.still ? ask.length : n + 1;
       setTyped(ask.slice(0, n));
       if (n < ask.length) timer = setTimeout(type, 45);
-      else timer = setTimeout(() => { if (touched.current) return; setTyped(""); if (director.view.live) return; director.auto = true; void director.listen(ask); }, 500);
+      else timer = setTimeout(() => { if (touched.current) return; setTyped(""); if (director.view.live || director.view.phase !== "idle" || waiting.current) return; director.auto = true; void director.listen(ask); }, 500);
     }, 1400);
     return () => { clearTimeout(timer); setTyped(""); };
   }, [director, look]);
@@ -60,6 +64,7 @@ export function Chat({ director, view, server, spin }: { director: Director; vie
   );
 
   const switchTo = (live: boolean) => { touched.current = true; if (live !== view.live) director.setCrew(live ? liveCrew : director.script); };
+  const own = view.phase === "done" && view.plan ? planOf(view.plan.job) : null;
   const button = "bg-[var(--hot)] px-4 py-1.5 font-semibold text-[var(--on-hot)] hover:bg-[var(--hot2)]";
   return (
     <section aria-label={`${ui.chat} ${person("lead").name}`} onPointerDown={touch} onKeyDown={touch} className="flex h-[34rem] min-h-0 min-w-0 flex-col border-[var(--t2)] xl:h-auto xl:border-r-2">
@@ -80,6 +85,7 @@ export function Chat({ director, view, server, spin }: { director: Director; vie
         {view.stuck.length ? <StuckBox director={director} view={view} /> : view.phase === "planning" ? <p aria-hidden>{spin}</p> : null}
         {view.phase === "asking" ? <button type="button" onClick={() => director.approve()} className={cn(button, "self-start")}>{ui.run}</button> : null}
         {view.phase === "done" && view.plan ? <button type="button" onClick={() => save(director, view.plan!)} className={cn(button, "flex items-center gap-2 self-start")}><Download size={17} />{ui.download}</button> : null}
+        {own ? <div className="self-start"><SharePlan view={view} plan={own} className="border-2 border-[var(--t4)] text-white hover:bg-white hover:text-[#1c1e2c]" /></div> : null}
         {view.phase === "idle" || view.phase === "done" ? <div role="group" aria-label={ui.try} className="grid justify-items-start gap-2">{look.jobs.filter((item) => item.ask !== view.plan?.job.ask).map((item) => <button key={item.ask} type="button" onClick={() => send(item.ask)} className="border-2 border-[var(--t3)] px-3 py-1 text-left hover:border-white hover:text-white">{item.ask}</button>)}</div> : null}
       </Scroll>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); send(typed); }} className="m-3 flex items-center border-2 border-[var(--t3)] pl-3.5 focus-within:border-[var(--hot2)]">

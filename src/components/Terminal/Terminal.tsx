@@ -13,7 +13,7 @@ import { Work } from "./Work";
 const SPIN = ["|", "/", "-", "\\"];
 
 /** You and the lead on the left, the room and its terminal on the right, the work itself underneath. */
-export function Terminal({ director, view, server, followed, follow, onWatch }: { director: Director; view: View; server: Server | null | undefined; followed: Role | null; follow: RefObject<Role | null>; onWatch: (id: Role | null) => void }) {
+export function Terminal({ director, view, server, followed, follow, onWatch, held }: { director: Director; view: View; server: Server | null | undefined; followed: Role | null; follow: RefObject<Role | null>; onWatch: (id: Role | null) => void; held: boolean }) {
   const [beat, setBeat] = useState(0);
   const [fast, setFast] = useState(false);
   const [sound, setSound] = useState(true);
@@ -32,7 +32,7 @@ export function Terminal({ director, view, server, followed, follow, onWatch }: 
 
   return (
     <div className={cn("f6-term grid border-y-[3px] border-[var(--ink)] xl:grid-cols-[25rem_minmax(0,1fr)] min-[112rem]:h-[55rem] min-[112rem]:grid-cols-[28rem_minmax(0,1fr)]", id === "night" ? "xl:h-[54rem]" : "xl:h-[47rem]")} style={{ "--who": `${Math.max(7, ...STAFF.map(({ name }) => name.length)) + 0.5}ch` } as CSSProperties}>
-      <Chat director={director} view={view} server={server} spin={spin} />
+      <Chat director={director} view={view} server={server} spin={spin} held={held} />
       <div className="flex min-h-0 min-w-0 flex-col border-t-2 border-[var(--t2)] xl:border-t-0">
         <div className={cn("flex shrink-0 flex-col md:flex-row min-[112rem]:h-[27rem]", id === "night" ? "md:h-[27rem]" : "md:h-[18rem]")}>
           <div className={cn("relative shrink-0 min-[112rem]:w-[54rem]", id === "night" ? "md:w-[64%]" : "md:w-[min(36rem,60%)]")}>

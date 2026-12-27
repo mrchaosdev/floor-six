@@ -19,6 +19,7 @@ type Lesson = {
   own: {
     title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; reset: string; live: string; script: string;
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
+    share: { share: string; copied: string; paste: string; byHand: string; peek: string; peekTitle: string; title: string; broken: string; close: string; watch: string; edit: string; back: string; first: string; then: string; together: (n: number) => string; noGoal: string; finish: string; unchecked: string };
   };
   makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string };
   stuck: { label: string; title: string; trying: string; next: (time: string) => string; yours: string; retry: string; stop: string; pick: string };
@@ -55,6 +56,11 @@ const EN: Lesson = {
     title: "Now you are the lead", intro: "This plan has a few mistakes in it. Fix them, or write your own, then send it to the floor and see how it goes.", ask: "What do you want to have at the end?", name: "Name of this part", goal: "Done when", goalHint: "Has 20 names, each with an address", who: "Who does it", type: "Makes a", waits: "Waits for", add: "Add a part", full: "Five parts is plenty. More parts means more to put together.", remove: "Remove part", coach: "Before you run it", fine: "Clear parts, goals someone can check, and no needless waiting. Run it.", one: "One agent", team: "This team", steps: (n) => `${n} steps`,
     run: "Run it on the floor", copy: "Copy as a prompt", reset: "Start over with the example", live: "Live AI is on, so this uses your credits.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
     kinds: { gather: "Gathers", analyse: "Analyses", make: "Makes" }, types: { text: "Text", table: "Table", poster: "Poster", page: "Page" },
+    share: {
+      share: "Share this plan", copied: "Link copied", paste: "Paste it to a friend. The plan is inside the link, so nothing is uploaded.", byHand: "The browser did not allow copying. Take the link from here:", peek: "See what they will see", peekTitle: "What your friend will see",
+      title: "Someone sent you a plan", broken: "This link is not complete. Ask for it to be sent again.", close: "Close", watch: "Watch it run", edit: "Change it", back: "Back to my own plan",
+      first: "First", then: "Then", together: (n) => `${n} parts at the same time`, noGoal: "No goal given", finish: "{review} checks every part, and {lead} puts it all together.", unchecked: "{lead} puts it all together. Nobody checks it.",
+    },
     sample: { ask: "A birthday party for 20 people", parts: [
       { id: "own-1", title: "Guest list", goal: "20 names, each with what they cannot eat", kind: "gather", type: "table", needs: [] },
       { id: "own-2", title: "Invitation", goal: "Looks nice", kind: "make", type: "poster", needs: ["own-1"] },
@@ -107,6 +113,11 @@ const VI: Lesson = {
     title: "Giờ bạn làm trưởng nhóm", intro: "Kế hoạch này có vài lỗi. Sửa lại hoặc viết kế hoạch của bạn, rồi cho cả đội chạy thử xem sao.", ask: "Khi xong việc bạn muốn có gì?", name: "Tên phần việc", goal: "Xong khi", goalHint: "Đủ 20 tên, tên nào cũng có địa chỉ", who: "Ai làm", type: "Làm ra", waits: "Phải chờ", add: "Thêm một phần", full: "Năm phần là đủ. Càng nhiều phần thì gộp lại càng mất công.", remove: "Xóa phần", coach: "Trước khi chạy", fine: "Các phần rõ ràng, tiêu chí kiểm tra được, không ai chờ thừa. Chạy được rồi.", one: "Một agent", team: "Cả đội này", steps: (n) => `${n} bước`,
     run: "Cho cả đội chạy", copy: "Chép thành prompt", reset: "Làm lại từ ví dụ", live: "AI thật đang bật nên lần chạy này tốn tiền của bạn.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
     kinds: { gather: "Tìm dữ kiện", analyse: "Phân tích", make: "Làm ra" }, types: { text: "Bài viết", table: "Bảng", poster: "Poster", page: "Trang web" },
+    share: {
+      share: "Chia sẻ kế hoạch này", copied: "Đã chép link", paste: "Dán gửi cho bạn bè. Kế hoạch nằm ngay trong link, không tải lên đâu cả.", byHand: "Trình duyệt không cho chép. Bạn lấy link ở đây:", peek: "Xem thử người nhận sẽ thấy gì", peekTitle: "Người nhận sẽ thấy thế này",
+      title: "Có người gửi bạn một kế hoạch", broken: "Link này bị thiếu mất một đoạn. Hãy nhờ người gửi gửi lại.", close: "Đóng", watch: "Xem đội làm", edit: "Sửa lại", back: "Về kế hoạch của tôi",
+      first: "Đầu tiên", then: "Tiếp theo", together: (n) => `${n} phần làm cùng lúc`, noGoal: "Chưa có tiêu chí", finish: "{review} kiểm tra từng phần, {lead} gộp lại thành một.", unchecked: "{lead} gộp lại thành một. Không ai kiểm tra.",
+    },
     sample: { ask: "Tiệc sinh nhật cho 20 người", parts: [
       { id: "own-1", title: "Danh sách khách", goal: "Đủ 20 tên, ghi rõ ai kiêng món gì", kind: "gather", type: "table", needs: [] },
       { id: "own-2", title: "Thiệp mời", goal: "Phải đẹp", kind: "make", type: "poster", needs: ["own-1"] },
