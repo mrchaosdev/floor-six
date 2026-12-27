@@ -13,8 +13,10 @@ const SILENCE = 45_000;
 
 /** One of your own APIs, for Tí and the others to read. */
 export type Source = { name: string; url: string; about: string; header?: string; secret?: string };
+/** Any API that talks like OpenAI, for the maker called “other”. Its key sits with the other keys. */
+export type Other = { url: string; model: string };
 /** What you typed into the form. It lives in this tab only, and goes along with every request to your own server. */
-export const connection: { keys: Partial<Record<Maker, string>>; sources: Source[] } = { keys: {}, sources: [] };
+export const connection: { keys: Partial<Record<Maker, string>>; other?: Other; sources: Source[] } = { keys: {}, sources: [] };
 
 export type Server = { live: boolean; reason?: string; local: boolean; sources: string[]; makers?: Record<Maker, { live: boolean; reason?: string }>; models?: Record<Maker, Record<Tier, string>> };
 /** Who can be put to work. */
@@ -23,7 +25,7 @@ export const connected = (server: Server | null | undefined): Maker[] => MAKERS.
 /** Is there a server behind the page, and which makers can it reach? */
 export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
   try {
-    const response = await fetch(at(lang), Object.keys(connection.keys).length ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: connection.keys }) } : { headers: { accept: "application/json" } });
+    const response = await fetch(at(lang), Object.keys(connection.keys).length || connection.other ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: connection.keys, other: connection.other }) } : { headers: { accept: "application/json" } });
     // On a static host this address answers with the page itself.
     if (!response.headers.get("content-type")?.includes("application/json")) return null;
     const answer = (await response.json()) as Server & { error?: string };
@@ -55,7 +57,7 @@ async function ask<T>(lang: Lang, body: Record<string, unknown>, signal: AbortSi
   const heard = () => { clearTimeout(timer); timer = setTimeout(() => silent.abort(), SILENCE); };
   try {
     heard();
-    const response = await fetch(at(lang), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, sources: connection.sources, names: names() }), signal: AbortSignal.any([signal, silent.signal]) });
+    const response = await fetch(at(lang), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, other: body.maker === "other" ? connection.other : undefined, sources: connection.sources, names: names() }), signal: AbortSignal.any([signal, silent.signal]) });
     if (!response.ok || !response.body) {
       const said = (await response.json().catch(() => null)) as Event<T> | null;
       const { status } = response;

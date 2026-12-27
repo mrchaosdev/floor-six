@@ -3,9 +3,11 @@ export type Role = "lead" | "gather" | "analyse" | "make1" | "make2" | "review";
 export type Kind = "gather" | "analyse" | "make";
 
 /** Who makes the model. Everyone on the floor can work with another one. */
-export const MAKERS = ["claude", "gpt", "gemini"] as const;
+export const MAKERS = ["claude", "gpt", "gemini", "deepseek", "glm", "other"] as const;
 export type Maker = (typeof MAKERS)[number];
-export const MAKER: Record<Maker, { name: string; key: string }> = { claude: { name: "Claude", key: "sk-ant-..." }, gpt: { name: "GPT", key: "sk-..." }, gemini: { name: "Gemini", key: "AIza..." } };
+export const MAKER: Record<Maker, { name: string; key: string; by?: string }> = { claude: { name: "Claude", key: "sk-ant-..." }, gpt: { name: "GPT", key: "sk-..." }, gemini: { name: "Gemini", key: "AIza..." }, deepseek: { name: "DeepSeek", key: "sk-..." }, glm: { name: "GLM", key: "", by: "Z.ai" }, other: { name: "Other", key: "" } };
+/** “Other” is a word rather than a name, so it is translated. */
+export const makerName = (maker: Maker, lang: "en" | "vi") => (maker === "other" && lang === "vi" ? "Hãng khác" : MAKER[maker].name);
 /** One model on the floor: a maker and a size. */
 export type Model = { maker: Maker; tier: Tier };
 

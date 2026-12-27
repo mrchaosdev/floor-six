@@ -6,8 +6,15 @@ export const MODELS: Record<Maker, Record<Tier, string>> = {
   claude: { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-6", opus: "claude-opus-5-6" },
   gpt: { haiku: "gpt-6-luna", sonnet: "gpt-6.2-sol", opus: "gpt-6.3-astra" },
   gemini: { haiku: "gemini-3.5-flash-lite", sonnet: "gemini-helium", opus: "gemini-4-carbon" },
+  // DeepSeek has two models. The small size is the first of them with thinking switched off.
+  deepseek: { haiku: "deepseek-flash", sonnet: "deepseek-flash", opus: "deepseek-v4-pro" },
+  glm: { haiku: "glm-5.3-flash", sonnet: "glm-5.3", opus: "glm-5.4" },
+  // Whatever you typed. The mark in front keeps a model you named yourself from being given somebody’s price.
+  other: { haiku: "other:my-model", sonnet: "other:my-model", opus: "other:my-model" },
 };
-export const modelId = ({ maker, tier }: Model) => MODELS[maker][tier].replace(/^claude-/, "");
+/** A model the way people know it. */
+export const shortName = (model: string) => model.replace(/^(claude-|other:)/, "");
+export const modelId = ({ maker, tier }: Model) => shortName(MODELS[maker][tier]);
 export const makerOf = (model: string): Maker | null => MAKERS.find((maker) => model.startsWith(maker)) ?? null;
 
 /** Dollars for a million tokens. `read` is for tokens that come out of the prompt cache. */
@@ -20,7 +27,9 @@ const long = (over: number, input: number, output: number, read: number): { long
 const openai = (input: number, output: number, read: number) => ({ ...rate(input, output, read), ...long(272_000, input * 2, output * 1.5, read * 2) });
 /**
  * List prices on 27 December 2026. A model that is not here gets no price, never a guess.
- * platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing, aistudio.google.com/docs/pricing
+ * platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing, aistudio.google.com/docs/pricing,
+ * api-docs.deepseek.com/quick_start/pricing, docs.z.ai/guides/overview/pricing
+ * DeepSeek charges half outside its peak hours. These are the peak prices, so the bill is never too low.
  */
 const RATES: Record<string, Rate & { long?: Long }> = {
   "claude-fable-5-2": rate(8, 40, 0.2), "claude-fable-5-1": rate(10, 50, 0.25), "claude-fable-5": rate(10, 50, 1),
@@ -31,6 +40,9 @@ const RATES: Record<string, Rate & { long?: Long }> = {
   "gpt-5.6-sol": openai(5, 30, 0.5), "gpt-5.6-terra": openai(2, 12, 0.2), "gpt-5.6-luna": openai(0.2, 1.2, 0.02),
   "gemini-4-carbon": rate(4, 20, 0.2), "gemini-4-neon": rate(3, 15, 0.15), "gemini-4-hydrogen": rate(1.5, 7.5, 0.075), "gemini-helium": rate(1.5, 7.5, 0.075), "gemini-3.5-flash-lite": rate(0.3, 2.5, 0.03),
   "gemini-3.1-pro-preview": { ...rate(2, 12, 0.2), ...long(200_000, 4, 18, 0.4) },
+  "deepseek-flash": rate(0.3, 1.2, 0.006), "deepseek-v4-pro": rate(1.32, 3.96, 0.044),
+  "glm-5.4": rate(1.4, 4.4, 0.26), "glm-5.3": rate(1.4, 4.4, 0.26), "glm-5.2": rate(1.4, 4.4, 0.26), "glm-5.1": rate(1.4, 4.4, 0.26), "glm-5": rate(1, 3.2, 0.2),
+  "glm-5.3-flash": rate(0.15, 0.5, 0.03), "glm-5.3-flashx": rate(0.37, 1.25, 0.075), "glm-4.7": rate(0.6, 2.2, 0.11), "glm-4.6": rate(0.6, 2.2, 0.11),
 };
 export const rateOf = (model: string) => RATES[model.replace(/-(\d{8}|\d{4}-\d\d-\d\d)$/, "")] ?? null;
 
@@ -93,7 +105,9 @@ export function money(n: number, lang: Lang): string {
 /** A price from the list: $4, $0.10. */
 export const listed = (n: number, lang: Lang) => n.toLocaleString(locale(lang), { minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 /** “≈” is the demo’s estimate, “≥” means something is still running, was cut off or has no known price. */
-export const total = ({ cost, partial, unknown }: Sum, real: boolean, lang: Lang) => `${real ? (partial || unknown.length ? "≥ " : "") : "≈ "}${money(cost, lang)}`;
+export const total = ({ cost, partial, unknown }: Sum, real: boolean, lang: Lang) =>
+  // Nothing with a price is not the same as free.
+  unknown.length && !cost ? "$?" : `${unknown.length || (real && partial) ? "≥ " : real ? "" : "≈ "}${money(cost, lang)}`;
 
 /** What the script would have used: the length of the texts, at three characters a token, plus the standing instructions. Thinking is left out, nobody can know it. */
 export const guess = ({ maker, tier }: Model, input: unknown, output: unknown, instructions = 500): Use[] => {

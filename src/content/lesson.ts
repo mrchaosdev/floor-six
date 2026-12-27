@@ -21,7 +21,8 @@ type Lesson = {
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
     share: { share: string; copied: string; paste: string; byHand: string; peek: string; peekTitle: string; title: string; broken: string; close: string; watch: string; edit: string; back: string; first: string; then: string; together: (n: number) => string; noGoal: string; finish: string; unchecked: string };
   };
-  makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string };
+  makers: { title: string; intro: string; all: (name: string) => string; mix: string; noKey: string; missing: (name: string) => string; key: (name: string) => string; on: string; off: string; reads: string; server: string;
+    pick: string; address: string; model: string; optionalKey: string; ollama: string; fillOllama: string; onlyLocal: string };
   stuck: { label: string; title: string; trying: string; next: (time: string) => string; yours: string; retry: string; stop: string; pick: string };
   cost: {
     byMaker: string; sizes: [string, string, string];
@@ -68,9 +69,10 @@ const EN: Lesson = {
     ] },
   },
   makers: {
-    title: "Mix the makers", intro: "Claude, GPT and Gemini can work on one team. A checker from another maker may catch what the first one overlooks.", all: (name) => `All ${name}`, mix: "Mix all three",
+    title: "Mix the makers", intro: "Claude, GPT, Gemini, DeepSeek, GLM and models of your own can work on one team. A checker from another maker may catch what the first one overlooks.", all: (name) => `All ${name}`, mix: "Mix Claude, GPT and Gemini",
     noKey: "no key yet", missing: (name) => `There is no key for ${name} yet. Add it under “Your API”.`, key: (name) => `${name} API key`, on: "Connected", off: "Not connected", server: "with the key on the server",
     reads: "Each agent sends your request, its papers and its data to the company that makes its model. Jobs may use every maker that is connected.",
+    pick: "Press a maker to connect it.", address: "Address", model: "Model name", optionalKey: "Key, if it needs one", ollama: "Any API that talks like OpenAI. Ollama: http://localhost:11434/v1", fillOllama: "Fill in Ollama", onlyLocal: "An address of your own only works when Floor Six runs on your computer.",
   },
   stuck: { label: "stuck", title: "Waiting for a model", trying: "Trying again", next: (time) => `Tries again in ${time}`, yours: "This will not fix itself", retry: "Try now", stop: "Stop the job", pick: "Finished parts are kept. You can also add a key, or pick another model." },
   cost: {
@@ -78,7 +80,7 @@ const EN: Lesson = {
     tab: "Cost", head: ["Who", "Model", "Cost", "", "Calls", "Tokens read", "Tokens written"], all: "This job", steps: { plan: "Splitting", make: "First versions", check: "Checking", fix: "Fixing", merge: "Putting together", talk: "Your messages" },
     where: "Where the money goes", what: "The same tokens on one model", whatNote: "Another model would write a different number of tokens, so this only shows the difference in price.",
     empty: "Nothing used yet. A plan you wrote yourself costs nothing until the parts start.",
-    real: "Counted by each maker, at their list prices. Tokens written include thinking. Your invoice has the final say.", demo: "An estimate. This is the scripted demo, so nothing is charged. It goes by the length of the texts and leaves out thinking, so a real run costs more.",
+    real: "Counted by each maker, at their list prices. Tokens written include thinking. Your invoice has the final say. DeepSeek is counted at its peak price, so outside those hours it costs less.", demo: "An estimate. This is the scripted demo, so nothing is charged. It goes by the length of the texts and leaves out thinking, so a real run costs more.",
     more: "≥ means a call is still running, was cut off, or used a model without a known price.", noPrice: "no price known", session: "Spent since this page opened",
   },
   enough: {
@@ -125,9 +127,10 @@ const VI: Lesson = {
     ] },
   },
   makers: {
-    title: "Trộn nhiều hãng", intro: "Claude, GPT và Gemini làm chung một đội được. Người kiểm tra dùng model hãng khác có thể thấy lỗi mà hãng đầu bỏ qua.", all: (name) => `Toàn ${name}`, mix: "Trộn cả ba",
+    title: "Trộn nhiều hãng", intro: "Claude, GPT, Gemini, DeepSeek, GLM và model của riêng bạn làm chung một đội được. Người kiểm tra dùng model hãng khác có thể thấy lỗi mà hãng đầu bỏ qua.", all: (name) => `Toàn ${name}`, mix: "Trộn Claude, GPT, Gemini",
     noKey: "chưa có key", missing: (name) => `Chưa có key của ${name}. Thêm key ở phần nối API.`, key: (name) => `API key của ${name}`, on: "Đã nối", off: "Chưa nối", server: "bằng key trên máy chủ",
     reads: "Mỗi agent gửi yêu cầu, tài liệu và dữ liệu của phần đó tới hãng làm ra model nó dùng. Một việc có thể dùng mọi hãng đã nối.",
+    pick: "Bấm vào một hãng để nối.", address: "Địa chỉ", model: "Tên model", optionalKey: "Key, nếu cần", ollama: "API nào nói giống OpenAI cũng được. Ollama: http://localhost:11434/v1", fillOllama: "Điền sẵn Ollama", onlyLocal: "Địa chỉ riêng chỉ chạy khi Floor Six chạy trên máy của bạn.",
   },
   stuck: { label: "kẹt", title: "Đang chờ model", trying: "Đang thử lại", next: (time) => `Tự thử lại sau ${time}`, yours: "Chỗ này không tự hết được", retry: "Thử lại ngay", stop: "Dừng việc", pick: "Phần đã xong vẫn còn. Bạn cũng có thể nối thêm key, hoặc chọn model khác." },
   cost: {
@@ -135,7 +138,7 @@ const VI: Lesson = {
     tab: "Chi phí", head: ["Ai", "Model", "Chi phí", "", "Lượt gọi", "Token đọc", "Token viết"], all: "Cả việc này", steps: { plan: "Chia việc", make: "Làm lần đầu", check: "Kiểm tra", fix: "Sửa lại", merge: "Gộp lại", talk: "Tin nhắn của bạn" },
     where: "Tiền đi vào đâu", what: "Cũng số token đó, nếu chỉ dùng một model", whatNote: "Model khác sẽ viết ra số token khác, nên phần này chỉ cho thấy chênh lệch về giá.",
     empty: "Chưa tốn gì. Kế hoạch do bạn tự viết thì chưa mất tiền cho tới khi các phần bắt đầu chạy.",
-    real: "Số token do từng hãng báo về, nhân với giá niêm yết của hãng đó. Token viết gồm cả phần suy nghĩ. Số cuối cùng là trên hóa đơn của bạn.", demo: "Đây là ước tính. Bản diễn thử không tốn tiền. Số này tính theo độ dài văn bản và bỏ qua phần suy nghĩ, nên chạy thật sẽ tốn hơn.",
+    real: "Số token do từng hãng báo về, nhân với giá niêm yết của hãng đó. Token viết gồm cả phần suy nghĩ. Số cuối cùng là trên hóa đơn của bạn. DeepSeek được tính theo giá giờ cao điểm, ngoài giờ đó thực tế rẻ hơn.", demo: "Đây là ước tính. Bản diễn thử không tốn tiền. Số này tính theo độ dài văn bản và bỏ qua phần suy nghĩ, nên chạy thật sẽ tốn hơn.",
     more: "≥ nghĩa là có lượt gọi còn đang chạy, bị ngắt giữa chừng, hoặc dùng model chưa rõ giá.", noPrice: "chưa rõ giá", session: "Đã tiêu từ lúc mở trang",
   },
   enough: {

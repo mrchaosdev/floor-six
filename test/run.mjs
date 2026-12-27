@@ -6,7 +6,8 @@ import { counts, fakeApi, message } from "./fake.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
+const [{ claudeUses: usesOf, compatibleUse, geminiUse, gptUse }, { schedule }, { coach, toJob }, { lesson, toPrompt }, { Director, FINAL }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
+const [{ fits, jsonOf }, { makerIn }, { total }] = await Promise.all(["/src/server/check.ts", "/src/content/words.ts", "/src/team/cost.ts"].map(load));
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 
 /** Turns the office clock until something is true. */
@@ -17,20 +18,26 @@ async function until(director, done) {
 const use = (model, input, output, more) => ({ model, input, output, write: 0, writeLong: 0, read: 0, ...more });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
+let sites = 0;
 async function pretend(options) {
-  const { api, asked } = fakeApi(options);
-  const site = createHttp((request, response) => void handle(request, response));
+  const { api, asked, seen } = fakeApi(options);
+  // Each pretend site looks like another caller, so the tests together do not hit the server's limit.
+  const caller = `127.0.${++sites}.1`;
+  const site = createHttp((request, response) => { Object.defineProperty(request.socket, "remoteAddress", { value: caller, configurable: true }); void handle(request, response); });
   for (const server of [api, site]) await new Promise((go) => server.listen(0, "127.0.0.1", go));
   const address = `http://127.0.0.1:${api.address().port}`;
-  const fake = { ANTHROPIC_BASE_URL: address, OPENAI_BASE_URL: `${address}/v1`, GOOGLE_GEMINI_BASE_URL: address };
+  const fake = { ANTHROPIC_BASE_URL: address, OPENAI_BASE_URL: `${address}/v1`, GOOGLE_GEMINI_BASE_URL: address, DEEPSEEK_BASE_URL: `${address}/deepseek`, ZAI_BASE_URL: `${address}/glm` };
   const old = Object.fromEntries(Object.keys(fake).map((name) => [name, process.env[name]]));
   const { fetch } = globalThis;
   Object.assign(process.env, fake);
-  connection.keys = { claude: "test", gpt: "test", gemini: "test" };
+  connection.keys = { claude: "test", gpt: "test", gemini: "test", deepseek: "ds-test", glm: "zai-test", other: "own-test" };
+  connection.other = { url: `${address}/other/v1`, model: "llama3.2" };
   globalThis.fetch = (url, init) => fetch(typeof url === "string" && url.startsWith("/") ? `http://127.0.0.1:${site.address().port}${url}` : url, init);
-  return { asked, stop() {
+  const here = `http://127.0.0.1:${site.address().port}/api/floor-six`;
+  return { asked, seen, address, here, stop() {
     globalThis.fetch = fetch;
     connection.keys = {};
+    connection.other = undefined;
     for (const [name, value] of Object.entries(old)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
     for (const server of [api, site]) { server.closeAllConnections(); server.close(); }
   } };
@@ -284,6 +291,123 @@ const tests = {
     near(priceOf(use("gpt-6.2-sol", 300_000, 1000)), (300_000 * 4 + 1000 * 15) / 1e6);
     near(priceOf(use("gpt-6.3-astra-2026-12-01", 1e5, 0)), 0.8);
     near(priceOf(geminiUse("gemini-helium", { total_input_tokens: 62, total_output_tokens: 171, total_thought_tokens: 297 })), (62 * 1.5 + 468 * 7.5) / 1e6);
+  },
+  async "each new maker does a whole job through the OpenAI dialect"() {
+    for (const [maker, models] of [["deepseek", MODELS.deepseek], ["glm", MODELS.glm], ["other", { haiku: "llama3.2", sonnet: "llama3.2", opus: "llama3.2" }]]) {
+      await live({}, [maker], async (director, api) => {
+        await untilReal(director, () => director.view.phase === "done");
+        const { spends } = director.view;
+        assert.equal(spends.length, api.asked.length);
+        assert.ok(api.asked.every((call) => call.maker === maker && Object.values(models).includes(call.model)));
+        for (const { sent } of api.asked) {
+          assert.deepEqual(sent.response_format, { type: "json_object" });
+          assert.match(sent.messages[0].content, /JSON Schema:\n\{"type":"object"/);
+          assert.equal(Boolean(sent.stream_options), maker !== "glm");
+          if (maker === "other") assert.deepEqual([sent.max_tokens, sent.thinking, sent.reasoning_effort], [undefined, undefined, undefined]);
+          else if (maker === "deepseek" && sent.thinking) assert.deepEqual(sent.thinking, { type: "disabled" });
+          else assert.ok(["low", "high"].includes(sent.reasoning_effort));
+        }
+        assert.deepEqual([...new Set(api.seen.map((call) => call.key))], [`Bearer ${{ deepseek: "ds-test", glm: "zai-test", other: "own-test" }[maker]}`]);
+        assert.ok(api.seen.every((call) => call.url.startsWith(`/${maker}/`) && !call.headers["openai-organization"]));
+        assert.doesNotMatch(JSON.stringify(director.papers), /SECRET/);
+        assert.ok(spends.every(({ uses }) => uses[0].input === 800 && uses[0].read === 200 && uses[0].output === 100 && !uses[0].partial));
+        if (maker === "other") {
+          assert.equal(spends[0].uses[0].model, "other:llama3.2");
+          assert.equal(total(sum(spends), true, "en"), "$?");
+        } else assert.ok(sum(spends).cost > 0 && !sum(spends).unknown.length);
+      });
+    }
+  },
+  async "a blank or wrong-shaped answer is asked again, fences and thinking are cut off"() {
+    for (const [wrong, makes] of [["wrong", 4], ["blank", 4], ["fenced", 3], ["thinking", 3]]) {
+      for (const maker of ["deepseek", "other"]) await live({ trouble: ({ step, nth }) => (step === "make" && nth === 0 ? wrong : undefined) }, [maker], async (director, api) => {
+        await untilReal(director, () => director.view.phase === "done");
+        assert.equal(api.asked.filter((call) => call.step === "make").length, makes, `${maker} ${wrong}`);
+        assert.doesNotMatch(JSON.stringify(director.papers), /secret|```/i);
+        assert.equal(director.view.spends.flatMap(({ uses }) => uses).length, api.asked.length);
+      });
+    }
+  },
+  "the schema check"() {
+    const schema = { type: "object", properties: { a: { type: "string" }, b: { anyOf: [{ type: "string" }, { type: "null" }] }, c: { type: "array", items: { type: "number" } }, d: { type: "string", enum: ["x"] } }, required: ["a"], additionalProperties: false };
+    assert.ok(fits({ a: "", b: null, c: [1], d: "x" }, schema));
+    for (const bad of [null, [], {}, { a: 1 }, { a: "", e: 1 }, { a: "", c: ["1"] }, { a: "", d: "y" }, { a: "", b: 2 }, { a: "", constructor: 1 }]) assert.ok(!fits(bad, schema), JSON.stringify(bad));
+    assert.equal(jsonOf('<think>{"a":0}', schema), null);
+    assert.equal(jsonOf('Here: ```json\n{"a":"```"}\n``` done', schema), '{"a":"```"}');
+  },
+  "cached tokens sit inside the prompt, and new prices follow the list"() {
+    const usage = { prompt_tokens: 10_000, completion_tokens: 500, prompt_tokens_details: { cached_tokens: 4000 } };
+    near(priceOf(compatibleUse("deepseek-flash", usage)), (6000 * 0.3 + 4000 * 0.006 + 500 * 1.2) / 1e6);
+    near(priceOf(compatibleUse("deepseek-v4-pro", { prompt_tokens: 10_000, completion_tokens: 500, prompt_cache_hit_tokens: 4000 })), (6000 * 1.32 + 4000 * 0.044 + 500 * 3.96) / 1e6);
+    near(priceOf(compatibleUse("glm-5.3-flash", usage)), (6000 * 0.15 + 4000 * 0.03 + 500 * 0.5) / 1e6);
+    near(priceOf(compatibleUse("glm-5.4", usage)), (6000 * 1.4 + 4000 * 0.26 + 500 * 4.4) / 1e6);
+    assert.equal(priceOf(compatibleUse("other:deepseek-flash", usage)), null);
+  },
+  async "an address from the page is only used on your own computer, and each key goes to its own address"() {
+    const api = await pretend();
+    const post = async (body, headers) => (await (await fetch(api.here, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).text());
+    const keys = { other: "page-key" };
+    const typed = { url: `${api.address}/other/v1`, model: "llama3.2" };
+    const outside = { "x-forwarded-for": "203.0.113.9" };
+    try {
+      let answer = JSON.parse(await post({ step: "ready", keys, other: typed }, outside));
+      assert.equal(answer.makers.other.live, false);
+      await post({ step: "plan", ask: "x", maker: "other", keys, other: typed }, outside);
+      assert.deepEqual([api.seen.filter((call) => call.url.startsWith("/other/")).length, api.asked.length], [0, 0]);
+      assert.equal(JSON.parse(await post({ step: "ready", keys, other: { ...typed, url: "file:///etc/passwd" } })).makers.other.live, false);
+
+      Object.assign(process.env, { FLOOR_SIX_OTHER_URL: `${api.address}/env/v1`, FLOOR_SIX_OTHER_KEY: "server-key", FLOOR_SIX_OTHER_MODEL: "llama3.2" });
+      const toOther = () => api.seen.filter((call) => /^\/(env|other)\//.test(call.url)).splice(0).map((call) => [call.url.split("/")[1], call.key]);
+      api.seen.length = 0;
+      await post({ step: "ready", keys, other: typed }, outside);
+      assert.deepEqual(toOther(), [["env", "Bearer server-key"]]);
+      api.seen.length = 0;
+      answer = JSON.parse(await post({ step: "ready", keys, other: typed }));
+      assert.deepEqual(toOther(), [["other", "Bearer page-key"]]);
+      assert.equal(answer.models.other.opus, "other:llama3.2");
+      // No key typed means no key sent, not the server's one.
+      api.seen.length = 0;
+      await post({ step: "ready", other: typed });
+      assert.deepEqual(toOther(), [["other", undefined]]);
+      // A redirect could carry the key somewhere else.
+      api.seen.length = 0;
+      answer = JSON.parse(await post({ step: "ready", keys, other: { ...typed, url: `${api.address}/away/v1` } }));
+      assert.deepEqual([answer.makers.other.live, toOther()], [false, []]);
+      answer = JSON.parse(await post({ step: "ready", keys, other: { ...typed, model: "no-such" } }));
+      assert.match(answer.makers.other.reason, /no model called no-such.*llama3\.2/);
+      // Trying keys never asks a model to write anything.
+      assert.equal(api.asked.length, 0);
+    } finally {
+      for (const name of ["FLOOR_SIX_OTHER_URL", "FLOOR_SIX_OTHER_KEY", "FLOOR_SIX_OTHER_MODEL"]) delete process.env[name];
+      api.stop();
+    }
+  },
+  async "a server of your own that does not know response_format is asked without it"() {
+    await live({ trouble: ({ maker }) => (maker === "other" ? undefined : 500) }, ["other"], async () => {});
+    let refused = 0;
+    const api = await pretend({ trouble: () => (refused++ % 2 ? undefined : 400) });
+    try {
+      const director = office();
+      director.setCrew(liveCrew);
+      director.connect(["other"]);
+      director.askFirst = false;
+      void director.listen("Write a letter about the move");
+      await untilReal(director, () => director.view.phase === "done");
+      assert.ok(api.asked.filter((call) => call.wrong === 400).every(({ sent }) => sent.response_format && sent.stream_options));
+      assert.ok(api.asked.filter((call) => !call.wrong).every(({ sent }) => !sent.response_format && !sent.stream_options));
+      director.setCrew(director.script);
+    } finally { api.stop(); }
+  },
+  async "what the new makers say when they will not answer"() {
+    for (const [maker, trouble, words] of [["deepseek", 402, /credit/], ["deepseek", 401, /not accepted/], ["glm", { status: 429, code: "1113" }, /credit/], ["glm", "refuse", /declined/], ["deepseek", "refuse", /declined/], ["deepseek", "length", /stopped early \(length\)/]]) {
+      await live({ trouble: ({ step }) => (step === "make" ? trouble : undefined) }, [maker], async (director) => {
+        await untilReal(director, () => director.view.stuck.length);
+        assert.match(director.view.stuck[0].reason, words);
+      });
+    }
+  },
+  "the new names are understood"() {
+    for (const [said, maker] of [["use all deepseek", "deepseek"], ["dùng toàn glm", "glm"], ["all z.ai", "glm"], ["use all ollama", "other"], ["dùng toàn hãng khác", "other"], ["use all gpt", "gpt"]]) assert.equal(makerIn(said), maker, said);
   },
   "a maker without a key is never put to work"() {
     const director = office();

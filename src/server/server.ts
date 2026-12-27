@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { kindOf, type Final, type Job, type Lang, type Task } from "../team/jobs";
 import type { Meter } from "../team/cost";
-import { ENGINES, Problem, explain, models, reach } from "./engines";
+import { ENGINES, Problem, explain, models, reach, type Target } from "./engines";
 import type { Source } from "../team/live";
 import type { Output } from "../team/outputs";
 import { MAKERS, STAFF, TIERS, names, readNames, type Kind, type Maker, type Model, type Names} from "../team/staff";
@@ -67,12 +67,12 @@ Rules:
 - careful is true when it is about money, contracts, law, health or numbers that go to outsiders.
 - assumed: what you decided yourself because the request did not say. Short sentences.`;
 
-type Call = Model & { key?: string; signal: AbortSignal; meter: Meter };
+type Call = Model & { key?: string; other?: Target; signal: AbortSignal; meter: Meter };
 /** One structured answer, from an agent that knows only what is in this request. `onText` gets the JSON as it is written, `onStart` when it starts over. */
-async function answer<T>({ maker, tier, key, signal, meter }: Call, system: string, input: unknown, schema: Record<string, unknown>, effort: "low" | "medium", onText?: (part: string) => void, onStart?: () => void): Promise<T> {
+async function answer<T>({ maker, tier, key, other, signal, meter }: Call, system: string, input: unknown, schema: Record<string, unknown>, effort: "low" | "medium", onText?: (part: string) => void, onStart?: () => void): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const late = AbortSignal.timeout(LIMIT.answer);
-    const said = await ENGINES[maker]({ model: models()[maker][tier], key, signal: AbortSignal.any([signal, late]), system, input: JSON.stringify(input), schema, effort, used: (uses) => meter(String(attempt), uses), text: (part) => onText?.(part), start: () => onStart?.() })
+    const said = await ENGINES[maker]({ model: models(other)[maker][tier], tier, key, other, signal: AbortSignal.any([signal, late]), system, input: JSON.stringify(input), schema, effort, used: (uses) => meter(String(attempt), uses), text: (part) => onText?.(part), start: () => onStart?.() })
       .catch((error: unknown) => { throw late.aborted ? new Problem("There was no full answer within five minutes.", "Năm phút rồi mà chưa trả lời xong.", { again: true }) : error; });
     if (said === "") throw new Problem("The answer was empty.", "Câu trả lời trống.", { again: true });
     if (said !== null) return JSON.parse(said) as T;
@@ -81,7 +81,7 @@ async function answer<T>({ maker, tier, key, signal, meter }: Call, system: stri
 }
 
 type Body = {
-  step?: string; keys?: Partial<Record<Maker, unknown>>; maker?: Maker; names?: unknown; sources?: Source[]; ask?: string; lang?: Lang; tier?: Model["tier"]; mayAsk?: boolean; started?: boolean; text?: string; task?: Task & { reads?: Read[] }; tasks?: Task[];
+  step?: string; keys?: Partial<Record<Maker, unknown>>; other?: { url?: unknown; model?: unknown }; maker?: Maker; names?: unknown; sources?: Source[]; ask?: string; lang?: Lang; tier?: Model["tier"]; mayAsk?: boolean; started?: boolean; text?: string; task?: Task & { reads?: Read[] }; tasks?: Task[];
   inputs?: unknown; previous?: Output; note?: string; wishes?: string[]; output?: Output; outputs?: Record<string, Output>; parts?: { file: string; output: Output }[]; known?: string[]; assumed?: string[];
 };
 type Read = { name: string; q: string };
@@ -227,6 +227,14 @@ function isLocal(request: IncomingMessage) {
 const isSource = (it: Source | undefined): it is Source =>
   Boolean(it && [it.name, it.url, it.about].every((value) => typeof value === "string" && value.length < 500) && it.name && [it.header, it.secret].every((value) => value === undefined || (typeof value === "string" && value.length < 4000)));
 
+/** The address typed into the page, with the key typed for it. Only for whoever runs the server, like the sources. */
+function typedOther(other: Body["other"], key = ""): Target | undefined {
+  const { url, model } = other ?? {};
+  if (typeof url !== "string" || typeof model !== "string" || !model.trim() || url.length > 500 || model.length > 200) return undefined;
+  const address = url.trim();
+  return URL.canParse(address) && /^https?:$/.test(new URL(address).protocol) ? { url: address, model: model.trim(), key } : undefined;
+}
+
 /** GET says whether the crew can work. POST does one step and streams it back as lines of JSON. */
 export async function handle(request: IncomingMessage, response: ServerResponse) {
   const send = (status: number, body: unknown) => {
@@ -237,11 +245,11 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
   };
   const local = isLocal(request);
   const lang: Lang = /[?&]lang=vi\b/.test(request.url ?? "") ? "vi" : "en";
-  const ready = async (keys: Partial<Record<Maker, string>> = {}) => {
+  const ready = async (keys: Partial<Record<Maker, string>> = {}, other?: Target) => {
     const makers = Object.fromEntries(await Promise.all(MAKERS.map(async (maker) => {
-      try { await reach(maker, keys[maker]); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker, lang).error }]; }
+      try { await reach(maker, keys[maker], other); return [maker, { live: true }]; } catch (error) { return [maker, { live: false, reason: explain(error, maker, lang).error }]; }
     }))) as Record<Maker, { live: boolean; reason?: string }>;
-    return send(200, { live: MAKERS.some((maker) => makers[maker].live), makers, models: models(), local, sources: ownSources().map(({ name }) => name) });
+    return send(200, { live: MAKERS.some((maker) => makers[maker].live), makers, models: models(other), local, sources: ownSources().map(({ name }) => name) });
   };
   if (request.method === "GET") return ready();
   if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) return send(405, { error: "Send JSON with POST." });
@@ -267,7 +275,8 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     const body = await read(request);
     const keys: Partial<Record<Maker, string>> = {};
     for (const it of MAKERS) { const key = body.keys?.[it]; if (typeof key === "string" && key.trim() && key.length < 400) keys[it] = key.trim(); }
-    if (body.step === "ready") return await ready(keys);
+    const other = local ? typedOther(body.other, keys.other) : undefined;
+    if (body.step === "ready") return await ready(keys, other);
     maker = MAKERS.find((item) => item === body.maker) ?? "claude";
     // Addresses from the form are only fetched for whoever runs the server. On a public one they could reach into your network.
     const sources = [...ownSources(), ...(local && Array.isArray(body.sources) ? body.sources.filter(isSource).slice(0, 8) : [])];
@@ -283,7 +292,7 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
     const tier = TIERS.find((item) => item === body.tier) ?? "opus";
     if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > LIMIT.ask || (body.text?.length ?? 0) > LIMIT.ask) throw new Problem("Say it in one or two sentences.", "Bạn nói gọn trong một hai câu nhé.", OURS);
     beat = setInterval(() => line({}), BEAT);
-    line({ done: await answerStep({ maker, key: keys[maker], tier, signal: abort.signal, meter: (call, uses) => line({ use: { call, uses } }) }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
+    line({ done: await answerStep({ maker, key: keys[maker], other, tier, signal: abort.signal, meter: (call, uses) => line({ use: { call, uses } }) }, body, sources, { text: (part) => line({ text: part }), start: () => line({ reset: true }), step: (command) => line({ step: command }) }) });
   } catch (error) {
     if (!abort.signal.aborted) line(explain(error, maker, lang));
   } finally {
