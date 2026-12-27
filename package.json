@@ -1,6 +1,7 @@
 {
   "name": "floor-six",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

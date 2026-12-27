@@ -25,6 +25,7 @@ Mọi thứ mới chỉ được thử với API giả lập trong `test/fake.mj
 
 ## 4. Đưa lên mạng
 
+- [ ] Bản diễn thử trên GitHub Pages: tạo repo công khai, bật Pages (nguồn: GitHub Actions)
 - [ ] Hàm server cho `/api/floor-six`
 - [ ] Đăng nhập và giới hạn chi tiêu
 - [ ] Chuyển bộ đếm lượt gọi ra khỏi bộ nhớ, vì hiện khởi động lại là mất
