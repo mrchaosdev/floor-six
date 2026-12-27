@@ -4,7 +4,7 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 
 ## Tiếp theo: dễ dùng hơn và chia thành trang riêng
 
-Đích đến: người chưa biết gì mở lên, trong một phút có kết quả dùng được, và muốn gửi link cho người khác. Làm từ trên xuống.
+Đích đến: người chưa biết gì mở lên, trong một phút có kết quả dùng được, và muốn gửi link cho người khác. Thứ tự làm nằm ở cuối phần này.
 
 ### 1. Chia trang
 
@@ -53,6 +53,69 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 - [ ] Safari, Firefox và điện thoại thật; bàn phím và trình đọc màn hình
 - [ ] Trên điện thoại, mục cả đội còn dài, gập bớt
 - [ ] README ngắn lại, GIF mới theo giao diện mới
+
+### 7. Mỗi kiểu người một lối vào
+
+- [ ] Trang đầu hỏi một câu "Bạn là ai?": người đi học, người bán hàng, dân văn phòng, giáo viên, lập trình viên. Mỗi lối có việc mẫu và lời lẽ riêng
+- [ ] Trang riêng cho từng loại việc (`/viec/len-thuc-don`, `/viec/so-sanh-bao-gia`...), mở ra là chạy được, tìm trên Google cũng thấy
+- [ ] Chế độ lớp học: giáo viên gửi một link, cả lớp làm cùng một việc, không cần tài khoản
+- [ ] Chế độ trình chiếu: chữ to, bấm từng bước, để giảng hoặc giới thiệu trong cuộc họp
+
+### 8. Khóa học ngắn trong lúc chơi
+
+- [ ] Sáu bài, mỗi bài một ý: giao việc cho rõ, chia phần, việc nào chạy song song, tiêu chí đạt, người kiểm tra, khi nào một agent là đủ
+- [ ] Mỗi bài kết thúc bằng việc người học tự làm, trang chỉ ra chỗ chưa ổn
+- [ ] Tình huống hỏng để tập xử lý: agent bịa số, hai người ghi đè nhau, đề bài mơ hồ, hết tiền giữa chừng
+- [ ] Học xong có một trang tóm tắt để in ra, tiến độ lưu trong trình duyệt
+
+### 9. Thư viện đội và việc
+
+- [ ] Lưu cả đội hình và kế hoạch thành mẫu, đặt tên, dùng lại
+- [ ] Thư viện mẫu công khai: ai cũng gửi mẫu được qua GitHub, có người duyệt trước khi lên
+- [ ] Tự thêm vai mới: tên, nhiệm vụ, điều không được làm, hình người
+- [ ] Bấm "Làm bản của tôi" trên một mẫu của người khác
+
+### 10. Mang ra khỏi trang
+
+- [ ] Xuất kế hoạch thành thứ dùng được ở nơi khác: prompt cho chat AI, skill và agent cho Claude Code, file cho các công cụ khác
+- [ ] Đọc file của người dùng: Word, PDF, Excel, ảnh chụp. Xử lý trên máy họ, nói rõ phần nào gửi cho hãng AI
+- [ ] Cho agent thật tra web, mỗi thông tin kèm nguồn bấm vào được
+- [ ] Nhúng một lần chạy vào blog hoặc bài giảng
+
+### 11. Đáng tin
+
+- [ ] Kết quả nào là diễn mẫu, kết quả nào do AI thật làm: nhìn là biết ngay
+- [ ] Xem lại cả lần chạy như xem phim: ai làm gì, bị trả lại vì sao, sửa chỗ nào
+- [ ] So một agent với cả đội trên cùng một đề bằng AI thật: thời gian, tiền, số lỗi. Đội thua thì cũng ghi là thua
+- [ ] Trang nói rõ dữ liệu và key đi đâu, giữ ở đâu, xóa thế nào
+
+### 12. Để người ta biết tới
+
+- [ ] Video 30 giây và một ảnh cho mỗi loại việc, đăng ở các nhóm AI, giáo viên và bán hàng tiếng Việt
+- [ ] Bài kể "Khi nào một AI là đủ, khi nào cần cả đội", dẫn về trang học thử
+- [ ] Bản tiếng Anh ngang bằng bản tiếng Việt, rồi giới thiệu trên Show HN và Product Hunt
+- [ ] Tên miền riêng, dễ nhớ và dễ đọc qua điện thoại
+
+### 13. Nghe người dùng
+
+- [ ] Nút "Chỗ này khó hiểu" ở mỗi trang, bấm là gửi góp ý
+- [ ] Đếm ẩn danh, có báo rõ và tắt được: bao nhiêu người chạy xong việc đầu, bỏ ở bước nào. Không ghi nội dung họ gõ
+- [ ] Mỗi tháng sửa ba chỗ nhiều người kẹt nhất, ghi lại đã sửa gì
+
+### 14. Người khác cùng làm
+
+- [ ] Hướng dẫn thêm một loại việc, một giao diện, một ngôn ngữ mà không cần biết hết code
+- [ ] Chuẩn bị sẵn vài việc nhỏ cho người mới tham gia
+- [ ] Tự động thử trên trình duyệt thật ở mỗi lần đẩy code
+
+### Thứ tự làm
+
+1. **Dùng được ngay:** mục 1, 2, 7 và nút góp ý ở mục 13. Sau đó nhờ người thật thử
+2. **Đáng quay lại:** mục 3, 8, 9
+3. **Làm việc thật:** mục 4, 10, 11, và "Chạy thử với API thật" bên dưới
+4. **Đi rộng:** mục 5, 6, 12, 14
+
+Chỉ sang chặng sau khi người mới tự làm xong việc đầu mà không cần ai chỉ.
 
 ## Đợt này
 
