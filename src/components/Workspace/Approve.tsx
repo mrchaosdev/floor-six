@@ -14,6 +14,7 @@ export function Approve({ director, view, plan, typed, onType, onSend }: { direc
   return (
     <section aria-label={title} className="flex w-full flex-col gap-2.5 border-[3px] border-[var(--ink)] bg-[var(--soft)] p-3 text-[var(--t0)] lg:max-h-full lg:w-[40rem] lg:p-4 lg:overflow-y-auto lg:shadow-[0_8px_0_var(--ink)]">
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="outline-none text-xl leading-snug font-semibold">{title}</h2>
+      <p className="line-clamp-2 border-l-4 border-[var(--hot)] pl-3 leading-snug [overflow-wrap:anywhere]">{plan.job.ask}</p>
       <ul className="grid gap-x-4 gap-y-1 lg:grid-cols-2">
         {plan.job.tasks.map((task) => (
           <li key={task.id} className="flex items-center gap-2 leading-tight">

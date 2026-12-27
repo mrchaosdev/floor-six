@@ -7,7 +7,7 @@ import { readPartial } from "./outputs";
 import { WORDS } from "../content/words";
 import { noGoal, placeholder, placeholderFinal } from "./own";
 import { kindOfAsk } from "./library/match";
-import { revise } from "./revise";
+import { isWork, revise, swapIn, swapOf, type Swap } from "./revise";
 
 export type Brief = Model & {
   job: Job; task: Task;
@@ -21,7 +21,9 @@ export type Brief = Model & {
 export type Desk = { step: (command: string) => void; draft: (draft: Draft) => void; progress: (done: number) => void };
 export type Heard = { kind: "change"; task: string; note: string } | { kind: "answer"; text: string;
   /** Something to remember with the request, because nobody here can do it. */
-  keep?: string } | { kind: "job" } | { kind: "split"; /** The request with the change in it. Without it the change is put behind the old one. */ ask?: string; say?: string };
+  keep?: string } | { kind: "job" } | { kind: "split"; /** The request with the change in it. Without it the change is put behind the old one. */ ask?: string; say?: string;
+  /** The same split with the change in it, when you made the split yourself. */
+  job?: Job };
 /** `seen` says what was looked at, so “good” never covers more than it should. */
 export type Verdict = { problem: string | null; seen: string };
 export type Parts = { file: string; output: Output }[];
@@ -44,7 +46,7 @@ export type Crew = {
   /** Hold the result against the parts, with fresh eyes. */
   checkFinal: (job: Job, parts: Parts, final: Final, how: Model & { known: string[] }, signal: AbortSignal, meter: Meter) => Promise<Verdict>;
   /** Work out what a message in the middle of a job means. */
-  hear: (text: string, job: Job, outputs: Record<string, Output>, how: Model & { started: boolean }, signal: AbortSignal, meter: Meter) => Promise<Heard>;
+  hear: (text: string, job: Job, outputs: Record<string, Output>, how: Model & { started: boolean; done?: boolean }, signal: AbortSignal, meter: Meter) => Promise<Heard>;
 };
 
 const COLORS: [RegExp, string][] = [
@@ -56,8 +58,6 @@ const KINDS: Record<Output["type"], RegExp> = {
   poster: /poster|áp phích/i, page: /\b(page|site|website|form)\b|trang/i, chart: /chart|graph|biểu đồ/i,
   text: /\b(note|letter|email|report|text|write-up|summary)\b|\bthư\b|email|báo cáo|bài viết|tóm tắt/i, table: /table|numbers|bảng|số liệu/i, floor: /desk|bàn làm việc|chỗ ngồi/i, final: /\b(result|cover)\b|bản tổng hợp/i,
 };
-const SWAP = /(?:change|swap|replace|đổi|thay|sửa)\s+["“]?(.+?)["”]?\s+(?:to|with|into|for|thành|bằng|sang)\s+["“]?(.+?)["”]?[.!]?$/i;
-
 const TWEAK = /^(?:đổi|thay|sửa|tăng|giảm|thêm|bớt|bỏ|cho thêm|còn|chỉ|doi|sua|tang|giam|them|bot|change|swap|replace|add|remove|raise|lower|only|instead|make (?:it|the|this|that|them))(?![\p{L}])/iu;
 
 /** The few changes the script knows how to make. */
@@ -66,22 +66,20 @@ function edit(output: Output, note: string): Output | null {
   if (color && output.type === "poster") return { ...output, background: color };
   if (color && output.type === "page") return { ...output, color };
   if (/\b(short|shorter|cut)\b|ngắn/i.test(note) && output.type === "text") return { ...output, body: output.body.split(/\n\n/)[0] };
-  const swap = SWAP.exec(note);
-  if (!swap) return null;
-  const from = swap[1].trim().toLowerCase();
+  const swap = swapOf(note);
+  return swap && swapAll(output, swap);
+}
+/** These are not words: what they say has a meaning to the page. */
+const FIXED = ["id", "type", "picture", "who", "file", "needs", "tier", "steps", "seconds", "background", "color"];
+function swapAll<V>(value: V, swap: Swap): V | null {
   let hit = false;
-  const walk = (value: unknown): unknown => {
-    if (typeof value === "string") {
-      const at = value.toLowerCase().indexOf(from);
-      if (at < 0) return value;
-      hit = true;
-      return value.slice(0, at) + swap[2].trim() + value.slice(at + from.length);
-    }
-    if (Array.isArray(value)) return value.map(walk);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "type" || key === "picture" ? item : walk(item)]));
-    return value;
+  const walk = (it: unknown): unknown => {
+    if (typeof it === "string") { const next = swapIn(it, swap); hit ||= next !== null; return next ?? it; }
+    if (Array.isArray(it)) return it.map(walk);
+    if (it && typeof it === "object") return Object.fromEntries(Object.entries(it).map(([key, item]) => [key, FIXED.includes(key) ? item : walk(item)]));
+    return it;
   };
-  const next = walk(output) as Output;
+  const next = walk(value) as V;
   return hit ? next : null;
 }
 
@@ -94,6 +92,10 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   let final: ScriptedJob["final"];
   /** Made from the request itself, so a changed request makes it anew. */
   let worked = false;
+  type Made = Awaited<ReturnType<typeof scriptedJob>>;
+  let made: Made | null = null;
+  /** The same job with a word changed all over, for when it is asked for again. */
+  let remade: Made | null = null;
   /** Parts of a plan the visitor made have no script, so they get a stand-in. */
   const script = (job: Job, task: Task) => scripts.get(task.id) ?? placeholder(job, task);
   const type = async (output: Output, seconds: number, steps: string[], desk: Desk) => {
@@ -115,11 +117,14 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
   return {
     live: false,
     async plan(ask, lang, { tier, maker }, signal, meter) {
-      const job = named(await scriptedJob(ask, lang, samples()));
+      const again = remade?.ask === ask ? remade : null;
+      remade = null;
+      const job = again ?? named(await scriptedJob(ask, lang, samples()));
       // Fetching the examples takes a moment, and another job may have come in since.
       if (signal.aborted) return job;
       final = job.final;
-      worked = !samples().some((sample) => sample.ask.toLowerCase() === ask.toLowerCase());
+      made = job;
+      worked = !again && !samples().some((sample) => sample.ask.toLowerCase() === ask.toLowerCase());
       scripts.clear();
       for (const task of job.tasks) scripts.set(task.id, task);
       meter("0", guess({ tier, maker }, ask, job.tasks.map(({ who, title, goal, file, needs, brief }) => ({ who, title, goal, file, needs, brief })), 1500));
@@ -156,26 +161,43 @@ export function scriptCrew(sleep: (seconds: number) => Promise<void>, clock: () 
       meter("0", guess({ tier, maker }, { ask: job.ask, parts, known, output }, { seen: "", problem: null }));
       return { problem: null, seen: job.lang === "vi" ? `đủ ${parts.length}/${parts.length} phần, không sót` : `${parts.length} of ${parts.length} parts are in, nothing lost` };
     },
-    async hear(text, job, outputs, { tier, maker }, _signal, meter) {
+    async hear(text, job, outputs, { tier, maker, started, done }, _signal, meter) {
       meter("0", guess({ tier, maker }, { ask: job.ask, text, outputs, parts: job.tasks.map(({ title, file }) => ({ title, file })) }, { kind: "change", note: text }));
       const kind = kindOfAsk(text);
       // “Add a barbecue to the party” names a kind of job without being one.
       const other = samples().some((sample) => sample.ask.toLowerCase() === text.toLowerCase()) || (kind !== null && !TWEAK.test(text.trim()));
-      const next = worked && !other && job.tasks.every((task) => scripts.has(task.id)) ? revise(job.ask, text) : null;
-      if (next) return { kind: "split", ask: next, say: WORDS[job.lang].anew(next) };
-      // Work is only dropped for what is clearly another job. Anything else is a wish.
-      const wish: Heard = { kind: "answer", text: WORDS[job.lang].cannot, keep: text };
-      const wants = /\b(make|change|swap|replace|turn|use|shorter|cut|colou?r)\b|đổi|thay|sửa|ngắn|màu/i.test(text);
-      if (!wants) return other ? { kind: "job" } : wish;
-      const swap = SWAP.exec(text)?.[1].toLowerCase();
+      const { cannot, later, anew } = WORDS[job.lang];
+      const again = (ask: string, more?: { job: Job }): Heard => ({ kind: "split", ask, say: anew(ask.split("\n", 1)[0]), ...more });
+      const busy = started && !done;
+      const swap = swapOf(text);
+      const scripted = job.tasks.every((task) => scripts.has(task.id));
+      const next = other ? null : revise(job.ask, text);
+      if (next && worked && scripted) return again(next.ask);
+      if (!scripted) {
+        // Your own split: the change goes into the request and into every part that says the same.
+        const all = next?.swap ?? swap;
+        const mine = (all && swapAll(job, all)) ?? (next && { ...job, ask: next.ask });
+        if (mine && !other) return again(mine.ask, { job: mine });
+      }
       const of = (task: Task) => outputs[task.id] ?? script(job, task).output;
-      const able = job.tasks.filter((task) => edit(of(task), text));
+      const able = other && !swap ? [] : job.tasks.filter((task) => edit(of(task), text));
       const called = mentioned(text).map(({ id }) => id);
       const meant = job.tasks.filter((task) => called.includes(task.who) || text.includes(task.file) || KINDS[task.type].test(text));
       const task = meant.find((item) => able.includes(item)) ?? (meant.length && !swap ? undefined : able[0]);
-      if (!task && !swap && !called.length && other) return { kind: "job" };
+      if (task && swap && !meant.length && scripted && made && !COLORS.some(([words]) => words.test(swap.to))) {
+        const whole = swapAll(made, swap);
+        if (whole) {
+          // The slip was about the old word, so it may no longer be one.
+          whole.tasks = whole.tasks.map((it) => (it.slip && (it.slip.wrong === it.slip.right || swapIn(it.slip.wrong, { from: swap.to, to: "" }) !== null) ? { ...it, slip: undefined } : it));
+          whole.ask = [whole.ask, ...job.ask.split("\n").slice(1)].join("\n");
+          remade = whole;
+          return again(whole.ask);
+        }
+      }
       if (task) return { kind: "change", task: task.id, note: text };
-      return wish;
+      // Unfinished work is never dropped for something new. A finished result is kept in the list, so there it is safe.
+      if (other || (!TWEAK.test(text.trim()) && isWork(text))) return busy ? { kind: "answer", text: later, keep: text } : { kind: "job" };
+      return { kind: "answer", text: cannot, keep: text };
     },
   };
 }

@@ -651,14 +651,14 @@ export class Director {
     if (plan && phase !== "idle") {
       try {
         const outputs = Object.fromEntries(Object.entries(this.papers).flatMap(([id, { output }]) => (output ? [[id, output]] : [])));
-        const heard = await this.from("lead", "talk", null, () => this.model("lead"), (signal, meter, model) => this.crew.hear(text, plan.job, outputs, { ...model, started: phase !== "asking" }, signal, meter));
+        const heard = await this.from("lead", "talk", null, () => this.model("lead"), (signal, meter, model) => this.crew.hear(text, plan.job, outputs, { ...model, started: phase !== "asking", done: phase === "done" }, signal, meter));
         if (heard.kind === "answer") {
           const now = this.view.plan;
           if (heard.keep && now) this.board({ ...now, job: { ...now.job, ask: `${now.job.ask}\n${heard.keep}` } });
           return reply(heard.text);
         }
         if (heard.kind === "split") {
-          await this.run(heard.ask ?? `${plan.job.ask}\n${text}`, false, null, true, heard.say);
+          await this.run(heard.ask ?? `${plan.job.ask}\n${text}`, false, heard.job ?? null, true, heard.say);
           return;
         }
         if (heard.kind === "change") return this.change(this.task(heard.task), heard.note);

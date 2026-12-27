@@ -789,12 +789,20 @@ const tests = {
     const { kindOfAsk } = await load("/src/team/library/match.ts");
     const ask = "Tổ chức sinh nhật cho 20 người, 5 triệu";
     for (const [change, becomes] of [
-      ["tăng lên 30 khách", "Tổ chức sinh nhật cho 30 khách, 5 triệu"], ["đổi 20 thành 30 khách", "Tổ chức sinh nhật cho 30 người, 5 triệu"], ["đổi 5 triệu thành 8 triệu", "Tổ chức sinh nhật cho 20 người, 8 triệu"],
+      ["tăng lên 30 khách", "Tổ chức sinh nhật cho 30 người, 5 triệu"], ["đổi 20 thành 30 khách", "Tổ chức sinh nhật cho 30 người, 5 triệu"], ["đổi 5 triệu thành 8 triệu", "Tổ chức sinh nhật cho 20 người, 8 triệu"],
       ["15tr thôi", "Tổ chức sinh nhật cho 20 người, 15tr"], ["đổi sinh nhật thành tất niên", "Tổ chức tất niên cho 20 người, 5 triệu"], ["thêm món chay", null], ["đổi thiệp thành màu xanh lá", null], ["đổi 2 thành 3", null],
-    ]) assert.equal(revise(ask, change), becomes, change);
+    ]) assert.equal(revise(ask, change)?.ask ?? null, becomes, change);
+    const nha = "Tổ chức sinh nhật cho 30 người, 5 triệu";
+    for (const [from, change, becomes] of [
+      [nha, "thêm 5 khách", "Tổ chức sinh nhật cho 35 người, 5 triệu"], [nha, "tăng 5 người nữa", "Tổ chức sinh nhật cho 35 người, 5 triệu"], [nha, "bớt 10 khách", "Tổ chức sinh nhật cho 20 người, 5 triệu"],
+      [nha, "bớt 1 triệu", "Tổ chức sinh nhật cho 30 người, 4 triệu"], [nha, "thêm 1,5 triệu", "Tổ chức sinh nhật cho 30 người, 6,5 triệu"], [nha, "giảm xuống 3 triệu", "Tổ chức sinh nhật cho 30 người, 3 triệu"], [nha, "chỉ 25 người thôi", "Tổ chức sinh nhật cho 25 người, 5 triệu"],
+      [nha, "thêm 2 người phục vụ", null], [nha, "mỗi người 100k", null], [nha, "thêm 500k", null], [nha, "bớt 40 người", null], [nha, "Nấu cơm cho 4 người 200k", null], [nha, "trong 3 ngày", null],
+      ["Đi Đà Lạt 3 ngày, 2 người, 4 triệu", "ở thêm 1 ngày", "Đi Đà Lạt 4 ngày, 2 người, 4 triệu"], ["Sinh nhật cho mẹ", "20 khách", "Sinh nhật cho mẹ, 20 khách"], ["Sinh nhật cho mẹ", "thêm 20 khách", null],
+      ["Plan a birthday for 20 people with $300", "add $50", "Plan a birthday for 20 people with $350"], ["Plan a birthday for 20 people with $300", "make it 25 people", "Plan a birthday for 25 people with $300"], ["Plan a birthday for 20 people with $300", "5 more guests", null],
+    ]) assert.equal(revise(from, change)?.ask ?? null, becomes, change);
     for (const [text, kind] of [["Chia lương 12 triệu cho cả tháng", "budget"], ["Lương 15tr, muốn tiết kiệm 3tr", "budget"], ["Đi Nha Trang 2 người lớn 2 trẻ em 10 triệu 4 ngày", "trip"], ["hoc lai xe oto", "study"]]) assert.equal(kindOfAsk(text), kind, text);
     for (const text of ["AI agent là gì?", "Có mất tiền không?", "What is an agent?", "Hôm nay ăn gì?"]) assert.ok(answerTo(text, "vi") && !answerTo(text, "vi").includes("?"), text);
-    for (const text of ["Mua laptop nào dưới 20 triệu?", "Viết thư cho cô giáo", "Plan a birthday for 20 people"]) assert.equal(answerTo(text, "vi"), null, text);
+    for (const text of ["Do a cleaning plan for my flat", "Can you write a poem for my mother?", "Mua laptop nào dưới 20 triệu?", "Viết thư cho cô giáo", "Plan a birthday for 20 people"]) assert.equal(answerTo(text, "vi"), null, text);
 
     const director = office();
     director.askFirst = false;
@@ -812,11 +820,33 @@ const tests = {
     await until(director, () => director.view.phase !== "done");
     await until(director, () => director.view.phase === "done");
     assert.equal(director.view.job, first, "still the same job");
-    assert.match(director.view.plan.job.ask, /30 khách/);
+    assert.match(director.view.plan.job.ask, /30 người/);
     assert.doesNotMatch(JSON.stringify(director.papers), /20 (?:người|khách|phần)/);
     assert.match(JSON.stringify(director.papers), /Kiêng/, "still a party, whatever was wished for");
-    void director.listen("Đi Huế 5 ngày 3 người");
-    await until(director, () => director.view.job > first);
+    void director.listen("Viết thơ tặng mẹ");
+    await until(director, () => director.view.job > first && director.view.phase === "working");
+    const second = director.view.job;
+    await director.listen("Đi Huế 5 ngày 3 người");
+    assert.equal(director.view.job, second, "unfinished work is not dropped for another job");
+    assert.match(answerTo("bánh bao nhiêu tiền?", "vi"), /chưa trả lời được/);
+  },
+  async "a word changed in a sample or in your own plan is changed all over"() {
+    const director = await play("Open my bakery on Saturday");
+    void director.listen("change Saturday to Sunday");
+    await until(director, () => director.view.phase !== "done");
+    await until(director, () => director.view.phase === "done");
+    assert.doesNotMatch(JSON.stringify([director.papers, director.view.plan.job.ask]), /Saturday/);
+    assert.match(director.papers[FINAL].output.title, /Sunday/);
+
+    const own = office();
+    own.askFirst = false;
+    void own.lead(toJob(lesson("vi").own.sample, "vi"), true);
+    await until(own, () => own.view.phase === "done");
+    void own.listen("đổi 20 thành 30 người");
+    await until(own, () => own.view.phase !== "done");
+    await until(own, () => own.view.phase === "done");
+    assert.doesNotMatch(JSON.stringify([own.papers, own.view.plan.job]), /(?<!\d)20 (?:người|tên)|người người/);
+    assert.match(own.view.plan.job.ask, /30 người/);
   },
 };
 
