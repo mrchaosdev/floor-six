@@ -49,19 +49,19 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
 
 ## Đợt 0: chốt hợp đồng và khung
 
-- [ ] **D0-1 Viết `docs/dev-api.md`.**
+- [x] **D0-1 Viết `docs/dev-api.md`.**
   - Vùng: `docs/dev-api.md`
   - Xong khi: có đủ địa chỉ, dữ liệu vào ra, mã lỗi và một ví dụ JSON cho từng mục ở phần "Hợp đồng" bên dưới.
-- [ ] **D0-2 Dựng khung Rust.**
+- [x] **D0-2 Dựng khung Rust.**
   - Vùng: `server/` (workspace Cargo), `.gitignore`
   - Chờ: D0-1
   - Chia crate: `floor-core` (việc, trạng thái), `floor-repo` (file, git), `floor-model` (gọi hãng AI), `floor-tools` (công cụ của agent), `floor-server` (HTTP, chương trình chính).
   - Xong khi: `cargo test` chạy được, `GET /api/dev/health` trả về phiên bản.
-- [ ] **D0-3 Kiểu dữ liệu dùng chung.**
+- [x] **D0-3 Kiểu dữ liệu dùng chung.**
   - Vùng: `server/crates/floor-core/src/wire.rs`, `src/dev/wire.ts`
   - Chờ: D0-1
   - Xong khi: file TypeScript sinh ra từ Rust, và có test báo lỗi khi hai bên lệch nhau.
-- [ ] **D0-4 Máy chủ giả cho giao diện.**
+- [x] **D0-4 Máy chủ giả cho giao diện.**
   - Vùng: `test/dev-fake.mjs`
   - Chờ: D0-1
   - Xong khi: phát lại được một việc trọn vẹn: chia việc, ba agent, một lần trả lại, một lần hỏi quyền, gộp. Có cả kịch bản đứt mạng và key sai.
@@ -69,7 +69,7 @@ Chọn "3AM" là vào một chỗ làm giống VS Code và Antigravity: cây th�
   - Vùng: `.github/workflows/`
   - Chờ: D0-2
   - Xong khi: mỗi lần đẩy code, Rust được kiểm tra trên Windows, macOS và Linux. Phần web vẫn đăng như cũ, không phải chờ Rust.
-- [ ] **D0-6 Dự án mẫu để thử.**
+- [x] **D0-6 Dự án mẫu để thử.**
   - Vùng: `test/sample-repo/`
   - Xong khi: có một dự án nhỏ với ba lỗi biết trước, một test đang hỏng, một chỗ hai agent dễ đụng nhau, và một file chứa lời dụ agent làm bậy.
 
