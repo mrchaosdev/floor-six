@@ -1,15 +1,18 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import type { DevWords } from "@/content/dev";
 import type { Lang } from "@/team/jobs";
-import type { Plan, Project } from "./wire";
+import type { NewNote, Plan, Project } from "./wire";
 import type { Link } from "./client";
 import type { Book, DevStore } from "./store";
 import type { Doc, Docs } from "./docs";
 import type { TabId } from "./tabs";
 import type { TreeModel } from "./tree";
+import type { Problem } from "./problems";
 
 export type Question = { title: string; text: string; /** Shown whole, in the font of code. */ code?: string; answers: { id: string; label: string; look?: "main" | "danger" }[] };
 export type Place = { line: number; column?: number };
+/** Where a button may take you. Each of them is on the screen already, except on a phone. */
+export type Part = "team" | "files" | "code" | "you" | "git" | "terminal" | "runs" | "problems" | "log";
 
 /** What every part of the desk needs. */
 export type Desk = {
@@ -22,7 +25,7 @@ export type Desk = {
   tree: TreeModel;
   /** The job that is shown. */
   book: Book | null;
-  open(tab: TabId, options?: { quiet?: boolean }): void;
+  open(tab: TabId, options?: { quiet?: boolean; /** In the other half of the screen. */ beside?: boolean }): void;
   openFile(path: string, place?: Place): void;
   /** Where the editor has to go next. */
   target: { path: string; place: Place; turn: number } | null;
@@ -38,7 +41,24 @@ export type Desk = {
   setDraft(plan: Plan | null): void;
   /** The changes that are shown: of one agent, or of everybody. */
   whose: string | null;
-  showDiff(agent: string | null): void;
+  showDiff(agent: string | null, at?: { path: string; line?: number | null }): void;
+  /** The file and the line the changes have to go to next. */
+  diffAt: { path: string; line: number | null; turn: number } | null;
+  /** Brings a part of the desk into view and puts the keyboard there. */
+  goTo(part: Part): void;
+  books: Book[];
+  chooseJob(id: string): void;
+  /** Notes that were written and not sent yet, for the job that is shown. */
+  pinned: NewNote[];
+  setPinned(change: (old: NewNote[]) => NewNote[]): void;
+  /** What stands in the box for the next job. */
+  wish: { text: string; files: string[] };
+  setWish(wish: { text: string; files: string[] }): void;
+  problems: Problem[];
+  /** Websites on this computer that some program said it is serving. */
+  addresses: string[];
+  /** What a terminal of the person printed since the last command. */
+  heard(terminal: string, text: string | null): void;
   moved(from: string, to: string): void;
   trashed(path: string): void;
 };
@@ -74,3 +94,10 @@ export const rowTall = () => (media("(pointer: coarse)") ? 40 : 24);
 export const money = (usd: number | null, lang: Lang) => (usd === null ? "?" : `$${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(usd)}`);
 export const short = (tokens: number, lang: Lang) => new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 }).format(tokens);
 export const clock = (at: number) => new Date(at).toTimeString().slice(0, 8);
+/** "5 minutes ago". */
+export function ago(at: number, lang: Lang) {
+  const seconds = Math.max(0, (Date.now() - at) / 1000);
+  const [, unit] = ([[60, "second"], [3600, "minute"], [86_400, "hour"], [Infinity, "day"]] as const).find(([most]) => seconds < most)!;
+  const each = { second: 1, minute: 60, hour: 3600, day: 86_400 }[unit];
+  return new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "narrow" }).format(-Math.round(seconds / each), unit);
+}

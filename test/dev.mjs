@@ -6,9 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DemoServer } from "../src/dev/demo/server.ts";
 import { demoLink, demoShell, httpLink } from "../src/dev/client.ts";
+import { Lines } from "../src/dev/ansi.ts";
+import { freeKey, keyName } from "../src/dev/keys.ts";
+import { placeOf } from "../src/dev/notes.ts";
+import { problemsIn } from "../src/dev/problems.ts";
+import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { Docs } from "../src/dev/docs.ts";
-import { EMPTY, closeTab, dropTabs, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
+import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { TreeModel } from "../src/dev/tree.ts";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
@@ -175,6 +180,65 @@ const tests = {
     tabs = closeTab(closeTab(tabs, 1, "file:b/c/x.js"), 1, "plan");
     assert.equal(tabs.groups.length, 1, "an empty half closes");
     for (const broken of [null, "", "{}", "[1]", '{"groups":[{"tabs":[3],"at":3}],"on":9}']) assert.equal(readLayout(broken), null);
+  },
+  async "a tab opens in the other half, and makes one when there is none"() {
+    const one = openTab(EMPTY, "file:a.md"), two = openBeside(one, "preview:a.md");
+    assert.deepEqual([two.groups.map(({ at }) => at), two.on], [["file:a.md", "preview:a.md"], 0]);
+    assert.equal(openBeside(two, "preview:a.md").groups.length, 2);
+  },
+  async "a note stays with its line when the file changes"() {
+    const lines = (...all) => all.map((text, n) => ({ text, line: n + 1 }));
+    const note = { line: 2, quote: "  return a;" };
+    assert.equal(placeOf(note, lines("f() {", "  return a;", "}")), 2);
+    assert.equal(placeOf(note, lines("// new", "// new", "f() {", "  return a;", "}")), 4);
+    assert.equal(placeOf(note, lines("f() {", "    return a;", "}")), 2, "only moved in");
+    assert.equal(placeOf(note, lines("  return a;", "x", "y", "  return a;")), 1, "the nearest one");
+    assert.equal(placeOf(note, lines("f() {", "  return b;", "}")), null);
+  },
+  async "100,000 lines are read piece by piece, with colours that go on over lines"() {
+    let text = "", read = null;
+    const start = performance.now();
+    for (let n = 0; n < 200; n++) { const before = text; text += Array.from({ length: 500 }, (_, i) => `line ${n * 500 + i}${i === 7 ? " error: no" : ""}\n`).join(""); read = Lines.of(text, read, before); }
+    assert.ok(performance.now() - start < 3000);
+    assert.deepEqual([read.count, read.bad.length], [100_000, 200]);
+    const look = new Lines().add("\x1b[31mred\nstill").add(" red\x1b[0m\nplain\n10%\r100%\n0 errors\n");
+    assert.deepEqual(look.lines.slice(2), ["plain", "100%", "0 errors", ""]);
+    assert.equal(look.pieces(1)[0].color, look.pieces(0)[0].color);
+    assert.equal(look.pieces(2)[0].color, undefined);
+    assert.equal(look.bad.length, 0);
+  },
+  async "errors are found in what tests, type checks and lints print"() {
+    const found = problemsIn([
+      "src/a.ts(3,5): error TS2322: Not a number.", "\x1b[31msrc/b.c:7:2: warning: unused\x1b[0m",
+      "error[E0308]: mismatched types", " --> src/main.rs:4:9", "",
+      "C:/x/src/c.js", "  3:5  error  'q' is not defined  no-undef", "",
+      "✖ adds tax (1.2ms)", "    at TestContext.<anonymous> (file:///C:/x/test/tax.test.js:9:10)", "see http://localhost:5173/ and note: 12:30",
+    ].join("\n"));
+    assert.deepEqual(found.map(({ path, line, level }) => [path, line, level]), [["src/a.ts", 3, "error"], ["src/b.c", 7, "warning"], ["src/main.rs", 4, "error"], ["C:/x/src/c.js", 3, "error"], ["C:/x/test/tax.test.js", 9, "error"]]);
+  },
+  async "words are replaced only where they were found"() {
+    const how = { q: "(\\w+)Tax", into: "$1Duty", regex: true, case: true };
+    const hits = [{ path: "a", line: 1, column: 1, length: 5, text: "myTax + ourTax" }, { path: "a", line: 1, column: 9, length: 6, text: "myTax + ourTax" }];
+    assert.equal(inText("myTax + ourTax\r\nend", hits, how), "myDuty + ourDuty\r\nend");
+    assert.equal(inText("something else", hits, how), null);
+    assert.equal(replaced("Tax", { ...how, regex: false }), "$1Duty");
+  },
+  async "keys of the browser and of typing cannot be taken"() {
+    const pressed = (code, key, more) => keyName({ code, key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+    assert.equal(pressed("KeyK", "k", { ctrlKey: true }), "Ctrl+K");
+    assert.equal(pressed("KeyF", "F", { metaKey: true, shiftKey: true }), "Ctrl+Shift+F");
+    assert.equal(pressed("ControlLeft", "Control", { ctrlKey: true }), null);
+    for (const name of ["Ctrl+T", "Ctrl+W", "F5", "F12", "Ctrl+C", "A", "Shift+A", "Enter"]) assert.equal(freeKey(name), false, name);
+    for (const name of ["Ctrl+K", "F4", "F8", "F9", "Ctrl+Shift+F", "Ctrl+`"]) assert.equal(freeKey(name), true, name);
+  },
+  async "the changes of an earlier job can still be read"() {
+    const { server, call, job } = await wholeJob({});
+    const before = (await call("GET", `/jobs/${job.id}/diff`)).body;
+    await call("POST", `/jobs/${job.id}/accept`, { files: null });
+    await call("POST", "/jobs", { project: "p1", text: "again", files: [], trust: "askSome", budget: 1 });
+    assert.deepEqual((await call("GET", `/jobs/${job.id}/diff`)).body, before);
+    assert.ok((await call("GET", `/jobs/${job.id}/diff?agent=tun`)).body.files.length < before.files.length);
+    await server.close();
   },
   async "a tree of 50,000 files opens, and follows what changes"() {
     const files = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`many/${n % 50}/f${n}.js`, ""]));

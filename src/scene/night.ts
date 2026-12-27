@@ -16,10 +16,10 @@ export function dressDev(city: CanvasImageSource) {
   return canvas;
 }
 export type Boss = { x: number; y: number; face: "up" | "down" | "left" | "right"; step: number };
-const chance = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+export const chance = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
 
 /** One corn plant, about two tiles high, standing on x, y. */
-function corn(ink: CanvasRenderingContext2D, x: number, y: number, tall: number, dark: boolean) {
+export function corn(ink: CanvasRenderingContext2D, x: number, y: number, tall: number, dark: boolean) {
   const fill = (color: string, dx: number, dy: number, w: number, h: number) => { ink.fillStyle = color; ink.fillRect(x + dx, y + dy, w, h); };
   const [stem, leaf, light] = dark ? ["#17331f", "#1c4227", "#255532"] : ["#2f6b2e", "#3f8a39", "#66b04a"];
   fill(stem, 0, -tall, 2, tall);

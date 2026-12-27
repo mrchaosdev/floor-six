@@ -1,14 +1,22 @@
 import { Suspense, lazy, useRef, useSyncExternalStore, type KeyboardEvent } from "react";
-import { ClipboardList, Columns2, FileCode2, GitCompare, Square, X } from "lucide-react";
+import { ClipboardList, Columns2, Eye, FileCode2, Files, GitBranch, GitCompare, Globe, LayoutDashboard, Search, Settings, Square, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useDesk } from "@/dev/desk";
-import { comparedOf, fileOf, type Layout, type TabId } from "@/dev/tabs";
+import { aboutOf, comparedOf, fileOf, kindOf, type Layout, type TabId } from "@/dev/tabs";
 import { nameOf, parentOf } from "@/dev/tree";
 import { DevPlan } from "../DevPlan";
 
 const DevEditor = lazy(() => import("../DevEditor/DevEditor"));
 const DevDiff = lazy(() => import("../DevDiff/DevDiff"));
 const DevCompare = lazy(() => import("../DevDiff/DevDiff").then((all) => ({ default: all.DevCompare })));
+
+const DevChange = lazy(() => import("../DevGit/DevChange").then((all) => ({ default: all.DevChange })));
+const DevBoard = lazy(() => import("../DevBoard").then((all) => ({ default: all.DevBoard })));
+const DevPapers = lazy(() => import("../DevPapers").then((all) => ({ default: all.DevPapers })));
+const DevSearch = lazy(() => import("../DevSearch").then((all) => ({ default: all.DevSearch })));
+const DevSettings = lazy(() => import("../DevSettings").then((all) => ({ default: all.DevSettings })));
+const DevPreview = lazy(() => import("../DevPreview").then((all) => ({ default: all.DevPreview })));
+const DevWeb = lazy(() => import("../DevWeb").then((all) => ({ default: all.DevWeb })));
 
 type Props = { layout: Layout; onChoose: (group: number, id: TabId) => void; onClose: (group: number, id: TabId) => void; onSplit: () => void; onEnter: (group: number) => void };
 
@@ -24,7 +32,8 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
   const about = (id: TabId): [string, typeof X] => {
     const file = fileOf(id), compared = comparedOf(id);
     if (file) { const twins = layout.groups.some(({ tabs }) => tabs.some((other) => other !== id && nameOf(fileOf(other) ?? "") === nameOf(file))); return [twins && parentOf(file) ? `${nameOf(parentOf(file))}/${nameOf(file)}` : nameOf(file), FileCode2]; }
-    return compared ? [say.compare(nameOf(compared)), GitCompare] : id === "plan" ? [say.plan, ClipboardList] : [say.diff, GitCompare];
+    const name = nameOf(aboutOf(id) ?? "");
+    return compared ? [say.compare(name), GitCompare] : ({ plan: [say.plan, ClipboardList], diff: [say.diff, GitCompare], git: [say.change(name), GitBranch], preview: [words.preview.title(name), Eye], board: [words.board.title, LayoutDashboard], papers: [words.papers.title, Files], search: [words.search.title, Search], settings: [words.settings.title, Settings], web: [words.preview.web, Globe] } as Record<string, [string, typeof X]>)[kindOf(id)];
   };
   const key = (event: KeyboardEvent, group: number, id: TabId) => {
     const { tabs } = layout.groups[group];
@@ -33,13 +42,28 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
     if (next) { event.preventDefault(); onChoose(group, next); requestAnimationFrame(() => strips.current[group]?.querySelector<HTMLElement>("[aria-selected=true]")?.focus()); }
     if (event.key === "Delete") { event.preventDefault(); onClose(group, id); }
   };
+  const shown = (id: TabId, n: number) => {
+    const path = aboutOf(id) ?? "";
+    switch (kindOf(id)) {
+      case "file": return <DevEditor key={path} path={path} active={layout.on === n} />;
+      case "compare": return <DevCompare key={path} path={path} />;
+      case "git": return <DevChange key={path} path={path} />;
+      case "preview": return <DevPreview key={path} path={path} />;
+      case "plan": return <DevPlan />;
+      case "diff": return <DevDiff />;
+      case "board": return <DevBoard />;
+      case "papers": return <DevPapers />;
+      case "search": return <DevSearch />;
+      case "settings": return <DevSettings />;
+      case "web": return <DevWeb />;
+    }
+  };
   const waiting = book?.job.state === "approval" ? "plan" : book?.job.state === "ready" ? "diff" : null;
 
   return (
     <div className={cn("dev-tabs grid h-full min-h-0", two && "grid-cols-2 max-lg:grid-cols-1 max-lg:grid-rows-2")}>
       {layout.groups.map((group, n) => {
         const { at, tabs } = group;
-        const file = at && fileOf(at), compared = at && comparedOf(at);
         return (
           <section key={n} aria-label={say.label} onFocusCapture={() => onEnter(n)} onPointerDownCapture={() => onEnter(n)} className={cn("dev-tabs-half flex min-h-0 min-w-0 flex-col", n && "border-l max-lg:border-t max-lg:border-l-0")}>
             <div className="dev-tabs-strip flex h-[34px] flex-none items-stretch border-b bg-[var(--t1)] pointer-coarse:h-11">
@@ -64,7 +88,7 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
             </div>
             <div role="tabpanel" className="dev-tabs-body min-h-0 flex-1">
               <Suspense fallback={<p className="p-4 text-[var(--dim)]">{words.editor.loading}</p>}>
-                {file ? <DevEditor key={file} path={file} active={layout.on === n} /> : compared ? <DevCompare key={compared} path={compared} /> : at === "plan" ? <DevPlan /> : at === "diff" ? <DevDiff /> : <p className="grid h-full place-items-center p-4 text-[var(--dim)]">{say.empty}</p>}
+                {at ? shown(at, n) : <p className="grid h-full place-items-center p-4 text-[var(--dim)]">{say.empty}</p>}
               </Suspense>
             </div>
           </section>

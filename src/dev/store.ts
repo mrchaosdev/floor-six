@@ -37,7 +37,9 @@ export type DevState = {
 
 export const NOTHING: DevState = { run: null, last: 0, projects: [], jobs: [] };
 /** What one run may print before the start of it is let go. */
-const PRINTED = 4_000_000;
+const PRINTED = 12_000_000;
+/** Cut now and then in one go, not a little for every line. */
+const cut = (text: string) => (text.length > PRINTED ? text.slice(text.indexOf("\n", text.length - PRINTED * 0.75) + 1) : text);
 
 /** Puts `item` in the place of the one that is the same thing, or at the end. */
 function put<T>(list: T[], item: T, same: (one: T) => boolean): T[] {
@@ -68,7 +70,7 @@ function page(book: Book, { seq, body, agent, at }: Event): Book {
     case "agent": return { ...next, agents: put(book.agents, body.agent, ({ id }) => id === body.agent.id), troubles: ["working", "done"].includes(body.agent.state) ? book.troubles.filter((one) => one.agent !== agent) : book.troubles };
     case "step": { const who = agent ?? ""; return { ...next, steps: { ...book.steps, [who]: put(book.steps[who] ?? [], body.step, ({ n }) => n === body.step.n) } }; }
     case "run": { const known = book.runs.find(({ id }) => id === body.run.id); return { ...next, runs: put(book.runs, { ...body.run, agent, at: known?.at ?? at, text: known?.text ?? "" }, ({ id }) => id === body.run.id) }; }
-    case "output": return { ...next, runs: book.runs.map((run) => (run.id === body.run ? { ...run, text: (run.text + body.text).slice(-PRINTED) } : run)) };
+    case "output": return { ...next, runs: book.runs.map((run) => (run.id === body.run ? { ...run, text: cut(run.text + body.text) } : run)) };
     case "files": return { ...next, files: { ...book.files, [agent ?? ""]: { version: body.version, files: body.files } } };
     case "ask": return { ...next, asks: put(book.asks, { ...body.ask, agent, at, answer: null }, ({ id }) => id === body.ask.id) };
     case "answered": return { ...next, asks: book.asks.map((ask) => (ask.id === body.ask ? { ...ask, answer: body.answer } : ask)) };
@@ -182,6 +184,9 @@ export function spentOn({ job, agents }: Book): Spend {
   const all = agents.reduce((sum, { spend }) => ({ input: sum.input + spend.input, cached: sum.cached + spend.cached, output: sum.output + spend.output, usd: sum.usd === null || spend.usd === null ? null : sum.usd + spend.usd }), { input: 0, cached: 0, output: 0, usd: 0 } as Spend);
   return all.input + all.output > job.spend.input + job.spend.output ? all : job.spend;
 }
+
+/** How much waits for the person. */
+export const waitsFor = (book: Book | null) => (!book || isOver(book) ? 0 : openAsks(book).length + (["approval", "ready"].includes(book.job.state) ? 1 : 0));
 
 /** Who can be waited for: the questions nobody answered yet. */
 export const openAsks = (book: Book) => (["ready", "accepted", "stopped", "failed"].includes(book.job.state) ? [] : book.asks.filter(({ answer, agent }) => answer === null && book.agents.find(({ id }) => id === agent)?.state !== "stopped"));

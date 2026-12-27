@@ -1,4 +1,7 @@
-/** `plan`, `diff`, `file:src/cart.js`, or `compare:src/cart.js` for yours next to the one on disk. */
+/**
+ * `file:src/cart.js`, `compare:src/cart.js` for yours next to the one on disk, `git:src/cart.js` for what changed since the commit, `preview:README.md`,
+ * and the ones there is only one of: `plan`, `diff`, `papers`, `board`, `search`, `web`, `settings`.
+ */
 export type TabId = string;
 export type Group = { tabs: TabId[]; at: TabId | null };
 /** What is open in the middle: one group, or two next to each other. `on` is the one you were last in. */
@@ -6,6 +9,9 @@ export type Layout = { groups: Group[]; on: number };
 
 export const EMPTY: Layout = { groups: [{ tabs: [], at: null }], on: 0 };
 export const fileOf = (id: TabId) => (id.startsWith("file:") ? id.slice(5) : null);
+/** The file a tab is about, whatever it shows of it. */
+export const aboutOf = (id: TabId) => id.match(/^(?:file|git|preview|compare):(.+)$/)?.[1] ?? null;
+export const kindOf = (id: TabId) => id.match(/^\w+/)?.[0] ?? "";
 export const comparedOf = (id: TabId) => (id.startsWith("compare:") ? id.slice(8) : null);
 
 const withGroup = (layout: Layout, n: number, group: Group): Layout => ({ ...layout, groups: layout.groups.map((one, i) => (i === n ? group : one)) });
@@ -19,6 +25,12 @@ export function openTab(layout: Layout, id: TabId, { group, quiet }: { group?: n
   const tabs = one.tabs.includes(id) ? one.tabs : [...one.tabs.slice(0, at + 1), id, ...one.tabs.slice(at + 1)];
   const next = withGroup(layout, n, { tabs, at: quiet && one.at ? one.at : id });
   return quiet ? next : { ...next, on: n };
+}
+
+/** Shows a tab in the other half, and makes that half when there is none. */
+export function openBeside(layout: Layout, id: TabId): Layout {
+  if (layout.groups.length === 1 && layout.groups[0].tabs.length) return { groups: [layout.groups[0], { tabs: [id], at: id }], on: 0 };
+  return { ...openTab(layout, id, { group: 1 - layout.on }), on: layout.on };
 }
 
 export function closeTab(layout: Layout, n: number, id: TabId): Layout {
@@ -48,14 +60,16 @@ const change = (layout: Layout, how: (id: TabId) => TabId | null): Layout => {
 };
 /** The path after a file or its folder was moved, or null when it has nothing to do with it. */
 export const movedTo = (path: string, from: string, to: string) => (path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : null);
-export const renameTabs = (layout: Layout, from: string, to: string) => change(layout, (id) => { const path = fileOf(id); const next = path && movedTo(path, from, to); return next ? `file:${next}` : id; });
+export const renameTabs = (layout: Layout, from: string, to: string) => change(layout, (id) => { const path = aboutOf(id); const next = path && movedTo(path, from, to); return next ? `${kindOf(id)}:${next}` : id; });
 export const dropTabs = (layout: Layout, gone: (id: TabId) => boolean) => change(layout, (id) => (gone(id) ? null : id));
 
+/** What may be open again the next time. */
+const KNOWN = /^(?:(?:file|git|preview):.+|plan|diff|papers|board|search|web|settings)$/;
 /** What was kept, when it still makes sense. */
 export function readLayout(kept: string | null): Layout | null {
   try {
     const { groups, on } = JSON.parse(kept ?? "") as Layout;
-    const good = groups.slice(0, 2).map(({ tabs, at }) => { const known = tabs.filter((id) => typeof id === "string" && !id.startsWith("compare:")); return { tabs: known, at: known.includes(at ?? "") ? at : known[0] ?? null }; }).filter(({ tabs }) => tabs.length);
+    const good = groups.slice(0, 2).map(({ tabs, at }) => { const known = tabs.filter((id) => typeof id === "string" && KNOWN.test(id)); return { tabs: known, at: known.includes(at ?? "") ? at : known[0] ?? null }; }).filter(({ tabs }) => tabs.length);
     return good.length ? { groups: good, on: on === 1 && good.length > 1 ? 1 : 0 } : null;
   } catch { return null; }
 }

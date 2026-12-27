@@ -1,7 +1,7 @@
 /**
  * Stands in for the Rust server while the page is made: the addresses of docs/dev-api.md, with one job played from a script.
- *   node test/dev-fake.mjs [--port 4778] [--page dist] [--rate 4] [--lang vi] [--bad-key] [--cut 5] [--big 50000]
- * --cut breaks the line of events every so many seconds. --big adds that many files to the project.
+ *   node test/dev-fake.mjs [--port 4778] [--page dist] [--rate 4] [--lang vi] [--bad-key] [--cut 5] [--big 50000] [--lines 100000]
+ * --cut breaks the line of events every so many seconds. --big adds that many files to the project. --lines makes the first command print that much.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -45,10 +45,22 @@ function unframe(data) {
 }
 
 /** Starts it and gives back where it is. `cutNow()` breaks every line of events once, `down(ms)` is a server nobody can reach for a while. */
-export async function devFake({ port = 0, page = null, cut = 0, big = 0, token = randomBytes(16).toString("hex"), ...options } = {}) {
+export async function devFake({ port = 0, page = null, cut = 0, big = 0, many = 0, token = randomBytes(16).toString("hex"), ...options } = {}) {
   const files = options.files ?? await sampleFiles();
   for (let i = 0; i < big; i++) files[`many/${String(i % 200).padStart(3, "0")}/file-${i}.js`] = `export const n = ${i};\n`;
   const demo = new DemoServer({ ...options, files });
+  let left = many;
+  if (many) demo.listen(0, ({ agent, body }) => {
+    if (body.kind !== "run" || body.run.state !== "running" || left !== many) return;
+    const { id } = body.run;
+    const print = () => {
+      let text = "";
+      for (let n = 0; n < 500 && left > 0; n++, left--) text += left % 9973 ? `\x1b[36mline ${many - left}\x1b[0m of a very long output\n` : `\x1b[31msrc/tax.js:${left % 5 + 1}:3: error: number ${many - left}\x1b[0m\n`;
+      demo.say({ kind: "output", run: id, text }, agent);
+      if (left > 0) setTimeout(print, 5);
+    };
+    setTimeout(print, 5);
+  });
   const lines = new Set(), sockets = new Map();
   const refuse = (response, status, code, message) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ code, message, detail: null }));
   /** Why a request is turned away, as `[status, code]`, or nothing. */
@@ -135,6 +147,6 @@ export async function devFake({ port = 0, page = null, cut = 0, big = 0, token =
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const flag = (name, usual) => { const at = process.argv.indexOf(`--${name}`); return at < 0 ? usual : process.argv[at + 1]; };
-  const { address } = await devFake({ port: Number(flag("port", 4778)), page: flag("page", "dist"), rate: Number(flag("rate", 1)), lang: flag("lang", "en"), cut: Number(flag("cut", 0)), big: Number(flag("big", 0)), badKey: process.argv.includes("--bad-key"), token: flag("token", undefined) });
+  const { address } = await devFake({ port: Number(flag("port", 4778)), page: flag("page", "dist"), rate: Number(flag("rate", 1)), lang: flag("lang", "en"), cut: Number(flag("cut", 0)), big: Number(flag("big", 0)), many: Number(flag("lines", 0)), badKey: process.argv.includes("--bad-key"), token: flag("token", undefined) });
   console.log(address);
 }

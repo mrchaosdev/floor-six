@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { GitBranch, Menu, RotateCw, Unplug } from "lucide-react";
+import { ChevronDown, GitBranch, Menu, RotateCw, Search, Unplug } from "lucide-react";
 import type { DevWords } from "@/content/dev";
 import type { Look } from "@/content/looks";
 import { cn } from "@/lib/cn";
@@ -9,14 +9,17 @@ import type { Lang } from "@/team/jobs";
 import { spentOn, type Book, type DevStore } from "@/dev/store";
 import type { Project } from "@/dev/wire";
 import { money, short } from "@/dev/desk";
+import { KEYS } from "@/dev/keys";
+import { useSettings } from "@/dev/settings";
 import { LookPicker } from "../LookPicker";
 
-type Props = { director: Director; look: Look; lang: Lang; words: DevWords; store: DevStore; project: Project | null; book: Book | null; onLang: () => void };
+type Props = { director: Director; look: Look; lang: Lang; words: DevWords; store: DevStore; project: Project | null; book: Book | null; onLang: () => void; /** Opens the list of everything that can be done. */ onKeys?: () => void; /** Goes to another project. */ onChange?: () => void };
 
 /** Where you are, what it costs so far, and the way to the rest of Floor Six. */
-export function DevTop({ director, look, lang, words, store, project, book, onLang }: Props) {
+export function DevTop({ director, look, lang, words, store, project, book, onLang, onKeys, onChange }: Props) {
   const { line } = useSyncExternalStore(store.subscribe, store.get);
   const { top } = words;
+  const { keys } = useSettings();
   const git = project?.git;
   const spend = book ? spentOn(book) : null;
   const share = book?.job.budget && spend?.usd ? Math.min(1, spend.usd / book.job.budget) : 0;
@@ -25,7 +28,7 @@ export function DevTop({ director, look, lang, words, store, project, book, onLa
       <a href={to("work")} className="f6-big text-[1.6rem] text-[var(--sun)]" style={{ textWrap: "nowrap" }}>Floor Six</a>
       {project ? (
         <div className="dev-top-project flex min-w-0 items-center gap-2">
-          <h1 tabIndex={-1} title={project.path} className="truncate font-semibold text-white">{project.name}</h1>
+          <h1 tabIndex={-1} title={project.path} className="min-w-0 font-semibold text-white">{onChange ? <button type="button" onClick={onChange} title={`${top.change}\n${project.path}`} className="flex max-w-full items-center gap-1 hover:text-[var(--sun)]"><span className="truncate">{project.name}</span><ChevronDown size={13} aria-hidden className="shrink-0 text-[var(--dim)]" /></button> : <span className="block truncate max-sm:sr-only">{project.name}</span>}</h1>
           <span title={git?.dirty ? top.dirty(git.dirty) : undefined} className="flex min-w-0 items-center gap-1 text-[var(--dim)] max-sm:hidden"><GitBranch size={13} aria-hidden className="shrink-0" /><span className="truncate">{git ? git.branch ?? top.noBranch : top.noGit}</span>{git?.dirty ? <b className="font-semibold text-[var(--sun)]">±{git.dirty}<span className="sr-only"> {top.dirty(git.dirty)}</span></b> : null}</span>
         </div>
       ) : null}
@@ -36,6 +39,7 @@ export function DevTop({ director, look, lang, words, store, project, book, onLa
         {spend ? <span title={top.spend} className="flex items-center gap-2 max-sm:hidden"><b className="font-semibold text-white">{money(spend.usd, lang)}</b>{book?.job.budget ? <><i aria-hidden className="h-1.5 w-14 bg-[var(--t5)]"><i className="block h-full bg-[var(--sun)]" style={{ width: `${share * 100}%` }} /></i><span className="text-[var(--dim)]">/ {money(book.job.budget, lang)}</span></> : null}<span className="text-[var(--dim)] max-xl:hidden">{short(spend.input + spend.output, lang)} {top.tokens}</span></span> : null}
         <nav aria-label="Floor Six" className="dev-top-links flex max-[106.25rem]:hidden">{top.links.map(([id, label]) => <a key={id} href={to(id)} aria-current={id === "work" ? "page" : undefined} className={cn("px-2 py-1 hover:text-white", id === "work" && "text-white")}>{label}</a>)}</nav>
         <div className="dev-top-looks max-md:hidden [--cool:var(--t5)] [--ink:var(--t2)] [&_[role=group]]:border [&_[role=group]]:border-[var(--t2)] [&_[role=group]]:bg-transparent [&_[role=group]]:font-medium [&_button]:px-2 [&_button]:py-0.5"><LookPicker director={director} look={{ ...look, lang }} /></div>
+        {onKeys ? <button type="button" onClick={onKeys} title={top.keys} aria-label={top.keys} className="soft text-[12px]"><Search size={12} aria-hidden /><kbd className="code max-md:hidden">{keys.palette ?? KEYS.palette}</kbd></button> : null}
         <button type="button" lang={lang === "vi" ? "en" : "vi"} aria-label={top.language} title={top.language} onClick={onLang} className="soft">{lang === "vi" ? "EN" : "VI"}</button>
         <details className="relative min-[106.25rem]:hidden" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
           <summary aria-label={top.menu} className="icon cursor-pointer list-none"><Menu size={16} aria-hidden /></summary>

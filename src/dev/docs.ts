@@ -29,12 +29,15 @@ export class Docs {
   private listeners = new Set<() => void>();
   /** Room for the editor to keep its own things about a file, such as what can be undone. */
   readonly kept = new Map<string, unknown>();
+  /** When the person last saved a file here. */
+  private saves = new Map<string, number>();
 
   constructor(link: Link, project: string) { this.link = link; this.project = project; }
 
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   get = (path: string) => this.docs.get(path);
   dirty = () => [...this.docs.values()].filter((doc) => doc.dirty).map(({ path }) => path);
+  savedAt = (path: string) => this.saves.get(path) ?? null;
   /** What you have now, saved or not. */
   now = (path: string) => this.live.get(path)?.() ?? this.docs.get(path)?.text ?? "";
 
@@ -92,6 +95,7 @@ export class Docs {
     this.set(path, { saving: true });
     try {
       const { stamp, size } = await this.link.call<Saved>("PUT", `/projects/${this.project}/file`, { path, text, stamp: doc.stamp });
+      this.saves.set(path, Date.now());
       this.set(path, { saving: false, text, stamp, size, dirty: this.now(path) !== text });
       return true;
     } catch (error) {

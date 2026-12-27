@@ -16,7 +16,7 @@ export type Hearing = { print(data: string | Uint8Array): void; closed(code: num
 export type Link = {
   demo: boolean;
   /** `path` comes without `/api/dev`. */
-  call<T = void>(method: string, path: string, body?: unknown): Promise<T>;
+  call<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T>;
   /** Hands over every event after `after`. Comes back when the line breaks, and throws a `DevError` when the server says no. */
   events(after: number, hear: (event: Event) => void, signal: AbortSignal): Promise<void>;
   /** Connects to a terminal that is open already. */
@@ -53,8 +53,8 @@ export function httpLink(base: string, token: string): Link {
   };
   return {
     demo: false,
-    async call<T>(method: string, path: string, body?: unknown) {
-      const answer = await ask(method, path, body);
+    async call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) {
+      const answer = await ask(method, path, body, signal);
       return (answer.status === 204 ? undefined : await answer.json()) as T;
     },
     async events(after, hear, signal) {

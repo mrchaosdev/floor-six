@@ -1,104 +1,18 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { ArrowDown, ArrowUp, Check, Columns2, FileCode2, Rows2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowDown, ArrowUp, Check, Columns2, FileCode2, MessageSquare, Rows2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useDesk, useDoc, useRows } from "@/dev/desk";
+import { useDesk, useDoc } from "@/dev/desk";
 import { diffOf } from "@/dev/diff";
-import { COLOR_RULES, languageOf, paintLines, type Span } from "@/dev/paint";
+import { callOf, inkOf } from "@/dev/faces";
 import { nameOf, parentOf } from "@/dev/tree";
-import type { Diff, DiffLine, FileDiff, GitMark } from "@/dev/wire";
-
-type Cell = { line: DiffLine; spans: Span[] | null } | null;
-type Row = { hunk: string } | { hunk?: undefined; left: Cell; right: Cell };
-const TALL = 20;
-const MARK: Record<GitMark, [string, string]> = { added: ["A", "text-[var(--green)]"], changed: ["M", "text-[var(--sun)]"], deleted: ["D", "text-[var(--red)]"], renamed: ["R", "text-[var(--blue)]"], untracked: ["U", "text-[var(--green)]"], conflict: ["!", "text-[var(--red)]"] };
-const SIDE = "floor-six-dev-side";
-const wantsSide = () => { try { return localStorage.getItem(SIDE) === "1"; } catch { return false; } };
-
-/** The lines of a file, coloured as soon as its language has been fetched. */
-function useCells(file: FileDiff | undefined): Cell[][] {
-  const [paint, setPaint] = useState<{ file: FileDiff; old: Span[][]; now: Span[][] } | null>(null);
-  useEffect(() => {
-    if (!file) return;
-    let live = true;
-    void languageOf(file.path).then((found) => {
-      if (!live || !found) return;
-      const all = file.hunks.flatMap(({ lines }) => lines);
-      const of = (kind: DiffLine["kind"]) => paintLines(all.filter((line) => line.kind !== kind).map(({ text }) => text), found.support);
-      setPaint({ file, old: of("add"), now: of("del") });
-    });
-    return () => { live = false; };
-  }, [file]);
-  return useMemo(() => {
-    const colors = paint?.file === file ? paint : null;
-    let [old, now] = [0, 0];
-    return (file?.hunks ?? []).map(({ lines }) => lines.map((line) => { const spans = line.kind === "del" ? colors?.old[old] : colors?.now[now]; if (line.kind !== "add") old++; if (line.kind !== "del") now++; return { line, spans: spans ?? null }; }));
-  }, [file, paint]);
-}
-
-/** What goes out on the left, what comes in on the right, next to each other. */
-function pairs(cells: Cell[]): Row[] {
-  const rows: Row[] = [];
-  for (let n = 0; n < cells.length;) {
-    if (cells[n]!.line.kind === "same") { rows.push({ left: cells[n], right: cells[n] }); n++; continue; }
-    const out: Cell[] = [], into: Cell[] = [];
-    while (cells[n] && cells[n]!.line.kind !== "same") { (cells[n]!.line.kind === "del" ? out : into).push(cells[n]); n++; }
-    for (let i = 0; i < Math.max(out.length, into.length); i++) rows.push({ left: out[i] ?? null, right: into[i] ?? null });
-  }
-  return rows;
-}
-
-/** Drawn once, and left alone while you scroll past. */
-const Line = memo(function Line({ row, n, side, kinds }: { row: Row; n: number; side: boolean; kinds: Record<DiffLine["kind"], string> }) {
-  const style = { top: n * TALL, height: TALL, lineHeight: `${TALL}px` };
-  const text = (cell: Cell, which: "old" | "new" | "both") => {
-    const kind = cell?.line.kind;
-    return (
-      <span className={cn("flex min-w-0 flex-1", kind === "add" && "bg-[#1c4a34]/70", kind === "del" && "bg-[#5c2434]/70", !cell && "bg-[#ffffff08]")}>
-        {which === "new" ? null : <span className="w-11 shrink-0 pr-2 text-right text-[var(--dim)] select-none">{cell?.line.old}</span>}
-        {which === "old" ? null : <span className="w-11 shrink-0 pr-2 text-right text-[var(--dim)] select-none">{cell?.line.new}</span>}
-        <span className={cn("w-5 shrink-0 pr-1 text-center select-none", kind === "add" ? "text-[var(--green)]" : "text-[var(--red)]")}>{kind === "add" ? "+" : kind === "del" ? "−" : ""}{kind && kind !== "same" ? <span className="sr-only">{kinds[kind]}</span> : null}</span>
-        <span className="whitespace-pre [tab-size:4]">{cell?.spans ? cell.spans.map(({ text, look }, n) => (look ? <i key={n} className={`not-italic ${look}`}>{text}</i> : text)) : cell?.line.text}</span>
-      </span>
-    );
-  };
-  if (row.hunk !== undefined) return <div className="dev-diff-hunk absolute inset-x-0 bg-[var(--t5)] px-3 text-[12px] text-[var(--dim)]" style={style}>{row.hunk}</div>;
-  return <div className={cn("dev-diff-row absolute inset-x-0 flex", side && "gap-px")} style={style}>{side ? <>{text(row.left, "old")}{text(row.right, "new")}</> : text(row.left, "both")}</div>;
-});
-
-function DiffLines({ file, side, label, box }: { file: FileDiff; side: boolean; label: string; box: RefObject<HTMLDivElement | null> }) {
-  const { words } = useDesk();
-  const cells = useCells(file);
-  const rows = useMemo(() => cells.flatMap((all, n): Row[] => {
-    const { oldStart, oldLines, newStart, newLines } = file.hunks[n];
-    return [{ hunk: `@@ -${oldStart},${oldLines} +${newStart},${newLines} @@` }, ...(side ? pairs(all) : all.map((cell): Row => ({ left: cell, right: cell })))];
-  }), [cells, file, side]);
-  const { from, to } = useRows(box, rows.length, TALL);
-  const long = useMemo(() => Math.max(20, ...file.hunks.flatMap(({ lines }) => lines.map(({ text }) => text.replaceAll("\t", "    ").length))), [file]);
-  // Where each change starts, for the keys that jump.
-  const stops = useMemo(() => rows.flatMap((row, n) => { const changed = (one: Row | undefined) => Boolean(one && one.hunk === undefined && (one.left?.line.kind !== "same" || one.right?.line.kind !== "same")); return changed(row) && !changed(rows[n - 1]) ? [n] : []; }), [rows]);
-  const jump = (way: 1 | -1) => {
-    const host = box.current;
-    if (!host) return;
-    const here = Math.round(host.scrollTop / TALL) + 3;
-    const next = way > 0 ? stops.find((n) => n > here) : stops.findLast((n) => n < here);
-    if (next !== undefined) host.scrollTop = Math.max(0, (next - 3) * TALL);
-  };
-  const key = (event: KeyboardEvent) => { if (event.ctrlKey || event.metaKey || event.altKey) return; if (event.key === "n" || event.key === "p") { event.preventDefault(); jump(event.key === "n" ? 1 : -1); } };
-  useEffect(() => { if (box.current) box.current.scrollTop = Math.max(0, ((stops[0] ?? 0) - 6) * TALL); }, [file.path]);
-
-  return (
-    <div ref={box} tabIndex={0} role="region" aria-label={label} onKeyDown={key} className="dev-diff-lines code relative min-h-0 flex-1 overflow-auto text-[12.5px]">
-      <style>{COLOR_RULES}</style>
-      <div className="dev-diff-space relative" style={{ height: rows.length * TALL, minWidth: side ? `calc(${long * 2}ch + 10rem)` : `calc(${long}ch + 8rem)` }}>
-        {rows.slice(from, to).map((row, i) => <Line key={from + i} row={row} n={from + i} side={side} kinds={words.diff.kinds} />)}
-      </div>
-    </div>
-  );
-}
+import type { Diff } from "@/dev/wire";
+import { DevLines, type Said } from "./DevLines";
+import { MARK } from "./mark";
+import { keepSide, wantsSide } from "./side";
 
 /** What the team changed: one file after the other, ready to be taken along or left out. */
 export default function DevDiff() {
-  const { book, words, link, tell, whose, showDiff, openFile } = useDesk();
+  const { book, words, link, tell, whose, showDiff, openFile, diffAt, pinned, setPinned, goTo } = useDesk();
   const { diff: say } = words;
   const [diff, setDiff] = useState<Diff | null>(null);
   const [at, setAt] = useState("");
@@ -121,7 +35,23 @@ export default function DevDiff() {
   const makers = (book?.agents ?? []).filter(({ id }) => book?.files[id]);
   const takes = book?.job.state === "ready" && !whose;
   const taken = files.filter(({ path }) => !left.has(path));
-  const swap = () => { const next = !side; setSide(next); try { localStorage.setItem(SIDE, next ? "1" : "0"); } catch { /* private window */ } };
+  const swap = () => { setSide(!side); keepSide(!side); };
+  useEffect(() => { if (diffAt) setAt(diffAt.path); }, [diffAt]);
+  // Notes go to whoever wrote the file, also when everybody's changes are shown together.
+  const writer = (path: string) => whose ?? makers.findLast(({ id }) => book!.files[id].files.some((one) => one.path === path))?.id ?? null;
+  const path = file?.path;
+  const said = useMemo((): Said[] => {
+    const name = (id: string) => { const agent = book?.agents.find((one) => one.id === id); return <b className="font-semibold" style={{ color: inkOf(agent) }}>{callOf(id, book?.agents)}</b>; };
+    const mine = (one: { paper: string; path: string | null; agent: string }) => one.path === path && (!whose || one.agent === whose);
+    return [
+      ...(book?.notes ?? []).filter(({ note }) => mine(note)).map(({ id, note, reply }): Said => ({ id, line: note.line, quote: note.quote, full: `${note.text}${reply ? `\n${reply.text}` : ""}`, text: <>{name(note.agent)} {note.text} <span className="text-[var(--dim)]">{reply ? `${reply.changed ? words.notes.done : words.notes.kept}: ${reply.text}` : words.notes.waiting}</span></> })),
+      ...pinned.filter(mine).map((note, n): Said => ({ id: `pin${n}`, line: note.line, quote: note.quote, full: note.text, text: <>{name(note.agent)} {note.text} <span className="text-[var(--dim)]">{words.notes.unsent}</span></>, onPress: () => goTo("you") })),
+    ];
+  }, [book?.notes, book?.agents, pinned, path, whose, words]);
+  const maker = file ? writer(file.path) : null;
+  // Somebody who was sent home cannot answer any more.
+  const hears = maker && !["accepted", "stopped", "failed"].includes(book!.job.state);
+  const count = (path: string) => (book?.notes ?? []).filter(({ note }) => note.path === path).length + pinned.filter((note) => note.path === path).length;
   const accept = async () => { setBusy(true); try { await link.call("POST", `/jobs/${job}/accept`, { files: left.size ? taken.map(({ path }) => path) : null }); } catch (error) { tell(error); } setBusy(false); };
   const press = (name: "n" | "p") => { box.current?.focus({ preventScroll: true }); box.current?.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: name, bubbles: true })); };
   const step = (event: KeyboardEvent, n: number) => { const next = { ArrowDown: n + 1, ArrowUp: n - 1 }[event.key]; if (next === undefined || !files[next]) return; event.preventDefault(); setAt(files[next].path); list.current?.querySelectorAll<HTMLElement>("[data-file]")[next]?.focus(); };
@@ -148,12 +78,13 @@ export default function DevDiff() {
                 <button type="button" data-file aria-current={path === file.path} title={path} onClick={() => setAt(path)} onKeyDown={(event) => step(event, n)} className={cn("flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left", path === file.path && "text-white")}>
                   <span className={cn("w-3 text-[12px] font-bold", MARK[mark][1])}>{MARK[mark][0]}</span>
                   <span className="min-w-0 flex-1 truncate">{nameOf(path)} <span className="text-[11px] text-[var(--dim)]">{parentOf(path)}</span></span>
+                  {count(path) ? <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--sun)]"><MessageSquare size={11} aria-hidden />{count(path)}</span> : null}
                   <span className="code shrink-0 text-[11px]"><span className="text-[var(--green)]">+{added}</span> <span className="text-[var(--red)]">−{removed}</span></span>
                 </button>
               </li>
             ))}
           </ul>
-          {file.binary ? <p className="p-4">{say.binary}</p> : <DiffLines file={file} side={side} label={say.lines(file.path)} box={box} />}
+          {file.binary ? <p className="p-4">{say.binary}</p> : <DevLines file={file} side={side} label={say.lines(file.path)} box={box} said={said} at={diffAt?.path === file.path ? diffAt : null} onSay={hears ? (line, quote, text) => setPinned((old) => [...old, { agent: maker, paper: "diff", version: book!.files[maker]?.version ?? 1, path: file.path, line, quote, text }]) : undefined} />}
         </div>
       )}
     </div>
@@ -171,7 +102,7 @@ export function DevCompare({ path }: { path: string }) {
   return (
     <div className="dev-diff-compare flex h-full min-h-0 flex-col">
       <div className="dev-diff-sides flex flex-none border-b py-1 font-semibold"><span className="flex-1 px-3 text-[var(--red)]">− {words.diff.disk}</span><span className="flex-1 px-3 text-[var(--green)]">+ {words.diff.mine}</span></div>
-      <DiffLines file={file} side label={words.diff.lines(path)} box={box} />
+      <DevLines file={file} side label={words.diff.lines(path)} box={box} />
     </div>
   );
 }

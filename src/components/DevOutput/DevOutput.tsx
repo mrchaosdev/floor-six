@@ -1,36 +1,52 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, LoaderCircle, Square, X, type LucideIcon } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, LoaderCircle, Square, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useDesk, useRows } from "@/dev/desk";
+import { useDesk, useRows, type Desk } from "@/dev/desk";
 import { inkOf } from "@/dev/faces";
-import { piecesOf } from "@/dev/ansi";
+import { Lines, type Piece } from "@/dev/ansi";
 import { placesIn } from "@/dev/places";
 import type { RunState } from "@/dev/wire";
 
 const SIGN: Record<RunState, [LucideIcon, string]> = { running: [LoaderCircle, "text-[var(--sun)] animate-[dev-turn_1.6s_linear_infinite] motion-reduce:animate-none"], passed: [Check, "text-[var(--green)]"], failed: [X, "text-[var(--red)]"], stopped: [Square, "text-[var(--dim)]"] };
 const TALL = 19;
 
+/** The output of a run, cut into lines. What was read already is not read again. */
+export function useLines(id: string | undefined, text: string): Lines {
+  const old = useRef<{ id?: string; text: string; lines: Lines } | null>(null);
+  return useMemo(() => {
+    const before = old.current?.id === id ? old.current : null;
+    if (before?.text === text) return before!.lines;
+    const lines = Lines.of(text, before?.lines ?? null, before?.text ?? "");
+    old.current = { id, text, lines };
+    return lines;
+  }, [id, text]);
+}
+
 /** What the agents ran and what came out of it, as it comes. */
 export function DevOutput({ head }: { head: ReactNode }) {
   const { book, words, openNamed } = useDesk();
   const { output: say } = words;
   const [picked, setPicked] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const down = useRef(true);
   const runs = book?.runs ?? [];
   const run = runs.find(({ id }) => id === picked) ?? runs.at(-1);
-  const lines = useMemo(() => (run?.text ?? "").replace(/\n$/, "").split("\n").map((line) => line.replace(/^.*\r(?!$)/, "").replace(/\r$/, "")), [run?.text]);
-  const { from, to } = useRows(box, lines.length, TALL);
-  const long = useMemo(() => lines.reduce((most, line) => Math.max(most, line.length), 0), [lines]);
+  const text = run?.text ?? "";
+  const lines = useLines(run && `${book!.job.id} ${run.id}`, text);
+  const only = bad && lines.bad.length > 0;
+  const count = only ? lines.bad.length : lines.count;
+  const { from, to } = useRows(box, count, TALL);
   // It stays at the end, unless you went up to read.
-  useEffect(() => { const host = box.current; if (host && down.current) host.scrollTop = host.scrollHeight; }, [lines]);
+  useEffect(() => { const host = box.current; if (host && down.current) host.scrollTop = host.scrollHeight; }, [text, only]);
   useEffect(() => { down.current = true; }, [run?.id]);
+  const shown = Array.from({ length: to - from }, (_, i) => (only ? lines.bad[from + i] : from + i));
   return (
     <section aria-label={say.title} className="dev-output flex h-full min-h-0 flex-col">
-      <div className="dev-output-head head">{head}</div>
+      <div className="dev-output-head head">{head}{lines.bad.length ? <button type="button" aria-pressed={bad} onClick={() => setBad(!bad)} title={bad ? say.everything : say.bad} className={cn("flex h-[22px] items-center gap-1 px-2 font-medium", bad ? "bg-[var(--red)] text-[#14182f]" : "text-[var(--red)] hover:bg-[var(--t5)]")}><TriangleAlert size={12} aria-hidden />{lines.bad.length}<span className="sr-only"> {bad ? say.everything : say.bad}</span></button> : null}</div>
       {!run ? <p className="px-3 text-[var(--dim)]">{say.none}</p> : (
         <div className="dev-output-body flex min-h-0 flex-1">
-          <ul className="w-[42%] max-w-64 flex-none overflow-auto border-r pb-1">
+          <ul className="w-[38%] max-w-64 flex-none overflow-auto border-r pb-1">
             {[...runs].reverse().map((one) => {
               const [Sign, look] = SIGN[one.state];
               const agent = book?.agents.find(({ id }) => id === one.agent);
@@ -38,12 +54,8 @@ export function DevOutput({ head }: { head: ReactNode }) {
             })}
           </ul>
           <div ref={box} tabIndex={0} role="region" aria-label={run.command} onScroll={(event) => { const host = event.currentTarget; down.current = host.scrollTop + host.clientHeight > host.scrollHeight - 24; }} className="dev-output-lines code relative min-w-0 flex-1 overflow-auto bg-[var(--t1)] text-[12px]">
-            <div className="dev-output-space relative" style={{ height: lines.length * TALL + 8, minWidth: `${long + 2}ch` }}>
-              {lines.slice(from, to).map((line, i) => (
-                <p key={from + i} className="absolute left-3 whitespace-pre" style={{ top: (from + i) * TALL + 4, lineHeight: `${TALL}px` }}>
-                  {piecesOf(line).map(({ text, color, bold }, n) => <span key={n} style={{ color, fontWeight: bold ? 700 : undefined }}>{linked(text, openNamed)}</span>)}
-                </p>
-              ))}
+            <div className="dev-output-space relative" style={{ height: count * TALL + 8, minWidth: `${Math.min(lines.long, 5000) + 2}ch` }}>
+              {shown.map((n, i) => <Row key={n} line={lines.lines[n]} pieces={lines.pieces(n)} top={(from + i) * TALL + 4} onOpen={openNamed} />)}
             </div>
           </div>
         </div>
@@ -52,8 +64,12 @@ export function DevOutput({ head }: { head: ReactNode }) {
   );
 }
 
+const Row = memo(function Row({ pieces, top, onOpen }: { line: string; pieces: Piece[]; top: number; onOpen: Desk["openNamed"] }) {
+  return <p className="absolute left-3 whitespace-pre" style={{ top, lineHeight: `${TALL}px` }}>{pieces.map(({ text, color, back, bold, faint, under }, n) => <span key={n} style={{ color, background: back, fontWeight: bold ? 700 : undefined, opacity: faint ? 0.7 : undefined, textDecoration: under ? "underline" : undefined }}>{linked(text, onOpen)}</span>)}</p>;
+}, (a, b) => a.line === b.line && a.top === b.top);
+
 /** File names can be pressed. */
-function linked(text: string, open: (name: string, place?: { line: number; column?: number }) => void): ReactNode {
+function linked(text: string, open: Desk["openNamed"]): ReactNode {
   const found = placesIn(text);
   if (!found.length) return text;
   let at = 0;

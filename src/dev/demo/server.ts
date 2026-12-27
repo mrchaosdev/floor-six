@@ -41,6 +41,9 @@ export class DemoServer {
   private work: Record<string, Record<string, string | null>> = {};
   private kept: Text = {};
   private accepted: Text | null = null;
+  /** The changes of jobs that are over, to look at again. */
+  private past = new Map<string, Diff>();
+  private whose = new Map<string, Record<string, string[]>>();
   private opened = new Set<string>();
   private stopped = new Set<string>();
   private held = new Set<string>();
@@ -105,7 +108,8 @@ export class DemoServer {
       return undefined;
     }
     if (what === "jobs") {
-      const job = this.job;
+      const job = this.job, over = this.past.get(id);
+      if (over && sub === "diff") { const files = this.whose.get(id)?.[query.get("agent") ?? ""]; return query.get("agent") ? { files: over.files.filter(({ path }) => files?.includes(path)) } satisfies Diff : over; }
       if (!job || job.id !== id) throw new Refused("notFound", "There is no such job.");
       return this.inJob(job, sub, more, query, body);
     }
@@ -296,6 +300,10 @@ export class DemoServer {
 
   private start(given: NewJob): Job {
     if (this.job && !["accepted", "stopped", "failed"].includes(this.job.state)) throw new Refused("notNow", "Another job is still going.");
+    if (this.job) {
+      this.past.set(this.job.id, this.changes(null));
+      this.whose.set(this.job.id, Object.fromEntries(Object.entries(this.work).map(([id, files]) => [id, Object.keys(files)])));
+    }
     this.job = { id: `j${++this.count}`, project: "p1", text: given.text, state: "planning", trust: given.trust, budget: given.budget, spend: { ...NONE }, created: Date.now() };
     this.agents.clear(); this.stopped.clear(); this.held.clear(); this.opened.clear();
     this.work = {}; this.kept = { ...this.disk }; this.accepted = null; this.paused = false;
@@ -349,6 +357,8 @@ export class DemoServer {
     return Object.assign({}, ...Object.entries(this.work).filter(([id]) => (agent ? id === agent : !this.stopped.has(id))).map(([, files]) => files));
   }
 
+  private changes(agent: string | null): Diff { return { files: Object.entries(this.made(agent)).flatMap(([path, text]) => diffOf(path, this.kept[path] ?? null, text) ?? []) }; }
+
   private inJob(job: Job, sub: string, more: string | undefined, query: URLSearchParams, body: unknown): unknown {
     if (sub === "approve") {
       if (job.state !== "approval") throw new Refused("notNow", "There is nothing to approve now.");
@@ -372,8 +382,7 @@ export class DemoServer {
       return all;
     }
     if (sub === "diff") {
-      const files = Object.entries(this.made(query.get("agent"))).flatMap(([path, text]) => diffOf(path, this.kept[path] ?? null, text) ?? []);
-      return { files } satisfies Diff;
+      return this.changes(query.get("agent"));
     }
     if (sub === "accept") {
       if (job.state !== "ready") throw new Refused("notNow", "It is not ready yet.");

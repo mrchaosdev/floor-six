@@ -12,7 +12,7 @@ type Kept = { state: EditorState; turn: number; top: number };
 export type Spot = { line: number; column: number; chosen: number; cursors: number };
 
 const THEME = EditorView.theme({
-  "&": { height: "100%", backgroundColor: "var(--t0)", color: "#e6eaff", fontSize: "13px" },
+  "&": { height: "100%", backgroundColor: "var(--t0)", color: "#e6eaff", fontSize: "var(--code-size)" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--code)", lineHeight: "1.55", scrollbarColor: "var(--t2) transparent", scrollbarWidth: "thin" },
   ".cm-content": { caretColor: "var(--sun)" },

@@ -29,7 +29,7 @@ export function DevYou() {
   const state = book?.job.state;
 
   return (
-    <section aria-label={say.title} className="dev-you flex h-full min-h-0 flex-col">
+    <section aria-label={say.title} className="dev-you flex min-h-0 flex-1 flex-col">
       <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2>{book && state ? <span className={cn("pr-2 font-medium", ["approval", "ready"].includes(state) ? "text-[var(--sun)]" : "text-[var(--dim)]")}>{say.states[state]}</span> : null}</div>
       <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
         <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
@@ -54,7 +54,7 @@ export function DevYou() {
           {book?.summary && (state === "ready" || state === "accepted") ? (
             <div className={cn("dev-you-ready", CARD, state === "ready" && "border-[var(--sun)]")}>
               <h3 className="flex items-center gap-2 font-semibold text-white"><CheckCheck size={14} aria-hidden className="text-[var(--green)]" />{state === "ready" ? say.ready : say.accepted}</h3>
-              <p className="mt-1">{book.summary.text}</p>
+              <p title={state === "accepted" ? book.summary.text : undefined} className={cn("mt-1", state === "accepted" && "line-clamp-2")}>{book.summary.text}</p>
               <div className="dev-you-ready-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap">
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
                 {state === "ready" ? <button type="button" disabled={busy} onClick={() => void call("accept", { files: null })} className="key px-1"><Check size={14} aria-hidden />{say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}

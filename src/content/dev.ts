@@ -1,10 +1,11 @@
 import type { Lang } from "@/team/jobs";
 import type { PageId } from "@/content/pages";
-import type { AgentState, ErrorCode, GitMark, JobState, LineKind, Role, Trust } from "@/dev/wire";
+import type { AgentState, ErrorCode, GitMark, JobState, LineKind, Role } from "@/dev/wire";
+import { DESK_EN, DESK_VI, MORE_EN, MORE_VI } from "./dev-desk";
 
 const list = (names: string[], and: string) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`);
 
-const EN = {
+const FIRST_EN = {
   top: {
     demo: "Demo", demoWhy: "A sample project in this page. No real AI, nothing is spent and nothing on your computer is touched.",
     links: [["work", "Work"], ["learn", "Learn"], ["plan", "Plan your own"], ["team", "The team"], ["connect", "Your API"], ["help", "Questions"]] as [PageId, string][],
@@ -13,7 +14,6 @@ const EN = {
     spend: "Spent on this job", tokens: "tokens", dirty: (n: number) => `${n} changed ${n === 1 ? "file" : "files"} not committed`, noGit: "no git", noBranch: "no branch",
   },
   tabs: { team: "Team", files: "Files", code: "Code", you: "For you", terminal: "Terminal", label: "Parts of the desk" },
-  open: { title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", what: "Agents work on a copy. Your files change only when you accept the result." },
   tree: {
     title: "Files", file: "New file", folder: "New folder", shut: "Close all folders", filter: "Filter by name", none: "No file has that name.", empty: "This folder is empty.",
     more: "This folder has more files than fit here. Use the filter.", moreFound: "Only the first 100. Type a little more.",
@@ -48,8 +48,7 @@ const EN = {
   },
   notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
   brief: {
-    title: "Hand out a job", text: "What should be done?", demo: "The demo has one recorded job.", budget: "At most", go: "Make a plan", next: "Next job", trust: "Without asking",
-    trusts: { askAll: ["Nothing", "Asks before every command."], askSome: ["Safe commands", "Runs tests and reads by itself. Asks before anything else."], inFolder: ["All in its own copy", "Asks only to go outside, such as to the internet."] } as Record<Trust, [string, string]>,
+    title: "Hand out a job", text: "What should be done?", demo: "The demo has one recorded job.", budget: "At most", go: "Make a plan", next: "Next job",
   },
   plan: {
     title: "Plan", version: (n: number) => `version ${n}`, together: (n: number) => (n > 1 ? `${n} at the same time` : "first"), then: (n: number) => (n > 1 ? `then ${n} at the same time` : "then"), who: "Who", name: "Part", brief: "What to do", files: "Files it will touch", done: "Done when", estimate: "about", after: "After", remove: (name: string) => `Leave out ${name}`,
@@ -69,7 +68,6 @@ const EN = {
     title: "Log", none: "Every step of the team shows up here.", tools: { read: "reads", search: "searches", edit: "changes", run: "runs", say: "says" } as Record<string, string>, plan: "The plan is there", approve: "Waits for you", files: (n: number) => `hands in ${n} ${n === 1 ? "file" : "files"}`, asks: "asks to run", yes: (name: string) => `You let ${name} run it`, no: (name: string) => `You said no to ${name}`,
     passed: (part: string) => `${part}: good`, back: (part: string) => `${part}: sent back`, merging: (part: string) => `Merges ${part}`, merged: (part: string) => `${part} is in`, conflict: (part: string) => `${part} does not fit`, checkpoint: "Checkpoint", note: "Your note", answer: "Answer", summary: "Summary",
   },
-  scene: "A cornfield at night. A developer with a whip keeps an eye on six agents.",
   yes: "OK", dismiss: "Close",
   noFile: (name: string) => `No file called ${name} was found in this project.`,
   /** What happened, and what to do about it. */
@@ -96,9 +94,12 @@ const EN = {
   } as Record<ErrorCode, [string, string]>,
 };
 
+/** Both halves of the words in one. */
+const both = <A extends object, B extends object, C extends object>(first: A, rest: B, more: C) => ({ ...first, ...rest, ...Object.fromEntries(Object.entries(more).map(([name, words]) => [name, { ...(first as Record<string, object>)[name], ...(words as object) }])) }) as unknown as A & B & C;
+const EN = both(FIRST_EN, DESK_EN, MORE_EN);
 export type DevWords = typeof EN;
 
-const VI: DevWords = {
+const FIRST_VI: typeof FIRST_EN = {
   top: {
     demo: "Diễn thử", demoWhy: "Dự án mẫu nằm ngay trong trang này. Không có AI thật, không tốn tiền, không đụng tới máy bạn.",
     links: [["work", "Làm việc"], ["learn", "Học thử"], ["plan", "Tự chia việc"], ["team", "Cả đội"], ["connect", "Nối API"], ["help", "Hỏi đáp"]],
@@ -107,7 +108,6 @@ const VI: DevWords = {
     spend: "Đã tốn cho việc này", tokens: "token", dirty: (n) => `${n} file đã đổi, chưa commit`, noGit: "chưa có git", noBranch: "không ở nhánh nào",
   },
   tabs: { team: "Đội", files: "File", code: "Code", you: "Chờ bạn", terminal: "Terminal", label: "Các phần của bàn làm việc" },
-  open: { title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", what: "Agent làm trên bản sao. File của bạn chỉ đổi khi bạn nhận kết quả." },
   tree: {
     title: "File", file: "File mới", folder: "Thư mục mới", shut: "Đóng hết thư mục", filter: "Lọc theo tên", none: "Không có file nào tên như vậy.", empty: "Thư mục trống.",
     more: "Thư mục này nhiều file quá, không hiện hết được. Hãy lọc theo tên.", moreFound: "Mới hiện 100 file đầu. Gõ thêm vài chữ nữa.",
@@ -144,8 +144,7 @@ const VI: DevWords = {
   },
   notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
   brief: {
-    title: "Giao việc", text: "Cần làm gì?", demo: "Bản diễn thử có một việc ghi sẵn.", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo", trust: "Tự làm không cần hỏi",
-    trusts: { askAll: ["Không gì cả", "Lệnh nào cũng hỏi trước."], askSome: ["Lệnh an toàn", "Tự đọc file và chạy test. Còn lại đều hỏi."], inFolder: ["Mọi thứ trong bản sao", "Chỉ hỏi khi cần ra ngoài, như tải từ internet."] },
+    title: "Giao việc", text: "Cần làm gì?", demo: "Bản diễn thử có một việc ghi sẵn.", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo",
   },
   plan: {
     title: "Kế hoạch", version: (n) => `bản ${n}`, together: (n) => (n > 1 ? `${n} phần làm cùng lúc` : "làm trước"), then: (n) => (n > 1 ? `rồi ${n} phần cùng lúc` : "rồi tới"), who: "Ai làm", name: "Phần", brief: "Làm gì", files: "File sẽ đụng", done: "Xong khi", estimate: "khoảng", after: "Sau", remove: (name) => `Bỏ phần ${name}`,
@@ -165,7 +164,6 @@ const VI: DevWords = {
     title: "Nhật ký", none: "Từng bước của cả đội hiện ở đây.", tools: { read: "đọc", search: "tìm", edit: "sửa", run: "chạy", say: "nói" }, plan: "Có kế hoạch", approve: "Chờ bạn duyệt", files: (n) => `nộp ${n} file`, asks: "xin chạy", yes: (name) => `Bạn cho ${name} chạy`, no: (name) => `Bạn từ chối ${name}`,
     passed: (part) => `${part}: đạt`, back: (part) => `${part}: trả lại`, merging: (part) => `Gộp ${part}`, merged: (part) => `Đã gộp ${part}`, conflict: (part) => `${part} bị đụng nhau`, checkpoint: "Mốc", note: "Bạn góp ý", answer: "Trả lời", summary: "Tóm tắt",
   },
-  scene: "Ruộng ngô ban đêm. Một anh dev cầm roi canh sáu agent làm việc.",
   yes: "OK", dismiss: "Đóng",
   noFile: (name) => `Không thấy file nào tên ${name} trong dự án.`,
   errors: {
@@ -190,6 +188,8 @@ const VI: DevWords = {
     internal: ["Máy chủ gặp lỗi.", "Thử lại. Vẫn vậy thì mở lại máy chủ, file của bạn vẫn an toàn."],
   },
 };
+
+const VI: DevWords = both(FIRST_VI, DESK_VI, MORE_VI);
 
 export const devWords = (lang: Lang): DevWords => (lang === "vi" ? VI : EN);
 
