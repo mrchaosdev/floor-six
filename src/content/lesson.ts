@@ -17,7 +17,7 @@ type Lesson = {
   /** After a run: what happens without the checker? */
   bold: string; unchecked: string; again: string;
   own: {
-    title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; reset: string; live: string; script: string;
+    title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; open: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; reset: string; live: string; script: string;
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
     share: { share: string; copied: string; paste: string; byHand: string; peek: string; peekTitle: string; title: string; broken: string; close: string; watch: string; edit: string; back: string; first: string; then: string; together: (n: number) => string; noGoal: string; finish: string; unchecked: string };
   };
@@ -54,7 +54,7 @@ const EN: Lesson = {
   side: "It needs nobody else’s file, so it can start right away.", waits: (files) => `It is built on ${files}. Starting sooner would mean guessing.`,
   bold: "Run it again without {review}", unchecked: "Nobody checked this run. Open the files and look for the mistake that got through.", again: "Bring {review} back and run it again",
   own: {
-    title: "Now you are the lead", intro: "This plan has a few mistakes in it. Fix them, or write your own, then send it to the floor and see how it goes.", ask: "What do you want to have at the end?", name: "Name of this part", goal: "Done when", goalHint: "Has 20 names, each with an address", who: "Who does it", type: "Makes a", waits: "Waits for", add: "Add a part", full: "Five parts is plenty. More parts means more to put together.", remove: "Remove part", coach: "Before you run it", fine: "Clear parts, goals someone can check, and no needless waiting. Run it.", one: "One agent", team: "This team", steps: (n) => `${n} steps`,
+    title: "Now you are the lead", intro: "This plan has a few mistakes in it. Fix them, or write your own, then send it to the floor and see how it goes.", ask: "What do you want to have at the end?", name: "Name of this part", goal: "Done when", goalHint: "Has 20 names, each with an address", who: "Who does it", type: "Makes a", waits: "Waits for", add: "Add a part", full: "Five parts is plenty. More parts means more to put together.", remove: "Remove part", open: "Change part", coach: "Before you run it", fine: "Clear parts, goals someone can check, and no needless waiting. Run it.", one: "One agent", team: "This team", steps: (n) => `${n} steps`,
     run: "Run it on the floor", copy: "Copy as a prompt", reset: "Start over with the example", live: "Live AI is on. Paid makers use your credits; a model on your own computer is free.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
     kinds: { gather: "Gathers", analyse: "Analyses", make: "Makes" }, types: { text: "Text", table: "Table", poster: "Poster", page: "Page" },
     share: {
@@ -113,7 +113,7 @@ const VI: Lesson = {
   side: "Phần này không cần file của ai nên bắt đầu được ngay.", waits: (files) => `Phần này dựa trên ${files}. Làm sớm hơn thì chỉ có đoán.`,
   bold: "Chạy lại mà không có {review}", unchecked: "Lần này không ai kiểm tra. Mở các file ra và tìm lỗi đã lọt qua.", again: "Gọi {review} về rồi chạy lại",
   own: {
-    title: "Giờ bạn làm trưởng nhóm", intro: "Kế hoạch này có vài lỗi. Sửa lại hoặc viết kế hoạch của bạn, rồi cho cả đội chạy thử xem sao.", ask: "Khi xong việc bạn muốn có gì?", name: "Tên phần việc", goal: "Xong khi", goalHint: "Đủ 20 tên, tên nào cũng có địa chỉ", who: "Ai làm", type: "Làm ra", waits: "Phải chờ", add: "Thêm một phần", full: "Năm phần là đủ. Càng nhiều phần thì gộp lại càng mất công.", remove: "Xóa phần", coach: "Trước khi chạy", fine: "Các phần rõ ràng, tiêu chí kiểm tra được, không ai chờ thừa. Chạy được rồi.", one: "Một agent", team: "Cả đội này", steps: (n) => `${n} bước`,
+    title: "Giờ bạn làm trưởng nhóm", intro: "Kế hoạch này có vài lỗi. Sửa lại hoặc viết kế hoạch của bạn, rồi cho cả đội chạy thử xem sao.", ask: "Khi xong việc bạn muốn có gì?", name: "Tên phần việc", goal: "Xong khi", goalHint: "Đủ 20 tên, tên nào cũng có địa chỉ", who: "Ai làm", type: "Làm ra", waits: "Phải chờ", add: "Thêm một phần", full: "Năm phần là đủ. Càng nhiều phần thì gộp lại càng mất công.", remove: "Xóa phần", open: "Sửa phần", coach: "Trước khi chạy", fine: "Các phần rõ ràng, tiêu chí kiểm tra được, không ai chờ thừa. Chạy được rồi.", one: "Một agent", team: "Cả đội này", steps: (n) => `${n} bước`,
     run: "Cho cả đội chạy", copy: "Chép thành prompt", reset: "Làm lại từ ví dụ", live: "AI thật đang bật. Hãng trả phí sẽ trừ tiền của bạn; model chạy trên máy bạn thì miễn phí.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
     kinds: { gather: "Tìm dữ kiện", analyse: "Phân tích", make: "Làm ra" }, types: { text: "Bài viết", table: "Bảng", poster: "Poster", page: "Trang web" },
     share: {

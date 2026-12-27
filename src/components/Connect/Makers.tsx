@@ -84,7 +84,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
   };
 
   return (
-    <div className="makers grid gap-4">
+    <div className="makers grid gap-2.5">
       <p className="font-semibold">{words.pick}</p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {MAKERS.map((maker) => {

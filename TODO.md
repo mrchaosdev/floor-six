@@ -2,6 +2,58 @@
 
 Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs/PLAN.md`.
 
+## Tiếp theo: dễ dùng hơn và chia thành trang riêng
+
+Đích đến: người chưa biết gì mở lên, trong một phút có kết quả dùng được, và muốn gửi link cho người khác. Làm từ trên xuống.
+
+### 1. Chia trang
+
+| Đường dẫn | Trang | Có gì |
+|---|---|---|
+| `/` | Làm việc | Ô giao việc, cảnh văn phòng, cả đội, nhật ký, kết quả. Không còn mục nào khác bên dưới |
+| `/learn` | Học thử | Một agent hay cả đội, thử tìm lỗi trước Bờm, làm lần lượt hay cùng lúc |
+| `/plan` | Tự chia việc | Các phần của kế hoạch, link chia sẻ |
+| `/team` | Cả đội | Sáu vai, chọn model cho từng vai |
+| `/connect` | Nối API | Từng hãng, key, giá |
+| `/help` | Hỏi đáp | Câu hỏi, cách cài về máy |
+
+- [ ] Tách sáu trang, menu đánh dấu trang đang mở, nút lùi của trình duyệt chạy đúng
+- [ ] Đổi trang thì việc đang chạy vẫn chạy, có một thanh nhỏ báo tiến độ để bấm quay lại
+- [ ] Mở thẳng hoặc tải lại một trang con không bị 404, cả trên GitHub Pages lẫn bản cài về máy
+- [ ] Link cũ (`#plan=...`, `#api`, `?look=...`) vẫn mở đúng chỗ
+- [ ] Mỗi trang có tiêu đề và ảnh xem trước riêng khi gửi link
+
+### 2. Một phút đầu tiên
+
+- [ ] Lần đầu vào: một việc mẫu bấm là chạy, có lời dẫn ngắn ở từng bước, bỏ qua được
+- [ ] Chọn việc theo nhu cầu (viết, so sánh, lên lịch, học), không bắt nghĩ đề bài từ đầu
+- [ ] Việc bản miễn phí chưa làm được thì nói thẳng, rồi đưa việc gần nhất và prompt để mang đi
+- [ ] Bớt từ khó: "model", "token", "API" có giải thích ngay khi chạm vào
+- [ ] Nhờ 3 đến 5 người chưa biết gì dùng thử, ghi lại chỗ họ kẹt, sửa rồi mới giới thiệu rộng
+
+### 3. Lý do để quay lại và gửi cho người khác
+
+- [ ] Gửi kết quả bằng một link, người nhận xem được ngay
+- [ ] Trang "Việc đã làm": tìm, mở lại, làm lại với đề khác
+- [ ] Tải kết quả về Word, chép nguyên bảng sang Excel
+- [ ] Thêm việc mẫu cho người Việt: đi học, bán hàng, văn phòng, gia đình
+
+### 4. Dùng AI thật cho dễ
+
+- [ ] Nối API theo từng bước có hình: lấy key ở đâu, dán vào đâu, thử key ngay
+- [ ] Báo trước giá ước tính, đặt mức tiền tối đa cho mỗi việc
+- [ ] Ollama: tự nhận ra khi máy đang chạy sẵn, không cần key
+
+### 5. Cài về máy
+
+- [ ] Bộ cài Windows trước, macOS sau (xem mục C)
+
+### 6. Soát trước khi giới thiệu rộng
+
+- [ ] Safari, Firefox và điện thoại thật; bàn phím và trình đọc màn hình
+- [ ] Trên điện thoại, mục cả đội còn dài, gập bớt
+- [ ] README ngắn lại, GIF mới theo giao diện mới
+
 ## Đợt này
 
 Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một đội AI chia việc và mang được thứ gì đó về dùng.
