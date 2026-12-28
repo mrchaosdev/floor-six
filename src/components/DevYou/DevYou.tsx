@@ -1,6 +1,6 @@
 import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, LayoutDashboard, Settings, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { money, useDesk, useOnce } from "@/dev/desk";
+import { money, useDesk, useOnce, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import { isOver, openAsks } from "@/dev/store";
 import { DevAllow } from "../DevAllow";
@@ -33,7 +33,7 @@ export function DevYou() {
       <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
         <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
           {asks.map((asked) => <DevAllow key={asked.id} asked={asked} />)}
-          {book?.troubles.map((one) => <div key={one.agent ?? ""} className={cn("dev-you-trouble", CARD, "border-[var(--red)]")}><h3 className="flex items-center gap-2 font-semibold text-[var(--red)]"><TriangleAlert size={14} aria-hidden />{one.agent ? say.trouble(called(one.agent)) : say.states.failed}</h3><p className="mt-1 text-white">{words.errors[one.code][0]}</p><p>{words.errors[one.code][1]}</p>{one.retryIn ? <p className="mt-1 text-[var(--dim)]">{say.retry(Math.ceil(one.retryIn / 1000))}</p> : null}</div>)}
+          {book?.troubles.map((one) => <div key={one.agent ?? ""} className={cn("dev-you-trouble", CARD, "border-[var(--red)]")}><h3 className="flex items-center gap-2 font-semibold text-[var(--red)]"><TriangleAlert size={14} aria-hidden />{one.agent ? say.trouble(called(one.agent)) : say.states.failed}</h3><p className="mt-1 text-white">{whyOf(words, one)[0]}</p><p>{whyOf(words, one)[1]}</p>{one.retryIn ? <p className="mt-1 text-[var(--dim)]">{say.retry(Math.ceil(one.retryIn / 1000))}</p> : null}</div>)}
           {state === "approval" && plan ? (
             <div className={cn("dev-you-plan", CARD, "border-[var(--sun)]")}>
               <h3 className="flex items-center gap-2 font-semibold text-white"><ClipboardList size={14} aria-hidden className="text-[var(--sun)]" />{say.planTitle}</h3>

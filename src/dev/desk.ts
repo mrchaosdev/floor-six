@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { DevWords } from "@/content/dev";
 import type { Lang } from "@/team/jobs";
-import type { NewNote, Plan, Project } from "./wire";
+import type { ErrorCode, NewNote, Plan, Project } from "./wire";
 import type { Link } from "./client";
 import type { Book, DevStore } from "./store";
 import type { Doc, Docs } from "./docs";
@@ -124,3 +124,6 @@ export function ago(at: number, lang: Lang) {
   const each = { second: 1, minute: 60, hour: 3600, day: 86_400 }[unit];
   return new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "narrow" }).format(-Math.round(seconds / each), unit);
 }
+
+/** What stopped the work, and what to do about it. */
+export const whyOf = (words: DevWords, { code, message }: { code: ErrorCode; message: string }) => words.ends[message] ?? words.errors[code];

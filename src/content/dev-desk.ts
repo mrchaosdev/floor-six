@@ -51,10 +51,10 @@ export const DESK_EN = {
   },
   open: {
     title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", first: "Nothing yet.", how: "In Explorer: go into the folder, press Ctrl+L, copy, and paste it here.", howMac: "In Finder: choose the folder, press Option+Command+C, and paste it here.",
-    dirty: (n: number) => `${n} changed ${n === 1 ? "file is" : "files are"} not committed. Agents start from the last commit, so they do not see ${n === 1 ? "it" : "them"}. Commit first if they should.`, noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Run git init and make a first commit.",
-    anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: the tests it runs are programs, and nothing locks them in yet.",
+    noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Run git init and make a first commit.",
+    anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: the tests it runs are programs, and they are not yet kept from reading your files or using the network.",
     alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "The server refuses", neverList: ["Edits outside of the copy", "Commands such as git push", "Opening files such as .env"],
-    server: "Server", version: "Version", address: "Address", locked: "Agents are locked into their copy by the operating system.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.", terminal: "opens in this folder",
+    server: "Server", version: "Version", address: "Address", locked: "The operating system lets agents write only in their own copy. Reading and the network are not blocked.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.", terminal: "opens in this folder",
   },
 };
 
@@ -64,7 +64,7 @@ export const MORE_EN = {
   notes: { line: "Write a note on this line (c)", cancel: "Cancel", pin: "Add the note", unsent: "not sent yet", drop: "Take it back", sendAll: (n: number) => `Send ${n} ${n === 1 ? "note" : "notes"}`, on: (paper: string, name: string) => `Note on the ${paper.toLowerCase()}, for ${name}`, papers: { plan: "Plan", steps: "Steps", diff: "Changes", tests: "Tests", picture: "Picture", summary: "Summary" } as Record<Paper, string> },
   output: { bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
   log: { wrote: "You saved" },
-  brief: { dropFile: (name: string) => `Leave out ${name}`, dirty: (n: number) => `Agents do not see ${n} ${n === 1 ? "file" : "files"} you have not committed.`, toGit: "Commit", practice: "For now the team only works on a practice copy. Start the server with --practice to get one." },
+  brief: { dropFile: (name: string) => `Leave out ${name}`, practice: "For now the team only works on a practice copy. Start the server with --practice to get one." },
   terminal: { which: "Choose a shell" },
   top: { change: "Open another project", keys: "Commands" },
   middle: { change: (name: string) => `${name}: not committed` },
@@ -73,7 +73,7 @@ export const MORE_VI: typeof MORE_EN = {
   notes: { line: "Góp ý cho dòng này (c)", cancel: "Thôi", pin: "Ghi lại", unsent: "chưa gửi", drop: "Bỏ góp ý này", sendAll: (n) => `Gửi ${n} góp ý`, on: (paper, name) => `Góp ý cho ${paper.toLowerCase()}, gửi ${name}`, papers: { plan: "Kế hoạch", steps: "Các bước", diff: "Bản sửa", tests: "Test", picture: "Ảnh", summary: "Tóm tắt" } },
   output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
   log: { wrote: "Bạn lưu" },
-  brief: { dropFile: (name) => `Bỏ ${name}`, dirty: (n) => `Agent chưa thấy ${n} file bạn chưa commit.`, toGit: "Commit", practice: "Hiện đội chỉ làm trên bản tập. Chạy máy chủ với --practice để có một bản." },
+  brief: { dropFile: (name) => `Bỏ ${name}`, practice: "Hiện đội chỉ làm trên bản tập. Chạy máy chủ với --practice để có một bản." },
   terminal: { which: "Chọn loại terminal" },
   top: { change: "Mở dự án khác", keys: "Bảng lệnh" },
   middle: { change: (name) => `${name}: chưa commit` },
@@ -124,9 +124,9 @@ export const DESK_VI: Desk = {
   },
   open: {
     title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", first: "Chưa có dự án nào.", how: "Trong Explorer: vào thư mục, bấm Ctrl+L, chép rồi dán vào đây.", howMac: "Trong Finder: chọn thư mục, bấm Option+Command+C, rồi dán vào đây.",
-    dirty: (n) => `Còn ${n} file đã đổi mà chưa commit. Agent bắt đầu từ commit cuối nên không thấy phần đó. Muốn agent thấy thì commit trước.`, noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Chạy git init rồi commit lần đầu.",
-    anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: test cũng là chương trình, và chưa có gì khóa nó lại.",
+    noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Chạy git init rồi commit lần đầu.",
+    anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: test cũng là chương trình, và chưa có gì cấm nó đọc file của bạn hay dùng mạng.",
     alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Máy chủ từ chối", neverList: ["Sửa file ngoài bản sao", "Lệnh như git push", "Mở file như .env"],
-    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành khóa agent trong bản sao.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.", terminal: "mở ngay trong thư mục này",
+    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình. Đọc và mạng chưa bị chặn.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.", terminal: "mở ngay trong thư mục này",
   },
 };

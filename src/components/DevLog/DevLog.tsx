@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FlaskConical, GitCommitHorizontal, Save, type LucideIcon } from "lucide-react";
-import { ago, clock, useDesk } from "@/dev/desk";
+import { ago, clock, useDesk, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import type { LogLine } from "@/dev/store";
 import { nameOf } from "@/dev/tree";
@@ -45,7 +45,7 @@ export function DevLog({ head }: { head: ReactNode }) {
       case "review": return <span className={body.review.passed ? "text-[var(--green)]" : "text-[var(--red)]"}>{body.review.passed ? say.passed(part(body.review.part)) : say.back(part(body.review.part))}</span>;
       case "merge": return body.merge.state === "running" ? null : body.merge.state === "clean" ? say.merged(part(body.merge.part)) : <span className="text-[var(--red)]">{say.conflict(part(body.merge.part))}</span>;
       case "note": return body.note.reply ? `${say.answer}: ${body.note.reply.text}` : `${say.note}: ${body.note.note.text}`;
-      case "trouble": return <span className="text-[var(--red)]">{words.errors[body.code][0]}</span>;
+      case "trouble": return <span className="text-[var(--red)]">{whyOf(words, body)[0]}</span>;
       case "summary": return `${say.summary}: ${body.text}`;
       default: return null;
     }

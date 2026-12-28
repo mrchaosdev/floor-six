@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, GitBranch, Plus, RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ago, useDesk } from "@/dev/desk";
+import { ago, rowTall, useDesk, useRows } from "@/dev/desk";
 import { inkOf } from "@/dev/faces";
 import { usePanes } from "@/dev/panes";
 import { errorOf, type DevError } from "@/dev/client";
@@ -63,6 +63,11 @@ export function DevGit() {
     return (status?.files ?? []).map((file): Whose => { const from = came.get(file.path); return { file, agent: from?.agent ?? null, me: !from || (docs.savedAt(file.path) ?? 0) > from.at }; });
   }, [status, books, last, docs]);
   const groups = [[say.mine, files.filter(({ agent }) => !agent)], [say.agents, files.filter(({ agent }) => agent)]] as const;
+  // A build can change thousands of files. Only the rows you can see are drawn. The name of a group is as good as a row.
+  const list = useRef<HTMLDivElement>(null);
+  const [tall] = useState(rowTall);
+  const { from: first, to: end } = useRows(list, files.length + groups.length, tall);
+  const seen = (all: Whose[], above: number) => { const a = Math.min(all.length, Math.max(0, first - above)); return [a, Math.min(all.length, Math.max(a, end - above))] as const; };
   const staged = files.filter(({ file }) => file.staged);
   const commit = async () => { if (text.trim() && staged.length && await run("commit", { message: text.trim() })) setText(""); };
 
@@ -95,16 +100,16 @@ export function DevGit() {
               <button type="submit" disabled={busy || !text.trim() || !staged.length} title={say.howCommit} className="key">{say.commit}{staged.length ? ` ${staged.length}` : ""}</button>
             </form>
           ) : null}
-          <div className="dev-git-lists min-h-0 flex-1 overflow-auto pb-2">
-            {groups.map(([name, all]) => (all.length ? (
+          <div ref={list} className="dev-git-lists min-h-0 flex-1 overflow-auto pb-2">
+            {groups.map(([name, all], n) => { const [a, b] = seen(all, n ? groups[0][1].length + 1 : 0); return all.length ? (
               <div key={name} className="dev-git-group">
                 <label className="flex items-center gap-2 px-3 py-1 text-[12px] text-[var(--dim)]"><Tick files={all} busy={busy} label={`${say.pickAll}: ${name}`} onPick={(on) => void run(on ? "stage" : "unstage", { paths: all.map(({ file }) => file.path) })} />{name} <span className="ml-auto">{all.length}</span></label>
-                <ul>
-                  {all.map((one) => {
+                <ul style={{ paddingTop: a * tall, paddingBottom: (all.length - b) * tall }}>
+                  {all.slice(a, b).map((one, i) => {
                     const { file: { path, from, staged, unstaged }, agent, me } = one;
                     const [letter, color] = MARK[unstaged ?? staged ?? "changed"];
                     return (
-                      <li key={path} className="flex items-center gap-2 pr-3 pl-3 hover:bg-[var(--t5)]">
+                      <li key={path} aria-setsize={all.length} aria-posinset={a + i + 1} style={{ height: tall }} className="flex items-center gap-2 pr-3 pl-3 hover:bg-[var(--t5)]">
                         <Tick files={[one]} busy={busy} label={say.pick(nameOf(path))} onPick={(on) => void run(on ? "stage" : "unstage", { paths: from ? [path, from] : [path] })} />
                         <button type="button" onClick={() => open(`git:${path}`)} title={from ? `${from} → ${path}` : path} className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left hover:text-white">
                           <span className="truncate">{nameOf(path)}</span><span className="min-w-0 flex-1 truncate text-[11px] text-[var(--dim)]">{parentOf(path)}</span>
@@ -116,7 +121,7 @@ export function DevGit() {
                   })}
                 </ul>
               </div>
-            ) : null))}
+            ) : null; })}
             {log?.commits.length ? <h3 className="px-3 pt-2 pb-0.5 text-[12px] text-[var(--dim)]">{files.length ? say.before : say.clean}</h3> : null}
             {/* Before the first job the log tells the rest of the story. */}
             <ul>{(book ? log?.commits : log?.commits.slice(0, 1))?.map(({ id, subject, author, at }) => <li key={id} title={`${id.slice(0, 8)} · ${author}`} className="flex items-baseline gap-2 px-3 py-0.5"><span className="code text-[11px] text-[var(--dim)]">{id.slice(0, 7)}</span><span className="min-w-0 flex-1 truncate">{subject}</span><span className="shrink-0 text-[11px] text-[var(--dim)]">{ago(at, lang)}</span></li>)}</ul>

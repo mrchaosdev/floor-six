@@ -13,6 +13,8 @@ import { drawField, paintField, shapeOf, type Hand, type Shape } from "./field";
 const CREW = ["hai", "ti", "teo", "tun", "bom"];
 /** Milliseconds somebody may wait before he comes over. */
 const LONG = 20_000;
+/** Milliseconds between two pictures: while something moves, and while everybody sleeps or nobody looks. A picture costs work even when nothing happens in it. */
+const LIVELY = 33, CALM = 200;
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = src; });
 
 /** Pixels of the screen for each pixel of the desk. */
@@ -34,7 +36,7 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
   useEffect(() => {
     const host = box.current, ink = canvas.current?.getContext("2d");
     if (!host || !ink) return;
-    let live = true, frame = 0, last = 0, seen = false, drawn = "";
+    let live = true, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, drawn = "";
     let art: { night: typeof import("@/scene/night"); city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     let shape: Shape | null = null, ground: HTMLCanvasElement | null = null;
     const boss = { x: 4, y: 4, face: "right" as "up" | "down" | "left" | "right", step: 0 };
@@ -86,18 +88,17 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
     };
 
     const draw = (time: number) => {
-      frame = requestAnimationFrame(draw);
+      const { book, still, sound } = now.current;
+      const resting = book?.job.state === "ready" || book?.job.state === "accepted" || !book;
+      const calm = !seen || !art || document.hidden || still || (resting && !goal && !queue.length && !says.text && time - hit.at > 620);
+      rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, (calm ? CALM : LIVELY) - 8);
       const delta = Math.min(100, time - (last || time));
       if (!seen || !art || document.hidden) { last = time; return; }
-      const { book, still, sound } = now.current;
       const hands = handsOf(book);
       if (drawn !== `${host.clientWidth} ${host.clientHeight} ${sharp()} ${hands.length}`) size(hands.length);
       if (!shape || !ground) return;
       listen(time, hands);
-      // Without movement four pictures a second are plenty.
-      if (still && delta < 250) return;
       last = time;
-      const resting = book?.job.state === "ready" || book?.job.state === "accepted" || !book;
       const swing = Math.min(1, (time - hit.at) / 620);
       if (time > says.until) says.text = "";
       const next = swing >= 1 && !goal ? queue.shift() : undefined;
@@ -132,7 +133,7 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
     watch.observe(host);
     void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) art = { night, city, dev: night.dressDev(city) }; }, () => { /* No pictures, and the rest of the desk works all the same. */ });
     frame = requestAnimationFrame(draw);
-    return () => { live = false; cancelAnimationFrame(frame); watch.disconnect(); host.removeEventListener("click", click); };
+    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); host.removeEventListener("click", click); };
   }, []);
 
   const { scene } = words;

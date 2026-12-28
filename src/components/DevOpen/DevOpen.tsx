@@ -27,7 +27,7 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
     setBusy(true);
     try {
       const project = await link.call<Project>("POST", "/projects", { path: wanted });
-      if (!project.git || project.git.dirty) { setPath(project.path); setFound(project); } else onOpen(project);
+      if (!project.git) { setPath(project.path); setFound(project); } else onOpen(project);
     } catch (error) { onError(error); }
     setBusy(false);
   };
@@ -71,13 +71,13 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
         {found ? (
           <div role="alert" className="dev-open-found flex-none border-b bg-[#2b2a1c] px-5 py-4">
             <p className="flex items-center gap-3"><b className="text-[15px] font-semibold text-white">{found.name}</b>{git(found)}<span className="text-[var(--dim)]">{found.languages.join(", ")}</span></p>
-            <p className="mt-1.5 flex gap-2 text-[#ffe3a1]"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="max-w-[75ch]">{found.git ? say.dirty(found.git.dirty) : say.noGit}</span></p>
+            <p className="mt-1.5 flex gap-2 text-[#ffe3a1]"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="max-w-[75ch]">{say.noGit}</span></p>
             <div className="dev-open-keys mt-3 flex gap-2"><button ref={start} type="button" onClick={() => onOpen(found)} className="key">{say.anyway}</button><button type="button" onClick={() => setFound(null)} className="soft">{say.other}</button></div>
           </div>
         ) : null}
         <div className="dev-open-rules flex-none px-5 py-4">
           <p className="max-w-[110ch] text-[14px] text-white">{say.what}</p>
-          {health && !health.sandbox.available ? <p className="mt-1.5 flex max-w-[110ch] gap-2 text-[#ffe3a1]"><ShieldAlert size={14} aria-hidden className="mt-1 shrink-0" /><span>{say.practice}</span></p> : null}
+          {health ? <p className="mt-1.5 flex max-w-[110ch] gap-2 text-[#ffe3a1]"><ShieldAlert size={14} aria-hidden className="mt-1 shrink-0" /><span>{say.practice}</span></p> : null}
           <div className="dev-open-three mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-3">
             {rule(Check, "text-[var(--green)]", say.alone, say.aloneList)}
             {rule(Hand, "text-[var(--sun)]", say.asks, say.asksList)}

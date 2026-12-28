@@ -93,6 +93,13 @@ const FIRST_EN = {
     notAllowed: ["That is not allowed here.", "Nobody can allow this from the page. Do it yourself in the terminal if you are sure."],
     internal: ["Something broke in the server.", "Try again. If it stays, start the server again."],
   } as Record<ErrorCode, [string, string]>,
+  /** Why the work of an agent ended, by the words of the server. The code alone would blame the server. */
+  ends: {
+    "It did the same thing over and over, so it was stopped.": ["It went round in circles, so it was stopped to save money.", "Say more exactly what you want, or name the file, and hand it out again."],
+    "It took too many steps without getting done.": ["It took too many steps, so it was stopped to save money.", "Make the job smaller and hand it out again."],
+    "The agent finished without an answer.": ["It stopped without an answer.", "Hand the job out again."],
+    "No part of the job was finished.": ["No part was finished, so there is nothing to look at.", "Your files are as they were. See above why it stopped."],
+  } as Record<string, [string, string]>,
 };
 
 /** Both halves of the words in one. */
@@ -187,6 +194,12 @@ const FIRST_VI: typeof FIRST_EN = {
     budget: ["Đã chạm mức tiền.", "Tăng mức của việc, hoặc mức 24 giờ trong Cài đặt. Hay chia việc nhỏ hơn."],
     notAllowed: ["Việc này không được phép.", "Không cho phép từ trang này được. Nếu chắc chắn, tự làm trong terminal."],
     internal: ["Máy chủ gặp lỗi.", "Thử lại. Vẫn vậy thì mở lại máy chủ."],
+  },
+  ends: {
+    "It did the same thing over and over, so it was stopped.": ["Nó cứ làm đi làm lại một việc, nên đã dừng để khỏi tốn tiền.", "Nói rõ hơn bạn muốn gì, hoặc chỉ ra file, rồi giao lại."],
+    "It took too many steps without getting done.": ["Nó làm quá nhiều bước mà chưa xong, nên đã dừng để khỏi tốn tiền.", "Chia việc nhỏ hơn rồi giao lại."],
+    "The agent finished without an answer.": ["Nó dừng mà không trả lời.", "Giao lại việc này."],
+    "No part of the job was finished.": ["Chưa phần nào xong nên không có gì để xem.", "File của bạn vẫn như cũ. Xem lý do dừng ở trên."],
   },
 };
 
