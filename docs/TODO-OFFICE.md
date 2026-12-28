@@ -88,11 +88,11 @@ Ba điều giữ nguyên:
   - Vùng: `src/team/progress.ts`, `Lessons/`
   - Chờ: O4-1
   - Xong khi: xóa được, không cần tài khoản.
-- [ ] **O4-4 Chế độ lớp học.** Giáo viên tạo link có sẵn bài và việc cho cả lớp.
+- [x] **O4-4 Chế độ lớp học.** Giáo viên tạo link có sẵn bài và việc cho cả lớp.
   - Vùng: `src/components/Class/`
   - Chờ: O4-1
   - Xong khi: không thu tên hay dữ liệu học sinh.
-- [ ] **O4-5 Trình chiếu.** Chữ to, bấm từng bước.
+- [x] **O4-5 Trình chiếu.** Chữ to, bấm từng bước.
   - Vùng: `src/components/Stage/`
   - Chờ: O4-1
   - Xong khi: đọc được từ cuối phòng ở 1280x720.

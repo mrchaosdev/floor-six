@@ -21,8 +21,9 @@ export function placeAt(pathname: string, base: string): Place | null {
 }
 
 /** When everything was one long page these were its parts. Links to them are still around. */
-const PARTS: Record<string, PageId> = { floor: "work", timesheet: "learn", check: "learn", enough: "learn", brief: "learn", split: "learn", together: "learn", goal: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" };
-export const pageOfPart = (hash: string): PageId | null => (Object.hasOwn(PARTS, hash.slice(1)) ? PARTS[hash.slice(1)] : null);
+const PARTS: Record<string, PageId> = { floor: "work", timesheet: "learn", check: "learn", enough: "learn", brief: "learn", split: "learn", together: "learn", goal: "learn", class: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" };
+/** The link of a class may lead to the first page, because it was made on somebody's own computer. */
+export const pageOfPart = (hash: string): PageId | null => (hash.startsWith("#class=") ? "learn" : Object.hasOwn(PARTS, hash.slice(1)) ? PARTS[hash.slice(1)] : null);
 
 type About = {
   /** In the tab, and when somebody sends the link. */

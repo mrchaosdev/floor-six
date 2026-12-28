@@ -138,6 +138,39 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       for (const [kind, ask] of all.flat()) { assert.equal(kindOfAsk(ask), kind, ask); assert.equal(askBack(ask, look.lang), null, ask); }
     }
   },
+  async "whoever you are, there are jobs in your own words that start at once"() {
+    const [{ ROLES, roles }, { kindOfAsk }, { askBack }, { workspace }] = await Promise.all(["/src/content/roles.ts", "/src/team/library/match.ts", "/src/team/library/ask.ts", "/src/content/workspace.ts"].map(load));
+    for (const look of looks) {
+      assert.equal(workspace(look).roles.length, ROLES.length);
+      for (const id of ROLES) {
+        const { line, jobs } = roles(look.lang)[id];
+        assert.ok(line && jobs.length >= 4, id);
+        for (const [kind, ask] of jobs) { assert.equal(kindOfAsk(ask), kind, ask); assert.equal(askBack(ask, look.lang), null, ask); }
+      }
+    }
+  },
+  async "the link of a class holds the lessons and the job, and nothing about anybody"() {
+    const [{ toClassLink, fromClassHash }, { pack }, { CLASS_LESSONS, CLASS_ASK }, { pageOfPart }] = await Promise.all(["/src/team/shareClass.ts", "/src/team/share.ts", "/src/content/class.ts", "/src/content/pages.ts"].map(load));
+    const at = { hostname: "a.example", origin: "https://a.example", pathname: "/" };
+    const hashOf = (plan) => new URL(toClassLink(plan, at)).hash;
+    const plan = { lang: "vi", lessons: ["split", "check"], ask: "Dã ngoại cho lớp 40 học sinh" };
+    assert.deepEqual(fromClassHash(hashOf(plan)), plan);
+    assert.deepEqual(fromClassHash(hashOf({ lang: "en", lessons: [...CLASS_LESSONS], ask: "" })), { lang: "en", lessons: [...CLASS_LESSONS], ask: "" });
+    assert.equal(pageOfPart(hashOf(plan)), "learn");
+    assert.equal(fromClassHash("#plan=abc"), null);
+    assert.equal(fromClassHash(hashOf(plan).slice(0, -4)), "broken");
+    for (const bad of [null, {}, [2, "vi", [0], ""], [1, "fr", [0], ""], [1, "vi", [99], ""], [1, "vi", ["brief"], ""], [1, "vi", [], "  "], [1, "vi", [0], 5]]) assert.equal(fromClassHash(`#class=${pack(bad)}`), "broken", JSON.stringify(bad));
+    assert.equal(fromClassHash(`#class=${pack([1, "vi", [0, 0], "x".repeat(999)])}`).ask.length, CLASS_ASK);
+  },
+  async "the show asks first, answers one line at a time, and ends every lesson with what to remember"() {
+    const [{ stepsOf }, { course }] = await Promise.all(["/src/components/Stage/steps.ts", "/src/content/course.ts"].map(load));
+    for (const lang of ["vi", "en"]) {
+      const { drills } = course(lang);
+      const steps = stepsOf(drills);
+      assert.deepEqual(steps[0], { lesson: 0, shown: 0 });
+      drills.forEach(({ lines }, i) => assert.deepEqual(steps.filter(({ lesson }) => lesson === i).map(({ shown }) => shown), [...Array(lines.length + 2).keys()]));
+    }
+  },
   async "what is said about health, money and law keeps to its limits"() {
     for (const [ask, lang, says] of [["Đi khám sức khỏe định kỳ", "vi", /không nói bạn cần khám mục nào/], ["A yearly check-up", "en", /does not say which tests you need/], ["Trả hết nợ 50 triệu trong 12 tháng", "vi", /chưa tính lãi/], ["Pay off my $5,000 debt in 12 months", "en", /before interest/], ["Thuê nhà cho 3 người, 6 triệu mỗi tháng", "vi", /không phải tư vấn pháp lý/], ["Rent an apartment for 2, $1,200 a month", "en", /not legal advice/], ["Tuyển nhân viên bán hàng", "vi", /cơ quan lao động/], ["Hire a shop assistant", "en", /labour office/]]) {
       const written = JSON.stringify(await scriptedJob(ask, lang));

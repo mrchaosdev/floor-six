@@ -122,7 +122,7 @@ export function FloorSix() {
         </div>
         <Suspense fallback={<div className="floor-six-wait min-h-svh" />}>
         {typeof page === "string" ? null : <JobPage place={page} view={view} busy={view.phase !== "idle" && view.phase !== "done" && !director.auto} onRun={give} />}
-        {page === "learn" ? <Lessons view={view} /> : null}
+        {page === "learn" ? <Lessons director={director} view={view} onRun={give} /> : null}
         {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
         {page === "team" ? <Staff director={director} view={view} /> : null}
         {page === "connect" ? <Connect look={look} server={server} onChange={ask} /> : null}

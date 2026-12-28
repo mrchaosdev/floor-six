@@ -57,10 +57,10 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 
 ### 7. Mỗi kiểu người một lối vào
 
-- [ ] Trang đầu hỏi một câu "Bạn là ai?": người đi học, người bán hàng, dân văn phòng, giáo viên, lập trình viên. Mỗi lối có việc mẫu và lời lẽ riêng
+- [x] Trang đầu hỏi một câu "Bạn là ai?": người đi học, người bán hàng, dân văn phòng, giáo viên, lập trình viên. Mỗi lối có việc mẫu và lời lẽ riêng
 - [x] Trang riêng cho từng loại việc (`/viec/len-thuc-don`, `/viec/so-sanh-bao-gia`...), mở ra là chạy được, tìm trên Google cũng thấy
-- [ ] Chế độ lớp học: giáo viên gửi một link, cả lớp làm cùng một việc, không cần tài khoản
-- [ ] Chế độ trình chiếu: chữ to, bấm từng bước, để giảng hoặc giới thiệu trong cuộc họp
+- [x] Chế độ lớp học: giáo viên gửi một link, cả lớp làm cùng một việc, không cần tài khoản
+- [x] Chế độ trình chiếu: chữ to, bấm từng bước, để giảng hoặc giới thiệu trong cuộc họp
 
 ### 8. Khóa học ngắn trong lúc chơi
 

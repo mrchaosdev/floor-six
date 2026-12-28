@@ -1,0 +1,26 @@
+import type { Lang } from "@/team/jobs";
+import type { LibraryKind } from "@/team/library/match";
+
+/** Who somebody is, in the order of `roles` in the words of the work section. */
+export const ROLES = ["student", "seller", "office", "teacher", "coder", "home"] as const;
+export type RoleId = (typeof ROLES)[number];
+/** What Floor Six is good for in their day, and jobs in the words they would use. */
+export type Role = { line: string; jobs: [LibraryKind, string][] };
+
+const VI: Record<RoleId, Role> = {
+  student: { line: "Ôn thi, làm bài, đi thực tập: cả đội chia sẵn từng phần, bạn sửa thành của mình.", jobs: [["study", "Ôn thi cuối kỳ môn toán trong 3 tuần"], ["report", "Làm bài thuyết trình nhóm 10 phút"], ["cv", "Viết CV xin thực tập"], ["read", "Đọc 6 cuốn sách trong 3 tháng"], ["budget", "Chi tiêu 3 triệu mỗi tháng cho sinh viên"], ["rent", "Tìm phòng trọ cho 2 người, 3 triệu mỗi tháng"]] },
+  seller: { line: "Tính vốn, lên bài đăng, tìm người phụ: có bảng để điền và chữ viết sẵn để sửa.", jobs: [["shop", "Mở quán cà phê nhỏ, vốn 80 triệu"], ["social", "Lịch đăng Facebook cho tiệm hoa"], ["hire", "Tuyển 2 người bán hàng"], ["website", "Làm website cho tiệm bánh"], ["quotes", "So sánh 3 báo giá in bao bì"], ["letter", "Viết tin nhắn, email xin lỗi khách vì giao trễ"]] },
+  office: { line: "Email khó viết, báo giá phải so, buổi họp phải lo: có bản nháp trong một phút.", jobs: [["letter", "Viết email từ chối khách hàng"], ["quotes", "So sánh 3 báo giá"], ["report", "Viết báo cáo tháng cho sếp"], ["event", "Team building cho 15 người, 10 triệu"], ["hire", "Tuyển nhân viên kế toán"], ["tet", "Mua quà Tết cho 10 người, 5 triệu"]] },
+  teacher: { line: "Lo cho lớp của bạn, hoặc gửi một link để cả lớp cùng học cách giao việc cho AI.", jobs: [["school", "Tổ chức họp phụ huynh cho 40 người"], ["event", "Tổ chức dã ngoại cho lớp 40 học sinh"], ["report", "Làm slide thuyết trình 15 phút về rác thải nhựa"], ["study", "Kế hoạch ôn thi cuối kỳ trong 4 tuần"]] },
+  coder: { line: "3AM là bàn làm việc cho code: xem nhiều agent chia việc, sửa file và chạy test. Trên web là bản diễn sẵn.", jobs: [["website", "Làm website giới thiệu cho quán cà phê"], ["report", "Làm slide giới thiệu dự án trong 10 phút"], ["cv", "Chuẩn bị phỏng vấn lập trình viên"], ["buy", "Mua laptop dưới 30 triệu"]] },
+  home: { line: "Bữa ăn, tiền nong, nhà cửa: gõ số người và số tiền của nhà mình, các bảng tự tính theo.", jobs: [["menu", "Thực đơn cả tuần cho gia đình 4 người"], ["budget", "Chia lương 12 triệu cho cả tháng"], ["party", "Tổ chức sinh nhật cho 20 người, 5 triệu"], ["move", "Chuyển nhà cuối tháng này"], ["repair", "Sửa nhà trước Tết, 80 triệu"], ["health", "Đi khám sức khỏe định kỳ"], ["trip", "Đi Đà Lạt 3 ngày, 4 người, 8 triệu"], ["debt", "Trả hết nợ 50 triệu trong 12 tháng"]] },
+};
+const EN: Record<RoleId, Role> = {
+  student: { line: "Exams, talks, a first job: the team splits the work, and you make it your own.", jobs: [["study", "Study plan for my final exam in 3 weeks"], ["report", "Prepare a 10 minute group presentation"], ["cv", "Write my resume for an internship"], ["read", "Read 6 books in 3 months"], ["budget", "Monthly budget of $600 for a student"], ["rent", "Rent an apartment for 2, $900 a month"]] },
+  seller: { line: "Money to start, posts to write, people to hire: sheets to fill in and words to change.", jobs: [["shop", "Open a small coffee shop with $10,000"], ["social", "A month of Instagram posts for a flower shop"], ["hire", "Hire a shop assistant"], ["website", "Make a website for a bakery"], ["quotes", "Compare 3 quotes for packaging"], ["letter", "Write an email to say sorry for a late delivery"]] },
+  office: { line: "The hard email, the offers to compare, the day to organise: a first draft in a minute.", jobs: [["letter", "Write an email to say no to a customer"], ["quotes", "Compare 3 quotes"], ["report", "Write the monthly report for my boss"], ["event", "Plan a team building day for 15 people, $800"], ["hire", "Hire a receptionist"], ["cv", "Get ready for a job interview"]] },
+  teacher: { line: "Get things done for your class, or send one link so the whole class learns to hand work to AI.", jobs: [["school", "Plan a parents' meeting for 40 people"], ["event", "Plan a class trip for 28 pupils"], ["report", "Prepare a 15 minute presentation about plastic waste"], ["study", "Study plan for a final exam in 4 weeks"]] },
+  coder: { line: "3AM is a desk for code: watch several agents split a job, change files and run tests. On the web it plays a recording.", jobs: [["website", "Make a website for a coffee shop"], ["report", "Prepare a 10 minute presentation of my project"], ["cv", "Get ready for a job interview as a developer"], ["buy", "Buy a laptop under $1,200"]] },
+  home: { line: "Meals, money, the house: type how many you are and what you have, and the sheets follow.", jobs: [["menu", "A weekly menu for a family of 4"], ["budget", "Plan my monthly budget of $3,000"], ["party", "Plan a birthday for 20 people with $300"], ["move", "Move to a new flat"], ["repair", "Renovate my kitchen, $8,000"], ["health", "Prepare for a yearly health check"], ["trip", "A trip to Rome for 4, 4 days, $2,000"], ["debt", "Pay off my $5,000 debt in 12 months"]] },
+};
+export const roles = (lang: Lang) => (lang === "vi" ? VI : EN);

@@ -13,8 +13,16 @@ type Packed = [version: 1, ask: string, parts: [title: string, goal: string, kin
 
 export function toHash({ ask, parts }: OwnPlan): string {
   const packed: Packed = [1, ask.trim(), parts.map((part) => [part.title.trim(), part.goal.trim(), KINDS.indexOf(part.kind), TYPES.indexOf(part.type), part.needs.map((id) => parts.findIndex((other) => other.id === id))])];
-  const bytes = new TextEncoder().encode(JSON.stringify(packed));
-  return MARK + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + END;
+  return MARK + pack(packed);
+}
+
+/** Anything small, as letters that survive in a link. */
+export const pack = (value: unknown) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + END;
+/** Throws when a piece of it is missing. */
+export function unpack(code: string): unknown {
+  if (!code.endsWith(END)) throw new TypeError("cut off");
+  const bytes = Uint8Array.from(atob(code.slice(0, -1).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
 type Place = Pick<Location, "hostname" | "origin" | "pathname">;
@@ -28,10 +36,7 @@ const text = (value: unknown, most: number) => { if (typeof value !== "string") 
 export function fromHash(hash: string): OwnPlan | "broken" | null {
   if (!hash.startsWith(MARK)) return null;
   try {
-    const code = hash.slice(MARK.length);
-    if (!code.endsWith(END)) return "broken";
-    const bytes = Uint8Array.from(atob(code.slice(0, -1).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const [version, ask, parts] = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as Packed;
+    const [version, ask, parts] = unpack(hash.slice(MARK.length)) as Packed;
     if (version !== 1 || !Array.isArray(parts) || !parts.length || parts.length > OWN_LIMIT) return "broken";
     const plan: OwnPlan = {
       ask: text(ask, 300),
