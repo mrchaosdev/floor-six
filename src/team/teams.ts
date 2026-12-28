@@ -8,7 +8,7 @@ export type Team = { name: string; names: Names; makers: Record<Role, Maker>; ti
 const KEY = "floor-six:teams";
 export const TEAM_LIMIT = 12;
 export const TEAM_NAME = 40;
-const title = (value: unknown) => (typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, TEAM_NAME).trim() : "");
+const title = (value: unknown) => (typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, TEAM_NAME).replace(/\p{Cs}/u, "").trim() : "");
 const each = <T>(read: (id: Role, i: number) => T) => Object.fromEntries(STAFF.map(({ id }, i) => [id, read(id, i)])) as Record<Role, T>;
 
 /** Null when it is no team. A model or a maker that is gone since makes room for the one this person starts with. */
@@ -33,12 +33,16 @@ export const sameTeam = (one: Team, other: Team) => STAFF.every(({ id }) => one.
 export function savedTeams(): Team[] {
   try { const list: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(list) ? list.flatMap((one) => readTeam(one) ?? []).slice(0, TEAM_LIMIT) : []; } catch { return []; }
 }
+/** What is kept afterwards: the same as before when the browser refuses. */
 function write(list: Team[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private window */ }
-  return list;
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* full, or a private window */ }
+  return savedTeams();
 }
-/** Newest first. The same name again takes the place of the old one. */
-export const saveTeam = (team: Team) => write([team, ...savedTeams().filter(({ name }) => name !== team.name)].slice(0, TEAM_LIMIT));
+/** Newest first. The same name again takes the place of the old one. With a full shelf nothing is pushed off it. */
+export function saveTeam(team: Team): Team[] {
+  const others = savedTeams().filter(({ name }) => name !== team.name);
+  return others.length < TEAM_LIMIT ? write([team, ...others]) : savedTeams();
+}
 export const dropTeam = (name: string) => write(savedTeams().filter((team) => team.name !== name));
 
 /** Puts a team on the floor. */

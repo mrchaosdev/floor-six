@@ -4,12 +4,14 @@ import { shelf } from "@/content/shelf";
 import type { Lang } from "@/team/jobs";
 
 /** What you kept under a name of your own: press one to use it, or keep what is on the page now. */
-export function Shelf({ lang, what, items, now, most, suggested = "", disabled, link, onKeep, onPick, onDrop }: { lang: Lang; what: "team" | "plan"; items: string[]; /** The one that is on the page. */ now?: string; most: number; suggested?: string; disabled?: boolean; /** Makes a link to what is on the page. */ link?: (name: string) => string; onKeep: (name: string) => void; onPick: (name: string) => void; onDrop: (name: string) => void }) {
+export function Shelf({ lang, what, items, now, most, room, suggested = "", disabled, link, onKeep, onPick, onDrop }: { lang: Lang; what: "team" | "plan"; items: string[]; /** The one that is on the page. */ now?: string; most: number; /** How many fit. */ room: number; suggested?: string; disabled?: boolean; /** Makes a link to what is on the page. */ link?: (name: string) => string; /** False when it could not be kept. */ onKeep: (name: string) => boolean; onPick: (name: string) => void; onDrop: (name: string) => void }) {
   const words = shelf(lang);
   const [typed, setTyped] = useState("");
-  const [said, setSaid] = useState<"" | "kept" | "copied">("");
+  const [said, setSaid] = useState<"" | "kept" | "copied" | "full" | "refused">("");
   const [byHand, setByHand] = useState("");
-  const name = typed.trim() || now || suggested.trim().slice(0, most);
+  /** A name nobody typed never takes the place of something you kept. */
+  const free = (wanted: string) => { for (let n = 1; ; n++) { const end = n > 1 ? ` (${n})` : ""; const name = wanted && `${wanted.slice(0, most - end.length).trim()}${end}`; if (!items.includes(name)) return name; } };
+  const name = typed.trim() || now || free(suggested.trim());
   useEffect(() => { if (!said) return; const timer = setTimeout(() => setSaid(""), 5000); return () => clearTimeout(timer); }, [said]);
   const send = async () => {
     const url = link!(name || words.team);
@@ -21,7 +23,7 @@ export function Shelf({ lang, what, items, now, most, suggested = "", disabled, 
   };
   return (
     <section aria-label={words[what]} className="shelf text-[var(--ink)]">
-      <form onSubmit={(event) => { event.preventDefault(); if (!name || disabled) return; onKeep(name); setTyped(""); setSaid("kept"); }} className="shelf-keep flex flex-wrap items-center gap-2">
+      <form onSubmit={(event) => { event.preventDefault(); if (!name || disabled) return; if (items.length >= room && !items.includes(name)) return setSaid("full"); if (!onKeep(name)) return setSaid("refused"); setTyped(""); setSaid("kept"); }} className="shelf-keep flex flex-wrap items-center gap-2">
         <label className="min-w-0 flex-1 basis-36 lg:max-w-[20rem]"><span className="sr-only">{words.name}</span><input value={typed} maxLength={most} placeholder={name || words.name} onChange={(event) => setTyped(event.target.value)} className="block min-h-11 w-full min-w-0 border-[3px] border-[var(--ink)] bg-white px-3 placeholder:text-[#5d6078]" /></label>
         <button type="submit" disabled={disabled || !name} className="flex min-h-11 items-center gap-2 border-[3px] border-[var(--ink)] bg-white px-3 font-semibold enabled:hover:bg-[var(--soft)] disabled:opacity-50">{said === "kept" ? <Check aria-hidden size={18} /> : <Save aria-hidden size={18} />}{what === "team" ? words.keepTeam : words.keepPlan}</button>
         {link ? <button type="button" onClick={() => void send()} className="flex min-h-11 items-center gap-2 px-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline">{said === "copied" ? <Check aria-hidden size={18} /> : <Link aria-hidden size={18} />}{words.send}</button> : null}
@@ -37,7 +39,7 @@ export function Shelf({ lang, what, items, now, most, suggested = "", disabled, 
           ))}
         </ul>
       ) : null}
-      <p role="status" className={said ? "mt-1.5" : "sr-only"}>{said === "kept" ? words.kept : said === "copied" ? words.copied : ""}</p>
+      <p role="status" className={said ? "mt-1.5" : "sr-only"}>{said === "kept" ? words.kept : said === "copied" ? words.copied : said === "full" ? words.full(room) : said === "refused" ? words.refused : ""}</p>
       {byHand ? <label className="mt-1.5 block font-semibold"><span role="alert">{words.byHand}</span><input readOnly value={byHand} onFocus={(event) => event.target.select()} className="mt-1 block w-full border-2 border-[var(--ink)] bg-white px-2.5 py-2 font-normal" /></label> : null}
     </section>
   );

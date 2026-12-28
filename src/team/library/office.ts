@@ -177,14 +177,14 @@ function sell(k: Kit): Built {
   const { f, t, m, p } = k;
   const goal = f.money?.value ?? 0;
   // One bike has a price. A house full of things has a sum you hope for.
-  const hit = PRODUCT.exec(f.text);
-  const item = hit && !/\bthu (?:ve|duoc)?|\btong\b|\bin all\b/.test(f.text) ? f.raw.slice(hit.index, hit.index + hit[0].length) : "";
+  const things = [...new Set([...f.text.matchAll(new RegExp(PRODUCT, "g"))].map((hit) => f.raw.slice(hit.index, hit.index + hit[0].length)))].slice(0, 8);
+  const item = things.length === 1 && !/\bthu (?:ve|duoc)?|\btong\b|\bin all\b/.test(f.text) ? things[0] : "";
   const price = item && goal ? m(goal) : "";
   const right = t(["Giá đăng", "Giá ở giữa, thêm 10%", "1.210.000 đ"], ["Price to post", "The middle one plus 10%", "$121"]);
   return {
     parts: [
       { id: "list", who: "gather", file: t("do-can-ban.csv", "things-to-sell.csv"), title: t("Bán những gì", "What to sell"), goal: t("8 dòng, món nào cũng ghi rõ chỗ hỏng", "8 lines, and each says what is wrong with it"),
-        out: table(t("Gom lại một chỗ, chụp ảnh", "Bring it together, take photos"), t(["Món", "Mua năm nào", "Trầy, hỏng gì", "Có ảnh?"], ["Thing", "Bought in", "Scratches, faults", "Photos?"]), Array.from({ length: 8 }, (_, i) => [i ? "…" : item || "…", "…", "…", "…"]), t("Món nào bán không đáng công thì cho hoặc tặng nơi nhận đồ cũ.", "Not worth the effort? Give it away or to a charity shop.")) },
+        out: table(t("Gom lại một chỗ, chụp ảnh", "Bring it together, take photos"), t(["Món", "Mua năm nào", "Trầy, hỏng gì", "Có ảnh?"], ["Thing", "Bought in", "Scratches, faults", "Photos?"]), Array.from({ length: 8 }, (_, i) => [things[i] ?? "…", "…", "…", "…"]), t("Món nào bán không đáng công thì cho hoặc tặng nơi nhận đồ cũ.", "Not worth the effort? Give it away or to a charity shop.")) },
       { id: "price", who: "analyse", needs: ["list"], file: t("dinh-gia.csv", "pricing.csv"), title: t("Bán giá nào", "What to ask"), goal: t("Ra được 3 giá từ 3 tin đang bán, tính lại vẫn đúng", "3 prices from 3 ads, right when worked out again"),
         out: table(t("Làm vậy với từng món (số ví dụ)", "Do this for each thing (example numbers)"), t(["Giá", "Cách tính", "Ra"], ["Price", "How", "Result"]), t([["Giá người khác đăng", "Tìm 3 tin cùng loại, cùng tình trạng", "1.000.000 đ, 1.100.000 đ, 1.300.000 đ"], ["Giá ở giữa", "Bỏ tin cao nhất và thấp nhất", "1.100.000 đ"], right, ["Thấp nhất chịu bán", "Giá ở giữa, bớt 10%", "990.000 đ"]], [["What others ask", "Find 3 ads for the same thing in the same state", "$100, $110, $130"], ["The middle one", "Leave out the highest and the lowest", "$110"], right, ["Lowest you accept", "The middle one less 10%", "$99"]]), t("Giá đăng cao hơn một chút để có chỗ cho người ta trả giá. Giá thấp nhất chỉ mình biết.", "Ask a little more, so there is room to haggle. Keep the lowest price to yourself.")),
         slip: [t("10% của giá ở giữa không lớn vậy. Tính lại", "10% of the middle price is not that much. Work it out again"), t(["Giá đăng", "Giá ở giữa, thêm 10%", "1.430.000 đ"], ["Price to post", "The middle one plus 10%", "$143"]), right] },

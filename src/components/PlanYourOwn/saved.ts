@@ -14,7 +14,7 @@ function check(plan: OwnPlan | null): OwnPlan | null {
   return plan;
 }
 const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
-const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* full, or a private window */ } };
 
 export function saved(): OwnPlan | null {
   try { return check(read(SAVED) as OwnPlan | null); } catch { return null; }
@@ -31,24 +31,32 @@ export function namedPlans(): NamedPlan[] {
   if (!Array.isArray(list)) return [];
   return list.flatMap((one: NamedPlan | null) => { try { const plan = one && typeof one.name === "string" && one.name ? check(one.plan) : null; return plan ? [{ name: one!.name, plan }] : []; } catch { return []; } }).slice(0, PLAN_LIMIT);
 }
-const putNamed = (list: NamedPlan[]) => { write(NAMED, list); return list; };
-/** The same name again takes the place of the old one. */
-export const keepPlan = (name: string, plan: OwnPlan) => putNamed([{ name, plan }, ...namedPlans().filter((one) => one.name !== name)].slice(0, PLAN_LIMIT));
+/** What is kept afterwards: the same as before when the browser refuses. */
+const putNamed = (list: NamedPlan[]) => { write(NAMED, list); return namedPlans(); };
+/** The same name again takes the place of the old one. With a full shelf nothing is pushed off it. */
+export function keepPlan(name: string, plan: OwnPlan): NamedPlan[] {
+  const others = namedPlans().filter((one) => one.name !== name);
+  return others.length < PLAN_LIMIT ? putNamed([{ name, plan }, ...others]) : namedPlans();
+}
 export const dropPlan = (name: string) => putNamed(namedPlans().filter((one) => one.name !== name));
 
-const aside = () => { const list = read(ASIDE); return Array.isArray(list) ? (list as OwnPlan[]) : []; };
+/** For a browser that saves nothing: until the page closes they are still here. */
+let unsaved: OwnPlan[] | null = null;
+const aside = () => { if (unsaved) return [...unsaved]; const list = read(ASIDE); return Array.isArray(list) ? (list as OwnPlan[]) : []; };
+function putAside(list: OwnPlan[]) {
+  try { localStorage.setItem(ASIDE, JSON.stringify(list)); unsaved = null; } catch { unsaved = list; }
+}
 export const hasAside = () => aside().length > 0;
-/** Puts a plan from a link in the builder. Yours is kept. */
-export function swapIn(plan: OwnPlan) {
-  const mine = saved();
+/** Puts another plan in the builder. Yours is kept. */
+export function swapIn(plan: OwnPlan, mine = saved()) {
   const same = (other: OwnPlan) => JSON.stringify(other) === JSON.stringify(mine);
-  if (mine && JSON.stringify(mine) !== JSON.stringify(plan) && !aside().some(same)) write(ASIDE, [...aside(), mine].slice(-5));
+  if (mine && JSON.stringify(mine) !== JSON.stringify(plan) && !aside().some(same)) putAside([...aside(), mine].slice(-5));
   save(plan);
 }
-/** Takes your newest one back. */
-export function swapBack(): OwnPlan | null {
+/** Takes your newest one back. What you wrote meanwhile goes to the end of the row, so nothing is lost. */
+export function swapBack(now?: OwnPlan): OwnPlan | null {
   const list = aside();
   const mine = list.pop() ?? null;
-  write(ASIDE, list);
+  putAside(now ? [now, ...list] : list);
   try { return check(mine); } catch { return null; }
 }

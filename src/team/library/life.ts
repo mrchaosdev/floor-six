@@ -1,4 +1,4 @@
-import { after, readFacts } from "./facts";
+import { after, numberOf, readFacts } from "./facts";
 import { purse, share, shareMoney, table, text, type Built, type Kit, type Piece } from "./kit";
 import { PRODUCT } from "./match";
 
@@ -14,7 +14,7 @@ function party(k: Kit): Built {
   const big = wedding || guests > 40;
   const kids = /(?:\d|\b(?:cho|for|may|nhieu)) ?(?:be|chau|tre|kids|children)\b|\b(?:be|con|chau|son|daughter|kid|child)\b[^,]{0,12}\d{1,2} ?(?:tuoi|years?)|\bday thang|thoi noi/.test(f.text);
   /** “12 bé” counts the children, “35 khách” counts everybody. */
-  const onlyKids = kids && (/\d (?:bạn|bé|cháu|trẻ|đứa)(?!\p{L})/iu.test(f.raw) || /\d (?:\w+ )?(?:kids|children|chau|tre em)\b/.test(f.text));
+  const onlyKids = kids && !/\d (?:nguoi lon|adults?|grown)/.test(f.text) && (/\d (?:bạn|bé|cháu|trẻ|đứa)(?!\p{L})/iu.test(f.raw) || /\d (?:\w+ )?(?:kids|children|chau|tre em)\b/.test(f.text));
   const shown = Math.min(guests, 30);
   const drinks = t(["Nước uống", "3 ly", n(guests * 3)], ["Drinks", "3 cups", n(guests * 3)]);
   const wrong = [drinks[0], drinks[1], n(guests * 2)];
@@ -64,6 +64,11 @@ function move(k: Kit): Built {
   const { f, t, m, p, at, date } = k;
   const total = purse(f, 1);
   const cap = total ? m(total) : "…";
+  // “In 5 days” leaves no room for four weeks. One day is how long the move itself takes.
+  const said = /(\d+) ngay nua\b/.exec(f.text)?.[1];
+  const left = f.day ? 0 : said ? Number(said) : f.days ?? (f.weeks ?? 0) * 7;
+  const soon = left > 1 && left < 28 ? left : 0;
+  const start = (i: number, vi: string, en: string) => { const days = [soon, soon, Math.ceil(soon / 2), Math.ceil(soon / 4)][i]; return soon ? (i > 1 ? t(`Trước ${days} ngày`, `${k.s(days, "", "day")} before`) : t(`Hôm nay, còn ${days} ngày`, `Today, ${days} days to go`)) : at(t(vi, en), [-28, -21, -14, -7][i]); };
   const right = t([at("Sau 1 ngày", 1), "Báo cắt điện, nước, mạng ở chỗ cũ"], [at("1 day after", 1), "Cut off power, water and internet at the old place"]);
   const parts: Piece[] = [
     { id: "rooms", who: "gather", file: t("do-dac.csv", "rooms.csv"), title: t("Đồ nào đi, đồ nào bỏ", "What comes along"), goal: t("Đủ 5 khu trong nhà, khu nào cũng có đồ đóng trước và đồ để cuối", "5 areas, each with what to pack first and what to pack last"),
@@ -74,11 +79,11 @@ function move(k: Kit): Built {
       ]), t("Đồ một năm chưa đụng tới: cho, bán hoặc bỏ trước khi đóng thùng.", "Not touched for a year? Give it away, sell it or throw it out before you pack.")) },
     { id: "dates", who: "make1", file: t("moc-thoi-gian.csv", "countdown.csv"), title: t("Mốc thời gian", "Countdown"), goal: t("Đủ 8 mốc, điện nước chỉ cắt sau ngày chuyển", "8 steps, and nothing is cut off before moving day"),
       out: table(t(`Ngày chuyển: ${date}`, `Moving day: ${date}`), t(["Khi nào", "Việc"], ["When", "What"]), t([
-        [at("Trước 4 tuần", -28), "Xem lại hợp đồng thuê: báo trước bao lâu, lấy lại cọc thế nào"], [at("Trước 3 tuần", -21), "Hỏi giá 3 bên chuyển đồ, gom thùng"], [at("Trước 2 tuần", -14), "Đóng đồ ít dùng, báo địa chỉ mới"], [at("Trước 1 tuần", -7), "Hẹn giờ thang máy, chỗ đậu xe ở cả hai nơi"], [at("Trước 1 ngày", -1), "Rút tủ lạnh, soạn túi đồ cho đêm đầu"], ["Ngày chuyển", "Chụp số điện nước hai nơi, đếm thùng lúc lên và xuống xe"], right, [at("Sau 1 tuần", 7), "Trả chìa khóa, nhận lại cọc, đổi địa chỉ các tài khoản"],
+        [start(0, "Trước 4 tuần", "4 weeks before"), "Xem lại hợp đồng thuê: báo trước bao lâu, lấy lại cọc thế nào"], [start(1, "Trước 3 tuần", "3 weeks before"), "Hỏi giá 3 bên chuyển đồ, gom thùng"], [start(2, "Trước 2 tuần", "2 weeks before"), "Đóng đồ ít dùng, báo địa chỉ mới"], [start(3, "Trước 1 tuần", "1 week before"), "Hẹn giờ thang máy, chỗ đậu xe ở cả hai nơi"], [at("Trước 1 ngày", -1), "Rút tủ lạnh, soạn túi đồ cho đêm đầu"], ["Ngày chuyển", "Chụp số điện nước hai nơi, đếm thùng lúc lên và xuống xe"], right, [at("Sau 1 tuần", 7), "Trả chìa khóa, nhận lại cọc, đổi địa chỉ các tài khoản"],
       ], [
-        [at("4 weeks before", -28), "Read the lease: how much notice, how to get the deposit back"], [at("3 weeks before", -21), "Ask 3 movers for a price, collect boxes"], [at("2 weeks before", -14), "Pack what you rarely use, tell people the new address"], [at("1 week before", -7), "Book the lift and parking at both ends"], [at("1 day before", -1), "Unplug the fridge, pack a bag for the first night"], ["Moving day", "Photograph the meters, count boxes on and off the van"], right, [at("1 week after", 7), "Hand back the keys, get the deposit, change your address"],
+        [start(0, "Trước 4 tuần", "4 weeks before"), "Read the lease: how much notice, how to get the deposit back"], [start(1, "Trước 3 tuần", "3 weeks before"), "Ask 3 movers for a price, collect boxes"], [start(2, "Trước 2 tuần", "2 weeks before"), "Pack what you rarely use, tell people the new address"], [start(3, "Trước 1 tuần", "1 week before"), "Book the lift and parking at both ends"], [at("1 day before", -1), "Unplug the fridge, pack a bag for the first night"], ["Moving day", "Photograph the meters, count boxes on and off the van"], right, [at("1 week after", 7), "Hand back the keys, get the deposit, change your address"],
       ])),
-      slip: [t("Cắt điện trước ngày chuyển thì dọn trong bóng tối", "Power goes off before moving day. You need it"), [at(t("Trước 3 ngày", "3 days before"), -3), right[1]], right] },
+      slip: [t("Cắt điện trước ngày chuyển thì dọn trong bóng tối", "Power goes off before moving day. You need it"), [at(t("Trước 1 ngày", "1 day before"), -1), right[1]], right] },
     { id: "message", who: "make2", file: t("tin-nhan.txt", "message.txt"), title: t("Tin nhắn báo chuyển nhà", "Messages to send"), goal: t("Có 2 tin gửi được ngay, tin nào cũng có ngày và địa chỉ", "2 messages ready to send, each with the day and the address"),
       out: text(t("Hai tin nhắn soạn sẵn", "Two messages, ready to send"), t("Gửi chủ nhà:", "To the landlord:"), t(`“Chào anh/chị, em thuê phòng … ở … . Em sẽ dọn đi vào ${date}. Trong tuần sau đó, anh/chị cho em hẹn một ngày để xem phòng, trả chìa khóa, chốt điện nước và nhận lại cọc với ạ.”`, `“Hello, I rent … at … . I am moving out on ${date}. Could we agree on a day in the week after to go through the flat, hand back the keys, read the meters and return the deposit?”`),
         t("Gửi bạn bè, người thân:", "To friends and family:"), t(`“Từ ${date} mình ở chỗ mới: … ghi địa chỉ. Ai gửi đồ cho mình thì đổi địa chỉ giúp nhé.”`, `“From ${date} our new address is … . Please send anything there from now on.”`)) },
@@ -91,7 +96,7 @@ function move(k: Kit): Built {
   ];
   return {
     parts,
-    assumed: [f.date ? "" : t("Chưa có ngày chuyển nên các mốc tính lùi từ ngày đó", "No moving day given, so the steps count back from it"), t("Đang ở nhà thuê. Nhà của mình thì bỏ phần trả phòng và lấy cọc", "You rent. If you own the place, skip the notice and the deposit")],
+    assumed: [f.date ? "" : soon ? t(`Còn ${soon} ngày là chuyển, nên các mốc dồn lại cho vừa`, `The move is in ${soon} days, so the steps are packed closer together`) : t("Chưa có ngày chuyển nên các mốc tính lùi từ ngày đó", "No moving day given, so the steps count back from it"), t("Đang ở nhà thuê. Nhà của mình thì bỏ phần trả phòng và lấy cọc", "You rent. If you own the place, skip the notice and the deposit")],
     summary: p(t("Hai việc nên làm ngay hôm nay: xem hợp đồng thuê phải báo trước bao lâu, và nhắn hỏi giá 3 bên chuyển đồ.", "Two things to do today: read how much notice the lease wants, and ask 3 movers for a price."), t("Điện, nước, mạng ở chỗ cũ để tới hôm sau ngày chuyển mới cắt. Túi đồ đêm đầu đi theo người, không lên xe tải.", "Keep power, water and internet at the old place until the day after. The bag for the first night travels with you, not in the van.")),
     todo: [f.day ? t("Mốc nào đã qua thì làm ngay hôm nay.", "Any date that has already passed: do that one today.") : f.date ? t(`Đổi các mốc “trước mấy tuần” ra ngày thật, tính từ ${date}.`, `Turn “weeks before” into real dates, counting back from ${date}.`) : t("Ghi ngày chuyển, rồi đổi các mốc ra ngày thật.", "Fill in the moving day, then turn the steps into real dates."), t("Thời hạn báo trước và tiền cọc: xem đúng trong hợp đồng của bạn.", "Notice and deposit: go by what your own lease says."), t("Chủ nhà nói khác hợp đồng? Đây không phải tư vấn pháp lý: hỏi phường, xã hoặc nơi tư vấn pháp luật miễn phí.", "Does the landlord say something else? This is not legal advice: ask a tenants’ advice service.")],
   };
@@ -149,7 +154,7 @@ function trip(k: Kit): Built {
   ];
   return {
     parts,
-    assumed: [f.days || f.weeks ? "" : t(`Chưa có số ngày nên tính thử ${days} ngày`, `No length given, so this counts with ${days} days`), f.people ? "" : t("Chưa có số người nên tính thử 2 người", "No number of people given, so this counts with 2"), nights ? t("Hai người một phòng, ngày ăn 3 bữa", "Two to a room, 3 meals a day") : t("Ngày ăn 3 bữa", "3 meals a day")],
+    assumed: [f.days || f.weeks ? "" : /cuoi tuan|weekend/.test(f.text) ? t("Cuối tuần tính là 2 ngày", "A weekend is counted as 2 days") : t(`Chưa có số ngày nên tính thử ${days} ngày`, `No length given, so this counts with ${days} days`), f.people ? "" : t("Chưa có số người nên tính thử 2 người", "No number of people given, so this counts with 2"), nights ? t("Hai người một phòng, ngày ăn 3 bữa", "Two to a room, 3 meals a day") : t("Ngày ăn 3 bữa", "3 meals a day")],
     summary: p(t(`${place ? `${place}: ` : ""}${days} ngày${nights ? `, ${nights} đêm` : ""} cho ${n(people)} người${nights ? `, cần ${rooms} phòng` : ""} và ${n(days * people * 3)} bữa ăn.`, `${place ? `${place}: ` : ""}${s(days, "", "day")}${nights ? `, ${s(nights, "", "night")}` : ""} for ${n(people)}${nights ? `, ${s(rooms, "", "room")}` : ""} and ${n(days * people * 3)} meals.`),
       total ? t(`Có ${m(total)} cho cả nhóm, tức ${m(Math.floor(total / people))} mỗi người. Trừ tiền vé trước, còn bao nhiêu mới chọn phòng.`, `${m(total)} for the group is ${m(Math.floor(total / people))} each. Take off the tickets first, then choose a room with what is left.`) : t("Đặt theo thứ tự: vé đi lại, chỗ ngủ, rồi mới tới vé tham quan.", "Book in this order: travel, beds, then tickets.")),
     todo: [t("Tra giá thật rồi điền vào can-tra.csv. Ở đây chưa có giá nào.", "Look up real prices and put them in look-up.csv. There are none here."), t("Chọn một điểm chính cho mỗi ngày.", "Choose one main thing for each day.")],
@@ -198,12 +203,19 @@ function event(k: Kit): Built {
 function budget(k: Kit): Built {
   const { f, t, m, p } = k;
   // What they want to keep and what they earn can stand in one sentence, in any order.
-  const said = /\b(?:tiet kiem|de danh|save|saving|put aside)\b(?:(?!luong|thu nhap|income|salary|earn|paycheck)[^\d$€£,;.]){0,24}([$€£]?\d[\d.,]*(?! ?%) ?(?:(?:trieu|tr|cu|k|nghin|ngan|ty|m|million|thousand)\b(?: ruoi\b|\d)?)?)/.exec(f.text);
+  // “Save up for a car, $5,000” is one thought, unless there is an income to tell it from.
+  const paid = /\b(?:luong|thu nhap|income|salary|earn|paycheck|kiem duoc|(?:i|we) make)\b/.test(f.text);
+  const said = new RegExp(`\\b(?:tiet kiem|de danh|save|saving|put aside)\\b(?:(?!luong|thu nhap|income|salary|earn|paycheck)[^\\d$€£${paid ? "," : ""};.]){0,24}([$€£]?\\d[\\d.,]*(?! ?%) ?(?:(?:trieu|tr|cu|k|nghin|ngan|ty|m|million|thousand)\\b(?: ruoi\\b|\\d)?)?)`).exec(f.text);
   const from = said ? said.index + said[0].length - said[1].length : 0;
   const kept = said ? readFacts(f.raw.slice(from), f.lang) : undefined;
   const months = kept?.weeks && !/(?:moi|hang|\/) ?thang|(?:a|per|every|each|\/) ?month|monthly/.test(f.text.slice(from)) ? Math.max(1, Math.round(kept.weeks / 4)) : 1;
-  const wish = Math.round((kept?.money?.value ?? 0) / months);
-  const income = (said && wish ? readFacts(`${f.raw.slice(0, said.index)}, ${f.raw.slice(from + said[1].length)}`, f.lang).money : f.money)?.value ?? 0;
+  // “Earn 2500 dollars, saving 400 a month” names the currency once.
+  const bare = said && f.money && f.money.sign !== "đ" && !/^ ?(?:%|\/|days?|weeks?|months?(?! )|years?|people)/.test(f.text.slice(from + said[1].length)) ? numberOf(said[1].trim().replace(/[.,]$/, "")) : 0;
+  const wish = Math.round((kept?.money?.value ?? (bare >= 10 ? bare : 0)) / months);
+  const given = (said && wish ? readFacts(`${f.raw.slice(0, said.index)}, ${f.raw.slice(from + said[1].length)}`, f.lang).money : f.money)?.value ?? 0;
+  // A year or a week of pay is turned into a month.
+  const pay = /\b(?:salary|earn|make|income|luong|thu nhap)\b(?: \w+){0,3}? [$€£]?\d[\d.,]* ?(?:(?:k|m|trieu|tr|ty|nghin|ngan|thousand|million|dollars?|usd|euros?|pounds?|dong)\b ?){0,2}(?:\/ ?|(?:a|per|each|every|mot|moi|hang) )(year|nam|week|tuan)\b/.exec(f.text)?.[1];
+  const income = pay ? Math.round((given * (/^(?:year|nam)/.test(pay) ? 1 : 52)) / 12) : given;
   const part = Number(/\b(?:tiet kiem|de danh|save|saving|put aside)\b[^\d$€£,;.]{0,16}(\d{1,2}) ?%/.exec(f.text)?.[1] ?? 0);
   const tooMuch = income > 0 && wish >= income;
   const goal = tooMuch ? 0 : wish || Math.round((income * part) / 100);
@@ -240,8 +252,8 @@ function budget(k: Kit): Built {
   ];
   return {
     parts,
-    assumed: [income ? t(`${m(income)} là tiền cả nhà có trong một tháng`, `${m(income)} is what you have for one month`) : t("Chưa có thu nhập nên chỉ chia theo phần trăm", "No income given, so this is in per cent"), goal ? t(`${m(goal)} là số muốn để dành mỗi tháng`, `${m(goal)} is what you want to save each month`) : ""],
-    summary: p(income ? t(`Trong ${m(income)}, để dành ${m(money[5])} ngay khi nhận tiền. Ăn uống, đi lại và vui chơi được ${m(loose)}, tức khoảng ${m(weeks[0])} mỗi tuần.`, `Out of ${m(income)}, put ${m(money[5])} aside on payday. Food, getting around and fun get ${m(loose)}, about ${m(weeks[0])} a week.`) : t("Để dành 20% ngay khi nhận tiền. Phần ăn uống, đi lại, vui chơi thì theo dõi từng tuần.", "Put 20% aside on payday. Watch food, getting around and fun week by week."), t("Tuần đầu chỉ cần làm một việc: điền số thật của tháng trước.", "In the first week do one thing: fill in the real numbers of last month.")),
+    assumed: [pay && given ? t(`${m(given)} mỗi ${/^(?:year|nam)/.test(pay) ? "năm" : "tuần"} là khoảng ${m(income)} mỗi tháng`, `${m(given)} a ${/^(?:year|nam)/.test(pay) ? "year" : "week"} is about ${m(income)} a month`) : income ? t(`${m(income)} là tiền cả nhà có trong một tháng`, `${m(income)} is what you have for one month`) : t("Chưa có thu nhập nên chỉ chia theo phần trăm", "No income given, so this is in per cent"), goal ? t(`${m(goal)} là số muốn để dành mỗi tháng`, `${m(goal)} is what you want to save each month`) : ""],
+    summary: p(income ? t(`Trong ${m(income)}, để dành ${m(money[5])} ngay khi nhận tiền. Ăn uống, đi lại và vui chơi được ${m(loose)}, tức khoảng ${m(weeks[0])} mỗi tuần.`, `Out of ${m(income)}, put ${m(money[5])} aside on payday. Food, getting around and fun get ${m(loose)}, about ${m(weeks[0])} a week.`) : t(`Để dành ${goal ? m(goal) : "20%"} ngay khi nhận tiền. Phần ăn uống, đi lại, vui chơi thì theo dõi từng tuần.`, `Put ${goal ? m(goal) : "20%"} aside on payday. Watch food, getting around and fun week by week.`), t("Tuần đầu chỉ cần làm một việc: điền số thật của tháng trước.", "In the first week do one thing: fill in the real numbers of last month.")),
     todo: [t("Điền cột “Đã tiêu”, rồi sửa tỉ lệ cho hợp nhà mình.", "Fill in “Spent”, then change the shares to fit you."), ...(tooMuch ? [t(`Muốn để dành ${m(wish)} thì nhiều hơn số tiền đang có, nên ở đây tính thử 20%.`, `Saving ${m(wish)} is more than there is, so this uses 20%.`)] : []), ...(!income ? [t("Ghi thu nhập mỗi tháng để đổi phần trăm ra tiền.", "Add your monthly income to turn per cent into money.")] : []), t("Đang nợ, hoặc định vay, đầu tư khoản lớn: đây không phải tư vấn tài chính. Hỏi ngân hàng hoặc người có chuyên môn trước.", "In debt, or about to borrow or invest a lot? This is not financial advice. Ask your bank or a debt adviser first.")],
   };
 }

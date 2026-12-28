@@ -62,6 +62,8 @@ export function kitOf(f: Facts): Kit {
     at: (when, days) => {
       if (!f.day) return when;
       const day = new Date(f.day.getFullYear(), f.day.getMonth(), f.day.getDate() + days);
+      // A step that should have been done already has no date to give.
+      if (days < 0 && +day < new Date().setHours(0, 0, 0, 0)) return `${when} (${vi ? "đã qua, làm ngay" : "already past, do it now"})`;
       return `${when} (${vi ? `${day.getDate()}/${day.getMonth() + 1}` : day.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`;
     },
     p: (...lines) => lines.filter(Boolean).join("\n\n"),

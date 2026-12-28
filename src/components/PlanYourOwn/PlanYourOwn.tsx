@@ -14,7 +14,7 @@ import { PlanMap } from "../PlanCard";
 import { SharePlan } from "../SharePlan";
 import { shelf } from "@/content/shelf";
 import { Shelf } from "../Shelf";
-import { PLAN_NAME, dropPlan, hasAside, keepPlan, namedPlans, save, saved, swapBack, swapIn } from "./saved";
+import { PLAN_LIMIT, PLAN_NAME, dropPlan, hasAside, keepPlan, namedPlans, save, saved, swapBack, swapIn } from "./saved";
 
 let count = 0;
 const fresh = () => `own-${Date.now().toString(36)}-${count++}`;
@@ -38,8 +38,9 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
   const prepared = templates(lang);
   const same = (one: OwnPlan, other: OwnPlan) => JSON.stringify(one) === JSON.stringify(other);
   /** What you wrote yourself steps aside and can be taken back. A plan nobody changed is not worth keeping. */
+  const written = () => ![words.sample, ...[...templates("vi"), ...templates("en"), ...mine].map((one) => one.plan)].some((one) => same(one, plan));
   const take = (next: OwnPlan) => {
-    if (![words.sample, ...[...templates("vi"), ...templates("en"), ...mine].map((one) => one.plan)].some((one) => same(one, plan))) swapIn(next);
+    if (written()) swapIn(next, plan);
     keep(next);
     setOpen(null);
     setAside(hasAside());
@@ -110,8 +111,8 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
             ))}
           </ol>
           {parts.length < OWN_LIMIT ? <button type="button" onClick={() => { const id = fresh(); setOpen(id); keep({ ...plan, parts: [...parts, { id, title: "", goal: "", kind: "make", type: "text", needs: [] }] }); }} className="f6-key plain mt-3 flex items-center gap-2 px-4 py-1.5"><Plus size={18} />{words.add}</button> : <p className="mt-5 font-semibold">{words.full}</p>}
-          <div className="plan-your-own-shelf mt-5"><Shelf lang={lang} what="plan" items={mine.map(({ name }) => name)} now={mine.find((one) => same(one.plan, plan))?.name} most={PLAN_NAME} suggested={plan.ask} disabled={!ready}
-            onKeep={(name) => setMine(keepPlan(name, plan))} onPick={(name) => take(mine.find((one) => one.name === name)!.plan)} onDrop={(name) => setMine(dropPlan(name))} /></div>
+          <div className="plan-your-own-shelf mt-5"><Shelf lang={lang} what="plan" items={mine.map(({ name }) => name)} now={mine.find((one) => same(one.plan, plan))?.name} most={PLAN_NAME} room={PLAN_LIMIT} suggested={plan.ask} disabled={!ready}
+            onKeep={(name) => { const kept = keepPlan(name, plan); setMine(kept); return kept.some((one) => one.name === name && same(one.plan, plan)); }} onPick={(name) => take(mine.find((one) => one.name === name)!.plan)} onDrop={(name) => setMine(dropPlan(name))} /></div>
         </div>
 
         <div className="plan-your-own-map border-[3px] border-[var(--ink)] bg-white p-5 max-xl:order-last"><PlanMap view={view} plan={plan} /></div>
@@ -128,8 +129,8 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
             <button type="button" disabled={!ready} onClick={run} className="flex items-center justify-center gap-2 bg-[var(--hot2)] px-4 py-2 text-lg font-semibold text-[var(--ink)] enabled:hover:bg-white disabled:opacity-50"><Play size={19} />{words.run}</button>
             <SharePlan view={view} plan={plan} disabled={!ready} className="bg-white text-[var(--ink)] enabled:hover:bg-[var(--cool)]" />
             <button type="button" disabled={!ready} onClick={() => void copy()} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[var(--ink)] disabled:opacity-50"><Copy size={17} />{words.copy}</button>
-            {aside ? <button type="button" onClick={() => { const mine = swapBack(); if (mine) keep(mine); setAside(hasAside()); }} className="flex items-center justify-center gap-2 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 size={17} />{words.share.back}</button> : null}
-            <button type="button" onClick={() => keep(words.sample)} className="flex items-center justify-center gap-2 py-1 text-[var(--t4)] hover:text-white"><X size={16} />{words.reset}</button>
+            {aside ? <button type="button" onClick={() => { const back = swapBack(written() ? plan : undefined); if (back) keep(back); setOpen(null); setAside(hasAside()); }} className="flex items-center justify-center gap-2 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 size={17} />{words.share.back}</button> : null}
+            <button type="button" onClick={() => take(words.sample)} className="flex items-center justify-center gap-2 py-1 text-[var(--t4)] hover:text-white"><X size={16} />{words.reset}</button>
             <p role="status" className="text-base">{copied === "yes" ? lesson(lang).copied : copied === "no" ? lesson(lang).copyFailed : view.live ? words.live : words.script}</p>
           </div>
         </aside>

@@ -106,7 +106,11 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       ["Chia lương 14 triệu, muốn để dành 3 triệu mỗi tháng", "vi", /Trong 14 triệu, để dành 3 triệu/, /2,8 triệu ngay/], ["Để dành 3 triệu mỗi tháng, lương 14 triệu", "vi", /Trong 14 triệu, để dành 3 triệu/], ["Budget my salary of $3,200, save $500 a month", "en", /Out of \$3,200, put \$500 aside/, /\$640 aside/],
       ["Tiết kiệm 20 triệu trong 10 tháng", "vi", /2 triệu mỗi tháng thì sau 12 tháng được 24 triệu/], ["Lương 10 triệu, muốn để dành 12 triệu mỗi tháng", "vi", /nhiều hơn số tiền đang có/], ["Lương 15 triệu, tiết kiệm 10%", "vi", /Trong 15 triệu, để dành 1,5 triệu/], ["How to save money with a salary of $2,000", "en", /Out of \$2,000, put \$400 aside/],
       ["Tổ chức thôi nôi cho bé gái, 35 khách, 9 triệu", "vi", /Tiệc thôi nôi/, /35 là số bé/], ["Tiệc sinh nhật cho 12 bé", "vi", /12 là số bé/], ["Mở tiệm trà sữa gần trường học, vốn 120 triệu", "vi", /"tiệm trà sữa"/], ["Phỏng vấn làm lễ tân khách sạn tuần sau", "vi", /Ứng tuyển lễ tân khách sạn –/],
-      ["Study for my final exam in 10 days, 3 hours a day", "en", /10 days are counted as 1 week/, /1 weeks/], ["Làm website bán bánh kem ở Cần Thơ", "vi", /"Bánh kem"/], ["A community clean-up event for 50 people, $400", "en", /50 guests/],
+      ["Study for my final exam in 10 days, 3 hours a day", "en", /You have 21 hours/, /1 week/], ["Làm website bán bánh kem ở Cần Thơ", "vi", /"Bánh kem"/], ["A community clean-up event for 50 people, $400", "en", /50 guests/],
+      ["Dọn nhà trong 5 ngày", "vi", /Hôm nay, còn 5 ngày.*Trước 3 ngày.*Trước 2 ngày/, /tuần trước|Trước \d tuần/], ["Move house in 10 days", "en", /Today, 10 days to go.*5 days before/, /weeks before/], ["Chuyển nhà trong tháng sau", "vi", /Trước 4 tuần/],
+      ["Exam in 5 days, 2 hours a day", "en", /You have 10 hours/], ["Ôn thi bằng lái xe máy trong 10 ngày", "vi", /Bạn có 7 giờ để học lái xe/, /môn này/],
+      ["I earn 2500 dollars, saving 400 a month", "en", /Out of \$2,500, put \$400 aside/], ["I earn 2500 and save 400 a month", "en", /Out of 2,500, put 400 aside/], ["Salary 40k a year, save 500 dollars a month", "en", /\$40,000 a year is about \$3,333 a month/], ["Save up for a car, $5,000 in 10 months", "en", /Put \$500 aside/, /Out of/], ["Lương 9 triệu 5, tiền trọ 2 triệu", "vi", /Trong 9,5 triệu/], ["Lương 18 triệu, thuê nhà 4 triệu, muốn để dành 3 triệu", "vi", /Trong 18 triệu, để dành 3 triệu/],
+      ["Tiệc sinh nhật cho 12 bé và 8 người lớn", "vi", /20 khách thì cần 20 phần/, /là số bé/], ["Mua tivi 8 triệu 5 người xem", "vi", /8 triệu là mức cao nhất/], ["Sell my old sofa and bike", "en", /\["sofa","…".*\["bike","…"/], ["Weekend trip to Lisbon for 2", "en", /A weekend is counted as 2 days/, /No length given/],
     ]) {
       const written = JSON.stringify(await scriptedJob(ask, lang));
       assert.match(written, says, ask);
@@ -408,6 +412,38 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.deepEqual(plans.namedPlans(), [{ name: "y", plan }]);
       assert.deepEqual(plans.dropPlan("y"), []);
     } finally { renameAll(first); if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage; }
+  },
+  async "a step that should have been done already is for today, and goes in no calendar"() {
+    const { datesOf } = await load("/src/team/export/ics.ts");
+    const day = new Date(Date.now() + 10 * 864e5);
+    const ask = `Chuyển nhà ngày ${day.getDate()}/${day.getMonth() + 1}`;
+    const job = await scriptedJob(ask, "vi");
+    assert.match(JSON.stringify(job), /Trước 4 tuần \(đã qua, làm ngay\).*Trước 1 tuần \(\d+\/\d+\)/);
+    const dates = datesOf({ ask, lang: "vi", at: Date.now(), parts: job.tasks });
+    assert.ok(dates.length >= 4 && dates.every((one) => +one.day >= new Date().setHours(0, 0, 0, 0)));
+  },
+  async "nothing that was kept or typed is lost when the browser is full, refuses, or another plan comes"() {
+    const [teams, plans, { names }] = await Promise.all(["/src/team/teams.ts", "/src/components/PlanYourOwn/saved.ts", "/src/team/staff.ts"].map(load));
+    const store = {};
+    let refuse = false;
+    const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store[key] ?? null, setItem: (key, value) => { if (refuse) throw new Error("QuotaExceededError"); store[key] = value; } } });
+    try {
+      const team = { ...teams.teamOf(office().view, "x"), names: names() };
+      const plan = (ask) => ({ ask, parts: [{ id: "own-1", title: "t", goal: "g", kind: "make", type: "text", needs: [] }] });
+      for (let i = 0; i < 30; i++) { teams.saveTeam({ ...team, name: `t${i}` }); plans.keepPlan(`p${i}`, plan("a")); }
+      assert.ok(teams.savedTeams().some(({ name }) => name === "t0") && plans.namedPlans().some(({ name }) => name === "p0"), "the first one is not pushed out");
+      assert.equal(plans.keepPlan("p0", plan("b"))[0].plan.ask, "b", "the same name still fits");
+      teams.dropTeam("t0");
+      refuse = true;
+      assert.equal(teams.saveTeam({ ...team, name: "new" }).some(({ name }) => name === "new"), false, "what was refused is not shown as kept");
+      assert.equal(plans.dropPlan("p1").some(({ name }) => name === "p1"), true);
+      plans.swapIn(plan("ready"), plan("mine"));
+      assert.ok(plans.hasAside(), "still there until the page closes");
+      assert.equal(plans.swapBack(plan("changed")).ask, "mine");
+      assert.equal(plans.swapBack().ask, "changed");
+      assert.equal(plans.hasAside(), false);
+    } finally { if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage; }
   },
   async "a hard word is marked once, and nothing is lost from the text"() {
     const { wordsIn } = await load("/src/components/Word/find.ts");

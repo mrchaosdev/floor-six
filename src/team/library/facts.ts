@@ -65,15 +65,15 @@ function moneyOf(text: string, vi: boolean): Money | undefined {
   if (hit) return found(hit, numberOf(hit[2]) * times(hit[3]), hit[1] as Money["sign"]);
   hit = new RegExp(`(?<![\\w.,])(${NUMBER}) ?(k|m|million|thousand|grand)? ?(usd|dollars?|bucks|do la|euros?|eur|pounds?|gbp)\\b`).exec(text);
   if (hit) return found(hit, numberOf(hit[1]) * times(hit[2]), /^(e)/.test(hit[3]) ? "€" : /^(p|g)/.test(hit[3]) ? "£" : "$");
-  hit = /(?<![\w.,])(\d+) ?(?:tr|trieu)(?: ruoi|(\d)(?!\d))/.exec(text);
-  if (hit) return found(hit, (Number(hit[1]) + (hit[2] ? Number(hit[2]) / 10 : 0.5)) * 1e6, "đ");
+  hit = /(?<![\w.,])(\d+) ?(?:tr|trieu)(?: ruoi|(\d)(?!\d)| (\d)(?=$|,(?!\d)|[.;)]| ?\/| (?:mot|moi|hang) ))/.exec(text);
+  if (hit) return found(hit, (Number(hit[1]) + (Number(hit[2] ?? hit[3] ?? 5) / 10)) * 1e6, "đ");
   hit = new RegExp(`(?<![\\w.,])(${NUMBER}|${WORD}(?: ${WORD})*) ?(ty|ti(?! vi)|trieu|tr|cu|nghin|ngan(?! sach))\\b`).exec(text);
   if (hit) return found(hit, numberOf(hit[1]) * times(hit[2]), "đ");
   hit = new RegExp(`(?<![\\w.,])(${NUMBER}) ?(k|million)\\b(?! ?(?:run|race|steps|people|users|followers))`).exec(text);
   if (hit) return found(hit, numberOf(hit[1]) * times(hit[2]), vi ? "đ" : "");
   hit = /(?<![\w.,])(\d{4,}|\d{1,3}(?:[.,]\d{3})+) ?(?:d|vnd|dong)\b/.exec(text);
   if (hit) return found(hit, numberOf(hit[1]), "đ");
-  hit = new RegExp(`\\b(?:budget|ngan sach|chi phi)(?: (?:of|is|la|khoang|about|under|toi da|chi))*:? (${NUMBER})(?! ?(?:%|/|\\d|nguoi|people|ngay|days?|thang|months?|weeks?|tuan|khach|guests))\\b`).exec(text);
+  hit = new RegExp(`\\b(?:budget|ngan sach|chi phi|earn|income|salary|thu nhap)(?: (?:of|is|la|khoang|about|under|toi da|chi))*:? (${NUMBER})(?! ?(?:%|/|\\d|nguoi|people|ngay|days?|thang|months?|weeks?|tuan|khach|guests))\\b`).exec(text);
   return hit && numberOf(hit[1]) >= 50 ? found(hit, numberOf(hit[1]), "") : undefined;
 }
 
@@ -114,8 +114,8 @@ export function readFacts(ask: string, lang: Lang, today?: Date): Facts {
     }
   };
   const grown = count("nguoi lon|adults?", 1e5);
-  const small = count("tre em|tre|em be|children|kids|child", 1e5);
   const called = /(\d+) (?:bạn|bé|đứa|cháu)(?!\p{L})/iu.exec(raw);
+  const small = count("tre em|tre|em be|children|kids|child", 1e5) ?? (called ? Number(called[1]) || undefined : undefined);
   const WHO = "(?:nguoi|khach|hoc sinh|sinh vien|nhan vien|thanh vien|dong nghiep|people|persons?|guests?|friends|adults|students|pupils|colleagues|employees|members|children|kids|attendees)";
   const nearly = new RegExp(`(?<![\\w.,/])(${NUMBER}) (?!ngay|days?|dem|nights?|tuan|weeks?|thang|months?|trieu|nghin|ngan|gio|hours?)\\w+ ${WHO}\\b`).exec(text);
   const people = grown && small ? grown + small : count(WHO, 1e5) ?? (called ? Number(called[1]) || undefined : undefined) ?? (nearly ? numberOf(nearly[1]) || undefined : undefined)

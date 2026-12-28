@@ -56,19 +56,26 @@ function shop(k: Kit): Built {
 function study(k: Kit): Built {
   const { f, vi, t, n, s, p } = k;
   // Counted from today when they only gave the day of the exam.
-  const left = f.day && !f.weeks && !f.days ? Math.ceil((f.day.getTime() - Date.now()) / 6048e5) : 0;
+  const until = f.day && !f.weeks && !f.days ? Math.ceil((f.day.getTime() - Date.now()) / 864e5) : 0;
+  const left = Math.ceil(until / 7);
+  /** Under four weeks every day counts, so they are not rounded to weeks. */
+  const span = f.weeks ? 0 : f.days ?? until;
+  const days = span > 0 && span < 28 && span % 7 ? span : 0;
   const weeks = Math.min(f.weeks ?? (left > 0 ? left : f.days ? Math.max(1, Math.round(f.days / 7)) : 8), 52);
   const hours = f.hours ?? 1;
   const minutes = Math.round(hours * 60);
   const known = /\b(ielts|toeic|toefl|hsk ?\d?|jlpt(?: n\d)?)\b/.exec(f.text)?.[0];
-  const subject = known ? known.toUpperCase() : (vi ? /(?:học|thi) (tiếng \p{L}+)/iu.exec(f.raw)?.[1] : "") || after(f, /\b(?:luyen thi|on thi|on tap|thi|hoc|learn(?:ing)?(?: to)?|study(?:ing)?(?: plan)? for|exam in|pass|speak)\b/, SOMEBODY) || t("môn này", "this subject");
+  const subject = known ? known.toUpperCase() : (vi ? /(?:học|thi) (tiếng \p{L}+)/iu.exec(f.raw)?.[1] : "") || (vi && /\b(?:lai xe|bang lai)\b/.test(f.text) ? "lái xe" : "") || after(f, /\b(?:luyen thi|on thi|on tap|thi|hoc|learn(?:ing)?(?: to)?|study(?:ing)?(?: plan)? for|exam in|pass|speak)\b/, SOMEBODY) || t("môn này", "this subject");
   const topic = short(subject[0].toUpperCase() + subject.slice(1), 30);
   const topicIn = known ? topic : short(/^driving test/i.test(subject) ? `the ${subject}` : subject, 30);
   const driving = /\b(?:lai xe|bang lai|driv(?:e|ing))\b/.test(f.text);
   const language = !!known || /tieng (?!on)|english|spanish|french|german|japanese|chinese|mandarin|korean|italian|portuguese|vietnamese|ngoai ngu/.test(f.text);
   const time = (value: number) => n(Math.round((value / 60) * 10) / 10);
-  const total = weeks * 5 * minutes;
-  const wrong = weeks * 7 * minutes;
+  /** 5 days of 7, and nobody rests in the last few days. */
+  const sessions = !days ? weeks * 5 : days < 7 ? Math.min(days, 5) : Math.round((days * 5) / 7);
+  const total = sessions * minutes;
+  const off = !days ? weeks * 7 : days > sessions ? days : days + 2;
+  const wrong = off * minutes;
   const slices = share(total, [50, 30, 20], 6);
   const daily = share(minutes, [15, 40, 35, 10], minutes >= 40 ? 5 : 1);
   const phases = weeks < 4 ? [weeks] : [Math.ceil(weeks * 0.4), Math.max(1, weeks - Math.ceil(weeks * 0.4) - Math.max(1, Math.round(weeks * 0.25))), Math.max(1, Math.round(weeks * 0.25))];
@@ -77,24 +84,29 @@ function study(k: Kit): Built {
   // Weeks with the same work go on one line when there are many of them.
   const lines: string[][] = [];
   for (let i = 0, from = 0; i < weeks; i++) if (weeks <= 8 || i + 1 === weeks || week(i + 1) !== week(i)) { const first = weeks <= 8 ? i : from; lines.push([first === i ? String(i + 1) : `${first + 1}–${i + 1}`, ...week(i), "…"]); from = i + 1; }
-  const right = [t("Tổng", "Total"), `${weeks} × 5 × ${n(hours)}`, time(total)];
+  if (days) {
+    let from = 1;
+    lines.splice(0, lines.length, ...share(days, [40, 35, 25]).flatMap((count, i) => { if (!count) return []; const first = from; from += count; return [[count > 1 ? `${first}–${from - 1}` : String(first), focus[i][0], i === 2 ? t("Làm trọn 1 đề, kịp giờ", "1 full paper, in time") : focus[i][1], "…"]]; }));
+  }
+  const sessionsOf = t(`${sessions} buổi`, s(sessions, "", "session"));
+  const right = [t("Tổng", "Total"), days ? `${sessions} × ${n(hours)}` : `${weeks} × 5 × ${n(hours)}`, time(total)];
   const parts: Piece[] = [
     { id: "level", who: "gather", file: t("suc-hien-tai.csv", "level.csv"), title: t("Đang ở mức nào", "Where you are now"), goal: t("Phần nào cũng có điểm bây giờ và điểm cần, lấy từ một bài thử", "Every part has a mark now and a mark needed, from one test paper"),
       out: table(t(`${topic}: đo trước khi học`, `${topic}: measure first`), t(["Phần", "Bây giờ", "Cần đạt", "Hay sai ở"], ["Part", "Now", "Needed", "Usual mistake"]), [...(language ? t(["Nghe", "Nói", "Đọc", "Viết", "Từ vựng"], ["Listening", "Speaking", "Reading", "Writing", "Words"]) : driving ? t(["Luật và biển báo", "Khởi hành, dừng, lùi", "Đỗ xe", "Đi trong phố", "Tình huống bất ngờ"], ["Rules and signs", "Starting, stopping, reversing", "Parking", "Driving in town", "Sudden trouble on the road"]) : t(["Chương 1: …", "Chương 2: …", "Chương 3: …", "Chương 4: …", "Chương 5: …"], ["Topic 1: …", "Topic 2: …", "Topic 3: …", "Topic 4: …", "Topic 5: …"])).map((one) => [one, "…", "…", "…"])],
         t("Làm một đề thử, có bấm giờ, trong ngày đầu tiên. Đừng bỏ qua dù điểm thấp.", "Do one test paper against the clock on day one, even if the mark is low.")) },
-    { id: "hours", who: "analyse", needs: ["level"], file: t("gio-hoc.csv", "hours.csv"), title: t("Có bao nhiêu giờ, chia vào đâu", "Hours, and where they go"), goal: t(`Các dòng cộng lại đúng ${weeks} tuần × 5 ngày × ${n(hours)} giờ`, `The lines add up to ${s(weeks, "", "week")} × 5 days × ${n(hours)} h`),
-      out: table(t(`${s(weeks, "tuần", "week")}, mỗi ngày ${n(hours)} giờ`, `${s(weeks, "", "week")}, ${n(hours)} h a day`), t(["Dành cho", "Vì sao", "Giờ"], ["For", "Why", "Hours"]), [[t("Phần yếu nhất", "Weakest part"), t("Lên điểm nhanh nhất", "Gains the most"), time(slices[0])], [t("Làm bài, bấm giờ", "Practice, timed"), t("Quen dạng, kịp giờ", "Speed and habit"), time(slices[1])], [t("Ôn lại lỗi cũ", "Old mistakes"), t("Khỏi sai lần nữa", "Not twice"), time(slices[2])], right],
+    { id: "hours", who: "analyse", needs: ["level"], file: t("gio-hoc.csv", "hours.csv"), title: t("Có bao nhiêu giờ, chia vào đâu", "Hours, and where they go"), goal: days ? t(`Các dòng cộng lại đúng ${sessionsOf} × ${n(hours)} giờ`, `The lines add up to ${sessionsOf} × ${n(hours)} h`) : t(`Các dòng cộng lại đúng ${weeks} tuần × 5 ngày × ${n(hours)} giờ`, `The lines add up to ${s(weeks, "", "week")} × 5 days × ${n(hours)} h`),
+      out: table(days ? t(`${days} ngày, học ${sessionsOf}, mỗi buổi ${n(hours)} giờ`, `${s(days, "", "day")}, ${sessionsOf} of ${n(hours)} h`) : t(`${s(weeks, "tuần", "week")}, mỗi ngày ${n(hours)} giờ`, `${s(weeks, "", "week")}, ${n(hours)} h a day`), t(["Dành cho", "Vì sao", "Giờ"], ["For", "Why", "Hours"]), [[t("Phần yếu nhất", "Weakest part"), t("Lên điểm nhanh nhất", "Gains the most"), time(slices[0])], [t("Làm bài, bấm giờ", "Practice, timed"), t("Quen dạng, kịp giờ", "Speed and habit"), time(slices[1])], [t("Ôn lại lỗi cũ", "Old mistakes"), t("Khỏi sai lần nữa", "Not twice"), time(slices[2])], right],
         t("“Phần yếu nhất” là dòng thấp nhất trong suc-hien-tai.csv.", "“Weakest part” is the lowest line in level.csv.")),
-      slip: [t(`Tuần học 5 ngày, không phải 7: ${time(total)} giờ`, `5 days a week, not 7: that is ${time(total)} hours`), [right[0], `${weeks} × 7 × ${n(hours)}`, time(wrong)], right] },
-    { id: "weeks", who: "make1", file: t("lich-tuan.csv", "weeks.csv"), title: t("Lịch từng tuần", "Week by week"), goal: t(`Đủ ${weeks} tuần, tuần nào cũng có cách biết là đã đạt`, `${weeks === 1 ? "The week has" : `All ${weeks} weeks, each with`} a way to know you made it`),
-      out: table(t(`${s(weeks, "tuần", "week")}${f.date ? `, tới ${f.date}` : ""}`, `${s(weeks, "", "week")}${f.date ? `, until ${f.date}` : ""}`), t(["Tuần", "Học gì", "Đạt khi", "Xong?"], ["Week", "What", "Good when", "Done?"]), lines, t("Lỡ một ngày thì bỏ qua, học tiếp hôm sau. Lỡ cả tuần thì bớt bài, đừng dồn.", "Missed a day? Go on tomorrow. Missed a week? Cut something instead of catching up.")) },
+      slip: [days ? t(`Chỉ có ${sessionsOf}, không phải ${off}: ${time(total)} giờ`, `There ${sessions === 1 ? "is" : "are"} ${sessionsOf}, not ${off}: that is ${time(total)} hours`) : t(`Tuần học 5 ngày, không phải 7: ${time(total)} giờ`, `5 days a week, not 7: that is ${time(total)} hours`), [right[0], days ? `${off} × ${n(hours)}` : `${weeks} × 7 × ${n(hours)}`, time(wrong)], right] },
+    { id: "weeks", who: "make1", file: t("lich-tuan.csv", "weeks.csv"), title: days ? t("Lịch từng chặng", "Step by step") : t("Lịch từng tuần", "Week by week"), goal: days ? t(`Đủ ${days} ngày, chặng nào cũng có cách biết là đã đạt`, `All ${days} days, each step with a way to know you made it`) : t(`Đủ ${weeks} tuần, tuần nào cũng có cách biết là đã đạt`, `${weeks === 1 ? "The week has" : `All ${weeks} weeks, each with`} a way to know you made it`),
+      out: table(days ? t(`${days} ngày${f.date ? `, tới ${f.date}` : ""}`, `${s(days, "", "day")}${f.date ? `, until ${f.date}` : ""}`) : t(`${s(weeks, "tuần", "week")}${f.date ? `, tới ${f.date}` : ""}`, `${s(weeks, "", "week")}${f.date ? `, until ${f.date}` : ""}`), t([days ? "Ngày" : "Tuần", "Học gì", "Đạt khi", "Xong?"], [days ? "Day" : "Week", "What", "Good when", "Done?"]), lines, days ? t("Lỡ một buổi thì bỏ qua, học tiếp hôm sau, đừng dồn.", "Missed a session? Go on the next day instead of catching up.") : t("Lỡ một ngày thì bỏ qua, học tiếp hôm sau. Lỡ cả tuần thì bớt bài, đừng dồn.", "Missed a day? Go on tomorrow. Missed a week? Cut something instead of catching up.")) },
     { id: "session", who: "make2", file: t("mot-buoi.csv", "one-session.csv"), title: t("Một buổi học", "One session"), goal: t(`Bốn việc cộng lại đúng ${minutes} phút`, `Four steps that add up to ${minutes} minutes`),
       out: table(t(`${minutes} phút mỗi ngày`, `${minutes} minutes a day`), t(["Việc", "Cách làm", "Phút"], ["Step", "How", "Minutes"]), [...t([["Nhớ lại", "Gấp sách, viết ra điều học hôm qua"], ["Học mới", "Một phần nhỏ, tự nói lại bằng lời mình"], ["Làm bài", "Có bấm giờ, không xem đáp án"], ["Ghi lỗi", "1 dòng: sai gì, vì sao"]], [["Remember", "Book closed, write down yesterday’s work"], ["Learn", "One small thing, then say it in your own words"], ["Practise", "Against the clock, no answers"], ["Write down", "One line: what went wrong and why"]]).map(([a, b], i) => [a, b, String(daily[i])]), [t("Tổng", "Total"), "", String(minutes)]],
         t("Điện thoại để phòng khác. Bận quá thì làm riêng bước đầu, còn hơn nghỉ hẳn.", "Phone in another room. On a bad day do only the first step.")) },
   ];
   return {
     parts,
-    assumed: [left > 0 ? t(`Từ hôm nay tới ${f.date} còn ${weeks} tuần`, `${s(weeks, "", "week")} from today until ${f.date}`) : f.weeks || f.days ? "" : t("Chưa có thời hạn nên tính thử 8 tuần", "No date given, so this counts with 8 weeks"), !f.weeks && f.days && f.days % 7 ? t(`${n(f.days)} ngày tính tròn là ${weeks} tuần`, `${s(f.days, "", "day")} ${f.days === 1 ? "is" : "are"} counted as ${s(weeks, "", "week")}`) : "", f.hours ? "" : t("Mỗi ngày học 1 giờ", "One hour a day"), t("Mỗi tuần học 5 ngày, nghỉ 2 ngày", "5 days a week, 2 days off")],
+    assumed: [left > 0 ? t(`Từ hôm nay tới ${f.date} còn ${days ? `${days} ngày` : `${weeks} tuần`}`, `${days ? s(days, "", "day") : s(weeks, "", "week")} from today until ${f.date}`) : f.weeks || f.days ? "" : t("Chưa có thời hạn nên tính thử 8 tuần", "No date given, so this counts with 8 weeks"), !days && !f.weeks && f.days && f.days % 7 ? t(`${n(f.days)} ngày tính tròn là ${weeks} tuần`, `${s(f.days, "", "day")} ${f.days === 1 ? "is" : "are"} counted as ${s(weeks, "", "week")}`) : "", f.hours ? "" : t("Mỗi ngày học 1 giờ", "One hour a day"), days ? days > sessions ? t(`Trong ${days} ngày thì học ${sessions}, nghỉ ${days - sessions}`, `${sessions} days of study and ${days - sessions} off`) : t("Ngày nào cũng học, vì thời gian ngắn", "Study every day, because time is short") : t("Mỗi tuần học 5 ngày, nghỉ 2 ngày", "5 days a week, 2 days off")],
     summary: p(t(`Bạn có ${time(total)} giờ để học ${topicIn}. Một nửa dành cho phần yếu nhất, nên việc đầu tiên là làm một đề thử để biết phần nào yếu.`, `You have ${time(total)} hours for ${topicIn}. Half of them go to your weakest part, so start with a test paper to find it.`), t(`Mỗi buổi ${minutes} phút, lúc nào cũng bắt đầu bằng nhớ lại bài hôm qua.`, `Each session is ${minutes} minutes and starts with remembering yesterday’s work.`)),
     todo: [t("Làm đề thử rồi điền suc-hien-tai.csv.", "Do the test paper and fill in level.csv."), t(language || known || driving ? "Cấu trúc đề và ngày thi: xem ở trang chính thức của kỳ thi." : "Thay “Chương 1, 2…” bằng tên bài của bạn.", language || known || driving ? "Exam format and dates: check the official site." : "Replace “Topic 1, 2…” with your own.")],
   };
