@@ -75,7 +75,8 @@ impl Desk {
                 lock(&told).push(one);
             }),
             self.runtime.handle().clone(),
-        );
+        )
+        .with_sandbox(Arc::new(floor_tools::sandbox::Holder::for_tests()));
         team.set_maker(Some(Arc::new(Fake::read(&script.to_string()).unwrap())));
         self.team = Some(team);
     }

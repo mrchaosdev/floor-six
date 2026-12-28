@@ -4,6 +4,7 @@
 use crate::{
     policy::Shell,
     redact::{cut_end, cut_start},
+    sandbox::Sandbox,
     shells,
     tree::Tree,
 };
@@ -34,6 +35,8 @@ pub struct Order<'a> {
     pub line: &'a str,
     pub folder: &'a Path,
     pub patience: Duration,
+    /// Locks the command into its folder. Without one it runs with all rights of the person.
+    pub sandbox: Option<&'a Sandbox>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -317,27 +320,32 @@ impl Hearing<'_> {
     }
 }
 
-fn command(order: &Order) -> Command {
+/// The shell and the line, without a lock.
+fn unlocked(line: &str) -> Command {
     let (program, shell) = shells::for_agents();
     let mut command = Command::new(program);
     match shell {
         Shell::PowerShell => {
-            command.args([
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                order.line,
-            ]);
+            command.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", line]);
         }
         _ => {
-            command.args(["-c", order.line]);
+            command.args(["-c", line]);
         }
     }
+    command
+}
+
+/// With a sandbox it is locked or it does not run at all.
+fn command(order: &Order) -> std::io::Result<Command> {
+    let (mut command, settings) = match order.sandbox {
+        Some(sandbox) => sandbox.command(order.line, order.folder)?,
+        None => (unlocked(order.line), Vec::new()),
+    };
     command
         .current_dir(order.folder)
         .env_clear()
         .envs(environment(std::env::vars_os()))
+        .envs(settings)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -352,7 +360,7 @@ fn command(order: &Order) -> Command {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    command
+    Ok(command)
 }
 
 /// Runs it to its end, until `stop` says so, or until it took too long. `hear` gets what it prints while it runs.
@@ -364,9 +372,11 @@ pub fn run(order: &Order, stop: &dyn Fn() -> bool, hear: &mut dyn FnMut(&str)) -
             text: String::new(),
         });
     }
-    let mut child = command(order).spawn().map_err(|error| {
-        ApiError::new(ErrorCode::Internal, "The command could not be started.").with(error)
-    })?;
+    let mut child = command(order)
+        .and_then(|mut command| command.spawn())
+        .map_err(|error| {
+            ApiError::new(ErrorCode::Internal, "The command could not be started.").with(error)
+        })?;
     let tree = Tree::of_program(&child);
     let (say, pieces) = sync_channel(64);
     let more = say.clone();
@@ -439,14 +449,40 @@ fn is_over(child: &mut std::process::Child) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use crate::sandbox::Holder;
+    use std::{fs, sync::LazyLock};
+
+    /// Every test with a real program runs without the lock and, where there is one, with it.
+    fn both() -> Vec<Option<&'static Sandbox>> {
+        static HOLDER: LazyLock<Holder> = LazyLock::new(Holder::for_tests);
+        let locked = HOLDER.get();
+        if cfg!(windows) {
+            assert!(locked.is_ok(), "{:?}", locked.err());
+        }
+        std::iter::once(None).chain(locked.ok().map(Some)).collect()
+    }
 
     fn go(line: &str, patience: u64, stop: &dyn Fn() -> bool) -> (Ran, String) {
+        let mut all = both();
+        let last = all.pop().flatten();
+        if last.is_some() {
+            go_in(None, line, patience, stop);
+        }
+        go_in(last, line, patience, stop)
+    }
+
+    fn go_in(
+        sandbox: Option<&Sandbox>,
+        line: &str,
+        patience: u64,
+        stop: &dyn Fn() -> bool,
+    ) -> (Ran, String) {
         let folder = tempfile::tempdir().unwrap();
         let order = Order {
             line,
             folder: folder.path(),
             patience: Duration::from_secs(patience),
+            sandbox,
         };
         let mut heard = String::new();
         let ran = run(&order, stop, &mut |text| heard.push_str(text)).unwrap();
@@ -459,13 +495,16 @@ mod tests {
 
     #[test]
     fn it_gives_what_was_printed_and_how_it_ended() {
-        let (ran, heard) = go("echo 'một hai'; echo ba >&2; exit 3", 60, &never);
-        assert_eq!((ran.end, ran.code), (End::Ended, Some(3)));
-        for text in [&ran.text, &heard] {
-            assert!(
-                text.contains("một hai\n") && text.contains("ba\n"),
-                "{text}"
-            );
+        for sandbox in both() {
+            let line = "echo 'một hai'; echo ba >&2; exit 3";
+            let (ran, heard) = go_in(sandbox, line, 60, &never);
+            assert_eq!((ran.end, ran.code), (End::Ended, Some(3)));
+            for text in [&ran.text, &heard] {
+                assert!(
+                    text.contains("một hai\n") && text.contains("ba\n"),
+                    "{text}"
+                );
+            }
         }
         let (ran, heard) = go("printf '\\033[31mred\\033[0m\\n'", 60, &never);
         assert_eq!(ran.text, "red\n");
@@ -512,6 +551,17 @@ mod tests {
 
     /// Something that goes on writing to a file: whether it is dead can be seen without asking the computer.
     fn children_die(patience: u64, stop: &dyn Fn(Duration) -> bool, wanted: End) {
+        for sandbox in both() {
+            children_die_in(sandbox, patience, stop, wanted);
+        }
+    }
+
+    fn children_die_in(
+        sandbox: Option<&Sandbox>,
+        patience: u64,
+        stop: &dyn Fn(Duration) -> bool,
+        wanted: End,
+    ) {
         let folder = tempfile::tempdir().unwrap();
         fs::write(
             folder.path().join("beat.js"),
@@ -528,6 +578,7 @@ mod tests {
             line: "node start.js & node start.js",
             folder: folder.path(),
             patience: Duration::from_secs(patience),
+            sandbox,
         };
         let ran = run(&order, &|| stop(start.elapsed()), &mut |_| ()).unwrap();
         assert_eq!((ran.end, ran.code), (wanted, None));
@@ -552,15 +603,18 @@ mod tests {
 
     #[test]
     fn what_goes_on_in_the_background_ends_with_the_command() {
-        let folder = tempfile::tempdir().unwrap();
-        let start = Instant::now();
-        let order = Order {
-            line: "sleep 60 & echo done",
-            folder: folder.path(),
-            patience: Duration::from_secs(60),
-        };
-        let ran = run(&order, &never, &mut |_| ()).unwrap();
-        assert_eq!((ran.code, ran.text.as_str()), (Some(0), "done\n"));
-        assert!(start.elapsed() < Duration::from_secs(20));
+        for sandbox in both() {
+            let folder = tempfile::tempdir().unwrap();
+            let start = Instant::now();
+            let order = Order {
+                line: "sleep 60 & echo done",
+                folder: folder.path(),
+                patience: Duration::from_secs(60),
+                sandbox,
+            };
+            let ran = run(&order, &never, &mut |_| ()).unwrap();
+            assert_eq!((ran.code, ran.text.as_str()), (Some(0), "done\n"));
+            assert!(start.elapsed() < Duration::from_secs(20));
+        }
     }
 }

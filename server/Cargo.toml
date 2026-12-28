@@ -22,3 +22,8 @@ lto = "thin"
 # Smaller debug files: the target folder is shared and the disk is not endless.
 [profile.dev]
 debug = "line-tables-only"
+# Saves gigabytes that grow with every change. Our own crates are small enough to build again whole.
+incremental = false
+
+[profile.dev.package."*"]
+debug = false

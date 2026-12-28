@@ -1,7 +1,7 @@
 //! What an agent may run: at once, only after the person said yes, or never.
 //!
 //! This reads the letters of a command. It does not lock anybody in: a program that is allowed to run, such as the tests
-//! of the project, does whatever is written in it. That takes a sandbox, which is not there yet.
+//! of the project, does whatever is written in it. Where it may write is up to [`crate::sandbox`].
 
 mod words;
 

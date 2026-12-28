@@ -25,7 +25,10 @@ use floor_repo::{
     root::{Root, clean},
     worktree::{Floor, Floors},
 };
-use floor_tools::policy::{Policy, Rules};
+use floor_tools::{
+    policy::{Policy, Rules},
+    sandbox::Holder,
+};
 use futures_util::future::BoxFuture;
 use std::{
     collections::HashMap,
@@ -98,6 +101,8 @@ pub struct Team {
     hand: Arc<Hand>,
     live: Mutex<HashMap<String, Arc<Live>>>,
     busy: Busy,
+    /// Locks the commands of agents into their folders.
+    sandbox: Arc<Holder>,
     /// Whoever begins, ends or moves on a job waits here.
     turn: Mutex<()>,
 }
@@ -112,6 +117,7 @@ impl Team {
         tell: Tell,
         handle: Handle,
     ) -> Self {
+        let data_sandbox = data.join("sandbox");
         Self {
             budget: Arc::new(Budget::new(store.clone(), &data)),
             store,
@@ -125,7 +131,14 @@ impl Team {
             live: Mutex::default(),
             busy: Arc::default(),
             turn: Mutex::default(),
+            sandbox: Arc::new(Holder::new(data_sandbox)),
         }
+    }
+
+    /// The one that the whole server uses, instead of one of its own.
+    pub fn with_sandbox(mut self, sandbox: Arc<Holder>) -> Self {
+        self.sandbox = sandbox;
+        self
     }
 
     pub fn set_maker(&self, maker: Option<Arc<dyn Maker>>) {
@@ -168,6 +181,7 @@ impl Team {
             budget: self.budget.clone(),
             store: self.store.clone(),
             tell: self.tell.clone(),
+            sandbox: self.sandbox.clone(),
         };
         let live = Arc::new(Live::new(job, setup, &past));
         all.insert(id.into(), live.clone());

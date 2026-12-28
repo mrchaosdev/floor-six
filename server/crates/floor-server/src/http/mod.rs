@@ -28,7 +28,7 @@ use floor_core::{
 use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, root::Root, worktree::Floors, write::Bin};
 use floor_team::{DRAFT, Models, Team};
-use floor_tools::pty::Terminals;
+use floor_tools::{pty::Terminals, sandbox::Holder};
 use reply::{Asked, Failure};
 use serde::Deserialize;
 use std::{
@@ -68,6 +68,7 @@ pub struct App {
     /// Nothing when the file cannot be used. Files, git and terminals go on without it.
     pub store: Option<Arc<Store>>,
     pub floors: Arc<Floors>,
+    pub sandbox: Arc<Holder>,
     /// Nothing without the store.
     pub team: Option<Team>,
     /// Whether there is somebody to ask, by a key or by a script.
@@ -99,6 +100,7 @@ impl App {
         let floors = Arc::new(Floors::new(data));
         let events = Arc::new(Events::new(run));
         let is_fake = fake.is_some();
+        let sandbox = Arc::new(Holder::new(data.join("sandbox")));
         let team = store.as_ref().map(|store| {
             let (own, pages, log, turn) =
                 (store.clone(), events.clone(), log.clone(), Mutex::new(()));
@@ -118,7 +120,8 @@ impl App {
                 models(is_fake),
                 Arc::new(tell),
                 Handle::current(),
-            );
+            )
+            .with_sandbox(sandbox.clone());
             team.set_maker(fake.map(|fake| Arc::new(fake) as Arc<dyn Maker>));
             team
         });
@@ -136,6 +139,7 @@ impl App {
             watches: Watches::default(),
             store,
             floors,
+            sandbox,
             team,
             has_key: AtomicBool::new(is_fake),
             fake: is_fake,
@@ -260,15 +264,26 @@ async fn careful(State(app): State<Arc<App>>, request: Request, next: Next) -> R
     answer
 }
 
-async fn health() -> Json<Health> {
+async fn health(State(app): State<Arc<App>>) -> Json<Health> {
+    // The first time it is set up and tried, which takes a moment.
+    let asked = tokio::task::spawn_blocking(move || match app.sandbox.get() {
+        Ok(sandbox) => Sandbox {
+            available: true,
+            how: sandbox.how().into(),
+        },
+        Err(why) => Sandbox {
+            available: false,
+            how: why.into(),
+        },
+    });
+    let sandbox = asked.await.unwrap_or_else(|error| Sandbox {
+        available: false,
+        how: error.to_string(),
+    });
     Json(Health {
         version: env!("CARGO_PKG_VERSION").into(),
         os: std::env::consts::OS.into(),
-        sandbox: Sandbox {
-            available: false,
-            how: "Not built yet: agents are only kept in their folder by the checks of the server."
-                .into(),
-        },
+        sandbox,
     })
 }
 

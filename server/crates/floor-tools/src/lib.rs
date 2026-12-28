@@ -6,5 +6,6 @@ pub mod pty;
 pub mod read;
 pub mod redact;
 pub mod run;
+pub mod sandbox;
 pub mod shells;
 mod tree;

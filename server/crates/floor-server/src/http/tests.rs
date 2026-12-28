@@ -126,6 +126,10 @@ async fn health_gives_the_version_and_strangers_get_nothing() {
     let (status, health) = server.call(Method::GET, "/health", Value::Null).await;
     assert_eq!(status, 200);
     assert_eq!(health["version"], env!("CARGO_PKG_VERSION"));
+    // What is true on this computer, and why not when it is not.
+    let locked = health["sandbox"]["available"].as_bool().unwrap();
+    assert!(locked || !cfg!(windows), "{health}");
+    assert!(!health["sandbox"]["how"].as_str().unwrap().is_empty());
     let request = Request::get("/api/dev/projects")
         .header("host", "127.0.0.1:4777")
         .body(Body::empty())

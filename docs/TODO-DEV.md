@@ -404,7 +404,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/sandbox/`
   - Chờ: S5-1
   - Xong khi: có bảng ghi rõ từng hệ chặn được gì, chưa chặn được gì. Máy nào không có thì phải báo cho người dùng, không im lặng bỏ qua.
-  - Còn: chưa làm. `npm test` chạy code do agent viết với quyền của người dùng.
+  - Còn: khóa ghi đã làm và đã thử trên Windows. Phần macOS và Linux đã viết nhưng chưa chạy thử lần nào. Đọc file và mạng chưa chặn. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-3 Cất key.** Dùng kho mật khẩu của Windows, macOS và Linux.
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
@@ -501,6 +501,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `server/benches/`
   - Chờ: T4-8
   - Xong khi: có số đo và mức không được tệ hơn ở các lần sau.
+  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Chưa có bài đo chạy tự động, chưa đo năm agent.
 - [ ] **D8-4 Dùng nó để sửa chính Floor Six.** Mười việc thật trong `TODO.md`.
   - Chờ: S5-7
   - Xong khi: có danh sách chỗ vướng, và ba chỗ nặng nhất đã sửa.

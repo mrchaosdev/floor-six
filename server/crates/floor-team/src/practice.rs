@@ -1,5 +1,5 @@
-//! Until agents can be locked into their folder, they only work on copies of the sample project. This makes such a
-//! copy, and knows one when it sees it.
+//! Until agents are also kept from the network and the lock was looked over, they only work on copies of the sample
+//! project. This makes such a copy, and knows one when it sees it.
 
 use floor_core::{
     problem::Result,

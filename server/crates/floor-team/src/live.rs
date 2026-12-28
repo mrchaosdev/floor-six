@@ -20,7 +20,7 @@ use floor_repo::{
     root::Root,
     worktree::{Floor, Floors},
 };
-use floor_tools::policy::Policy;
+use floor_tools::{policy::Policy, sandbox::Holder};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -163,6 +163,7 @@ pub struct Live {
     pub policy: Policy,
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
+    pub sandbox: Arc<Holder>,
     budget: Arc<Budget>,
     store: Arc<Store>,
     tell: Tell,
@@ -202,6 +203,7 @@ pub struct Setup {
     pub budget: Arc<Budget>,
     pub store: Arc<Store>,
     pub tell: Tell,
+    pub sandbox: Arc<Holder>,
 }
 
 impl Live {
@@ -269,6 +271,7 @@ impl Live {
             policy: setup.policy,
             aliases: setup.aliases,
             handle: setup.handle,
+            sandbox: setup.sandbox,
             budget: setup.budget,
             store: setup.store,
             tell: setup.tell,

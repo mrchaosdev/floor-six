@@ -278,6 +278,8 @@ pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<
     };
     live.run(agent, shown.clone());
     let order = Order {
+        // Without one on this computer it runs as the person does. The page says so.
+        sandbox: live.sandbox.get().ok(),
         line: command,
         folder: root.dir(),
         patience: PATIENCE,
