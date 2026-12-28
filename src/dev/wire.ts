@@ -10,7 +10,11 @@ export type Sandbox = { available: boolean,
 /**
  * What does it, or why it is missing.
  */
-how: string, };
+how: string, 
+/**
+ * The system itself closes the network for commands that are not to have it.
+ */
+network: boolean, };
 
 export type ErrorCode = "badRequest" | "noToken" | "badToken" | "foreignHost" | "foreignOrigin" | "notFound" | "outside" | "notText" | "tooLarge" | "changed" | "exists" | "noGit" | "gitRefused" | "notNow" | "badKey" | "offline" | "budget" | "notAllowed" | "internal";
 

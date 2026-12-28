@@ -31,6 +31,7 @@ fn go(sandbox: Option<&Sandbox>, folder: &Path, line: &str) -> Ran {
         folder,
         patience: Duration::from_secs(120),
         sandbox,
+        network: false,
     };
     run::run(&order, &|| false, &mut |_| ()).unwrap()
 }

@@ -8,7 +8,8 @@ use std::{
     process::Command,
 };
 
-pub(super) const HOW: &str = "Linux shows agents everything read-only, apart from their own folder and their own temporary folder (bwrap). Reading files and the network are not blocked.";
+pub(super) const HOW: &str = "Linux shows agents everything read-only, apart from their own folder and their own temporary folder (bwrap). It also cuts the network, apart from this computer inside the command, until you say yes to a command that needs it. Reading files is not blocked.";
+pub(super) const BLOCKS_NETWORK: bool = true;
 
 pub(super) struct System {
     bwrap: PathBuf,
@@ -26,8 +27,13 @@ impl System {
         line: &str,
         folder: &Path,
         temporary: &Path,
+        network: bool,
     ) -> io::Result<(Command, Settings)> {
         let mut command = Command::new(&self.bwrap);
+        if !network {
+            // A network of its own with nothing but loopback.
+            command.arg("--unshare-net");
+        }
         command
             .args(["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"])
             .arg("--bind")

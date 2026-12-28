@@ -17,7 +17,9 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-pub(super) const HOW: &str = "Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files and the network are not blocked.";
+pub(super) const HOW: &str = "Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files is not blocked. Neither is the network: programs are only told not to use it.";
+/// Nothing here keeps a program from the network.
+pub(super) const BLOCKS_NETWORK: bool = false;
 
 /// What of `usr\bin` goes into the copy, besides every library. Nothing that signs in or connects anywhere.
 const TOOLS: &str = "arch awk b2sum base32 base64 basename basenc bash bunzip2 bzcat bzip2 cat chmod cksum cmp column \
@@ -213,6 +215,7 @@ impl System {
         line: &str,
         folder: &Path,
         temporary: &Path,
+        _network: bool,
     ) -> io::Result<(Command, Settings)> {
         // cmd cannot work in a folder on another computer, and would go to another one instead.
         if folder.starts_with("\\\\") {

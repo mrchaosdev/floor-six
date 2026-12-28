@@ -246,11 +246,9 @@ pub fn attempt(live: &Live, agent: &str, root: &Root, command: &str, why: &str) 
     }
     let here = Here::new(root).with_aliases(live.aliases.clone());
     let (_, shell) = shells::for_agents();
-    match live
-        .policy
-        .judge(command, shell, &here)
-        .under(&live.trust())
-    {
+    let (verdict, network) = live.policy.judge_with_network(command, shell, &here);
+    // From here on it only runs with a yes, of the person or of a rule of theirs.
+    match verdict.under(&live.trust()) {
         Verdict::Never { why } => {
             return Ok(refused(format!("This did not run, and never will. {why}")));
         }
@@ -263,11 +261,13 @@ pub fn attempt(live: &Live, agent: &str, root: &Root, command: &str, why: &str) 
     }
     // The answer may have taken hours.
     live.breathe(agent)?;
-    carry_out(live, agent, root, command)
+    // The tests of the project run closed, whatever stands in them.
+    let network = network && live.test.as_deref() != Some(command);
+    carry_out(live, agent, root, command, network)
 }
 
 /// Runs a command that may run, and shows it to the person.
-pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<Tried> {
+fn carry_out(live: &Live, agent: &str, root: &Root, command: &str, network: bool) -> Going<Tried> {
     let mut shown = Run {
         id: live.next_run(),
         command: command.into(),
@@ -281,6 +281,7 @@ pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<
         // Without one on this computer it runs as the person does. The page says so.
         sandbox: live.sandbox.get().ok(),
         line: command,
+        network,
         folder: root.dir(),
         patience: PATIENCE,
     };
@@ -310,11 +311,16 @@ pub fn carry_out(live: &Live, agent: &str, root: &Root, command: &str) -> Going<
         (End::Ended, Some(code)) => format!("It failed, with code {code}."),
         (End::Ended, None) => "It was ended by the computer.".to_owned(),
     };
+    let hint = if !network && ran.code != Some(0) && run::wanted_network(&ran.text) {
+        "\nThe network is closed for this command. Ask for the command that needs it by itself, with a reason."
+    } else {
+        ""
+    };
     Ok(Tried {
         ended: Tests {
             good: Some(ran.end == End::Ended && ran.code == Some(0)),
             red: reader.end(),
         },
-        text: format!("{end}\n{}", ran.text),
+        text: format!("{end}\n{}{hint}", ran.text),
     })
 }

@@ -37,6 +37,8 @@ pub struct Order<'a> {
     pub patience: Duration,
     /// Locks the command into its folder. Without one it runs with all rights of the person.
     pub sandbox: Option<&'a Sandbox>,
+    /// The person said yes to a command that needs it. Without this it is closed, see [`CLOSED`].
+    pub network: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,6 +134,44 @@ const QUIET: &[(&str, &str)] = &[
     // Windows looks into the folder itself first when somebody names a program. Not any more.
     ("NoDefaultCurrentDirectoryInExePath", "1"),
 ];
+
+/// Sends programs that listen to these to a port where nobody is, so that they fail fast. With a sandbox on macOS
+/// and Linux the system blocks the network as well. On Windows this is all there is: it does not lock anybody in.
+const CLOSED: &[(&str, &str)] = &[
+    ("HTTP_PROXY", NOWHERE),
+    ("HTTPS_PROXY", NOWHERE),
+    ("ALL_PROXY", NOWHERE),
+    ("http_proxy", NOWHERE),
+    ("https_proxy", NOWHERE),
+    ("all_proxy", NOWHERE),
+    // What a test starts on this computer is still reached.
+    ("NO_PROXY", "localhost,127.0.0.1,::1,[::1]"),
+    ("no_proxy", "localhost,127.0.0.1,::1,[::1]"),
+    // Node only listens to the proxy settings when told to.
+    ("NODE_USE_ENV_PROXY", "1"),
+    ("npm_config_offline", "true"),
+    ("CARGO_NET_OFFLINE", "true"),
+    ("PIP_NO_INDEX", "1"),
+    ("GOPROXY", "off"),
+];
+const NOWHERE: &str = "http://127.0.0.1:9";
+
+/// Whether what a closed command printed looks as if it wanted the network.
+pub fn wanted_network(text: &str) -> bool {
+    [
+        "127.0.0.1:9",
+        "127.0.0.1 port 9",
+        "ENOTCACHED",
+        "--offline was specified",
+        "Could not resolve",
+        "ENOTFOUND",
+        "EAI_AGAIN",
+        "ENETUNREACH",
+        "Network is unreachable",
+    ]
+    .iter()
+    .any(|sign| text.contains(sign))
+}
 
 /// A long row of letters and digits, or the way the makers of models and others begin their keys.
 fn looks_like_a_key(value: &str) -> bool {
@@ -338,7 +378,7 @@ fn unlocked(line: &str) -> Command {
 /// With a sandbox it is locked or it does not run at all.
 fn command(order: &Order) -> std::io::Result<Command> {
     let (mut command, settings) = match order.sandbox {
-        Some(sandbox) => sandbox.command(order.line, order.folder)?,
+        Some(sandbox) => sandbox.command(order.line, order.folder, order.network)?,
         None => (unlocked(order.line), Vec::new()),
     };
     command
@@ -346,6 +386,7 @@ fn command(order: &Order) -> std::io::Result<Command> {
         .env_clear()
         .envs(environment(std::env::vars_os()))
         .envs(settings)
+        .envs(CLOSED.iter().copied().filter(|_| !order.network))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -483,6 +524,7 @@ mod tests {
             folder: folder.path(),
             patience: Duration::from_secs(patience),
             sandbox,
+            network: false,
         };
         let mut heard = String::new();
         let ran = run(&order, stop, &mut |text| heard.push_str(text)).unwrap();
@@ -579,6 +621,7 @@ mod tests {
             folder: folder.path(),
             patience: Duration::from_secs(patience),
             sandbox,
+            network: false,
         };
         let ran = run(&order, &|| stop(start.elapsed()), &mut |_| ()).unwrap();
         assert_eq!((ran.end, ran.code), (wanted, None));
@@ -611,6 +654,7 @@ mod tests {
                 folder: folder.path(),
                 patience: Duration::from_secs(60),
                 sandbox,
+                network: false,
             };
             let ran = run(&order, &never, &mut |_| ()).unwrap();
             assert_eq!((ran.code, ran.text.as_str()), (Some(0), "done\n"));

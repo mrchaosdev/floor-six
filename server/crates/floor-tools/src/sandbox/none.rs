@@ -4,6 +4,7 @@ use super::Settings;
 use std::{io, path::Path, process::Command};
 
 pub(super) const HOW: &str = "";
+pub(super) const BLOCKS_NETWORK: bool = false;
 
 pub(super) struct System;
 
@@ -17,6 +18,7 @@ impl System {
         _line: &str,
         _folder: &Path,
         _temporary: &Path,
+        _network: bool,
     ) -> io::Result<(Command, Settings)> {
         Err(io::Error::other("There is no sandbox for this system."))
     }

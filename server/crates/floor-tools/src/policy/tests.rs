@@ -660,3 +660,37 @@ fn a_second_name_of_a_key_file_does_not_help() {
         }
     }
 }
+
+#[test]
+fn the_need_for_the_network_is_not_lost() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(
+        folder.path().join("package.json"),
+        r#"{"scripts": {"test": "node --test"}}"#,
+    )
+    .unwrap();
+    let root = Root::new(folder.path()).unwrap();
+    let needs =
+        |policy: &Policy, line: &str| policy.judge_with_network(line, Shell::Sh, &Here::new(&root));
+    let usual = Policy::new(Rules::default(), Rules::default());
+    for line in [
+        "npm install",
+        "npm test && npm install",
+        "npm install && rm -rf ../x",
+        "rm a.txt; curl http://example.invalid",
+        "npx left-pad",
+        "cargo add serde",
+    ] {
+        assert!(needs(&usual, line).1, "{line}");
+    }
+    for line in ["npm test", "ls", "cargo test", "frobnicate", "rm a.txt"] {
+        assert!(!needs(&usual, line).1, "{line}");
+    }
+    // Also when a rule of the person lets it run without asking.
+    let rules = Rules {
+        run: vec!["npm install".into()],
+        ..Rules::default()
+    };
+    let allowing = Policy::new(rules, Rules::default());
+    assert_eq!(needs(&allowing, "npm install"), (Verdict::Run, true));
+}

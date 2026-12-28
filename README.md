@@ -48,7 +48,7 @@ cd server
 cargo run -p floor-server -- --practice --page ../dist --fake-model crates/floor-team/scripts/repair.json
 ```
 
-Open the address it prints. **It is not ready for your own code.** Tests and scripts that an agent writes can only write in the agent's own folder (tried on Windows, not yet on macOS or Linux), but they can still read your files and use the network. Where no sandbox is available they run with your rights, and the page says so. That is why jobs only run on practice copies for now. What is blocked is listed in [docs/dev-sandbox.md](docs/dev-sandbox.md). The state of every part is in [docs/TODO-DEV.md](docs/TODO-DEV.md), the API in [docs/dev-api.md](docs/dev-api.md).
+Open the address it prints. **It is not ready for your own code.** Tests and scripts that an agent writes can only write in the agent's own folder (tried on Windows, not yet on macOS or Linux), but they can still read your files. The network is closed to commands unless you say yes to one that needs it; on Windows programs are only told so and can ignore it. Where no sandbox is available they run with your rights, and the page says so. That is why jobs only run on practice copies for now. What is blocked is listed in [docs/dev-sandbox.md](docs/dev-sandbox.md). The state of every part is in [docs/TODO-DEV.md](docs/TODO-DEV.md), the API in [docs/dev-api.md](docs/dev-api.md).
 
 ## Live AI
 

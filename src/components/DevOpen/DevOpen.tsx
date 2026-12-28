@@ -54,7 +54,7 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
             <dt>{say.address}</dt><dd className="code text-[12px]">{location.host}</dd>
           </dl>
         ) : null}
-        {health ? <p className="mt-2 flex gap-2 px-3"><Shield size={14} aria-hidden className={cn("mt-0.5 shrink-0", health.sandbox.available ? "text-[var(--green)]" : "text-[var(--sun)]")} /><span>{health.sandbox.available ? say.locked : say.unlocked}</span></p> : null}
+        {health ? <p className="mt-2 flex gap-2 px-3"><Shield size={14} aria-hidden className={cn("mt-0.5 shrink-0", health.sandbox.available ? "text-[var(--green)]" : "text-[var(--sun)]")} /><span>{health.sandbox.available ? (health.sandbox.network ? say.offline : say.locked) : say.unlocked}</span></p> : null}
         <p className="mt-2 px-3 pb-3 text-[var(--dim)]">{say.local}</p>
       </section>
       </aside>

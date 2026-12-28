@@ -121,15 +121,22 @@ impl Policy {
     }
 
     pub fn judge(&self, line: &str, shell: Shell, here: &Here) -> Verdict {
+        self.judge_with_network(line, shell, here).0
+    }
+
+    /// Also whether the line needs the network. That is kept apart from the verdict: a rule of the person may let the
+    /// line run without asking, and it still needs what it needs.
+    pub fn judge_with_network(&self, line: &str, shell: Shell, here: &Here) -> (Verdict, bool) {
         let mut judge = Judge {
             policy: self,
             here,
             wheres: vec![Where::In(Vec::new())],
             verdict: Verdict::Run,
             depth: 0,
+            network: false,
         };
         judge.line(line, shell);
-        judge.verdict
+        (judge.verdict, judge.network)
     }
 }
 
@@ -364,10 +371,13 @@ struct Judge<'a> {
     wheres: Vec<Where>,
     verdict: Verdict,
     depth: usize,
+    /// Some part of the line needs the network.
+    network: bool,
 }
 
 const NET: &str = "Reaches the internet.";
 const INSTALLS: &str = "Installs software from the internet.";
+const FETCHES: &str = "Fetches a program from the internet when it is not there, and starts it.";
 const STRANGE: &str = "Nobody here knows what this program does.";
 const LATER: &str = "Part of it is only known when it runs.";
 const CODE: &str = "Runs code that this list cannot look into.";
@@ -853,6 +863,7 @@ impl Judge<'_> {
     }
 
     fn ask(&mut self, risk: &str) {
+        self.network |= [NET, INSTALLS, FETCHES].contains(&risk);
         self.say(Verdict::Ask {
             risk: risk.into(),
             inside: false,
@@ -1268,9 +1279,7 @@ impl Judge<'_> {
             "npm" | "pnpm" | "yarn" | "bun" if !args.is_empty() => self.packages(name, args),
             "npm" | "pnpm" | "yarn" => self.ask(INSTALLS),
             "npx" | "bunx" | "pnpx" | "uvx" => {
-                self.ask(
-                    "Fetches a program from the internet when it is not there, and starts it.",
-                );
+                self.ask(FETCHES);
                 self.inner(args, &["-p", "--package", "-c", "--call"], shell);
             }
             "cargo" => self.cargo(args),
@@ -2006,9 +2015,7 @@ impl Judge<'_> {
                 _ => self.ask(CODE),
             },
             "exec" | "x" | "dlx" | "create" | "init" => {
-                self.ask(
-                    "Fetches a program from the internet when it is not there, and starts it.",
-                );
+                self.ask(FETCHES);
                 self.inner(rest, &["-p", "--package", "-c", "--call"], Shell::Sh);
                 for word in rest {
                     self.smell(&word.text);

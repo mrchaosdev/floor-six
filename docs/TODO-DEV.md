@@ -421,6 +421,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/net.rs`
   - Chờ: S5-1
   - Xong khi: ghi rõ lệnh con như `npm install` được kiểm soát tới đâu.
+  - Còn: Windows không khóa mạng, chỉ dặn công cụ. macOS và Linux đã viết khóa nhưng chưa chạy thử. Đã đồng ý thì lệnh đó gọi được mọi địa chỉ. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-7 Soát an ninh toàn bộ.** Người soát chưa viết dòng nào của phần này.
   - Vùng: chỉ đọc, báo cáo ở `docs/dev-security.md`
   - Chờ: S5-1 tới S5-6

@@ -1199,3 +1199,67 @@ fn a_limit_for_the_day_counts_for_all_jobs_and_after_a_restart() {
         (*lock(&asked) > 5).then_some(())
     });
 }
+
+#[test]
+fn the_network_opens_for_the_one_command_that_got_a_yes_and_never_for_the_tests() {
+    let script = json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[])], false)],
+        "coder": [
+            run("curl --version && echo \"one=$HTTP_PROXY.\""),
+            run("frobnicate; echo \"two=$HTTP_PROXY.\""),
+            run("npm test"),
+            tax(),
+            say("Done."),
+        ],
+    }});
+    let desk = Desk::new(&script);
+    // The tests of this project want the network, and show what they got.
+    let package = desk.file("package.json").replace(
+        "\"test\": \"node --test\"",
+        "\"test\": \"curl --version && node -e \\\"console.log('three=' + process.env.HTTP_PROXY + '.')\\\"\"",
+    );
+    fs::write(desk.dir.join("package.json"), package).unwrap();
+    desk.job(|_| ()).unwrap();
+    desk.until_job(&JobState::Approval);
+    desk.team().approve("j1", desk.plan(1)).unwrap();
+    // A yes to everything that is asked, until the job is done.
+    let mut answered = Vec::new();
+    loop {
+        let (id, done) = desk.until("a question or the end", |all| {
+            let asked = all.iter().find_map(|one| match &one.body {
+                EventBody::Ask { ask } if !answered.contains(&ask.id) => Some(ask.id.clone()),
+                _ => None,
+            });
+            let ready = all.iter().any(
+                |one| matches!(&one.body, EventBody::Job { job } if job.state == JobState::Ready),
+            );
+            (asked.is_some() || ready).then_some((asked, ready))
+        });
+        match id {
+            Some(id) => {
+                let yes = AnswerAsk {
+                    answer: AskAnswer::Once,
+                };
+                // It may have been answered already by an earlier look.
+                let _ = desk.team().answer(&id, &yes);
+                answered.push(id);
+            }
+            None if done => break,
+            None => {}
+        }
+    }
+    let printed: String = desk
+        .all(|one| match &one.body {
+            EventBody::Output { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .concat();
+    for wanted in [
+        "one=.",
+        "two=http://127.0.0.1:9.",
+        "three=http://127.0.0.1:9.",
+    ] {
+        assert!(printed.contains(wanted), "{wanted}: {printed}");
+    }
+    assert!(!printed.contains("three=undefined"), "{printed}");
+}

@@ -37,7 +37,7 @@ A call that fails answers with a status and an `ApiError`:
 `GET /api/dev/health` gives `Health`. It is the only call that works without a token.
 
 ```json Health
-{"version":"0.1.0","os":"windows","sandbox":{"available":true,"how":"Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files and the network are not blocked."}}
+{"version":"0.1.0","os":"windows","sandbox":{"available":true,"how":"Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files is not blocked. Neither is the network: programs are only told not to use it.","network":false}}
 ```
 
 ## Projects

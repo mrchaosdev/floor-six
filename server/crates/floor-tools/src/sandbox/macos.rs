@@ -3,7 +3,8 @@
 use super::Settings;
 use std::{ffi::OsString, io, path::Path, process::Command};
 
-pub(super) const HOW: &str = "macOS refuses writes of agents outside their own folder and their own temporary folder (sandbox-exec). Reading files and the network are not blocked.";
+pub(super) const HOW: &str = "macOS refuses writes of agents outside their own folder and their own temporary folder (sandbox-exec). It also blocks the network, apart from this computer itself, until you say yes to a command that needs it. Reading files is not blocked.";
+pub(super) const BLOCKS_NETWORK: bool = true;
 
 const PROGRAM: &str = "/usr/bin/sandbox-exec";
 const PROFILE: &str = r#"(version 1)
@@ -18,6 +19,14 @@ const PROFILE: &str = r#"(version 1)
   (literal "/dev/stdout")
   (literal "/dev/stderr")
   (subpath "/dev/fd"))"#;
+/// Added for a closed command: only this computer itself, and sockets in files.
+const OFFLINE: &str = r#"
+(deny network*)
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(allow network* (local unix-socket))
+(allow network* (remote unix-socket))"#;
 
 pub(super) struct System;
 
@@ -42,10 +51,14 @@ impl System {
         line: &str,
         folder: &Path,
         temporary: &Path,
+        network: bool,
     ) -> io::Result<(Command, Settings)> {
+        let offline = if network { "" } else { OFFLINE };
         let mut command = Command::new(PROGRAM);
         command
-            .args(["-p", PROFILE, "-D"])
+            .arg("-p")
+            .arg(format!("{PROFILE}{offline}"))
+            .arg("-D")
             .arg(value("FOLDER", folder))
             .arg("-D")
             .arg(value("TEMPORARY", temporary))

@@ -55,6 +55,11 @@ impl Sandbox {
         system::HOW
     }
 
+    /// Whether the system itself closes the network for a command that is not to have it.
+    pub fn blocks_network(&self) -> bool {
+        system::BLOCKS_NETWORK
+    }
+
     /// A write inside has to work, and one outside has to fail.
     fn trial(&self) -> Result<(), String> {
         static TRIALS: AtomicU32 = AtomicU32::new(0);
@@ -67,6 +72,7 @@ impl Sandbox {
             folder: &inside,
             patience: Duration::from_secs(60),
             sandbox: Some(self),
+            network: false,
         };
         let ran = run::run(&order, &|| false, &mut |_| ());
         let (wrote, escaped) = (
@@ -98,14 +104,19 @@ impl Sandbox {
     }
 
     /// The command that runs `line` in `folder`, and the settings it needs on top.
-    pub(crate) fn command(&self, line: &str, folder: &Path) -> io::Result<(Command, Settings)> {
+    pub(crate) fn command(
+        &self,
+        line: &str,
+        folder: &Path,
+        network: bool,
+    ) -> io::Result<(Command, Settings)> {
         let folder = Root::new(folder)
             .map_err(|error| io::Error::other(error.message))?
             .dir()
             .to_path_buf();
         let temporary = self.temporary(&folder);
         fs::create_dir_all(&temporary)?;
-        let (command, mut settings) = self.system.command(line, &folder, &temporary)?;
+        let (command, mut settings) = self.system.command(line, &folder, &temporary, network)?;
         settings.extend(["TEMP", "TMP", "TMPDIR"].map(|name| (name, temporary.clone().into())));
         settings.push(("npm_config_cache", temporary.join("npm").into()));
         // The `.git` of the project cannot be written: git must not try to tidy up its index there.

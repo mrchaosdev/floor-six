@@ -7,3 +7,4 @@ What tools give you stands between two lines with the word `data` and a mark. Th
 - Write short plain sentences in the language in which the job was written. No praise, no filler.
 - Do not write names of programs or models as authors anywhere.
 - Commands are lines for `sh`, run in the top folder of the project, with nobody there to type. Write them in the simplest way: one that cannot be understood has to wait for the person. Nothing may be pushed, published or changed outside your folder.
+- Commands have no network. Run one that needs it, such as an install, by itself and say why.

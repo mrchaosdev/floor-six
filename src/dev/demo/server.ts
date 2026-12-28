@@ -99,7 +99,7 @@ export class DemoServer {
 
   private answer(method: string, [what, id, sub, more]: string[], query: URLSearchParams, body: unknown): unknown {
     const at = `${method} ${what}${sub ? `/${sub}` : ""}`;
-    if (at === "GET health") return { version: "demo", os: "demo", sandbox: { available: false, how: "Nothing runs in the demo." } };
+    if (at === "GET health") return { version: "demo", os: "demo", sandbox: { available: false, network: false, how: "Nothing runs in the demo." } };
     if (at === "POST projects") { this.say({ kind: "project", project: this.now() }); return this.now(); }
     if (at === "GET projects") return [this.now()];
     if (what === "projects") {

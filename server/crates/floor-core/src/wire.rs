@@ -58,6 +58,8 @@ wire! {
         pub available: bool,
         /// What does it, or why it is missing.
         pub how: String,
+        /// The system itself closes the network for commands that are not to have it.
+        pub network: bool,
     }
 
     pub enum ErrorCode {

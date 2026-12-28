@@ -269,15 +269,18 @@ async fn health(State(app): State<Arc<App>>) -> Json<Health> {
     let asked = tokio::task::spawn_blocking(move || match app.sandbox.get() {
         Ok(sandbox) => Sandbox {
             available: true,
+            network: sandbox.blocks_network(),
             how: sandbox.how().into(),
         },
         Err(why) => Sandbox {
             available: false,
+            network: false,
             how: why.into(),
         },
     });
     let sandbox = asked.await.unwrap_or_else(|error| Sandbox {
         available: false,
+        network: false,
         how: error.to_string(),
     });
     Json(Health {

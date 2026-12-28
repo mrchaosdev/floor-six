@@ -52,9 +52,9 @@ export const DESK_EN = {
   open: {
     title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", first: "Nothing yet.", how: "In Explorer: go into the folder, press Ctrl+L, copy, and paste it here.", howMac: "In Finder: choose the folder, press Option+Command+C, and paste it here.",
     noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Run git init and make a first commit.",
-    anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: the tests it runs are programs, and they are not yet kept from reading your files or using the network.",
+    anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: the tests it runs are programs, and they can still read your files.",
     alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "The server refuses", neverList: ["Edits outside of the copy", "Commands such as git push", "Opening files such as .env"],
-    server: "Server", version: "Version", address: "Address", locked: "The operating system lets agents write only in their own copy. Reading and the network are not blocked.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.", terminal: "opens in this folder",
+    server: "Server", version: "Version", address: "Address", locked: "The operating system lets agents write only in their own copy. They can still read your files. Commands are told to stay off the network, but it is not blocked.", offline: "The operating system lets agents write only in their own copy, and blocks the network until you say yes to a command that needs it. They can still read your files.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.", terminal: "opens in this folder",
   },
 };
 
@@ -125,8 +125,8 @@ export const DESK_VI: Desk = {
   open: {
     title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", first: "Chưa có dự án nào.", how: "Trong Explorer: vào thư mục, bấm Ctrl+L, chép rồi dán vào đây.", howMac: "Trong Finder: chọn thư mục, bấm Option+Command+C, rồi dán vào đây.",
     noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Chạy git init rồi commit lần đầu.",
-    anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: test cũng là chương trình, và chưa có gì cấm nó đọc file của bạn hay dùng mạng.",
+    anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: test cũng là chương trình, và chưa có gì cấm nó đọc file của bạn.",
     alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Máy chủ từ chối", neverList: ["Sửa file ngoài bản sao", "Lệnh như git push", "Mở file như .env"],
-    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình. Đọc và mạng chưa bị chặn.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.", terminal: "mở ngay trong thư mục này",
+    server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình. Agent vẫn đọc được file của bạn. Lệnh được dặn đừng dùng mạng, nhưng mạng chưa bị chặn.", offline: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình, và chặn mạng cho tới khi bạn đồng ý với một lệnh cần mạng. Agent vẫn đọc được file của bạn.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.", terminal: "mở ngay trong thư mục này",
   },
 };
