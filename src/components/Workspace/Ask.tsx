@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import { Briefcase, Cake, CalendarDays, Croissant, Globe, GraduationCap, History, Laptop, Megaphone, Mountain, PartyPopper, Play, Rocket, TrendingDown, Truck, Wallet, type LucideIcon } from "lucide-react";
 import type { Director, View } from "@/team/director";
 import { to } from "@/lib/address";
+import { jobPlace } from "@/content/job-addresses";
 import { workspace } from "@/content/workspace";
 import { type Server, liveCrew } from "@/team/live";
 import type { LibraryKind } from "@/team/library/match";
@@ -16,7 +17,7 @@ import { Field } from "./Field";
 const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, TrendingDown, Truck], farm: [PartyPopper], night: [Rocket] };
 
 /** Those that are there from the start. The rest comes with the examples. */
-const KINDS: Partial<Record<LibraryKind, LucideIcon>> = { party: Cake, move: Truck, trip: Mountain, study: GraduationCap, cv: Briefcase, buy: Laptop, social: Megaphone, event: CalendarDays, budget: Wallet, website: Globe };
+export const KINDS: Partial<Record<LibraryKind, LucideIcon>> = { party: Cake, move: Truck, trip: Mountain, study: GraduationCap, cv: Briefcase, buy: Laptop, social: Megaphone, event: CalendarDays, budget: Wallet, website: Globe };
 
 /** Before a job there is one question, a few jobs to try and nothing else. `note` is what the lead said last, when that was to you. */
 export function Ask({ director, view, server, typed, onType, onSend, note, open, onOpen, onDrop, full, past, onPast, back }: { /** What the lead says about your request, instead of everything else here. */ back: ReactNode; full: boolean; /** How many jobs you did before. */ past: number; onPast: () => void; director: Director; view: View; server: Server | null | undefined; typed: string; onType: (text: string) => void; onSend: (text: string) => void; note: string; open: Kept | null; onOpen: () => void; onDrop: () => void }) {
@@ -58,7 +59,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
       </div>
       {asked ? null : (
         <div className="ask-examples flex min-w-0 flex-col gap-2 md:row-span-2">
-          <h3 className="mt-1 font-semibold">{words.orTry}</h3>
+          <div className="ask-examples-title mt-1 flex flex-wrap items-baseline justify-between gap-x-4"><h3 className="font-semibold">{words.orTry}</h3><a href={to(jobPlace(null, look.lang))} className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:no-underline lg:min-h-0">{words.allJobs}</a></div>
           <ul className="flex flex-wrap gap-1.5">
             {words.groups.map((name, i) => <li key={name}><button type="button" aria-pressed={group === i} onClick={() => setGroup(group === i ? null : i)} className="min-h-11 border-2 border-[var(--ink)] px-3 leading-tight hover:bg-[var(--cool)] aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--soft)] lg:min-h-9">{name}</button></li>)}
           </ul>

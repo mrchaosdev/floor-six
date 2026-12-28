@@ -69,10 +69,11 @@ Ba điều giữ nguyên:
   - Vùng: `src/team/library/`
   - Chờ: O3-1
   - Xong khi: không đưa liều thuốc, không hứa lãi, không khẳng định luật.
-- [ ] **O3-4 Trang riêng cho từng việc.** `/viec/<tên>` tiếng Việt, `/jobs/<name>` tiếng Anh, có đoạn giới thiệu và nút chạy.
+- [x] **O3-4 Trang riêng cho từng việc.** `/viec/<tên>` tiếng Việt, `/jobs/<name>` tiếng Anh, có đoạn giới thiệu và nút chạy.
   - Vùng: `src/content/pages.ts`, `src/components/JobPage/`, `vite.config.ts`
   - Chờ: O3-1
   - Xong khi: mở thẳng được, có tiêu đề riêng, có trong sitemap.
+  - Sitemap nằm ở `/floor-six/sitemap.xml`, chủ dự án cần khai trong Google Search Console thì Google mới biết.
 
 ## 4. Học trong lúc chơi
 
@@ -163,8 +164,8 @@ Ba điều giữ nguyên:
 
 ## 8. Để người ta biết tới
 
-- [ ] **O8-1 Ảnh xem trước từng trang.** Tự vẽ lúc build.
-  - Vùng: `vite.config.ts`, `public/images/`
+- [x] **O8-1 Ảnh xem trước từng trang.** Tự vẽ lúc build.
+  - Vùng: `build/`
   - Chờ: O3-4
   - Xong khi: đúng 1200x630, chữ tiếng Việt không lỗi.
 - [ ] **O8-2 GIF và ảnh README mới.** Theo giao diện hiện tại.
@@ -174,7 +175,7 @@ Ba điều giữ nguyên:
   - Vùng: `README.vi.md`
   - Chờ: O8-2
   - Xong khi: nội dung khớp bản tiếng Anh.
-- [ ] **O8-4 Góp ý.** Nút "Chỗ này khó hiểu" mở sẵn một góp ý trên GitHub.
+- [x] **O8-4 Góp ý.** Nút "Chỗ này khó hiểu" mở sẵn một góp ý trên GitHub.
   - Vùng: `src/components/Unclear/`
   - Xong khi: người dùng xem trước nội dung, không tự gửi gì.
 - [ ] **O8-5 Hướng dẫn đóng góp.** Thêm một việc, một giao diện, một ngôn ngữ.

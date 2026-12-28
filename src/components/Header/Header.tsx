@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import type { Director } from "@/team/director";
 import type { Look } from "@/content/looks";
-import type { PageId } from "@/content/pages";
+import type { Place } from "@/content/pages";
 import { cn } from "@/lib/cn";
 import { to } from "@/lib/address";
 import { LookPicker } from "../LookPicker";
 
 /** The bar at the top, with a menu on small screens. */
-export function Header({ director, look, page }: { director: Director; look: Look; page: PageId }) {
+export function Header({ director, look, page }: { director: Director; look: Look; page: Place }) {
   const [open, setOpen] = useState(false);
   const { ui } = look;
   return (

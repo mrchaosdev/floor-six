@@ -22,7 +22,7 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 - [x] Mở thẳng hoặc tải lại một trang con không bị 404, cả trên GitHub Pages lẫn bản cài về máy
 - [x] Link cũ (`#plan=...`, `#api`, `?look=...`) vẫn mở đúng chỗ
 - [x] Mỗi trang có tiêu đề và lời giới thiệu riêng khi gửi link
-- [ ] Mỗi trang có ảnh xem trước riêng khi gửi link
+- [x] Mỗi trang có ảnh xem trước riêng khi gửi link
 
 ### 2. Một phút đầu tiên
 
@@ -58,7 +58,7 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 ### 7. Mỗi kiểu người một lối vào
 
 - [ ] Trang đầu hỏi một câu "Bạn là ai?": người đi học, người bán hàng, dân văn phòng, giáo viên, lập trình viên. Mỗi lối có việc mẫu và lời lẽ riêng
-- [ ] Trang riêng cho từng loại việc (`/viec/len-thuc-don`, `/viec/so-sanh-bao-gia`...), mở ra là chạy được, tìm trên Google cũng thấy
+- [x] Trang riêng cho từng loại việc (`/viec/len-thuc-don`, `/viec/so-sanh-bao-gia`...), mở ra là chạy được, tìm trên Google cũng thấy
 - [ ] Chế độ lớp học: giáo viên gửi một link, cả lớp làm cùng một việc, không cần tài khoản
 - [ ] Chế độ trình chiếu: chữ to, bấm từng bước, để giảng hoặc giới thiệu trong cuộc họp
 
@@ -99,7 +99,7 @@ Làm theo thứ tự từ trên xuống. Những gì đã xong nằm trong `docs
 
 ### 13. Nghe người dùng
 
-- [ ] Nút "Chỗ này khó hiểu" ở mỗi trang, bấm là gửi góp ý
+- [x] Nút "Chỗ này khó hiểu" ở mỗi trang, bấm là gửi góp ý
 - [ ] Đếm ẩn danh, có báo rõ và tắt được: bao nhiêu người chạy xong việc đầu, bỏ ở bước nào. Không ghi nội dung họ gõ
 - [ ] Mỗi tháng sửa ba chỗ nhiều người kẹt nhất, ghi lại đã sửa gì
 
@@ -129,6 +129,7 @@ Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent
 - [ ] Đợt 3 và 4: bộ não, nhiều agent, xong 15 trên 28 việc. Mới chạy trên bản sao để tập, với model giả
 - [ ] Đợt 5: an toàn, xong 3 trên 7 việc. Agent đã bị khóa ghi trên Windows, macOS và Linux chưa thử, Windows chưa chặn được mạng nên chưa dùng cho code thật
 - [ ] Đợt 6 tới 8: dạy, đóng gói, thử thật
+- [x] Chạy lại 3 test cần PowerShell (28-12-2026): cả ba đều qua, PowerShell hết treo
 
 ## Đợt này
 
@@ -166,6 +167,10 @@ Mục tiêu: người chưa biết gì, không có key, vẫn hiểu cách một
 
 Mọi thứ mới chỉ được thử với API giả lập trong `test/fake.mjs`.
 
+Cách nối từng hãng: [docs/ket-noi-ai.md](docs/ket-noi-ai.md).
+
+- [ ] Thử đăng nhập Claude bằng `ant auth login`, không dán key
+- [ ] Thử Muse của Meta qua "Hãng khác", rồi thêm mức suy nghĩ và giá của nó
 - [ ] Chạy `npm run dev`, dán key Claude, GPT và Gemini vào mục "Nối API"
 - [ ] Giao một việc cho từng hãng, rồi một việc trộn cả ba
 - [ ] Thử đủ các bước: chia việc, kiểm tra, trả lại sửa, gộp, kế hoạch tự viết

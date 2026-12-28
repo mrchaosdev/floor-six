@@ -35,6 +35,7 @@
     "@google/genai": "^3.12.0",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.1.13",
     "@types/node": "^26.2.0",
     "@types/react": "^19.1.13",

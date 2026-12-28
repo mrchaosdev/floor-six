@@ -19,7 +19,9 @@ Most agent tools show you the answer. Floor Six shows you the work:
 - **Share your plan as a link.** Your friend sees who does what and can watch it run. The plan is inside the link, so nothing is uploaded.
 - **Count the money.** Tokens and cost for every agent, step and maker.
 
-Six pages: [work](https://mrchaosdev.github.io/floor-six/), [learn](https://mrchaosdev.github.io/floor-six/learn/), [plan](https://mrchaosdev.github.io/floor-six/plan/), [team](https://mrchaosdev.github.io/floor-six/team/), [connect](https://mrchaosdev.github.io/floor-six/connect/) and [help](https://mrchaosdev.github.io/floor-six/help/). A job goes on while you look at another one.
+Twenty-four ready-made jobs have a page of their own, in [English](https://mrchaosdev.github.io/floor-six/jobs/) and [Vietnamese](https://mrchaosdev.github.io/floor-six/viec/).
+
+Six more pages: [work](https://mrchaosdev.github.io/floor-six/), [learn](https://mrchaosdev.github.io/floor-six/learn/), [plan](https://mrchaosdev.github.io/floor-six/plan/), [team](https://mrchaosdev.github.io/floor-six/team/), [connect](https://mrchaosdev.github.io/floor-six/connect/) and [help](https://mrchaosdev.github.io/floor-six/help/). A job goes on while you look at another one.
 
 In English and Vietnamese, with three looks: an office, the yard of [Phú Ông](https://mrchaosdev.github.io/floor-six/?look=farm), and [three in the morning](https://mrchaosdev.github.io/floor-six/?look=night).
 
@@ -52,6 +54,8 @@ Open the address it prints. **It is not ready for your own code.** Tests and scr
 
 ## Live AI
 
+Step by step in Vietnamese, with Claude, Muse and Ollama: [docs/ket-noi-ai.md](docs/ket-noi-ai.md).
+
 Without credentials the page plays a scripted demo. To let real models do the work, connect at least one maker, then restart. For Claude, sign in or set a key:
 
 ```bash
@@ -83,12 +87,14 @@ src/
   lib/          small helpers
   styles/       tokens, animations and global CSS
 server/         the Rust server for 3AM: files, git, terminal, tests and the team
+build/          what the build adds: a file, a picture and a line in the sitemap for each page
 test/           the checks, a stand-in for the APIs, and the practice project
 ```
 
 Parts that only one component uses live in its folder, such as `components/Workspace/Log.tsx`. Import a component from its folder: `@/components/Workspace`.
 
-- `src/content/pages.ts`: the pages, their addresses and titles; `src/components/FloorSix/usePage.ts` moves between them, and `vite.config.ts` writes a file for each
+- `src/content/pages.ts`: the pages, their addresses and titles; `src/components/FloorSix/usePage.ts` moves between them, and `build/pages.ts` writes a file for each
+- `src/content/job-pages.ts`, `src/components/JobPage`: the page of every ready-made job; `build/previews.ts` draws the picture people see when they get a link
 - `src/components/FloorSix`: what every page shares; `src/components/Workspace`: the part where the team works, with its texts in `src/content/workspace.ts`
 - `src/team/director.ts`: runs a job and moves the people; `src/team/crew.ts` is what does the thinking
 - `src/components/Guide`, `src/components/Flow`: the step by step explanation and the live map
@@ -109,4 +115,4 @@ Every box on the page has a class of its own, first in its `className` and named
 
 ## License
 
-[MIT](LICENSE). The people and rooms are drawn by [Kenney](https://kenney.nl) and are CC0.
+[MIT](LICENSE). The people and rooms are drawn by [Kenney](https://kenney.nl) and are CC0. The fonts in `build/fonts` have the SIL Open Font License, next to them.

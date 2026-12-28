@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
-import { LOOKS } from "@/content/looks";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { otherTongue } from "@/content/job-addresses";
+import { LOOKS, officeIn } from "@/content/looks";
 import { aboutPage } from "@/content/pages";
 import { connected, liveCrew, liveReady, type Server } from "@/team/live";
 import { MODELS } from "@/team/cost";
@@ -20,6 +21,7 @@ import { useSharedPlan } from "./useSharedPlan";
 
 // The first page is what most people see, so the rest is fetched when it is opened.
 const Connect = lazy(() => import("../Connect").then((all) => ({ default: all.Connect })));
+const JobPage = lazy(() => import("../JobPage").then((all) => ({ default: all.JobPage })));
 const Help = lazy(() => import("../Help").then((all) => ({ default: all.Help })));
 const Lessons = lazy(() => import("../Lessons").then((all) => ({ default: all.Lessons })));
 const Staff = lazy(() => import("../Staff").then((all) => ({ default: all.Staff })));
@@ -30,7 +32,7 @@ const DevDesk = lazy(() => Promise.all([import("../DevDesk"), import("@/styles/d
 /** The Rust server opens the page with ?dev=1, which goes straight to the desk. */
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
 
-/** Six pages and one team. The room is always there, also behind another page, so a job goes on while you look around. */
+/** Six pages, one more for every ready-made job, and one team. The room is always there, also behind another page, so a job goes on while you look around. */
 export function FloorSix() {
   const [server, setServer] = useState<Server | null | undefined>(undefined);
   const [director, view] = useDirector();
@@ -38,8 +40,8 @@ export function FloorSix() {
   const [shared, closeShared] = useSharedPlan();
   const [given, setGiven] = useState<{ plan?: OwnPlan; count: number }>({ count: 0 });
   const { look } = view;
-  const { ui } = look;
-  useEffect(() => { document.title = aboutPage(page, look.lang).title; }, [page, look.lang]);
+  // The page of a job knows its own title.
+  useEffect(() => { if (typeof page === "string") document.title = aboutPage(page, look.lang).title; }, [page, look.lang]);
 
   const ask = useCallback(async () => {
     const answer = await liveReady(director.look.lang);
@@ -61,6 +63,15 @@ export function FloorSix() {
   // ?look=night or ?look=farm opens that one straight away.
   useEffect(() => { const asked = new URLSearchParams(location.search).get("look") ?? (DEV ? "night" : null); const wanted = Object.values(LOOKS).find(({ id }) => id === asked); if (wanted) director.setLook(wanted); }, [director]);
 
+  // The page of a job is written in one language. Picking the other one opens its twin; coming to it brings the office along.
+  const spoken = useRef(look.lang);
+  useEffect(() => {
+    const picked = spoken.current !== look.lang;
+    spoken.current = look.lang;
+    if (typeof page === "string" || page.lang === look.lang) return;
+    if (picked) go(otherTongue(page)); else void director.setLook(officeIn(page.lang));
+  }, [page, look.lang, go, director]);
+
   // Real answers cost money and live only on this page, so leaving halfway asks first.
   const paid = view.live && (view.phase === "working" || view.phase === "merging");
   useEffect(() => {
@@ -79,6 +90,14 @@ export function FloorSix() {
     closeShared();
     if (next === "work") void director.lead(toJob(plan, look.lang), true);
     if (next !== page) go(next);
+  };
+
+  /** A job from its own page. Whatever is on the floor makes way: the button there said so. */
+  const give = (ask: string) => {
+    director.auto = false;
+    director.setCrew(director.crew);
+    go("work");
+    void director.listen(ask);
   };
 
   return (
@@ -102,6 +121,7 @@ export function FloorSix() {
           <Workspace director={director} view={view} server={server} held={shared !== null || desk} shown={page === "work" && !desk} />
         </div>
         <Suspense fallback={<div className="floor-six-wait min-h-svh" />}>
+        {typeof page === "string" ? null : <JobPage place={page} view={view} busy={view.phase !== "idle" && view.phase !== "done" && !director.auto} onRun={give} />}
         {page === "learn" ? <Lessons view={view} /> : null}
         {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
         {page === "team" ? <Staff director={director} view={view} /> : null}
@@ -110,8 +130,8 @@ export function FloorSix() {
         </Suspense>
       </main>
 
-      <Onward page={page} lang={look.lang} />
-      <Footer ui={ui} />
+      <Onward page={typeof page === "string" ? page : "work"} lang={look.lang} />
+      <Footer look={look} />
       </div>
       {page !== "work" && view.phase !== "idle" && !director.auto ? <JobBar view={view} /> : null}
       <Suspense>{shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "work")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}</Suspense>

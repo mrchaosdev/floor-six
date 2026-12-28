@@ -9,7 +9,7 @@ const calm = (then: () => void) => (typeof requestIdleCallback === "function" ? 
 export const forWork = () => [DESK.load, PREPARED.load, () => import("./team/library")];
 /** The other looks and languages. */
 export const forLooks = () => [...Object.values(LOOKS), OFFICE_VI].map((look) => () => loadLook(look));
-const forPages = () => [() => import("./scene/office"), () => import("./scene/farm"), PAST.load, () => import("./components/Help"), () => import("./components/Lessons"), () => import("./components/PlanYourOwn"), () => import("./components/PlanCard"), () => import("./components/Staff"), () => import("./components/Connect")];
+const forPages = () => [() => import("./scene/office"), () => import("./scene/farm"), PAST.load, () => import("./components/Help"), () => import("./components/Lessons"), () => import("./components/PlanYourOwn"), () => import("./components/PlanCard"), () => import("./components/Staff"), () => import("./components/JobPage"), () => import("./components/Connect")];
 
 /**
  * Once the page is there, the rest follows while nobody is waiting: first what a job needs, then the other looks and pages.

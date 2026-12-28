@@ -1000,7 +1000,7 @@ const tests = {
     }
   },
   async "every page has an address, and links from the time of the one long page still arrive"() {
-    const { PAGES, aboutPage, addressOf, pageAt, pageOfPart } = await load("/src/content/pages.ts");
+    const { PAGES, addressOf, pageOfPart, placeAt: pageAt } = await load("/src/content/pages.ts");
     for (const base of ["/", "/floor-six/"]) {
       for (const page of PAGES) {
         const address = addressOf(page, base);
@@ -1012,8 +1012,67 @@ const tests = {
     for (const [part, page] of Object.entries({ floor: "work", check: "learn", enough: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" })) assert.equal(pageOfPart(`#${part}`), page);
     for (const other of ["", "#plan=abcz", "#papers", "#constructor"]) assert.equal(pageOfPart(other), null, other);
     for (const look of looks) assert.deepEqual(look.ui.links.map(([id]) => id), [...PAGES], look.id);
+  },
+  async "every ready-made job has a page in both languages, and its example is that job"() {
+    const { JOB_PLACES, jobAddress, otherTongue } = await load("/src/content/job-addresses.ts");
+    const { aboutJob } = await load("/src/content/job-pages.ts");
+    const { placeAt } = await load("/src/content/pages.ts");
+    const { examples } = await load("/src/content/examples.ts");
+    const { workspace } = await load("/src/content/workspace.ts");
+    assert.equal(JOB_PLACES.length, 2 * (LIBRARY.length + 1));
+    for (const base of ["/", "/floor-six/"]) for (const place of JOB_PLACES) {
+      const address = jobAddress(place, base);
+      assert.match(address.slice(base.length), /^(viec|jobs)\/([a-z0-9-]+\/)?$/);
+      assert.equal(placeAt(address, base), place, address);
+      assert.equal(placeAt(address.slice(0, -1), base), place, address);
+      assert.equal(otherTongue(otherTongue(place)), place);
+    }
+    assert.equal(placeAt("/viec/khong-co/", "/"), null);
+    for (const lang of ["vi", "en"]) {
+      const all = examples(lang).flat();
+      assert.deepEqual(all.map(([kind]) => kind).sort(), [...LIBRARY].sort());
+      for (const [kind, ask] of all) assert.equal(kindOfAsk(ask), kind, ask);
+      assert.equal(new Set(JOB_PLACES.filter((place) => place.lang === lang).map((place) => aboutJob(place).title)).size, LIBRARY.length + 1);
+    }
+    // The number is written out in a few places.
+    for (const look of looks) assert.ok(workspace(look).allJobs.includes(String(LIBRARY.length)), look.id);
+    for (const place of JOB_PLACES.filter(({ kind }) => !kind)) assert.ok(aboutJob(place).title.startsWith(String(LIBRARY.length)));
+  },
+  async "the page of a job opens in its own language, whatever was picked before"() {
+    const { firstLook } = await load("/src/content/looks.ts");
+    const at = (pathname, search = "") => { globalThis.location = { pathname, search }; const { id, lang } = firstLook(); return `${id} ${lang}`; };
+    try {
+      assert.equal(at("/viec/len-thuc-don/"), "office vi");
+      assert.equal(at("/jobs/weekly-menu/"), "office en");
+      assert.equal(at("/viec/", "?look=farm"), "farm vi");
+      assert.equal(at("/jobs/", "?look=farm"), "office en");
+    } finally { delete globalThis.location; }
+  },
+  async "every page is built with its own title, address and picture"() {
+    const { SITE, dress, everyFile, sitemap } = await load("/build/pages.ts");
+    const { painter } = await load("/build/previews.ts");
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    for (const text of [aboutPage("work", "en").title, aboutPage("work", "en").about]) assert.ok(html.includes(text), "the build looks for this text to replace it");
+    const files = everyFile();
+    const built = files.map((file) => dress(html, file));
+    for (const what of [/<title>([^<]*)/, /rel="canonical" href="([^"]*)/, /og:image" content="([^"]*)/, /name="description" content="([^"]*)/]) assert.equal(new Set(built.map((page) => page.match(what)[1])).size, files.length, String(what));
+    files.forEach(({ address, lang }, i) => { assert.ok(built[i].includes(`<html lang="${lang}"`)); assert.ok(sitemap(files).includes(`<loc>${SITE}${address}</loc>`)); });
+    assert.throws(() => dress("<html></html>", files[1]), /index.html/);
+    assert.ok(dress(html, { ...files[1], about: 'a "b" <c> & $1' }).includes('content="a &quot;b&quot; &lt;c> &amp; $1"'));
+    const paint = await painter(fileURLToPath(new URL("..", import.meta.url)));
+    // Words that do not fit throw.
+    for (const file of files.filter(({ image }) => image)) {
+      const png = Buffer.from(paint(file));
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], file.address);
+    }
+  },
+  async "“this is hard to follow” sends only what was shown"() {
+    const { UNCLEAR_LENGTH, unclearLink, unclearNote } = await load("/src/content/unclear.ts");
+    const it = { lang: "vi", title: "Học thử", path: "/learn/", look: "Phú Ông", size: "360 x 740", text: "  Bấm gì & ở đâu? #1  " };
+    const query = new URL(unclearLink(it)).searchParams;
+    assert.deepEqual(Object.fromEntries(query), unclearNote(it));
+    assert.equal(query.get("body"), "Bấm gì & ở đâu? #1\n\nTrang: /learn/\nGiao diện: Phú Ông\nCỡ cửa sổ: 360 x 740");
+    // GitHub refuses addresses over about 8,000 characters. This letter takes the most room.
+    assert.ok(unclearLink({ ...it, text: "ế".repeat(5000) }).length < 8000, String(UNCLEAR_LENGTH));
   },
   async "every box on the page has a name of its own, after its file"() {
     const root = fileURLToPath(new URL("../src/components", import.meta.url));

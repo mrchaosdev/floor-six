@@ -1,7 +1,8 @@
 import type { Lang } from "../team/jobs";
 import type { Role, Tier } from "../team/staff";
 import type { Status } from "../team/director";
-import type { PageId } from "./pages";
+import { BASE } from "../lib/address";
+import { placeAt, type PageId } from "./pages";
 import { loadSpeech } from "./speech";
 import type { Words } from "./words";
 import type { Workspace } from "./workspace";
@@ -81,5 +82,16 @@ function askedLook(): LookName | null {
   const asked = query.get("look") ?? (query.get("dev") === "1" ? "night" : null);
   return Object.values(LOOKS).find(({ id }) => id === asked) ?? null;
 }
+/** The page of a job is written in one language, so everything around it is too. */
+function spokenHere(): Lang | null {
+  const place = typeof location === "undefined" ? null : placeAt(location.pathname, BASE);
+  return place && typeof place !== "string" ? place.lang : null;
+}
+export const officeIn = (lang: Lang) => (lang === "vi" ? OFFICE_VI : LOOKS.office);
 /** Which one to open with: what the address says, what you picked before, or else the office in the language of your browser. */
-export const firstLook = (): LookName => askedLook() ?? chosenLook() ?? (typeof navigator !== "undefined" && /^vi\b/i.test(navigator.language ?? "") ? OFFICE_VI : LOOKS.office);
+export function firstLook(): LookName {
+  const lang = spokenHere();
+  const look = askedLook() ?? chosenLook();
+  return lang ? (look?.lang === lang ? look : officeIn(lang)) : look ?? usualLook();
+}
+const usualLook = () => (typeof navigator !== "undefined" && /^vi\b/i.test(navigator.language ?? "") ? OFFICE_VI : LOOKS.office);

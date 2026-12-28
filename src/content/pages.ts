@@ -1,4 +1,5 @@
 import type { Lang } from "@/team/jobs";
+import { JOB_PLACES, jobAddress, type JobPlace } from "./job-addresses";
 
 /** Every page there is. The build writes one file for each, so an address works when it is opened directly. */
 export const PAGES = ["work", "learn", "plan", "team", "connect", "help"] as const;
@@ -9,10 +10,14 @@ const FOLDER: Record<PageId, string> = { work: "", learn: "learn/", plan: "plan/
 /** `base` is the folder the whole site is in, with a slash at both ends. */
 export const addressOf = (page: PageId, base: string) => base + FOLDER[page];
 
+/** Where somebody is: one of the pages, or the page of a job. */
+export type Place = PageId | JobPlace;
+export const addressOfPlace = (place: Place, base: string) => (typeof place === "string" ? addressOf(place, base) : jobAddress(place, base));
+
 /** Null for an address that is none of ours. */
-export function pageAt(pathname: string, base: string): PageId | null {
+export function placeAt(pathname: string, base: string): Place | null {
   const path = `${pathname.replace(/index\.html$/, "").replace(/\/+$/, "")}/`;
-  return PAGES.find((page) => addressOf(page, base) === path) ?? null;
+  return [...PAGES, ...JOB_PLACES].find((place) => addressOfPlace(place, base) === path) ?? null;
 }
 
 /** When everything was one long page these were its parts. Links to them are still around. */

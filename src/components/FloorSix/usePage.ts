@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { addressOf, pageAt, pageOfPart, type PageId } from "@/content/pages";
+import { addressOfPlace, pageOfPart, placeAt, type Place } from "@/content/pages";
 import { BASE } from "@/lib/address";
 
 /** The page in the address. A link to a part of the old long page is put right first. */
-function read(): PageId {
-  const here = pageAt(location.pathname, BASE);
+function read(): Place {
+  const here = placeAt(location.pathname, BASE);
   const page = pageOfPart(location.hash) ?? here ?? "work";
   if (page !== here) {
     const part = page === "learn" ? location.hash : pageOfPart(location.hash) ? "" : location.hash;
-    history.replaceState(history.state, "", addressOf(page, BASE) + location.search + part);
+    history.replaceState(history.state, "", addressOfPlace(page, BASE) + location.search + part);
   }
   return page;
 }
@@ -26,10 +26,10 @@ export function usePage() {
   /** Counts the moves. `y` is where a page was left, for the back button. */
   const [move, setMove] = useState({ count: 0, y: 0 });
 
-  const go = useCallback((next: PageId, hash = "") => {
+  const go = useCallback((next: Place, hash = "") => {
     // Where you were, for when you come back.
     history.replaceState({ y: window.scrollY }, "");
-    history.pushState(null, "", addressOf(next, BASE) + location.search + hash);
+    history.pushState(null, "", addressOfPlace(next, BASE) + location.search + hash);
     setPage(next);
     setMove(({ count }) => ({ count: count + 1, y: 0 }));
   }, []);
@@ -48,7 +48,7 @@ export function usePage() {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest?.("a[href]");
       if (!(link instanceof HTMLAnchorElement) || link.target || link.origin !== location.origin) return;
-      const next = pageAt(link.pathname, BASE);
+      const next = placeAt(link.pathname, BASE);
       if (!next) return;
       event.preventDefault();
       go(next, link.hash);
