@@ -56,7 +56,7 @@ const FIRST_EN = {
     changed: "You changed the plan.", back: "Undo my changes", none: "The plan shows up here once you hand out a job.", noFiles: "none", newer: "There is a newer plan. Read it before you approve.", nothing: "A plan needs at least one part.",
   },
   allow: {
-    title: (name: string) => `${name} wants to run a command`, where: "In", why: (name: string) => `${name} says`, risk: "What it does", no: "No", once: "Once", job: "Whole job", key: "Enter does not allow anything. Press the space bar or click.",
+    title: (name: string) => `${name} wants to run a command`, where: "In", why: (name: string) => `${name} says`, risk: "What it does", no: "No", once: "Once", job: "Whole job", always: "From now on in this project:", run: "always run it", never: "never run it", alwaysWhat: "Also with more words behind it. You can change it in the settings.", key: "Enter does not allow anything. Press the space bar or click.",
     hidden: "This command has hidden characters. They are shown as codes.",
   },
   diff: {
@@ -164,7 +164,7 @@ const FIRST_VI: typeof FIRST_EN = {
     changed: "Bạn đã sửa kế hoạch.", back: "Bỏ phần tôi sửa", none: "Giao việc thì kế hoạch hiện ở đây.", noFiles: "không có", newer: "Có kế hoạch mới hơn. Đọc lại rồi hãy duyệt.", nothing: "Kế hoạch cần ít nhất một phần.",
   },
   allow: {
-    title: (name) => `${name} muốn chạy một lệnh`, where: "Ở", why: (name) => `${name} nói`, risk: "Lệnh này", no: "Không", once: "Một lần", job: "Cả việc", key: "Phím Enter không cho phép gì cả. Hãy bấm phím cách hoặc nhấp chuột.",
+    title: (name) => `${name} muốn chạy một lệnh`, where: "Ở", why: (name) => `${name} nói`, risk: "Lệnh này", no: "Không", once: "Một lần", job: "Cả việc", always: "Từ nay trong dự án này:", run: "cứ chạy", never: "cấm hẳn", alwaysWhat: "Tính cả khi có thêm chữ phía sau. Đổi lại được trong Cài đặt.", key: "Phím Enter không cho phép gì cả. Hãy bấm phím cách hoặc nhấp chuột.",
     hidden: "Lệnh có ký tự ẩn. Chúng được hiện ra dưới dạng mã.",
   },
   diff: {

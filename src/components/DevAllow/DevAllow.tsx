@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { Hand } from "lucide-react";
 import { useDesk } from "@/dev/desk";
 import { inkOf } from "@/dev/faces";
+import { STILL_ASKED, addRule, canBeRule } from "@/dev/rules";
 import type { Asked } from "@/dev/store";
 import type { AskAnswer } from "@/dev/wire";
 
@@ -11,7 +12,7 @@ export const showHidden = (text: string) => text.replace(HIDDEN, (letter) => `<U
 
 /** An agent wants to run something that needs a yes. The command is shown whole, however long it is. */
 export function DevAllow({ asked }: { asked: Asked }) {
-  const { book, words, link, tell } = useDesk();
+  const { book, words, link, tell, project } = useDesk();
   const { allow: say } = words;
   const agent = book?.agents.find(({ id }) => id === asked.agent);
   const name = agent?.name ?? asked.agent ?? "";
@@ -21,6 +22,10 @@ export function DevAllow({ asked }: { asked: Asked }) {
   const [hint, setHint] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setReady(true), 700); return () => clearTimeout(timer); }, []);
   const answer = async (answer: AskAnswer) => { if (!ready || sent) return; setSent(true); try { await link.call("POST", `/asks/${asked.id}`, { answer }); } catch (error) { tell(error); setSent(false); } };
+  /** The answer for now, and the rule for every job after this one. When the rule was not kept, nothing is answered. */
+  const always = async (kind: "run" | "never") => { if (!ready || sent) return; setSent(true); try { await addRule(link, project.id, kind, asked.command); await link.call("POST", `/asks/${asked.id}`, { answer: kind === "run" ? "job" : "no" }); } catch (error) { tell(error); setSent(false); } };
+  // In the recording there are no commands to have rules for.
+  const rules = !link.demo && canBeRule(asked.command);
   const notEnter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); setHint(true); } };
   const command = showHidden(asked.command);
   return (
@@ -39,6 +44,12 @@ export function DevAllow({ asked }: { asked: Asked }) {
           <button type="button" disabled={sent} onKeyDown={notEnter} onClick={() => void answer("once")} className="soft px-1">{say.once}</button>
           <button type="button" disabled={sent} onKeyDown={notEnter} onClick={() => void answer("job")} className="soft px-1">{say.job}</button>
         </div>
+        {rules ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--dim)]">{say.always}
+            {STILL_ASKED.includes(asked.risk) ? null : <button type="button" disabled={sent} onKeyDown={notEnter} onClick={() => void always("run")} title={say.alwaysWhat} className="underline underline-offset-2 hover:text-white pointer-coarse:min-h-11">{say.run}</button>}
+            <button type="button" disabled={sent} onKeyDown={notEnter} onClick={() => void always("never")} title={say.alwaysWhat} className="underline underline-offset-2 hover:text-white pointer-coarse:min-h-11">{say.never}</button>
+          </p>
+        ) : null}
         {hint ? <p role="status" className="mt-2 text-[var(--sun)]">{say.key}</p> : null}
       </div>
     </section>

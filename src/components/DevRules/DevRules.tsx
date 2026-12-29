@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Ban, Check, Eye, Hand, type LucideIcon } from "lucide-react";
 import { errorOf, type DevError } from "@/dev/client";
 import { useDesk, useOnce } from "@/dev/desk";
+import { hearRules } from "@/dev/rules";
 import type { ProjectRules, PutRules } from "@/dev/wire";
 
 const KINDS = [["run", Check, "var(--green)"], ["ask", Hand, "var(--sun)"], ["never", Ban, "var(--red)"], ["show", Eye, "var(--blue)"]] as const satisfies readonly (readonly [keyof PutRules, LucideIcon, string])[];
@@ -25,6 +26,12 @@ export function DevRules() {
     link.call<ProjectRules>("GET", at).then((rules) => { if (here) take(rules); }, (error) => { if (here) setWrong(errorOf(error)); });
     return () => { here = false; };
   }, [link, at]);
+  // A rule that is made on the card of a command joins what is being written here.
+  useEffect(() => hearRules((id, kind, command) => {
+    if (id !== project.id) return;
+    setKept((old) => old && { ...old, [kind]: [...old[kind], command] });
+    setNow((old) => ({ ...old, [kind]: old[kind] ? `${old[kind].replace(/\n$/, "")}\n${command}` : command }));
+  }), [project.id]);
   const changed = kept && JSON.stringify(written(kept)) !== JSON.stringify(now);
   const keep = () => once(async () => {
     const lists = Object.fromEntries(KINDS.map(([id]) => [id, now[id].split("\n")])) as Record<Kind, string[]>;

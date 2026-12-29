@@ -15,6 +15,7 @@ import { problemsIn } from "../src/dev/problems.ts";
 import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
+import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { isTest, testsIn } from "../src/dev/tests.ts";
@@ -305,6 +306,19 @@ const tests = {
     const mine = { ...USUAL, tone: "black", text: 15, budget: null, whip: 0, tab: "4", saves: "soon", shell: "Git Bash", news: ["ask"], people: false, keys: { palette: "F9" } };
     assert.deepEqual(fromFile(fileOf(mine)), mine);
     for (const other of ["", "[]", "null", "{}", JSON.stringify(mine)]) assert.equal(fromFile(other), null, other);
+  },
+  async "a command can become a rule, unless it would never fit again"() {
+    for (const command of ["npm install left-pad", "npx eslint src/a.js --fix", "git fetch"]) assert.equal(canBeRule(command), true, command);
+    for (const command of ["", "a && b", "a | b", "echo \"x\"", "./run.sh", "echo $HOME", "a\nb", "rm *", "a  b", " a"]) assert.equal(canBeRule(command), false, command);
+    // The page knows them by their words.
+    const policy = await readFile(new URL("../server/crates/floor-tools/src/policy.rs", import.meta.url), "utf8");
+    for (const words of STILL_ASKED) assert.ok(policy.includes(words), words);
+    const server = new DemoServer({ files: await sampleFiles() }), link = demoLink(server);
+    for (let n = 0; n < 2; n++) await addRule(link, "p1", "run", "npm install left-pad");
+    await addRule(link, "p1", "never", "docker");
+    const { run, never } = await link.call("GET", "/projects/p1/rules");
+    assert.deepEqual([run, never], [["npm install left-pad"], ["docker"]]);
+    server.close();
   },
   async "rules of a project and the pace of the team can be set"() {
     const { server, call } = await wholeJob({});
