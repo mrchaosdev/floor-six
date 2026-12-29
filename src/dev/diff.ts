@@ -48,6 +48,15 @@ function lines(a: string[], b: string[]): DiffLine[] {
   return out;
 }
 
+/** The text with one piece of a change in it, or taken back `out`. Nothing when the text is another one by now. */
+export function withPart(text: string, { lines: all, oldStart, newStart }: Hunk, out: boolean): string | null {
+  const [gone, come] = [all.filter(({ kind }) => kind !== (out ? "del" : "add")), all.filter(({ kind }) => kind !== (out ? "add" : "del"))];
+  const own = split(text), at = Math.max((out ? newStart : oldStart) - 1, 0);
+  if (gone.some((line, n) => own[at + n] !== line.text)) return null;
+  own.splice(at, gone.length, ...come.map((line) => line.text));
+  return own.length ? own.join("\n") + (text.endsWith("\n") || !text ? "\n" : "") : "";
+}
+
 /** The difference between two versions of a file. `null` is a file that is not there. */
 export function diffOf(path: string, before: string | null, after: string | null): FileDiff | null {
   if (before === after) return null;

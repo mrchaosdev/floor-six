@@ -8,6 +8,7 @@ pub mod files;
 pub mod git;
 pub mod merge;
 pub mod open;
+pub mod picture;
 pub mod root;
 pub mod text;
 pub mod watch;

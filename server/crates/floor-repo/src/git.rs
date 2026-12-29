@@ -10,7 +10,7 @@ use floor_core::{
     problem::Result,
     wire::{
         ApiError, Commit, Diff, DiffLine, ErrorCode, FileDiff, GitAskDiff, GitAskLog, GitFile,
-        GitHead, GitLog, GitMark, GitStatus, GitSwitch, Hunk, LineKind,
+        GitHead, GitLog, GitMark, GitPart, GitStatus, GitSwitch, Hunk, LineKind,
     },
 };
 use std::{
@@ -715,12 +715,23 @@ fn range(text: &str) -> Option<(u32, u32)> {
     }
 }
 
-/// Reads what `git diff` prints for one file. How many lines belong to a piece is in its head, so no line is mistaken for one.
+/// The pieces that `git diff` prints for one file, and whether it is one that git cannot show.
 fn hunks(out: &[u8]) -> (Vec<Hunk>, bool) {
-    let mut lines = out.split(|byte| *byte == b'\n');
+    let (all, binary) = pieces(out);
+    (all.into_iter().map(|(hunk, _)| hunk).collect(), binary)
+}
+
+/// Reads what `git diff` prints for one file, each piece with the place where it begins. How many lines belong to a piece is in its head, so no line is mistaken for one.
+fn pieces(out: &[u8]) -> (Vec<(Hunk, usize)>, bool) {
+    let mut next = 0;
+    let mut lines = out.split(|byte| *byte == b'\n').map(|line| {
+        let at = next;
+        next += line.len() + 1;
+        (at, line)
+    });
     let mut all = Vec::new();
     let mut binary = false;
-    while let Some(line) = lines.next() {
+    while let Some((at, line)) = lines.next() {
         if all.is_empty() && line.starts_with(b"Binary files ") {
             binary = true;
         }
@@ -737,7 +748,9 @@ fn hunks(out: &[u8]) -> (Vec<Hunk>, bool) {
         let (mut old, mut new) = (old_start, new_start);
         let mut inside = Vec::new();
         while old < old_start + old_lines || new < new_start + new_lines {
-            let Some(line) = lines.next() else { break };
+            let Some((_, line)) = lines.next() else {
+                break;
+            };
             let (kind, rest) = match line.split_first() {
                 Some((b'+', rest)) => (LineKind::Add, rest),
                 Some((b'-', rest)) => (LineKind::Del, rest),
@@ -760,13 +773,14 @@ fn hunks(out: &[u8]) -> (Vec<Hunk>, bool) {
                 new: numbers.1,
             });
         }
-        all.push(Hunk {
+        let hunk = Hunk {
             old_start,
             old_lines,
             new_start,
             new_lines,
             lines: inside,
-        });
+        };
+        all.push((hunk, at));
     }
     (all, binary)
 }
@@ -801,6 +815,124 @@ fn untracked(root: &Root, path: &str) -> (Vec<Hunk>, bool) {
     (vec![hunk], false)
 }
 
+/// What git prints about one changed file.
+fn compare(
+    root: &Root,
+    file: &GitFile,
+    mark: &GitMark,
+    staged: bool,
+    filters: &Settings,
+) -> Result<Vec<u8>> {
+    let mut args = vec![
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--find-renames",
+        "--unified=3",
+        "--inter-hunk-context=0",
+        "--ignore-submodules=dirty",
+        "--submodule=short",
+        // The names are read again by `part`, whatever the person has set for their own eyes.
+        "--no-relative",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+    ];
+    match mark {
+        // Next to your own version, instead of three texts in one.
+        GitMark::Conflict => args.push("--ours"),
+        _ if staged => args.push("--cached"),
+        _ => {}
+    }
+    args.push("--");
+    args.extend(file.from.as_deref());
+    args.push(&file.path);
+    let mut call = Call::new(root.dir(), &args).only_look();
+    call.settings.extend(filters.iter().cloned());
+    start(&call)
+}
+
+/// One piece of a changed file goes into the next commit, or back out of it. The file on disk is not touched.
+pub fn part(root: &Root, wanted: &GitPart) -> Result<GitStatus> {
+    let Place { top, .. } = place(root)?;
+    let path = clean(&wanted.path)?;
+    let moved_on = || {
+        ApiError::new(
+            ErrorCode::Changed,
+            "The file changed since this piece was shown.",
+        )
+    };
+    let whole = || {
+        ApiError::new(
+            ErrorCode::BadRequest,
+            "This file can only go as a whole, not in pieces.",
+        )
+    };
+    let file = changes(root, "")?
+        .files
+        .into_iter()
+        .find(|file| file.path == path)
+        .ok_or_else(moved_on)?;
+    let mark = if wanted.staged {
+        &file.staged
+    } else {
+        &file.unstaged
+    };
+    match mark {
+        Some(GitMark::Changed) => {}
+        Some(_) => return Err(whole()),
+        None => return Err(moved_on()),
+    }
+    let filters = without_filters(root.dir())?;
+    if !filters.is_empty() {
+        // The piece was made without that filter, so it is not what git should keep.
+        let asked = ["check-attr", "-z", "filter", "--", &path];
+        let out = look(root.dir(), &asked)?;
+        let out = String::from_utf8_lossy(&out);
+        let name = out.split('\0').nth(2).unwrap_or_default();
+        let clean = format!("filter.{name}.clean");
+        if filters.iter().any(|(setting, _)| *setting == clean) {
+            return Err(whole());
+        }
+    }
+    let out = compare(root, &file, &GitMark::Changed, wanted.staged, &filters)?;
+    let (all, _) = pieces(&out);
+    let n = all
+        .iter()
+        .position(|(hunk, _)| *hunk == wanted.hunk)
+        .ok_or_else(moved_on)?;
+    // Only the names. Whether the file may be run is not part of a piece, and a file that became a link is no piece either.
+    let mut patch = Vec::new();
+    for line in out[..all[0].1].split_inclusive(|byte| *byte == b'\n') {
+        if line.starts_with(b"new file mode") || line.starts_with(b"deleted file mode") {
+            return Err(whole());
+        }
+        if [&b"diff --git "[..], b"--- ", b"+++ "]
+            .iter()
+            .any(|start| line.starts_with(start))
+        {
+            patch.extend_from_slice(line);
+        }
+    }
+    let end = all.get(n + 1).map_or(out.len(), |(_, at)| *at);
+    patch.extend_from_slice(&out[all[n].1..end]);
+    let mut args = vec![
+        "apply",
+        "--cached",
+        "--whitespace=nowarn",
+        "--no-ignore-whitespace",
+    ];
+    if wanted.staged {
+        args.push("--reverse");
+    }
+    args.push("-");
+    // From the top, because that is where the names in the patch begin.
+    let mut call = Call::new(&top, &args).no_hooks();
+    call.input = &patch;
+    start(&call)?;
+    status(root)
+}
+
 /// What changed in one file, or in every file of a folder.
 pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
     let path = clean(&wanted.path)?;
@@ -810,9 +942,9 @@ pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
     // Not only for this path: a rename is only seen next to its old name.
     for file in changes(root, "")?.files {
         let mark = if wanted.staged {
-            file.staged
+            file.staged.clone()
         } else {
-            file.unstaged
+            file.unstaged.clone()
         };
         let Some(mark) = mark else { continue };
         if !(path.is_empty() || file.path == path || file.path.starts_with(&folder)) {
@@ -824,29 +956,7 @@ pub fn diff(root: &Root, wanted: &GitAskDiff) -> Result<Diff> {
         let (hunks, binary) = if mark == GitMark::Untracked {
             untracked(root, &file.path)
         } else {
-            let mut args = vec![
-                "diff",
-                "--no-color",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--find-renames",
-                "--unified=3",
-                "--inter-hunk-context=0",
-                "--ignore-submodules=dirty",
-                "--submodule=short",
-            ];
-            match mark {
-                // Next to your own version, instead of three texts in one.
-                GitMark::Conflict => args.push("--ours"),
-                _ if wanted.staged => args.push("--cached"),
-                _ => {}
-            }
-            args.push("--");
-            args.extend(file.from.as_deref());
-            args.push(&file.path);
-            let mut call = Call::new(root.dir(), &args).only_look();
-            call.settings.extend(filters.iter().cloned());
-            hunks(&start(&call)?)
+            hunks(&compare(root, &file, &mark, wanted.staged, &filters)?)
         };
         let count = |kind| {
             let lines = hunks.iter().flat_map(|hunk| &hunk.lines);
@@ -955,6 +1065,61 @@ mod tests {
         assert_eq!(found.commits[0].subject, "# Làm tròn thuế");
         assert_eq!(found.commits[0].id.len(), 8);
         assert!(found.cut && found.commits[0].at > 1_700_000_000_000);
+    }
+
+    #[test]
+    fn one_piece_goes_in_and_out() {
+        let (_all, root) = project();
+        // In a folder of the repository, with the line ends of Windows, and without one at the end.
+        let lines = |a: &str, b: &str| {
+            let all = (1..=30).map(|n| match n {
+                2 => a.to_owned(),
+                30 => b.to_owned(),
+                n => format!("dòng {n}"),
+            });
+            all.collect::<Vec<_>>().join("\r\n")
+        };
+        put(root.dir(), "src/có dấu.txt", lines("a", "b"));
+        commit_all(root.dir(), "Lines");
+        put(root.dir(), "src/có dấu.txt", lines("A", "B"));
+        let inner = Root::new(&root.dir().join("src")).unwrap();
+        let ask = |staged| {
+            let path = "có dấu.txt".into();
+            let files = diff(&inner, &GitAskDiff { path, staged }).unwrap().files;
+            files
+                .into_iter()
+                .next()
+                .map_or(Vec::new(), |file| file.hunks)
+        };
+        let go = |staged, hunk: &Hunk| {
+            let (path, hunk) = ("có dấu.txt".into(), hunk.clone());
+            part(&inner, &GitPart { path, staged, hunk })
+        };
+        let kept = || git(root.dir(), &["show", ":src/có dấu.txt"]);
+        let both = ask(false);
+        assert_eq!(both.len(), 2);
+        let status = go(false, &both[1]).unwrap();
+        assert_eq!(
+            marks(&status),
+            [("có dấu.txt", Some(GitMark::Changed), Some(GitMark::Changed))]
+        );
+        assert_eq!(kept(), lines("a", "B"));
+        assert_eq!((ask(false).len(), ask(true).len()), (1, 1));
+        // The one that is in already is no longer there to be put in.
+        assert_eq!(go(false, &both[1]).unwrap_err().code, ErrorCode::Changed);
+        go(false, &ask(false)[0]).unwrap();
+        assert_eq!(kept(), lines("A", "B"));
+        go(true, &ask(true)[1]).unwrap();
+        assert_eq!(kept(), lines("A", "b"));
+        let disk = fs::read_to_string(root.dir().join("src/có dấu.txt")).unwrap();
+        assert_eq!(disk, lines("A", "B"));
+        // A new file has no version that a piece could go into.
+        put(root.dir(), "src/new.txt", "x\n");
+        let path = "new.txt".into();
+        let hunk = both[0].clone();
+        let staged = false;
+        let new = part(&inner, &GitPart { path, staged, hunk });
+        assert_eq!(new.unwrap_err().code, ErrorCode::BadRequest);
     }
 
     #[test]

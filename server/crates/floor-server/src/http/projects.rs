@@ -16,12 +16,13 @@ use floor_core::{
     problem::Result,
     wire::{
         ApiError, ErrorCode, EventBody, FileText, Found, GitCommit, GitPaths, Hits, MakeEntry,
-        MoveEntry, OpenProject, Project, ProjectRules, PutRules, SaveFile, Saved, TrashEntry, Tree,
+        MoveEntry, OpenProject, Picture, Project, ProjectRules, PutRules, SaveFile, Saved,
+        TrashEntry, Tree,
     },
 };
 use floor_repo::{
     files::{self, Search},
-    git,
+    git, picture,
     root::Root,
     write,
 };
@@ -161,6 +162,15 @@ pub async fn read(
     Ok(Json(file.await?))
 }
 
+pub async fn picture(
+    State(app): Here,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
+) -> Answer<Picture> {
+    let picture = work(move || picture::picture(&app.projects.root(&id)?, &asked.path));
+    Ok(Json(picture.await?))
+}
+
 pub async fn search(
     State(app): Here,
     Named(id): Named<String>,
@@ -259,6 +269,7 @@ pub async fn git(
         let status = match what.as_str() {
             "stage" => git::stage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "unstage" => git::unstage(&root, &parse::<GitPaths>(&body)?.paths)?,
+            "part" => git::part(&root, &parse(&body)?)?,
             "commit" => git::commit(&root, &parse::<GitCommit>(&body)?.message)?,
             "switch" => {
                 let _files = alone(&app.files);

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { openSearchPanel } from "@codemirror/search";
-import { Eye, Save, Search } from "lucide-react";
+import { Eye, Save, Search, Send } from "lucide-react";
 import { useDesk, useDoc } from "@/dev/desk";
 import { languageOf } from "@/dev/paint";
+import { isOver } from "@/dev/store";
 import { nameOf } from "@/dev/tree";
 import { settings, useSettings } from "@/dev/settings";
+import { DevPicture } from "../DevPicture";
 import { canPreview } from "../DevPreview";
 import { showFile, type Looks, type Spot } from "./view";
 
@@ -14,7 +16,7 @@ const SOON = 1000;
 
 /** One file to write in. */
 export default function DevEditor({ path, active }: { path: string; active: boolean }) {
-  const { docs, words, target, tell, open, ask, problems, tested } = useDesk();
+  const { docs, words, target, tell, open, ask, problems, tested, book, link, wish, setWish, goTo } = useDesk();
   const { editor: say } = words;
   const doc = useDoc(docs, path);
   const host = useRef<HTMLDivElement>(null);
@@ -61,14 +63,27 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   if (!doc || doc.state === "loading") return <p className="p-4 text-[var(--dim)]">{say.loading}</p>;
   if (doc.state !== "text") {
     const [what, how] = doc.state === "failed" ? words.errors[doc.error?.code ?? "internal"] : [doc.state === "binary" ? say.binary : say.tooLarge, ""];
-    return (
+    const not = (
       <div className="dev-editor-not p-4">
         <p className="text-white">{what}</p><p className="mt-1 text-[var(--dim)]">{how}</p>
         {doc.state === "failed" ? <button type="button" onClick={() => void docs.again(path)} className="soft mt-3">{say.again}</button> : null}
       </div>
     );
+    return doc.state === "binary" ? <DevPicture path={path} none={not} /> : not;
   }
   const { clash } = doc;
+  /** The lines that are chosen go into the box for the next job, by their numbers: the team reads the file itself. */
+  const handOver = async () => {
+    const view = shown.current?.view;
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    const first = view.state.doc.lineAt(from).number, end = view.state.doc.lineAt(to), last = end.from === to && end.number > first ? end.number - 1 : end.number;
+    // The copies of the team are made of what is on disk, where the lines may be others.
+    if (doc.dirty && !await docs.save(path).catch((error) => { tell(error); return false; })) return;
+    const line = say.lines(path, first, last);
+    setWish({ text: wish.text.trim() ? `${wish.text.trimEnd()}\n${line} ` : `${line} `, files: [...new Set([...wish.files, path])] });
+    goTo("you");
+  };
   const mine = async () => {
     const yes = clash?.text === null || await ask({ title: say.mineAsk, text: say.mineText, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: say.mine, look: "danger" }] }) === "yes";
     if (yes) await docs.keepMine(path).catch(tell);
@@ -86,6 +101,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
       <div className="dev-editor-foot flex h-6 flex-none items-center gap-4 border-t px-3 text-[12px] whitespace-nowrap text-[var(--dim)] pointer-coarse:h-11">
         <span className="code truncate text-[11px]">{path}</span>
         {canPreview(path) ? <button type="button" onClick={() => open(`preview:${path}`, { beside: true })} className="ml-auto flex items-center gap-1 hover:text-white"><Eye size={12} aria-hidden />{words.preview.show}</button> : <span className="ml-auto" />}
+        {spot?.chosen && spot.cursors === 1 && !link.demo && (!book || isOver(book)) ? <button type="button" onClick={() => void handOver()} title={say.handWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Send size={12} aria-hidden />{say.hand}</button> : null}
         <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
         {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}
         {spot ? <span className="tabular-nums max-sm:hidden">{spot.cursors > 1 ? say.cursors(spot.cursors) : spot.chosen ? say.chosen(spot.chosen) : say.place(spot.line, spot.column)}</span> : null}

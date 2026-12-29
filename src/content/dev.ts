@@ -29,7 +29,7 @@ const FIRST_EN = {
   editor: {
     loading: "Opening", binary: "This is not a text file, so it cannot be shown here.", tooLarge: "Larger than 5 MB. Open it in another program.", saved: "Saved", save: "Save", saving: "Saving", again: "Try again", close: "Close",
     changed: "Someone else changed this file while you were typing.", gone: "This file is no longer on disk.", compare: "Compare", mine: "Keep mine", theirs: "Take the one on disk", back: "Write it again",
-    mineAsk: "Write over the file on disk?", mineText: "The change that someone else made to it is lost.", place: (line: number, column: number) => `Line ${line}, column ${column}`, chosen: (n: number) => `${n} selected`, cursors: (n: number) => `${n} cursors`, find: "Find", label: (name: string) => `Text of ${name}. Escape and then Tab leads out of it.`,
+    mineAsk: "Write over the file on disk?", mineText: "The change that someone else made to it is lost.", place: (line: number, column: number) => `Line ${line}, column ${column}`, chosen: (n: number) => `${n} selected`, cursors: (n: number) => `${n} cursors`, hand: "Give to the team", handWhat: "Puts these lines into the box for the next job. The file is saved first.", lines: (path: string, from: number, to: number) => `In ${path}, ${from === to ? `line ${from}` : `lines ${from} to ${to}`}:`, find: "Find", label: (name: string) => `Text of ${name}. Escape and then Tab leads out of it.`,
     /** The words of the search panel. Empty: it speaks English by itself. */
     phrases: {} as Record<string, string>,
   },
@@ -136,7 +136,7 @@ const FIRST_VI: typeof FIRST_EN = {
   editor: {
     loading: "Đang mở", binary: "Không phải file chữ nên không hiện ở đây được.", tooLarge: "File lớn hơn 5 MB. Hãy mở bằng chương trình khác.", saved: "Đã lưu", save: "Lưu", saving: "Đang lưu", again: "Thử lại", close: "Đóng",
     changed: "File này vừa bị đổi ở nơi khác trong lúc bạn đang gõ.", gone: "File này không còn trên đĩa.", compare: "So sánh", mine: "Giữ bản của tôi", theirs: "Lấy bản trên đĩa", back: "Ghi lại file",
-    mineAsk: "Ghi đè lên file trên đĩa?", mineText: "Phần người khác vừa sửa trong file sẽ mất.", place: (line, column) => `Dòng ${line}, cột ${column}`, chosen: (n) => `chọn ${n} ký tự`, cursors: (n) => `${n} con trỏ`, find: "Tìm", label: (name) => `Nội dung ${name}. Bấm Escape rồi Tab để ra ngoài.`,
+    mineAsk: "Ghi đè lên file trên đĩa?", mineText: "Phần người khác vừa sửa trong file sẽ mất.", place: (line, column) => `Dòng ${line}, cột ${column}`, chosen: (n) => `chọn ${n} ký tự`, cursors: (n) => `${n} con trỏ`, hand: "Giao cho đội", handWhat: "Đưa các dòng này vào khung giao việc. File được lưu trước.", lines: (path, from, to) => `Trong ${path}, ${from === to ? `dòng ${from}` : `dòng ${from} tới ${to}`}:`, find: "Tìm", label: (name) => `Nội dung ${name}. Bấm Escape rồi Tab để ra ngoài.`,
     phrases: {
       Find: "Tìm", Replace: "Thay bằng", next: "tiếp", previous: "trước", all: "tất cả", "match case": "phân biệt hoa thường", regexp: "biểu thức", "by word": "nguyên từ", replace: "thay", "replace all": "thay hết", close: "đóng", "Go to line": "Tới dòng", go: "đi",
       "current match": "chỗ đang chọn", "on line": "ở dòng", "replaced match on line $": "đã thay ở dòng $", "replaced $ matches": "đã thay $ chỗ", "Fold line": "Thu gọn", "Unfold line": "Mở ra", "folded code": "đoạn đã thu gọn", unfold: "mở ra", to: "tới", "Folded lines": "Đã thu gọn dòng", "Unfolded lines": "Đã mở dòng", "Selection deleted": "Đã xóa phần chọn", "Control character": "Ký tự điều khiển",

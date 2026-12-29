@@ -8,6 +8,7 @@ import type { NewNote, Paper, Plan } from "@/dev/wire";
 import { useLines } from "../DevOutput/DevOutput";
 import { waves } from "../DevPlan/DevPlan";
 import { MARK } from "../DevDiff/mark";
+import { DevRecord } from "../DevRecord";
 
 type Shown = Exclude<Paper, "picture">;
 /** One paper in one version. Papers of an agent have a version each. */
@@ -40,12 +41,15 @@ export function DevPapers() {
 
   return (
     <div className="dev-papers grid h-full min-h-0 grid-cols-[minmax(9.5rem,13rem)_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)]">
-      <nav aria-label={say.title} className="dev-papers-list min-h-0 overflow-auto border-r py-1 max-sm:flex max-sm:border-r-0 max-sm:border-b">
+      <div className="dev-papers-side flex min-h-0 flex-col border-r max-sm:border-r-0">
+      <DevRecord book={book} />
+      <nav aria-label={say.title} className="dev-papers-list min-h-0 flex-1 overflow-auto border-t py-1 max-sm:flex max-sm:border-b">
         {sheets.map((one) => {
           const count = onIt(one).length;
           return <button key={keyOf(one)} type="button" aria-current={one === sheet} onClick={() => setPicked({ job: book.job.id, key: keyOf(one) })} className={cn("flex w-full items-baseline gap-1.5 px-3 py-1 text-left whitespace-nowrap hover:bg-[var(--t5)] max-sm:w-auto", one === sheet && "bg-[var(--t5)] text-white")}><span>{notes.papers[one.paper]}</span>{one.agent ? name(one.agent) : null}{many(one) ? <span className="text-[12px] text-[var(--dim)]">{words.plan.version(one.version)}</span> : null}{count ? <span className="ml-auto text-[12px] text-[var(--sun)]" title={say.count(count)}>{count}</span> : null}</button>;
         })}
       </nav>
+      </div>
       {sheet ? (
         <div className="dev-papers-sheet flex min-h-0 min-w-0 flex-col">
           <div className="dev-papers-body min-h-0 flex-1 overflow-auto px-4 py-3">

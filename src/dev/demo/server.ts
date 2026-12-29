@@ -1,5 +1,5 @@
-import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
-import { diffOf, eolOf } from "../diff.ts";
+import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Hunk, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
+import { diffOf, eolOf, withPart } from "../diff.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
 
@@ -7,7 +7,7 @@ type Text = Record<string, string>;
 export type Reply = { status: number; body?: unknown };
 type Options = { files: Text; lang?: Lang; name?: string; /** 2 is twice as fast. */ rate?: number; /** The maker says no to the key. */ badKey?: boolean; /** Where the team is kept from one visit to the next. */ kept?: { read(): string | null; write(text: string): void } };
 
-const ERRORS: Partial<Record<ErrorCode, number>> = { badRequest: 400, outside: 403, notFound: 404, changed: 409, exists: 409, noGit: 409, gitRefused: 409, notNow: 409, notAllowed: 403, internal: 500 };
+const ERRORS: Partial<Record<ErrorCode, number>> = { badRequest: 400, outside: 403, notFound: 404, changed: 409, exists: 409, noGit: 409, gitRefused: 409, notNow: 409, notText: 415, notAllowed: 403, internal: 500 };
 class Refused extends Error {
   code: ErrorCode;
   constructor(code: ErrorCode, message: string) { super(message); this.code = code; }
@@ -252,6 +252,7 @@ export class DemoServer {
       this.touched(path);
       return undefined;
     }
+    if (at === "GET picture") throw new Refused("notText", "The sample has no pictures.");
     if (at === "GET search") return this.search(query);
     if (method === "POST" && sub === "git") return this.git(more ?? "", (body ?? {}) as Record<string, never>);
     throw new Refused("notFound", "There is nothing at this address.");
@@ -290,11 +291,18 @@ export class DemoServer {
     return { branch: this.branch, branches: [...this.branches], ahead: this.commits.length - this.pushed, behind: 0, files };
   }
 
-  private git(what: string, given: { paths?: string[]; message?: string; branch?: string; create?: boolean; path?: string | null; staged?: boolean; limit?: number }): unknown {
+  private git(what: string, given: { paths?: string[]; message?: string; branch?: string; create?: boolean; path?: string | null; staged?: boolean; limit?: number; hunk?: Hunk }): unknown {
     const put = (from: Text, to: Text) => { for (const path of given.paths ?? []) if (from[path] === undefined) delete to[path]; else to[path] = from[path]; };
     if (what === "stage") put(this.disk, this.index);
     else if (what === "unstage") put(this.head, this.index);
-    else if (what === "commit") {
+    else if (what === "part") {
+      const path = given.path ?? "", from = given.staged ? this.head : this.index, to = given.staged ? this.index : this.disk;
+      const file = diffOf(path, from[path] ?? null, to[path] ?? null);
+      if (file && file.mark !== "changed") throw new Refused("badRequest", "This file can only go as a whole, not in pieces.");
+      const same = JSON.stringify(given.hunk), text = file?.hunks.some((hunk) => JSON.stringify(hunk) === same) ? withPart(this.index[path], given.hunk!, Boolean(given.staged)) : null;
+      if (text === null) throw new Refused("changed", "The file changed since this piece was shown.");
+      this.index[path] = text;
+    } else if (what === "commit") {
       if (!given.message?.trim()) throw new Refused("badRequest", "A commit needs a message.");
       if (!this.status().files.some(({ staged }) => staged)) throw new Refused("gitRefused", "Nothing is staged.");
       this.head = { ...this.index };

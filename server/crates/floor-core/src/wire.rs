@@ -128,6 +128,14 @@ wire! {
         pub git: Option<GitMark>,
     }
 
+    /// A picture of the project.
+    pub struct Picture {
+        /// Such as `image/png`, by what is in the file.
+        pub kind: String,
+        /// In base64.
+        pub data: String,
+    }
+
     /// One folder. Folders inside it are asked for when they are opened.
     pub struct Tree {
         pub path: String,
@@ -210,6 +218,8 @@ wire! {
     pub struct GitSwitch { pub branch: String, pub create: bool }
     pub struct GitAskLog { pub path: Option<String>, pub limit: u32 }
     pub struct GitAskDiff { pub path: String, pub staged: bool }
+    /// One piece of a change, exactly as `diff` gave it for the same `staged`. It goes to the other side: into the next commit, or out of it.
+    pub struct GitPart { pub path: String, pub staged: bool, pub hunk: Hunk }
 
     pub struct Commit {
         pub id: String,

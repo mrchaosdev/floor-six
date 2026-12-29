@@ -217,6 +217,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/tree", get(projects::tree))
         .route("/find", get(projects::find))
         .route("/file", get(projects::read).put(projects::save))
+        .route("/picture", get(projects::picture))
         .route("/entries", post(projects::make))
         .route("/entries/move", post(projects::shift))
         .route("/entries/trash", post(projects::trash))

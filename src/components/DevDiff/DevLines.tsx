@@ -4,12 +4,12 @@ import { cn } from "@/lib/cn";
 import { lineTall, useDesk, useRows } from "@/dev/desk";
 import { placeOf } from "@/dev/notes";
 import { COLOR_RULES, languageOf, paintLines, type Span } from "@/dev/paint";
-import type { DiffLine, FileDiff } from "@/dev/wire";
+import type { DiffLine, FileDiff, Hunk } from "@/dev/wire";
 
 type Cell = { line: DiffLine; spans: Span[] | null } | null;
 /** A note under a line. It is one row high as well; the whole of it is in the title. */
 export type Said = { id: string; line: number | null; quote: string | null; text: ReactNode; full: string; onPress?: () => void };
-type Row = { hunk: string; said?: undefined } | { said: Said; hunk?: undefined } | { hunk?: undefined; said?: undefined; left: Cell; right: Cell };
+type Row = { hunk: string; part: number; said?: undefined } | { said: Said; hunk?: undefined } | { hunk?: undefined; said?: undefined; left: Cell; right: Cell };
 const TALL = lineTall();
 
 /** The lines of a file, coloured as soon as its language has been fetched. */
@@ -52,11 +52,11 @@ const isLine = (row: Row | undefined): row is { left: Cell; right: Cell } => Boo
 /** The line of the new file that a row shows. */
 const lineOf = (row: Row | undefined) => (isLine(row) && row.right?.line.new ? { line: row.right.line.new, text: row.right.line.text } : null);
 
-type LineProps = { row: Row; n: number; side: boolean; here: boolean; kinds: Record<DiffLine["kind"], string>; note: string | null; onNote: (n: number) => void };
+type LineProps = { row: Row; n: number; side: boolean; here: boolean; kinds: Record<DiffLine["kind"], string>; note: string | null; onNote: (n: number) => void; move: string | null; onMove: (part: number) => void };
 /** Drawn once, and left alone while you scroll past. */
-const Line = memo(function Line({ row, n, side, here, kinds, note, onNote }: LineProps) {
+const Line = memo(function Line({ row, n, side, here, kinds, note, onNote, move, onMove }: LineProps) {
   const style = { top: n * TALL, height: TALL, lineHeight: `${TALL}px` };
-  if (row.hunk !== undefined) return <div className="dev-lines-hunk absolute inset-x-0 bg-[var(--t5)] px-3 text-[12px] text-[var(--dim)]" style={style}>{row.hunk}</div>;
+  if (row.hunk !== undefined) return <div className="dev-lines-hunk absolute inset-x-0 bg-[var(--t5)] px-3 text-[12px] text-[var(--dim)]" style={style}>{row.hunk}{move ? <button type="button" onClick={() => onMove(row.part)} aria-label={`${move}: ${row.hunk}`} className="ml-3 text-[var(--sun)] hover:text-white hover:underline pointer-coarse:min-h-0!">{move}</button> : null}</div>;
   if (row.said) return <div className="dev-lines-said absolute inset-x-0 flex items-center bg-[#2b2a1c] pl-24 max-sm:pl-3 font-[Bai_Jamjuree] text-[12.5px] text-[#ffe3a1]" style={style} title={row.said.full}><CornerDownRight size={12} aria-hidden className="mr-1.5 shrink-0" />{row.said.onPress ? <button type="button" onClick={row.said.onPress} className="min-h-0! truncate hover:text-white">{row.said.text}</button> : <span className="truncate">{row.said.text}</span>}</div>;
   const can = note && lineOf(row);
   const text = (cell: Cell, which: "old" | "new" | "both") => {
@@ -79,10 +79,12 @@ type Props = {
   said?: Said[]; onSay?: (line: number, quote: string, text: string) => void;
   /** The line to go to. A new `turn` goes there again. */
   at?: { line: number | null; turn: number } | null;
+  /** What can be done with one piece of the change by itself, and doing it. */
+  part?: { label: string; onPress: (hunk: Hunk) => void };
 };
 
 /** The changes in one file, one under the other or next to each other. n and p jump, j and k go line by line, c writes a note. */
-export function DevLines({ file, side, label, box, said, onSay, at }: Props) {
+export function DevLines({ file, side, label, box, said, onSay, at, part }: Props) {
   const { words } = useDesk();
   const cells = useCells(file);
   const [here, setHere] = useState(-1);
@@ -90,7 +92,7 @@ export function DevLines({ file, side, label, box, said, onSay, at }: Props) {
   const plain = useMemo(() => cells.flatMap((all, n): Row[] => {
     const { oldStart, oldLines, newStart, newLines } = file.hunks[n];
     const [start, count] = newLines ? [newStart, newLines] : [oldStart, oldLines];
-    return [{ hunk: words.diff.part(start, start + Math.max(count, 1) - 1) }, ...(side ? pairs(all) : all.map((cell): Row => ({ left: cell, right: cell })))];
+    return [{ hunk: words.diff.part(start, start + Math.max(count, 1) - 1), part: n }, ...(side ? pairs(all) : all.map((cell): Row => ({ left: cell, right: cell })))];
   }), [cells, file, side, words]);
   // A note stands under the line it is about, wherever that line went, and on top when the line is gone.
   const rows = useMemo(() => {
@@ -117,6 +119,9 @@ export function DevLines({ file, side, label, box, said, onSay, at }: Props) {
   const write = (n: number) => { const line = lineOf(rows[n]); if (line && onSay) { setHere(n); look(n); setWriting({ line: line.line, quote: line.text }); } };
   const pen = useRef(write);
   pen.current = write;
+  const move = useRef((_: number) => {});
+  move.current = (n) => { const hunk = file.hunks[n]; if (hunk) part?.onPress(hunk); };
+  const [onMove] = useState(() => (n: number) => move.current(n));
   const [onNote] = useState(() => (n: number) => pen.current(n));
   const key = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLTextAreaElement) return;
@@ -138,7 +143,7 @@ export function DevLines({ file, side, label, box, said, onSay, at }: Props) {
     <div ref={box} tabIndex={0} role="region" aria-label={label} onKeyDown={key} className="dev-lines code relative min-h-0 flex-1 overflow-auto">
       <style>{COLOR_RULES}</style>
       <div className="dev-lines-space relative" style={{ height: rows.length * TALL + (writing ? 120 : 0), minWidth: side ? `calc(${long * 2}ch + 10rem)` : `calc(${long}ch + 8rem)` }}>
-        {rows.slice(from, to).map((row, i) => <Line key={from + i} row={row} n={from + i} side={side} here={from + i === here} kinds={words.diff.kinds} note={onSay ? words.notes.line : null} onNote={onNote} />)}
+        {rows.slice(from, to).map((row, i) => <Line key={from + i} row={row} n={from + i} side={side} here={from + i === here} kinds={words.diff.kinds} note={onSay ? words.notes.line : null} onNote={onNote} move={part?.label ?? null} onMove={onMove} />)}
         {writing && place >= 0 ? <Write key={writing.line} top={(place + 1) * TALL} onDone={(text) => { setWriting(null); box.current?.focus({ preventScroll: true }); if (text) onSay!(writing.line, writing.quote, text); }} /> : null}
       </div>
     </div>

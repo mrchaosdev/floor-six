@@ -212,11 +212,10 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: U2-14
   - Xong khi: kết quả hiện dần, dừng giữa chừng được.
   - Đã làm phần lớn, còn thiếu: kết quả hiện một lần, chưa hiện dần.
-- [ ] **U2-17 Bảng git.** File đã đổi, thêm từng đoạn, commit, đổi nhánh.
+- [x] **U2-17 Bảng git.** File đã đổi, thêm từng đoạn, commit, đổi nhánh.
   - Vùng: `src/components/DevGit/`
   - Chờ: U2-5
   - Xong khi: phân biệt rõ việc mình sửa và việc agent sửa.
-  - Đã làm phần lớn, còn thiếu: chưa thêm được từng đoạn.
 - [x] **U2-18 Terminal.** Nhiều tab, chép, dán, bấm tên file trong kết quả là mở.
   - Vùng: `src/components/DevTerminal/`
   - Chờ: U2-2
@@ -233,16 +232,15 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevStatus/`
   - Chờ: U2-2
   - Xong khi: mục nào cũng bấm được để tới chỗ tương ứng.
-- [ ] **U2-22 Xem trước.** Markdown, ảnh, và trang web dự án đang chạy.
+- [x] **U2-22 Xem trước.** Markdown, ảnh, và trang web dự án đang chạy.
   - Vùng: `src/components/DevPreview/`
   - Chờ: U2-15
   - Xong khi: trang xem trước bị cô lập, không gọi được máy chủ của Floor Six.
-  - Đã làm phần lớn, còn thiếu: chưa xem được ảnh.
-- [ ] **U2-23 Cài đặt.** Cỡ chữ, màu, phím tắt, quyền mặc định, model cho từng vai.
+- [x] **U2-23 Cài đặt.** Cỡ chữ, màu, phím tắt, quyền mặc định, model cho từng vai.
   - Vùng: `src/components/DevSettings/`
   - Chờ: U2-1
   - Xong khi: tìm được theo tên, có nút trở về mặc định cho từng mục.
-  - Đã làm phần lớn, còn thiếu: chưa chọn được model cho từng vai.
+  - Model cho từng người chọn ở trang Cả đội.
 
 ### Phần giống Antigravity
 
@@ -254,6 +252,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevChat/`
   - Chờ: U2-14
   - Xong khi: thấy rõ agent được đọc những gì trước khi gửi.
+  - Đã có: file và dòng đang chọn. Còn thiếu: thư mục.
 - [ ] **U2-26 Sửa ngay tại chỗ.** Chọn vài dòng, nói cần đổi gì, nhận hoặc bỏ.
   - Vùng: `src/components/DevInline/`
   - Chờ: U2-14
@@ -287,7 +286,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-model/src/openai.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung, chạy thật được với Ollama trên máy.
-  - Còn: mã đã có và qua test với máy chủ giả. Chưa chạy thật với Ollama, chưa có giá, chưa nối vào máy chủ.
+  - Còn: mã đã có và qua test với máy chủ giả. Đã nối vào máy chủ, có giá tự nhập. Chưa gọi API thật nào.
 - [ ] **M3-4 Gemini.**
   - Vùng: `floor-model/src/gemini.rs`
   - Chờ: M3-1
@@ -359,8 +358,8 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-core/src/jobs.rs`, `src/components/DevJobs/`
   - Chờ: T4-7
   - Xong khi: hai việc trên cùng dự án không lẫn vào nhau.
-- [ ] **T4-9 Hồ sơ của mỗi việc.** Đề bài, kế hoạch, bản sửa, test, tiền, ai trả lại vì sao.
-  - Vùng: `floor-core/src/record.rs`, `src/components/DevRecord/`
+- [x] **T4-9 Hồ sơ của mỗi việc.** Đề bài, kế hoạch, bản sửa, test, tiền, ai trả lại vì sao.
+  - Vùng: `src/dev/record.ts`, `src/components/DevRecord/`
   - Chờ: T4-5
   - Xong khi: xuất ra Markdown dán được vào PR, không tự thêm dòng ghi công nào.
 
@@ -368,12 +367,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-repo/src/checkpoint.rs`
   - Chờ: R1-7
   - Xong khi: quay về mốc bất kỳ, chỉ đụng file của việc đó.
-- [ ] **T4-11 Luật riêng của dự án.** Đọc `AGENTS.md` và file tương tự.
-  - Vùng: `floor-core/src/rules.rs`
+- [x] **T4-11 Luật riêng của dự án.** Đọc `AGENTS.md` và file tương tự.
+  - Vùng: `floor-repo/src/open.rs`, `floor-team/src/agent.rs`
   - Chờ: M3-12
   - Xong khi: người dùng thấy luật nào đang áp dụng. Luật trong dự án không nới được quyền.
-- [ ] **T4-12 Quy trình lưu sẵn.** Ví dụ sửa lỗi, thêm test, soát bản sửa, viết tài liệu.
-  - Vùng: `floor-core/src/recipes.rs`, `src/content/dev-recipes.ts`
+- [x] **T4-12 Quy trình lưu sẵn.** Ví dụ sửa lỗi, thêm test, soát bản sửa, viết tài liệu.
+  - Vùng: `src/content/dev-recipes.ts`, `src/components/DevRecipes/`
   - Chờ: T4-1
   - Xong khi: có sáu quy trình sẵn, tự tạo thêm và chia sẻ được.
 - [ ] **T4-13 Nối công cụ ngoài qua MCP.**

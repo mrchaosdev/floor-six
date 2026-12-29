@@ -56,11 +56,16 @@ A call that fails answers with a status and an `ApiError`:
 | `GET /api/dev/projects/{id}/tree?path=` | | `Tree`, one folder. Follows `.gitignore`, and never shows `.git` |
 | `GET /api/dev/projects/{id}/find?q=` | | `Found`, files by name |
 | `GET /api/dev/projects/{id}/file?path=` | | `FileText` |
+| `GET /api/dev/projects/{id}/picture?path=` | | `Picture`, or `notText` when it is none that a page can show. PNG, JPEG, GIF, WebP, AVIF, BMP and ICO, by what is in the file |
 | `PUT /api/dev/projects/{id}/file` | `SaveFile` | `Saved`, or `changed` when the stamp is no longer right |
 | `POST /api/dev/projects/{id}/entries` | `MakeEntry` | `204` |
 | `POST /api/dev/projects/{id}/entries/move` | `MoveEntry` | `204` |
 | `POST /api/dev/projects/{id}/entries/trash` | `TrashEntry` | `204`. It goes to the bin of the computer, never for good |
 | `GET /api/dev/projects/{id}/search?q=&regex=0&case=0&word=0` | | `Hits` |
+
+```json Picture
+{"kind":"image/gif","data":"R0lGODlhAQABAAAAACw="}
+```
 
 ```json OpenProject
 {"path":"C:\\Users\\an\\Dự án của tôi"}
@@ -122,6 +127,7 @@ All are `POST /api/dev/projects/{id}/git/{what}`, and only run when the person p
 |---|---|---|
 | `status` | nothing | `GitStatus` |
 | `stage`, `unstage` | `GitPaths` | `GitStatus` |
+| `part` | `GitPart` | `GitStatus` |
 | `commit` | `GitCommit` | `GitStatus` |
 | `switch` | `GitSwitch` | `GitStatus` |
 | `log` | `GitAskLog` | `GitLog` |
@@ -135,6 +141,12 @@ A folder without git answers `noGit`. When git itself refuses, its words are in 
 
 ```json GitPaths
 {"paths":["src/tax.js"]}
+```
+
+`part` moves one piece of a changed file: with `"staged":false` into the next commit, with `"staged":true` back out of it. The piece is one that `diff` gave for the same `staged`. If the file has changed since then, the answer is `changed`. The file on disk stays as it is. Files that are new, deleted or renamed only move as a whole, and so do files behind a filter that the repository itself names.
+
+```json GitPart
+{"path":"src/tax.js","staged":false,"hunk":{"oldStart":1,"oldLines":1,"newStart":1,"newLines":1,"lines":[{"kind":"del","text":"export const RATE = 0.1;","old":1,"new":null},{"kind":"add","text":"export const RATE = 0.08;","old":null,"new":1}]}}
 ```
 
 ```json GitCommit

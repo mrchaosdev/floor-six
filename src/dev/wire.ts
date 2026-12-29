@@ -72,6 +72,16 @@ path: string, kind: EntryKind, size: number,
  */
 git: GitMark | null, };
 
+export type Picture = { 
+/**
+ * Such as `image/png`, by what is in the file.
+ */
+kind: string, 
+/**
+ * In base64.
+ */
+data: string, };
+
 export type Tree = { path: string, entries: Array<Entry>, 
 /**
  * There was more than fits.
@@ -143,6 +153,8 @@ export type GitSwitch = { branch: string, create: boolean, };
 export type GitAskLog = { path: string | null, limit: number, };
 
 export type GitAskDiff = { path: string, staged: boolean, };
+
+export type GitPart = { path: string, staged: boolean, hunk: Hunk, };
 
 export type Commit = { id: string, subject: string, author: string, 
 /**

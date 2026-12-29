@@ -25,7 +25,7 @@ export const DESK_EN = {
   problems: { title: "Problems", none: "No problems found.", wait: "Nobody is here to fix it yet.", fix: "Let an agent fix it", fixAll: (n: number) => `Hand out ${n}`, fixThis: "Fix these:", levels: { error: "error", warning: "warning" } },
   git: {
     title: "Git", mine: "Changed by you", agents: "Brought in by agents", andYou: "+ you", branch: "Branch", newBranch: "New branch", make: "Make the branch", apart: (ahead: number, behind: number) => `${ahead} ahead, ${behind} behind`, again: "Look again",
-    message: "What changed?", pickFirst: "Tick files first", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Tick all", pick: (name: string) => `${name} goes into the commit`, before: "Earlier commits", clean: "Everything is committed", same: "Nothing changed here any more.", staged: "In the next commit", unstaged: "Not in the commit",
+    message: "What changed?", pickFirst: "Tick files first", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Tick all", pick: (name: string) => `${name} goes into the commit`, before: "Earlier commits", clean: "Everything is committed", same: "Nothing changed here any more.", staged: "In the next commit", unstaged: "Not in the commit", partIn: "Add this part", partOut: "Take this part out",
   },
   trust: {
     title: "How free is the team?", alone: "By itself", asks: "Asks you", never: "Refused", neverText: "Commands that push, or delete outside of its copy",
@@ -37,6 +37,10 @@ export const DESK_EN = {
   },
   status: { git: "To Git", problems: "To the problems", agents: "To the team", working: (n: number) => `${n} at work`, you: "To what waits for you", waiting: (n: number) => `${n} waiting for you`, money: "All jobs of today", today: "Today", board: "All jobs", side: (name: string, hidden: boolean) => `${hidden ? "Show" : "Hide"} the ${name}` },
   board: { title: "Jobs", none: "No jobs yet.", asks: "Asks you", groups: { mine: "Waiting for you", going: "Running", done: "Done", failed: "Stopped or failed" } },
+  record: {
+    title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
+    plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
+  },
   papers: { title: "Papers of the job", count: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`, answers: "This version answers", older: "An older version. The files now hold a newer one." },
   search: {
     title: "Search", find: "Search in the whole project", case: "Match case", word: "Whole words", regex: "Regular expression", replaceWith: "Replace with", replace: "Replace", replaceAsk: (n: number, files: number) => `Replace ${n} in ${files} ${files === 1 ? "file" : "files"}?`, replaceText: "Files with changes you have not saved are left alone.", nothing: "(nothing)",
@@ -120,7 +124,7 @@ export const DESK_VI: Desk = {
   problems: { title: "Lỗi", none: "Chưa thấy lỗi nào.", wait: "Chưa có ai để giao sửa.", fix: "Giao cho agent sửa", fixAll: (n) => `Giao ${n} lỗi`, fixThis: "Sửa các lỗi này:", levels: { error: "lỗi", warning: "cảnh báo" } },
   git: {
     title: "Git", mine: "Bạn sửa", agents: "Agent sửa, bạn đã nhận", andYou: "+ bạn", branch: "Nhánh", newBranch: "Nhánh mới", make: "Tạo nhánh", apart: (ahead, behind) => `hơn ${ahead} commit, kém ${behind} commit`, again: "Xem lại",
-    message: "Đã sửa gì?", pickFirst: "Đánh dấu file trước", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Chọn hết", pick: (name) => `Đưa ${name} vào commit`, before: "Các commit trước", clean: "Đã commit hết", same: "Chỗ này không còn gì khác.", staged: "Sẽ vào commit", unstaged: "Chưa vào commit",
+    message: "Đã sửa gì?", pickFirst: "Đánh dấu file trước", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Chọn hết", pick: (name) => `Đưa ${name} vào commit`, before: "Các commit trước", clean: "Đã commit hết", same: "Chỗ này không còn gì khác.", staged: "Sẽ vào commit", unstaged: "Chưa vào commit", partIn: "Thêm đoạn này", partOut: "Bỏ đoạn này ra",
   },
   trust: {
     title: "Đội được tự làm tới đâu?", alone: "Tự làm", asks: "Phải hỏi bạn", never: "Bị từ chối", neverText: "Lệnh push, hay xóa thứ ngoài bản sao",
@@ -132,6 +136,10 @@ export const DESK_VI: Desk = {
   },
   status: { git: "Tới Git", problems: "Tới bảng lỗi", agents: "Tới đội", working: (n) => `${n} đang làm`, you: "Tới chỗ chờ bạn", waiting: (n) => `${n} việc chờ bạn`, money: "Mọi việc hôm nay", today: "Hôm nay", board: "Mọi việc", side: (name, hidden) => `${hidden ? "Hiện" : "Ẩn"} ${name}` },
   board: { title: "Các việc", none: "Chưa có việc nào.", asks: "Đang hỏi bạn", groups: { mine: "Chờ bạn", going: "Đang chạy", done: "Xong", failed: "Đã dừng hoặc hỏng" } },
+  record: {
+    title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
+    plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",
+  },
   papers: { title: "Giấy tờ của việc", count: (n) => `${n} góp ý`, answers: "Bản này trả lời góp ý", older: "Bản cũ. File bây giờ đã là bản mới hơn." },
   search: {
     title: "Tìm", find: "Tìm trong cả dự án", case: "Phân biệt hoa thường", word: "Nguyên từ", regex: "Biểu thức", replaceWith: "Thay bằng", replace: "Thay", replaceAsk: (n, files) => `Thay ${n} chỗ trong ${files} file?`, replaceText: "File nào bạn đang sửa mà chưa lưu thì để yên.", nothing: "(không có gì)",

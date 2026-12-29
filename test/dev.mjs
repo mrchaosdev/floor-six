@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { request as plain } from "node:http";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DemoServer } from "../src/dev/demo/server.ts";
@@ -16,6 +16,7 @@ import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
+import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt } from "../src/dev/mention.ts";
 import { RECIPES, gapIn } from "../src/content/dev-recipes.ts";
 import { Docs } from "../src/dev/docs.ts";
@@ -309,6 +310,25 @@ const tests = {
     assert.deepEqual(fromFile(fileOf(mine)), mine);
     for (const other of ["", "[]", "null", "{}", JSON.stringify(mine)]) assert.equal(fromFile(other), null, other);
   },
+  async "the record of a job is Markdown that calls nobody and closes nothing"() {
+    assert.equal(plain("a_b *c* <d>\n@team fixes #12 `x`"), "a\\_b \\*c\\* \\<d\\> @\u200bteam fixes #\u200b12 \\`x\\`");
+    assert.equal(tick("echo `x`"), "`` echo `x` ``");
+    assert.equal(tick("a\nb"), "`a ⏎ b`");
+    const say = { plan: "Plan", result: "Result", changes: "Changes", tests: "Tests", back: "Back", notes: "Notes", asked: "Asked", yes: "yes", no: "no", done: "Done when", round: (n) => `check ${n}`, more: (n) => `${n} more`, cost: (usd) => `Cost ${usd}.`, unknown: "Unknown.", states: { ready: "Ready", passed: "passed", failed: "failed" } };
+    const spend = { input: 0, cached: 0, output: 0, usd: 0.25 };
+    const book = {
+      job: { id: "j1", project: "p1", text: "Fix the total\nIt is wrong", state: "ready", trust: "askSome", budget: null, spend, created: 0 },
+      plan: { version: 1, why: "Small.", parts: [{ id: "tax", title: "Round", brief: "Round it.", agent: "teo", files: [], after: [], done: "green", estimate: null }] },
+      agents: [], steps: {}, merges: [], checkpoints: [], troubles: [], log: [], summary: { version: 1, text: "All good." },
+      files: { teo: { version: 1, files: [{ path: "src/a.js", mark: "changed", added: 2, removed: 1 }] }, tun: { version: 1, files: [{ path: "src/a.js", mark: "changed", added: 1, removed: 0 }] } },
+      runs: [{ command: "npm test", test: true, state: "failed" }, { command: "npm test", test: true, state: "passed" }, { command: "ls", test: false, state: "passed" }],
+      reviews: [{ part: "tax", round: 1, passed: false, notes: [{ path: "src/a.js", line: 3, text: "Cuts off." }] }, { part: "tax", round: 2, passed: true, notes: [] }],
+      notes: [], asks: [{ command: "node a.js", answer: "job" }, { command: "curl x", answer: "no" }, { command: "open", answer: null }],
+    };
+    const text = recordOf(book, say, (id) => id, (usd) => `$${usd}`);
+    for (const line of ["# Fix the total", "> It is wrong", "Ready. Cost $0.25.", "1. **Round** (teo): Round it. Done when: green", "- `src/a.js` +3 −1", "`npm test`: passed", "- **Round**, check 1", "  - `src/a.js:3` Cuts off.", "- `node a.js`: yes", "- `curl x`: no"]) assert.ok(text.includes(line), `${line}\n---\n${text}`);
+    assert.ok(!/open|co-authored|generated/i.test(text) && !text.includes("## Notes"));
+  },
   async "an @ is a file only where a word begins"() {
     assert.deepEqual(mentionAt("Fix @car", 8), { from: 4, name: "car" });
     assert.deepEqual(mentionAt("@", 1), { from: 0, name: "" });
@@ -437,7 +457,7 @@ const tests = {
     assert.equal((await call("GET", "/projects", undefined, { "x-floor-six-token": "x" })).body.code, "badToken");
     assert.equal((await call("GET", "/projects", undefined, { origin: "https://example.com" })).body.code, "foreignOrigin");
     const { port } = new URL(server.base);
-    const status = await new Promise((done) => plain({ port, host: "127.0.0.1", path: "/api/dev/projects", headers: { host: "evil.example", "x-floor-six-token": server.token } }, (answer) => { answer.resume(); done(answer.statusCode); }).end());
+    const status = await new Promise((done) => request({ port, host: "127.0.0.1", path: "/api/dev/projects", headers: { host: "evil.example", "x-floor-six-token": server.token } }, (answer) => { answer.resume(); done(answer.statusCode); }).end());
     assert.equal(status, 403);
     await server.close();
   },
@@ -449,6 +469,12 @@ const tests = {
     assert.equal((await call("PUT", "/projects/p1/file", { path: "src/tax.js", text: "", stamp: file.stamp })).body.code, "changed");
     assert.equal((await call("GET", "/projects/p1/file?path=../x")).body.code, "outside");
     assert.equal((await call("GET", "/projects/p1/tree?path=")).body.entries.find(({ name }) => name === "src").git, "changed");
+    const parts = async (staged) => (await call("POST", "/projects/p1/git/diff", { path: "src/tax.js", staged })).body.files[0]?.hunks ?? [];
+    const [part] = await parts(false);
+    assert.equal((await call("POST", "/projects/p1/git/part", { path: "src/tax.js", staged: false, hunk: part })).body.files[0].staged, "changed");
+    assert.equal((await parts(false)).length, 0);
+    assert.equal((await call("POST", "/projects/p1/git/part", { path: "src/tax.js", staged: false, hunk: part })).body.code, "changed");
+    assert.equal((await call("POST", "/projects/p1/git/part", { path: "src/tax.js", staged: true, hunk: (await parts(true))[0] })).body.files[0].staged, null);
     assert.equal((await call("POST", "/projects/p1/git/stage", { paths: ["src/tax.js"] })).body.files[0].staged, "changed");
     assert.equal((await call("POST", "/projects/p1/git/commit", { message: "Try" })).body.files.length, 0);
     assert.equal((await call("GET", "/projects/p1/search?q=RATE&case=1")).body.hits.length, 2);
