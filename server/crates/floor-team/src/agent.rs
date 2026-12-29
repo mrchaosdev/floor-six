@@ -2,7 +2,7 @@
 
 use crate::{
     failures::Tests,
-    live::{CHECKER, Going, Halt, LEAD, Live, lock},
+    live::{Going, Halt, Live, lock},
     tools,
 };
 use floor_core::wire::{
@@ -169,16 +169,12 @@ impl Drop for Talk<'_> {
 impl<'a> Talk<'a> {
     /// `thread` names the role and the part: `coder:tax`.
     pub fn new(live: &'a Live, agent: &str, thread: &str, prompt: &str, kit: Kit) -> Self {
-        let model = match agent {
-            LEAD => &live.models.lead,
-            CHECKER => &live.models.checker,
-            _ => &live.models.coder,
-        };
+        live.takes_up(agent);
         Self {
             question: Question {
                 thread: format!("{}/{thread}", live.id),
-                model: model.clone(),
-                system: format!("{prompt}\n{COMMON}"),
+                model: live.model_of(agent),
+                system: format!("{prompt}\n{COMMON}{}", live.crew().words(agent)),
                 tools: kit.tools(),
                 messages: Vec::new(),
                 most: LONGEST,

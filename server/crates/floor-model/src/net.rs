@@ -49,11 +49,16 @@ pub(crate) fn client() -> Result<Client> {
 
 /// The body of an error, or nothing when it is not JSON.
 pub(crate) async fn short(answer: Response) -> Value {
+    whole(answer, 64 * 1024).await
+}
+
+/// The body of an answer that is no stream, or nothing when it is longer than `most` or not JSON.
+pub(crate) async fn whole(answer: Response, most: usize) -> Value {
     let mut pieces = answer.bytes_stream();
     let mut all = Vec::new();
     while let Some(Ok(piece)) = pieces.next().await {
         all.extend_from_slice(&piece);
-        if all.len() > 64 * 1024 {
+        if all.len() > most {
             break;
         }
     }

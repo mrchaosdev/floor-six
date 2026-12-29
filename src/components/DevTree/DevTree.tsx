@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { Braces, ChevronRight, File, FileCode2, FileText, Folder, FolderOpen, FolderPlus, FilePlus2, Image, Link2, ListCollapse, Pencil, Search, Trash2, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { rowTall, useDesk, useRows } from "@/dev/desk";
@@ -17,7 +17,7 @@ type Typing = { kind: EntryKind; folder: string; old: Entry | null };
 type Line = { row: Row; typing?: undefined } | { row?: undefined; typing: Typing; depth: number };
 
 /** The files of the project. Only the rows you can see are drawn, so it does not matter how many there are. */
-export function DevTree({ at }: { at: string | null }) {
+export function DevTree({ at, head }: { at: string | null; head: ReactNode }) {
   const { tree, docs, words, link, project, tell, say: speak, ask, openFile, moved, trashed } = useDesk();
   const { tree: say } = words;
   const state = useSyncExternalStore(tree.subscribe, tree.get);
@@ -122,7 +122,7 @@ export function DevTree({ at }: { at: string | null }) {
   return (
     <section aria-label={say.title} className="dev-tree flex min-h-0 flex-1 flex-col">
       <div className="dev-tree-head head">
-        <h2 className="mr-auto">{say.title}</h2>
+        {head}
         <button type="button" onClick={() => void begin("file")} title={say.file} aria-label={say.file} className="icon"><FilePlus2 size={14} /></button>
         <button type="button" onClick={() => void begin("folder")} title={say.folder} aria-label={say.folder} className="icon"><FolderPlus size={14} /></button>
         <button type="button" onClick={() => tree.shutAll()} title={say.shut} aria-label={say.shut} className="icon"><ListCollapse size={14} /></button>

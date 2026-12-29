@@ -4,8 +4,9 @@ use floor_repo::{git, open, root::Root, write::SystemBin};
 use floor_server::{
     events,
     guard::Guard,
-    http::{App, router},
+    http::{App, Page, router},
     log::Log,
+    safe,
 };
 use floor_team::practice;
 use std::{
@@ -23,12 +24,13 @@ const MORE: u16 = 50;
 /// How long whoever is still busy may take when the server stops.
 const PATIENCE: Duration = Duration::from_secs(5);
 
-const HELP: &str = "Floor Six, the server of the developer mode.
+const HELP: &str = "3AM, the desk of Floor Six for people who write code. It opens in the browser and only answers this computer.
 
   --port <number>   The port to listen on, 4777 when not given. The next free one is used when it is taken.
-  --page <folder>   The folder of the built page, ./dist when not given.
+  --page <folder>   The folder of a built page, instead of the one in the program or ./dist.
   --no-open         Do not open the browser.
   --practice        Make a new copy of a small shop with mistakes in it, and open it. Agents only work on such copies for now.
+  --version         Show which one this is.
   --help            Show this.";
 
 struct Wanted {
@@ -64,6 +66,10 @@ fn read_flags(
             "--practice" => wanted.practice = true,
             "--fake-model" => wanted.fake = Some(value("a file")?.into()),
             "--help" | "-h" => return Ok(None),
+            "--version" | "-V" => {
+                println!("{}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             _ => return Err(format!("{word} is not known. Try --help.")),
         }
     }
@@ -145,7 +151,12 @@ async fn hear_stops(count: watch::Sender<u32>) -> io::Result<()> {
     }
 }
 
-fn page(wanted: Option<&Path>) -> Option<Root> {
+fn page(wanted: Option<&Path>) -> Option<Page> {
+    if wanted.is_none()
+        && let Some(page) = Page::inside()
+    {
+        return Some(page);
+    }
     let folder = wanted.unwrap_or(Path::new("dist"));
     let root = Root::new(folder)
         .ok()
@@ -156,7 +167,7 @@ fn page(wanted: Option<&Path>) -> Option<Root> {
             folder.display()
         );
     }
-    root
+    root.map(Page::Folder)
 }
 
 /// A part of the server that breaks is written down as well, wherever it is.
@@ -177,7 +188,7 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     let port = listener.local_addr()?.port();
     let token = events::random()?;
     log.hide(&token);
-    let app = Arc::new(App::new(
+    let app = App::new(
         Guard::new(port, token.clone()),
         events::random()?,
         page(wanted.page.as_deref()),
@@ -185,7 +196,8 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
         Box::new(SystemBin),
         log,
         fake,
-    ));
+    );
+    let app = Arc::new(app.with_safe(safe::system()));
     app.wake();
     if wanted.practice {
         let folder = practice::make(data)?;
@@ -201,6 +213,7 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     let mut server = tokio::spawn(server.into_future());
     let address = format!("http://127.0.0.1:{port}/?dev=1#token={token}");
     println!("{address}");
+    println!("3AM runs as long as this window is open. Close it, or press Ctrl+C, to stop.");
     if wanted.open {
         open_browser(&address);
     }

@@ -6,13 +6,14 @@ import { KEYS, freeKey, keyName, type KeyId } from "@/dev/keys";
 import { usePanes, usualPanes } from "@/dev/panes";
 import { USUAL, setSettings, useSettings, type Settings } from "@/dev/settings";
 import { DevLimit } from "../DevLimit";
+import { DevMakers } from "../DevMakers";
 import { DevTrust } from "../DevTrust";
 
 const flat = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /** Everything that can be set, found by its name, each with a way back. */
 export function DevSettings() {
-  const { words, say: speak, link } = useDesk();
+  const { words, lang, say: speak, link, makers } = useDesk();
   const { settings: say } = words;
   const now = useSettings();
   const panes = usePanes();
@@ -39,8 +40,9 @@ export function DevSettings() {
     setSettings({ keys: { ...now.keys, [id]: name } });
   };
   const usual = <K extends keyof Settings>(name: K) => ({ changed: now[name] !== USUAL[name], back: () => setSettings({ [name]: USUAL[name] }) });
-  type Item = { id: string; name: string; what?: string; control: ReactNode; changed: boolean; back: () => void };
+  type Item = { id: string; name: string; what?: string; control: ReactNode; changed: boolean; back: () => void; /** Needs the whole width. */ whole?: boolean };
   const items: Item[] = [
+    { id: "makers", name: say.names.makers, what: "API, key, model, OpenAI, Claude", control: <DevMakers {...{ words, lang, link }} desk={makers} />, changed: false, back: () => {}, whole: true },
     { id: "text", name: say.names.text, control: size("text", 12, 17), ...usual("text") },
     { id: "code", name: say.names.code, control: size("code", 11, 20), ...usual("code") },
     { id: "tone", name: say.names.tone, control: choice(say.names.tone, [["night", say.tones.night], ["black", say.tones.black]], now.tone, (tone) => setSettings({ tone })), ...usual("tone") },
@@ -63,7 +65,9 @@ export function DevSettings() {
       <div className="dev-settings-find relative flex-none border-b px-3 py-2"><Search size={13} aria-hidden className="absolute top-1/2 left-5 -translate-y-1/2 text-[var(--dim)]" /><input value={find} onChange={(event) => setFind(event.target.value)} aria-label={say.find} placeholder={say.find} className="field w-full pl-7" /></div>
       {wrong ? <p role="alert" className="flex-none border-b bg-[#3b2f1d] px-4 py-1.5 text-[#ffe3a1]">{wrong}</p> : null}
       <ul className="min-h-0 flex-1 overflow-auto">
-        {shown.map(({ id, name, what, control, changed, back }) => (
+        {shown.map(({ id, name, what, control, changed, back, whole }) => whole ? (
+          <li key={id} className="border-b px-4 pt-3 pb-4"><b className="mb-3 block font-semibold text-white">{name}</b>{control}</li>
+        ) : (
           <li key={id} className="grid grid-cols-[minmax(9rem,17rem)_minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-b px-4 py-2 max-sm:grid-cols-[minmax(0,1fr)_auto]">
             <span className="self-start pt-1"><b className="font-semibold text-white">{name}</b>{what ? <span className="block text-[12px] text-[var(--dim)]">{what}</span> : null}</span>
             <span className="min-w-0 max-sm:col-span-2 max-sm:row-start-2">{control}</span>

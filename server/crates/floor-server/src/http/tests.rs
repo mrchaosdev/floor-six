@@ -4,6 +4,7 @@ use axum::{
     http::{Method, StatusCode},
     routing::any,
 };
+use floor_repo::root::Root;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
@@ -29,6 +30,10 @@ fn server() -> Server {
 }
 
 fn playing(fake: Option<Fake>) -> Server {
+    server_with(fake, None)
+}
+
+fn server_with(fake: Option<Fake>, drawer: Option<Drawer>) -> Server {
     let all = tempfile::tempdir().unwrap();
     let page = all.path().join("page");
     fs::create_dir_all(page.join("learn")).unwrap();
@@ -38,13 +43,23 @@ fn playing(fake: Option<Fake>) -> Server {
     fs::write(page.join("404.html"), "not here").unwrap();
     fs::write(page.join("assets/a.js"), "1").unwrap();
     fs::write(all.path().join("secret.txt"), "secret").unwrap();
+    open(all, fake, drawer)
+}
+
+fn open(all: TempDir, fake: Option<Fake>, drawer: Option<Drawer>) -> Server {
+    let page = all.path().join("page");
     let guard = Guard::new(4777, "key".into());
-    let page = Some(Root::new(&page).unwrap());
+    let page = Some(Page::Folder(Root::new(&page).unwrap()));
     let data = all.path().join("data");
     let log = Arc::new(Log::new(&data));
     log.hide("key-of-this-run");
     let app = App::new(guard, "run".into(), page, &data, Box::new(NoBin), log, fake);
+    let app = match drawer {
+        Some(drawer) => app.with_safe(Box::new(drawer)),
+        None => app,
+    };
     let app = Arc::new(app);
+    app.wake();
     Server {
         router: router(app.clone()),
         app,
@@ -53,6 +68,13 @@ fn playing(fake: Option<Fake>) -> Server {
 }
 
 impl Server {
+    /// The next start, with the same folder.
+    fn again(self, drawer: Option<Drawer>) -> Self {
+        let Self { app, router, all } = self;
+        drop((app, router));
+        open(all, None, drawer)
+    }
+
     async fn raw(&self, method: Method, path: &str, body: Body) -> Response {
         let request = Request::builder()
             .method(method)
@@ -195,10 +217,10 @@ async fn every_failure_is_an_api_error() {
             "badRequest",
         ),
         (Method::POST, "/jobs", json!({}), 400, "badRequest"),
-        (Method::PUT, "/keys/claude", json!({}), 400, "badRequest"),
+        (Method::PUT, "/makers/claude", json!({}), 400, "badRequest"),
         (
             Method::PUT,
-            "/keys/other",
+            "/makers/other",
             json!({"key": "x"}),
             404,
             "notFound",
@@ -226,8 +248,9 @@ async fn every_failure_is_an_api_error() {
     let long = Body::from(vec![b' '; LARGEST_BODY + 1]);
     let answer = server.raw(Method::POST, "/api/dev/projects", long).await;
     assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    let (_, keys) = server.call(Method::GET, "/keys", Value::Null).await;
-    assert_eq!(keys, json!([{"maker": "claude", "saved": false}]));
+    let (_, makers) = server.call(Method::GET, "/makers", Value::Null).await;
+    let nobody = json!({"safe": null, "script": false, "claude": "none", "own": null});
+    assert_eq!(makers, nobody);
 }
 
 #[tokio::test]
@@ -402,28 +425,55 @@ async fn after_a_crash_only_the_folders_that_are_needed_stay() {
     );
 }
 
+/// Like the place of the system, but in memory. A clone opens the same one.
+#[derive(Default, Clone)]
+struct Drawer(Arc<Mutex<std::collections::BTreeMap<String, String>>>);
+impl Safe for Drawer {
+    fn name(&self) -> Option<&str> {
+        Some("Drawer")
+    }
+    fn read(&self, what: &str) -> floor_core::problem::Result<Option<String>> {
+        Ok(self.0.lock().unwrap().get(what).cloned())
+    }
+    fn write(&self, what: &str, key: &str) -> floor_core::problem::Result<()> {
+        self.0.lock().unwrap().insert(what.into(), key.into());
+        Ok(())
+    }
+    fn forget(&self, what: &str) -> floor_core::problem::Result<()> {
+        self.0.lock().unwrap().remove(what);
+        Ok(())
+    }
+}
+
 #[tokio::test]
 async fn a_key_is_never_told_back() {
     let server = server();
     let key = "sk-ant-FAKEfake0123456789";
-    let is_there = async || {
-        let (_, keys) = server.call(Method::GET, "/keys", Value::Null).await;
-        assert!(!keys.to_string().contains("FAKE"));
-        keys[0]["saved"].as_bool().unwrap()
+    let place = async || {
+        let (_, makers) = server.call(Method::GET, "/makers", Value::Null).await;
+        assert!(!makers.to_string().contains("FAKE"));
+        makers["claude"].as_str().unwrap().to_owned()
     };
     for wrong in [
         json!(key),
-        json!({"key": [key]}),
-        json!({"key": format!("{key} x")}),
+        json!({"key": [key], "keep": false}),
+        json!({"key": key}),
+        json!({"key": format!("{key} x"), "keep": false}),
+        json!({"key": "", "keep": false}),
     ] {
-        let (status, error) = server.call(Method::PUT, "/keys/claude", wrong).await;
+        let (status, error) = server.call(Method::PUT, "/makers/claude", wrong).await;
         assert_eq!(status, 400);
         assert!(!error.to_string().contains("FAKE"), "{error}");
     }
-    assert!(!is_there().await);
-    let body = json!({ "key": key });
-    assert_eq!(server.call(Method::PUT, "/keys/claude", body).await.0, 204);
-    assert!(is_there().await);
+    // There is no safe place here, so it says so instead of writing it somewhere else.
+    let body = json!({"key": key, "keep": true});
+    let refused = server.call(Method::PUT, "/makers/claude", body).await;
+    assert_eq!((refused.0, place().await.as_str()), (403, "none"));
+    let body = json!({"key": key, "keep": false});
+    let (status, makers) = server.call(Method::PUT, "/makers/claude", body).await;
+    assert_eq!(status, 200);
+    assert!(!makers.to_string().contains("FAKE"));
+    assert_eq!(place().await, "memory");
     // Not in any file.
     let grep = |dir: &Path| {
         let mut open = vec![dir.to_owned()];
@@ -439,10 +489,141 @@ async fn a_key_is_never_told_back() {
     };
     grep(&server.all.path().join("data"));
     let gone = server
-        .call(Method::DELETE, "/keys/claude", Value::Null)
+        .call(Method::DELETE, "/makers/claude", Value::Null)
         .await;
-    assert_eq!(gone.0, 204);
-    assert!(!is_there().await);
+    assert_eq!(gone.0, 200);
+    assert_eq!(place().await, "none");
+}
+
+/// Answers as an address of the person would, and counts who asks with which key.
+async fn somewhere() -> (String, Arc<Mutex<Vec<String>>>) {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let ears = heard.clone();
+    let answers = Router::new()
+        .route("/v1/models", get(async || r#"{"data":[{"id":"glm-5.3"},{"id":"small"}]}"#))
+        .route(
+            "/v1/chat/completions",
+            post(async |body: String| {
+                let body: Value = serde_json::from_str(&body).unwrap();
+                let delta = if body["model"] == "glm-5.3" {
+                    json!({"tool_calls": [{"id": "c1", "function": {"name": "ring", "arguments": "{\"times\":1}"}}]})
+                } else {
+                    json!({"content": "Ding."})
+                };
+                let last = json!({"choices": [{"delta": delta, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1000, "completion_tokens": 100}});
+                format!("data: {last}\n\ndata: [DONE]\n\n")
+            }),
+        )
+        .layer(middleware::from_fn(move |request: Request, next: Next| {
+            let key = request.headers().get(header::AUTHORIZATION);
+            let key = key.map_or("", |key| key.to_str().unwrap()).to_owned();
+            ears.lock().unwrap().push(key);
+            next.run(request)
+        }));
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let address = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, answers).await });
+    (address, heard)
+}
+
+#[tokio::test]
+async fn an_address_of_the_person_is_connected_tried_and_kept() {
+    let drawer = Drawer::default();
+    let mut server = server_with(None, Some(drawer.clone()));
+    let (address, heard) = somewhere().await;
+    let key = "FAKEfake0123456789";
+    let look = json!({"address": format!("{address}/chat/completions"), "key": key});
+    let (_, found) = server.call(Method::POST, "/makers/own/models", look).await;
+    assert_eq!(found[0], json!({"name": "glm-5.3", "price": null}));
+    assert_eq!(heard.lock().unwrap().as_slice(), [format!("Bearer {key}")]);
+
+    let price = json!({"input": 1.0, "output": 5.0, "cached": 0.1});
+    let own = |address: &str, key: Value, keep: bool| json!({"address": address, "key": key, "keep": keep, "models": [{"name": "glm-5.3", "price": price}, {"name": "small", "price": null}]});
+    for wrong in [
+        own("http://example.com/v1", json!(key), false),
+        own(&address, json!("a b"), false),
+        // Nobody gave one for this address yet.
+        own(&address, Value::Null, false),
+        json!({"address": address, "key": key, "keep": false, "models": []}),
+        json!({"address": address, "key": key, "keep": false, "models": [{"name": "x", "price": {"input": -1.0, "output": 0.0, "cached": 0.0}}]}),
+    ] {
+        let (status, error) = server.call(Method::PUT, "/makers/own", wrong).await;
+        assert_ne!(status, 200);
+        assert!(!error.to_string().contains("FAKE"), "{error}");
+    }
+    let wanted = own(&address, json!(key), true);
+    let (status, makers) = server.call(Method::PUT, "/makers/own", wanted).await;
+    assert_eq!(status, 200, "{makers}");
+    assert_eq!(makers["own"]["key"], "safe");
+    assert!(!makers.to_string().contains("FAKE"));
+
+    // Its models are the ones to choose from now, with the price of the person.
+    let (_, crew) = server.call(Method::GET, "/crew", Value::Null).await;
+    assert_eq!(
+        crew["models"][0],
+        json!({"name": "glm-5.3", "maker": "own", "price": price})
+    );
+    assert_eq!(crew["models"].as_array().unwrap().len(), 2);
+    assert_eq!(crew["mates"][0]["model"], "glm-5.3");
+
+    let attempt = async |server: &Server, model: &str| {
+        let body = json!({"model": model});
+        server.call(Method::POST, "/makers/try", body).await
+    };
+    let (_, tried) = attempt(&server, "glm-5.3").await;
+    assert_eq!(
+        (&tried["tools"], &tried["spend"]["usd"]),
+        (&json!(true), &json!(0.0015))
+    );
+    let (_, tried) = attempt(&server, "small").await;
+    assert_eq!(
+        (&tried["tools"], &tried["spend"]["usd"]),
+        (&json!(false), &Value::Null)
+    );
+    assert_eq!(attempt(&server, "claude-opus-5-6").await.0, 502);
+
+    // The same key goes on at the same address, and never to another one.
+    let same = own(&address, Value::Null, true);
+    assert_eq!(server.call(Method::PUT, "/makers/own", same).await.0, 200);
+    let other = own("https://example.com/v1", Value::Null, true);
+    assert_eq!(server.call(Method::PUT, "/makers/own", other).await.0, 502);
+
+    // After a start everything is as it was, and the file has no key in it.
+    let kept = fs::read_to_string(server.all.path().join("data/own.json")).unwrap();
+    assert!(kept.contains("glm-5.3") && !kept.contains("FAKE"));
+    server = server.again(Some(drawer.clone()));
+    let (_, makers) = server.call(Method::GET, "/makers", Value::Null).await;
+    assert_eq!(
+        (&makers["own"]["ready"], &makers["own"]["key"]),
+        (&json!(true), &json!("safe"))
+    );
+    assert_eq!(attempt(&server, "glm-5.3").await.0, 200);
+
+    // Without the key it says that something is missing.
+    server = server.again(None);
+    let (_, makers) = server.call(Method::GET, "/makers", Value::Null).await;
+    assert_eq!(makers["own"]["ready"], false);
+    assert_eq!(attempt(&server, "glm-5.3").await.0, 502);
+
+    server = server.again(Some(drawer.clone()));
+    let (_, makers) = server
+        .call(Method::DELETE, "/makers/own", Value::Null)
+        .await;
+    assert_eq!(makers["own"], Value::Null);
+    assert!(drawer.0.lock().unwrap().is_empty());
+    assert!(!server.all.path().join("data/own.json").exists());
+}
+
+#[tokio::test]
+async fn a_practice_copy_can_be_opened_from_the_page() {
+    let server = server();
+    let (status, project) = server.call(Method::POST, "/practice", Value::Null).await;
+    assert_eq!(status, 200, "{project}");
+    assert!(project["git"].is_object());
+    let (_, all) = server.call(Method::GET, "/projects", Value::Null).await;
+    assert_eq!(all[0]["id"], project["id"]);
 }
 
 /// The whole way over the wire, with a script in the place of a model.
@@ -463,7 +644,11 @@ async fn a_job_goes_from_a_sentence_into_the_project() {
     let job = |project| json!({"project": project, "text": "Repair it.", "budget": 0.5, "trust": "askSome", "files": []});
     let (status, error) = server.call(Method::POST, "/jobs", job("p2")).await;
     assert_eq!((status, &error["code"]), (403, &json!("notAllowed")));
-    let key = server.call(Method::PUT, "/keys/claude", json!({"key": "x"}));
+    let key = server.call(
+        Method::PUT,
+        "/makers/claude",
+        json!({"key": "x", "keep": false}),
+    );
     assert_eq!(key.await.0, 403);
     let (status, made) = server.call(Method::POST, "/jobs", job("p1")).await;
     assert_eq!((status, &made["id"]), (200, &json!("j1")));

@@ -1,36 +1,26 @@
-//! The addresses of jobs and of keys. What they do is in `floor-team`.
+//! The addresses of jobs. What they do is in `floor-team`.
 
 use super::{
     App,
     projects::alone,
-    reply::{Answer, Asked, Body, Done, Named, unreadable, work},
+    reply::{Answer, Asked, Body, Done, Named, work},
 };
-use axum::{
-    Json,
-    body::Bytes,
-    extract::{State, rejection::BytesRejection},
-    http::StatusCode,
-};
+use axum::{Json, extract::State, http::StatusCode};
 use floor_core::{
     problem::Result,
     store::Store,
     wire::{
-        Accept, AnswerAsk, ApiError, Approve, Control, DayLimit, Diff, ErrorCode, EventBody, Job,
-        KeyState, NewJob, NewNotes, Note, PutKey, PutLimit,
+        Accept, AnswerAsk, ApiError, Approve, Control, Crew, DayLimit, Diff, ErrorCode, EventBody,
+        Job, NewJob, NewNotes, Note, PutCrew, PutLimit,
     },
 };
-use floor_model::claude::Claude;
 use floor_team::Team;
 use serde::Deserialize;
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::Arc;
 
 type Here = State<Arc<App>>;
 
-/// The only maker for now.
-const CLAUDE: &str = "claude";
-const LONGEST_KEY: usize = 500;
-
-fn team(app: &App) -> Result<&Team> {
+pub fn team(app: &App) -> Result<&Team> {
     app.team.as_ref().ok_or_else(|| {
         ApiError::new(
             ErrorCode::NotNow,
@@ -134,6 +124,16 @@ pub async fn checkpoint(State(app): Here, Named((id, n)): Named<(String, u32)>) 
     done(app, move |_, team| team.go_back(&id, n)).await
 }
 
+// ---- the team ----
+
+pub async fn crew(State(app): Here) -> Answer<Crew> {
+    Ok(Json(work(move || team(&app)?.crew()).await?))
+}
+
+pub async fn put_crew(State(app): Here, Body(wanted): Body<PutCrew>) -> Answer<Crew> {
+    Ok(Json(work(move || team(&app)?.put_crew(wanted)).await?))
+}
+
 // ---- money ----
 
 pub async fn limit(State(app): Here) -> Answer<DayLimit> {
@@ -142,66 +142,4 @@ pub async fn limit(State(app): Here) -> Answer<DayLimit> {
 
 pub async fn put_limit(State(app): Here, Body(PutLimit { usd }): Body<PutLimit>) -> Done {
     done(app, move |_, team| team.budget().set(usd)).await
-}
-
-// ---- keys ----
-
-pub async fn keys(State(app): Here) -> Json<Vec<KeyState>> {
-    Json(vec![KeyState {
-        maker: CLAUDE.into(),
-        saved: app.has_key.load(Ordering::Relaxed),
-    }])
-}
-
-fn known(app: &App, maker: &str) -> Result<()> {
-    if maker != CLAUDE {
-        return Err(ApiError::new(
-            ErrorCode::NotFound,
-            "This maker is not known here yet.",
-        ));
-    }
-    if app.fake {
-        return Err(ApiError::new(
-            ErrorCode::NotAllowed,
-            "This server plays a script and asks no real model, so it takes no key.",
-        ));
-    }
-    Ok(())
-}
-
-/// The key stays in the memory of this program and is gone when it ends. Nothing of the body is ever told back, also not
-/// when it is wrong.
-pub async fn put_key(
-    State(app): Here,
-    Named(maker): Named<String>,
-    body: std::result::Result<Bytes, BytesRejection>,
-) -> Done {
-    let body = body.map_err(unreadable)?;
-    done(app, move |app, team| {
-        known(app, &maker)?;
-        let key = serde_json::from_slice(&body).map(|PutKey { key }| key.trim().to_owned());
-        let good = |key: &String| {
-            !key.is_empty()
-                && key.len() <= LONGEST_KEY
-                && key.bytes().all(|one| one.is_ascii_graphic())
-        };
-        let Some(key) = key.ok().filter(good) else {
-            return Err(ApiError::new(ErrorCode::BadRequest, "That is no key."));
-        };
-        app.log.hide(&key);
-        team.set_maker(Some(Arc::new(Claude::new(&key)?)));
-        app.has_key.store(true, Ordering::Relaxed);
-        Ok(())
-    })
-    .await
-}
-
-pub async fn drop_key(State(app): Here, Named(maker): Named<String>) -> Done {
-    done(app, move |app, team| {
-        known(app, &maker)?;
-        team.set_maker(None);
-        app.has_key.store(false, Ordering::Relaxed);
-        Ok(())
-    })
-    .await
 }

@@ -1,6 +1,7 @@
 import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
-import type { Paper, Trust } from "@/dev/wire";
+import type { ErrorCode, Paper, Trust } from "@/dev/wire";
+import { CREW_EN, CREW_VI } from "./dev-crew";
 import { TERMS } from "./dev-terms";
 
 export type HintId = "git" | "diff" | "tests" | "trust";
@@ -13,10 +14,13 @@ export const DESK_EN = {
     tests: [["Command", "A line that starts a program on the computer."], TERMS.en.test],
     trust: [TERMS.en.worktree, ["Command", "A line that starts a program on the computer."], ["Push", "Sends work to a site such as GitHub."]],
   } as Record<HintId, [string, string][]> },
-  panes: { names: { left: "left side", right: "right side", below: "lower part", team: "team", git: "Git", terminal: "terminal", log: "log" } as Record<PaneId, string>, grip: (name: string) => `Size of the ${name}`, usual: "usual size", how: "Pull to resize. Double click for the usual size.", reset: "Usual layout" },
+  panes: { names: { left: "left side", right: "right side", below: "lower part", team: "team", terminal: "terminal", log: "log" } as Record<PaneId, string>, grip: (name: string) => `Size of the ${name}`, usual: "usual size", how: "Pull to resize. Double click for the usual size.", reset: "Usual layout" },
+  crew: CREW_EN,
   scene: {
     label: "A cornfield at night. A developer with a whip keeps an eye on the team.", quiet: "Sound off", loud: "Sound on",
     red: ["Red again?", "Did you run it?"], back: ["Sent back!", "Who approved this?"], slow: ["Hurry up!", "Done yet?", "Just standing there?"], you: ["Boss, your turn!", "Boss? Hello?"], merged: "Merged. Go to sleep.",
+    grumbles: ["You're absolutely right!", "Thinking...", "3% context left", "Fixed it (not yet)", "Working on it!"], excuses: ["Works on my machine!", "It was green a minute ago..."], sorry: "Sorry for the confusion", asleep: ["It is 3 am, boss...", "Five more minutes"], finished: ["But I am done!", "It is all green, boss!"],
+    whip: "Crack the whip", play: "Only for fun. Nobody works faster.", tell: (name: string) => `A word to ${name}`, sleeps: "asleep", bang: "CRACK!", strike: "Strike!", strikeText: "The whole field ran into a rate limit. Only for show: the real work goes on.", treat: "Hand out pretend tokens",
   },
   problems: { title: "Problems", none: "No problems found.", wait: "Nobody is here to fix it yet.", fix: "Let an agent fix it", fixAll: (n: number) => `Hand out ${n}`, fixThis: "Fix these:", levels: { error: "error", warning: "warning" } },
   git: {
@@ -41,7 +45,7 @@ export const DESK_EN = {
   keys: { title: "Commands", find: "A command or a file", none: "Nothing by that name.", see: (name: string) => `See what ${name} asks`, no: (name: string) => `Say no to ${name}`, once: (name: string) => `Let ${name} run it once`, resume: "Go on with the job", pause: "Pause the job", stop: "Stop the job", job: (text: string) => `Show: ${text}`, problem: "Next problem", saveAll: (n: number) => `Save ${n} ${n === 1 ? "file" : "files"}` },
   alerts: { approval: "A plan waits for you", ready: "Ready for your project", failed: "A job failed", ask: "An agent asks to run" },
   settings: {
-    title: "Settings", noLimit: "No limit", spent: (usd: string) => `${usd} so far`, dayFailed: "The limit was not kept. Try again.", find: "Find a setting", none: "No setting by that name.", names: { text: "Text size", code: "Code size", tone: "Background", trust: "Freedom of the team", budget: "Limit for each job", day: "Limit for all jobs in 24 hours", sound: "Sound of the whip", notify: "Notifications", panes: "Sizes of the panels" }, tones: { night: "Night", black: "Black" },
+    title: "Settings", noLimit: "No limit", spent: (usd: string) => `${usd} so far`, dayFailed: "The limit was not kept. Try again.", find: "Find a setting", none: "No setting by that name.", names: { makers: "AI that works for the team", text: "Text size", code: "Code size", tone: "Background", trust: "Freedom of the team", budget: "Limit for each job", day: "Limit for all jobs in 24 hours", sound: "Sound of the whip", notify: "Notifications", panes: "Sizes of the panels" }, tones: { night: "Night", black: "Black" },
     next: "For the next job", notifyWhat: "Only when something is done, failed or waits for you", noNotify: "This browser does not allow notifications. Allow them for this page first.", off: "Off", on: "On", taken: (name: string) => `${name} belongs to the browser or to typing. Choose another one.`, twice: (name: string, other: string) => `${name} is already for: ${other}.`,
     key: "Key", keys: { palette: "commands", board: "all jobs and back", problem: "next problem", mine: "what waits for you", search: "search", terminal: "terminal" } as Record<KeyId, string>, press: "Press a key", back: "Usual value", moved: "changed",
   },
@@ -49,6 +53,16 @@ export const DESK_EN = {
     title: (name: string) => `${name}: preview`, of: (path: string) => `Preview of ${path}`, show: "Preview", noPicture: "Only text files can be shown here for now.", alone: "On its own: files it links to are not loaded.", web: "Website preview", address: "Port or address, such as 5173", go: "Open", reload: "Load again",
     onlyLocal: "Only addresses on this computer, such as localhost:5173.", notUs: "This is Floor Six itself. Enter the port of your own website.", demo: "The demo has no website that runs. With the app on your computer, yours shows up here.", how: "Start your website in the terminal, such as with npm run dev. Its address then shows up above. It is kept apart: no cookies, no storage and no way to Floor Six.",
   },
+  makers: {
+    title: "AI that works for the team", none: "No AI is connected yet, so nobody can start.", go: "Connect one", off: "not connected", on: "connected", inSafe: (safe: string) => `connected, key in the ${safe}`, inMemory: "connected until 3AM is closed", lost: "its key was not kept, type it again",
+    demo: "This is a recording, and no AI works here. With 3AM on your computer you connect Claude or any address that talks like OpenAI in this place.", install: "How to install 3AM", script: "This server plays a script instead of a model, so there is nothing to connect.",
+    key: "Key", asBefore: "kept as it is", maybe: "empty if none is needed", keep: (safe: string) => `Remember it in the ${safe}`, keepRisk: "Tests and scripts that agents run could read it there. Without this the key is gone when 3AM closes, and out of their reach.", noSafe: "The key is only in memory: type it again after each start.", connect: "Connect", save: "Save", drop: "Disconnect", claudeWhere: "You make a key at",
+    own: "Your own address", address: "Address", ownWhat: "Any API that speaks the Chat Completions of OpenAI. Begin with https://, or http:// on this computer. What the agents read is sent there.", look: "Get its models", model: "Model", add: "Add", type: "Name of a model", pick: (n: number) => `Choose from ${n} models, or type a name`, leave: "Leave it out",
+    prices: { input: "$ in", output: "$ out", cached: "$ cached" }, priceWhat: "Dollars for a million tokens, 0 when it is free. Leave it empty when you do not know: then a job with a money limit cannot use this model.",
+    try: "Try it", trying: "Asking…", tryWhat: "Asks one short question. It costs a tiny amount.", works: "Works, and it can use tools", onlyTalks: "Answers, but uses no tools. An agent cannot work with it.",
+    errors: { badKey: "The key was not accepted, or it is missing.", offline: "There is no answer from there.", notFound: "It has no list of models. Type the names yourself.", badRequest: "That does not work this way.", budget: "There is no money left for it." } as Partial<Record<ErrorCode, string>>,
+  },
+  practice: { title: "Try it on a practice project", what: "A small shop that adds up wrong. 3AM makes a new copy, so nothing of yours is touched.", go: "Open a practice copy", only: "For now the team only works on practice copies, not on this folder.", noGit: "Git is not on this computer, and agents cannot work without it.", noNode: "Node.js is not on this computer. The practice project needs it for its tests.", get: "Get it" },
   open: {
     title: "Open a project", path: "Folder on this computer", go: "Open", last: "Opened before", first: "Nothing yet.", how: "In Explorer: go into the folder, press Ctrl+L, copy, and paste it here.", howMac: "In Finder: choose the folder, press Option+Command+C, and paste it here.",
     noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Run git init and make a first commit.",
@@ -64,7 +78,7 @@ export const MORE_EN = {
   notes: { line: "Write a note on this line (c)", cancel: "Cancel", pin: "Add the note", unsent: "not sent yet", drop: "Take it back", sendAll: (n: number) => `Send ${n} ${n === 1 ? "note" : "notes"}`, on: (paper: string, name: string) => `Note on the ${paper.toLowerCase()}, for ${name}`, papers: { plan: "Plan", steps: "Steps", diff: "Changes", tests: "Tests", picture: "Picture", summary: "Summary" } as Record<Paper, string> },
   output: { bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
   log: { wrote: "You saved" },
-  brief: { dropFile: (name: string) => `Leave out ${name}`, practice: "For now the team only works on a practice copy. Start the server with --practice to get one." },
+  brief: { dropFile: (name: string) => `Leave out ${name}`, },
   terminal: { which: "Choose a shell" },
   top: { change: "Open another project", keys: "Commands" },
   middle: { change: (name: string) => `${name}: not committed` },
@@ -73,7 +87,7 @@ export const MORE_VI: typeof MORE_EN = {
   notes: { line: "Góp ý cho dòng này (c)", cancel: "Thôi", pin: "Ghi lại", unsent: "chưa gửi", drop: "Bỏ góp ý này", sendAll: (n) => `Gửi ${n} góp ý`, on: (paper, name) => `Góp ý cho ${paper.toLowerCase()}, gửi ${name}`, papers: { plan: "Kế hoạch", steps: "Các bước", diff: "Bản sửa", tests: "Test", picture: "Ảnh", summary: "Tóm tắt" } },
   output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
   log: { wrote: "Bạn lưu" },
-  brief: { dropFile: (name) => `Bỏ ${name}`, practice: "Hiện đội chỉ làm trên bản tập. Chạy máy chủ với --practice để có một bản." },
+  brief: { dropFile: (name) => `Bỏ ${name}`, },
   terminal: { which: "Chọn loại terminal" },
   top: { change: "Mở dự án khác", keys: "Bảng lệnh" },
   middle: { change: (name) => `${name}: chưa commit` },
@@ -86,10 +100,13 @@ export const DESK_VI: Desk = {
     tests: [["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], TERMS.vi.test],
     trust: [TERMS.vi.worktree, ["Lệnh", "Một dòng chữ để chạy một chương trình trên máy."], ["Push", "Gửi phần đã làm lên trang như GitHub."]],
   } },
-  panes: { names: { left: "cột trái", right: "cột phải", below: "phần dưới", team: "đội", git: "Git", terminal: "terminal", log: "nhật ký" }, grip: (name) => `Kích thước ${name}`, usual: "cỡ mặc định", how: "Kéo để đổi cỡ. Nhấp đúp để về mặc định.", reset: "Về bố cục mặc định" },
+  panes: { names: { left: "cột trái", right: "cột phải", below: "phần dưới", team: "đội", terminal: "terminal", log: "nhật ký" }, grip: (name) => `Kích thước ${name}`, usual: "cỡ mặc định", how: "Kéo để đổi cỡ. Nhấp đúp để về mặc định.", reset: "Về bố cục mặc định" },
+  crew: CREW_VI,
   scene: {
     label: "Ruộng ngô ban đêm. Một anh dev cầm roi canh cả đội làm việc.", quiet: "Tắt tiếng", loud: "Bật tiếng",
     red: ["Lại đỏ à?", "Chạy thử chưa đấy?"], back: ["Bị trả về kìa!", "Ai duyệt cái này?"], slow: ["Nhanh lên!", "Xong chưa?", "Đứng đó làm gì?"], you: ["Sếp ơi, tới lượt sếp!", "Sếp ơi?"], merged: "Gộp xong. Ngủ thôi.",
+    grumbles: ["Bạn hoàn toàn đúng!", "Đang suy nghĩ...", "Context còn 3%", "Sửa xong rồi (chưa)", "Em đang làm mà!"], excuses: ["Trên máy em chạy mà!", "Lúc nãy còn xanh..."], sorry: "Xin lỗi vì nhầm lẫn", asleep: ["3 giờ sáng mà sếp...", "Cho em năm phút"], finished: ["Em xong rồi mà!", "Xanh hết rồi sếp!"],
+    whip: "Quất", play: "Quất cho vui thôi, không ai làm nhanh hơn đâu.", tell: (name) => `Nhắn ${name}`, sleeps: "đang ngủ", bang: "CHÁT!", strike: "Đình công!", strikeText: "Cả ruộng dính rate limit. Diễn thôi, việc thật vẫn chạy.", treat: "Nạp token giả",
   },
   problems: { title: "Lỗi", none: "Chưa thấy lỗi nào.", wait: "Chưa có ai để giao sửa.", fix: "Giao cho agent sửa", fixAll: (n) => `Giao ${n} lỗi`, fixThis: "Sửa các lỗi này:", levels: { error: "lỗi", warning: "cảnh báo" } },
   git: {
@@ -114,7 +131,7 @@ export const DESK_VI: Desk = {
   keys: { title: "Bảng lệnh", find: "Tên lệnh hoặc tên file", none: "Không có gì tên như vậy.", see: (name) => `Xem ${name} hỏi gì`, no: (name) => `Từ chối ${name}`, once: (name) => `Cho ${name} chạy một lần`, resume: "Cho cả đội làm tiếp", pause: "Cho cả đội nghỉ", stop: "Dừng việc này", job: (text) => `Xem việc: ${text}`, problem: "Lỗi tiếp theo", saveAll: (n) => `Lưu ${n} file` },
   alerts: { approval: "Có kế hoạch chờ bạn duyệt", ready: "Xong, chờ bạn nhận", failed: "Có việc bị hỏng", ask: "Có agent xin chạy lệnh" },
   settings: {
-    title: "Cài đặt", noLimit: "Không giới hạn", spent: (usd) => `Đã tiêu ${usd}`, dayFailed: "Chưa lưu được mức tiền. Thử lại nhé.", find: "Tìm cài đặt", none: "Không có cài đặt nào tên như vậy.", names: { text: "Cỡ chữ", code: "Cỡ chữ của code", tone: "Màu nền", trust: "Mức tự làm của đội", budget: "Mức tiền mỗi việc", day: "Mức tiền mọi việc trong 24 giờ", sound: "Tiếng roi", notify: "Thông báo", panes: "Cỡ các ô" }, tones: { night: "Đêm", black: "Đen" },
+    title: "Cài đặt", noLimit: "Không giới hạn", spent: (usd) => `Đã tiêu ${usd}`, dayFailed: "Chưa lưu được mức tiền. Thử lại nhé.", find: "Tìm cài đặt", none: "Không có cài đặt nào tên như vậy.", names: { makers: "AI làm việc cho đội", text: "Cỡ chữ", code: "Cỡ chữ của code", tone: "Màu nền", trust: "Mức tự làm của đội", budget: "Mức tiền mỗi việc", day: "Mức tiền mọi việc trong 24 giờ", sound: "Tiếng roi", notify: "Thông báo", panes: "Cỡ các ô" }, tones: { night: "Đêm", black: "Đen" },
     next: "Áp dụng từ việc sau", notifyWhat: "Chỉ khi có việc xong, hỏng hoặc chờ bạn", noNotify: "Trình duyệt đang chặn thông báo. Hãy cho phép trang này trước.", off: "Tắt", on: "Bật", taken: (name) => `${name} là phím của trình duyệt hoặc để gõ chữ. Chọn phím khác.`, twice: (name, other) => `${name} đang dùng cho: ${other}.`,
     key: "Phím", keys: { palette: "bảng lệnh", board: "xem mọi việc và quay lại", problem: "lỗi tiếp theo", mine: "chỗ đang chờ bạn", search: "tìm", terminal: "terminal" }, press: "Bấm một phím", back: "Về mặc định", moved: "đã đổi",
   },
@@ -122,6 +139,16 @@ export const DESK_VI: Desk = {
     title: (name) => `${name}: xem trước`, of: (path) => `Xem trước ${path}`, show: "Xem trước", noPicture: "Hiện chỉ xem trước được file chữ.", alone: "Chỉ một mình file này, không tải file nó gọi tới.", web: "Xem trang web", address: "Cổng hoặc địa chỉ, ví dụ 5173", go: "Mở", reload: "Tải lại",
     onlyLocal: "Chỉ mở được địa chỉ trên máy này, ví dụ localhost:5173.", notUs: "Đây là chính Floor Six. Hãy nhập cổng trang web của bạn.", demo: "Bản diễn thử không có trang web nào đang chạy. Cài về máy thì trang của bạn hiện ở đây.", how: "Chạy trang web trong terminal, ví dụ npm run dev. Địa chỉ của nó sẽ hiện ở trên. Trang được tách riêng: không cookie, không lưu dữ liệu, không gọi được Floor Six.",
   },
+  makers: {
+    title: "AI làm việc cho đội", none: "Chưa nối AI nào nên chưa ai làm được.", go: "Nối ngay", off: "chưa nối", on: "đã nối", inSafe: (safe) => `đã nối, key cất trong ${safe}`, inMemory: "đã nối tới khi tắt 3AM", lost: "key không được giữ lại, dán lại nhé",
+    demo: "Đây là bản diễn thử, không có AI nào làm việc. Cài 3AM về máy thì nối Claude hoặc bất kỳ địa chỉ nào nói kiểu OpenAI ở đúng chỗ này.", install: "Cách cài 3AM", script: "Máy chủ này diễn theo kịch bản, không hỏi AI thật, nên không có gì để nối.",
+    key: "Key", asBefore: "vẫn giữ key cũ", maybe: "không cần thì để trống", keep: (safe) => `Nhớ trong ${safe}`, keepRisk: "Test và script agent chạy có thể đọc được key ở đó. Không nhớ thì tắt 3AM là mất key, nhưng chúng không với tới được.", noSafe: "Key chỉ nằm trong bộ nhớ, lần sau mở lại phải dán lại.", connect: "Nối", save: "Lưu", drop: "Ngắt", claudeWhere: "Tạo key ở",
+    own: "Địa chỉ riêng của bạn", address: "Địa chỉ", ownWhat: "API nào nói kiểu Chat Completions của OpenAI cũng được. Bắt đầu bằng https://, hoặc http:// nếu ở ngay máy này. Những gì agent đọc sẽ được gửi tới đó.", look: "Lấy danh sách model", model: "Model", add: "Thêm", type: "Tên model", pick: (n) => `Chọn trong ${n} model, hoặc gõ tên`, leave: "Bỏ ra",
+    prices: { input: "$ đọc", output: "$ viết", cached: "$ đọc lại" }, priceWhat: "Đô la cho một triệu token, miễn phí thì ghi 0. Không biết thì để trống: khi đó việc có đặt mức tiền không dùng được model này.",
+    try: "Thử", trying: "Đang hỏi…", tryWhat: "Hỏi một câu ngắn, tốn một chút xíu tiền.", works: "Chạy được, biết dùng công cụ", onlyTalks: "Có trả lời nhưng không biết dùng công cụ. Agent không làm việc với nó được.",
+    errors: { badKey: "Key không được nhận, hoặc chưa có key.", offline: "Không thấy bên đó trả lời.", notFound: "Bên đó không có danh sách model. Tự gõ tên nhé.", badRequest: "Như vậy chưa được.", budget: "Hết tiền cho việc này rồi." },
+  },
+  practice: { title: "Thử trên dự án tập", what: "Một cửa hàng nhỏ tính sai tiền. 3AM chép ra bản mới, không đụng gì của bạn.", go: "Mở một bản tập", only: "Hiện đội chỉ làm trên bản tập, chưa làm trên thư mục này.", noGit: "Máy này chưa có Git, thiếu nó agent không làm việc được.", noNode: "Máy này chưa có Node.js. Dự án tập cần nó để chạy test.", get: "Tải về" },
   open: {
     title: "Mở dự án", path: "Thư mục trên máy này", go: "Mở", last: "Đã mở trước đây", first: "Chưa có dự án nào.", how: "Trong Explorer: vào thư mục, bấm Ctrl+L, chép rồi dán vào đây.", howMac: "Trong Finder: chọn thư mục, bấm Option+Command+C, rồi dán vào đây.",
     noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Chạy git init rồi commit lần đầu.",

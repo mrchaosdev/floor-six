@@ -119,6 +119,18 @@ fn without_day(model: &str) -> &str {
     model
 }
 
+/// The usual price of a model for a million tokens.
+pub fn rate_of(model: &str) -> Option<crate::wire::Price> {
+    let model = without_day(model);
+    let price = PRICES.iter().find(|one| one.model == model)?;
+    let [input, output, cached] = price.usual;
+    Some(crate::wire::Price {
+        input,
+        output,
+        cached,
+    })
+}
+
 /// In dollars. Nothing when the price of the model is not known.
 pub fn price_of(model: &str, used: &Use) -> Option<f64> {
     if used.free {

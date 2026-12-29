@@ -31,8 +31,10 @@ export function DevPlan() {
   const open = book.job.state === "approval";
   const change = (id: string, next: Partial<PlanPart>) => setDraft({ ...plan, parts: plan.parts.map((part) => (part.id === id ? { ...part, ...next } : part)) });
   const drop = (id: string) => setDraft({ ...plan, parts: plan.parts.filter((part) => part.id !== id).map((part) => ({ ...part, after: part.after.filter((one) => one !== id) })) } satisfies Plan);
+  // Until the yes, whoever is in the team now can take a part.
+  const mates = open ? desk.crew.crew?.mates.filter(({ role }) => role !== "lead") ?? [] : [];
   const people = book.agents.some(({ role }) => role !== "lead") ? book.agents : [];
-  const ids = [...new Set([...book.plan!.parts.map(({ agent }) => agent), ...people.map(({ id }) => id)])];
+  const ids = [...new Set([...book.plan!.parts.map(({ agent }) => agent), ...people.map(({ id }) => id), ...mates.map(({ id }) => id)])];
   const nameOf = (id: string) => callOf(id, people);
   const inkFor = (id: string) => inkOf(people.find((agent) => agent.id === id) ?? { id, role: "coder" });
   const total = plan.parts.every(({ estimate }) => estimate !== null) ? plan.parts.reduce((sum, { estimate }) => sum + estimate!, 0) : null;

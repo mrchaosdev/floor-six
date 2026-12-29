@@ -4,6 +4,7 @@
 use crate::{
     agent::changed,
     budget::{Budget, fits},
+    crew::{CLAUDE, Squad},
     work::folder,
 };
 use floor_core::{
@@ -69,6 +70,34 @@ pub struct Models {
     pub lead: String,
     pub coder: String,
     pub checker: String,
+}
+
+impl Models {
+    #[cfg(test)]
+    pub fn claude() -> Self {
+        let [lead, coder] = ["claude-opus-5-6", "claude-sonnet-5-6"].map(str::to_owned);
+        Self {
+            lead,
+            checker: coder.clone(),
+            coder,
+        }
+    }
+
+    pub fn of(&self, role: &Role) -> &str {
+        match role {
+            Role::Lead => &self.lead,
+            Role::Checker => &self.checker,
+            Role::Scout | Role::Coder => &self.coder,
+        }
+    }
+
+    /// The ones that can be chosen: those of the maker, or the only one there is when a script plays the maker.
+    pub fn all(&self) -> Vec<String> {
+        if CLAUDE.contains(&self.lead.as_str()) {
+            return CLAUDE.iter().map(|one| (*one).to_owned()).collect();
+        }
+        vec![self.lead.clone()]
+    }
 }
 
 fn is_busy(state: &JobState) -> bool {
@@ -164,6 +193,8 @@ pub struct Live {
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
     pub sandbox: Arc<Holder>,
+    /// Who is in the team. It can change until the plan got its yes.
+    crew: Mutex<Squad>,
     budget: Arc<Budget>,
     store: Arc<Store>,
     tell: Tell,
@@ -197,6 +228,7 @@ pub struct Setup {
     pub data: PathBuf,
     pub maker: Arc<dyn Maker>,
     pub models: Models,
+    pub crew: Squad,
     pub policy: Policy,
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
@@ -268,6 +300,7 @@ impl Live {
             data: setup.data,
             maker: setup.maker,
             models: setup.models,
+            crew: Mutex::new(setup.crew),
             policy: setup.policy,
             aliases: setup.aliases,
             handle: setup.handle,
@@ -375,26 +408,45 @@ impl Live {
         *last = Some(plan);
     }
 
-    fn model_of(&self, agent: &str) -> &str {
-        match agent {
-            LEAD => &self.models.lead,
-            CHECKER => &self.models.checker,
-            _ => &self.models.coder,
-        }
+    pub fn crew(&self) -> Squad {
+        lock(&self.crew).clone()
+    }
+
+    pub fn set_crew(&self, crew: Squad) {
+        *lock(&self.crew) = crew;
+    }
+
+    pub fn model_of(&self, agent: &str) -> String {
+        let role = match agent {
+            LEAD => Role::Lead,
+            CHECKER => Role::Checker,
+            _ => Role::Coder,
+        };
+        let own = lock(&self.crew).model(agent);
+        own.unwrap_or_else(|| self.models.of(&role).to_owned())
+    }
+
+    /// Says what it goes to work with, for whoever looks on.
+    pub fn takes_up(&self, agent: &str) {
+        let (model, skills) = (self.model_of(agent), lock(&self.crew).skills(agent));
+        self.change_agent(agent, |agent| (agent.model, agent.skills) = (model, skills));
     }
 
     fn change_agent(&self, id: &str, how: impl FnOnce(&mut Agent)) {
+        // Read before anything is made of them: a lock taken inside of `Agent { .. }` is held until all of it is there.
+        let (crew, model) = (self.crew(), self.model_of(id));
         let mut agents = lock(&self.agents);
         let new = !agents.contains_key(id);
         let agent = agents.entry(id.to_owned()).or_insert_with(|| Agent {
             id: id.into(),
-            name: name_of(id).into(),
+            name: crew.name(id),
             role: match id {
                 LEAD => Role::Lead,
                 CHECKER => Role::Checker,
                 _ => Role::Coder,
             },
-            model: self.model_of(id).into(),
+            model,
+            skills: crew.skills(id),
             state: AgentState::Waiting,
             part: None,
             doing: String::new(),
@@ -567,12 +619,12 @@ impl Live {
             (job.budget, job.spend.clone())
         };
         let is_limited = most.is_some() || self.budget.most()?.is_some();
-        let price = self.maker.price(self.model_of(agent), &Count::default());
+        let price = self.maker.price(&self.model_of(agent), &Count::default());
         if is_limited && price.is_none() {
             // Not even the first one: afterwards nobody could tell what it cost.
             return Err(ApiError::new(
                 ErrorCode::Budget,
-                "Nobody knows the price of this model, so the limit cannot be kept.",
+                "Nobody knows the price of this model, so the limit cannot be kept. Write its price in the settings, 0 when it is free, or take the limit away.",
             ));
         }
         if let Some(most) = most {

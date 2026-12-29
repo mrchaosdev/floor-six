@@ -3,11 +3,10 @@ import { zoomNow } from "./zoom";
 
 /** What can be made larger: across or up and down, which way makes it larger, and how small and how large it may be, as a share of the window. */
 export const PANES = {
-  left: { along: "x", sign: 1, least: 180, most: 0.4, usual: "clamp(14.5rem,calc(16vw / var(--zoom)),22rem)" },
+  left: { along: "x", sign: 1, least: 180, most: 0.4, usual: "clamp(16rem,calc(20vw / var(--zoom)),26rem)" },
   right: { along: "x", sign: -1, least: 240, most: 0.45, usual: "clamp(18rem,calc(21vw / var(--zoom)),28rem)" },
   below: { along: "y", sign: -1, least: 110, most: 0.7, usual: "clamp(11.5rem,calc(29vh / var(--zoom)),24rem)" },
-  team: { along: "y", sign: 1, least: 60, most: 0.6, usual: "55%" },
-  git: { along: "y", sign: -1, least: 60, most: 0.6, usual: "34%" },
+  team: { along: "y", sign: 1, least: 180, most: 0.8, usual: "71%" },
   terminal: { along: "x", sign: 1, least: 200, most: 0.6, usual: "minmax(0,1.1fr)" },
   log: { along: "x", sign: -1, least: 160, most: 0.4, usual: "minmax(0,0.9fr)" },
 } as const;

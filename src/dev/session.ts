@@ -5,7 +5,8 @@ import { DevStore } from "./store";
 import { Docs } from "./docs";
 import { TreeModel } from "./tree";
 
-const TOKEN = "floor-six-dev-token";
+const TOKEN = "floor-six-dev-token", CREW = "floor-six-dev-crew";
+const kept = { read: () => localStorage.getItem(CREW), write: (text: string) => { try { localStorage.setItem(CREW, text); } catch { /* private window */ } } };
 
 /** The token comes in the address once. After that it lives as long as this tab, and nobody can copy it from the address. */
 function takeToken(): string | null {
@@ -33,7 +34,7 @@ let session: Session | null = null;
 export function openSession(lang: Lang): Session {
   if (session) return session;
   const token = takeToken();
-  const server = token ? null : new DemoServer({ files: sample(), lang });
+  const server = token ? null : new DemoServer({ files: sample(), lang, kept });
   const link = server ? demoLink(server) : httpLink(location.origin, token!);
   const store = new DevStore(link);
   const rooms = new Map<string, Room>();

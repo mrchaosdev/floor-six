@@ -1,0 +1,53 @@
+# Makes the files of 3AM that people download. A tag such as v0.2.0 puts them into a draft on the page of releases, and
+# nobody sees that before the owner presses Publish. Started by hand it only builds, and the files are in the run itself.
+name: Pack 3AM
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The older Ubuntu, so that it also runs on systems that are not the newest.
+        os: [windows-latest, macos-15, macos-15-intel, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: rustup toolchain install 1.96.0 --profile minimal && rustup default 1.96.0
+        shell: bash
+      - if: github.ref_type == 'tag'
+        run: grep -q "^version = \"${GITHUB_REF_NAME#v}\"$" server/Cargo.toml || { echo "The tag and the version in server/Cargo.toml are not the same."; exit 1; }
+        shell: bash
+      - run: npm ci
+      - run: npm run 3am:pack
+      - uses: actions/upload-artifact@v5
+        with:
+          name: 3am-${{ matrix.os }}
+          path: |
+            release/*.zip
+            release/*.tar.gz
+            release/*.sha256
+          if-no-files-found: error
+  draft:
+    if: github.ref_type == 'tag'
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "3AM ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

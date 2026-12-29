@@ -38,6 +38,7 @@ Trên Windows, lệnh con được kiểm soát tới đâu:
 ## Cần biết
 
 - **Đọc không bị chặn, và trên Windows mạng cũng không.** Code xấu có thể đọc file của bạn rồi gửi đi. Trên Windows và macOS nó còn gọi được `127.0.0.1`, tức cả máy chủ Floor Six; thứ giữ máy chủ chỉ là mã phiên. Vì vậy đội vẫn chỉ làm trên bản tập (chờ S5-7).
+- Windows: chương trình ở mức Low vẫn đọc được Credential Manager của bạn, thử ngày 2026-12-29 với một key giả. Vì vậy 3AM mặc định không nhớ key; key trong bộ nhớ của máy chủ thì mức Low không đọc được. Ai cho nhớ key sẽ thấy lời cảnh báo.
 - Windows: nếu worktree đã có sẵn một hard link trỏ ra ngoài thì file bên ngoài đó cũng ghi được. Agent không tự tạo được loại này, và git cũng không tạo.
 - Thư mục tạm của agent nằm trong `sandbox/temp` của dữ liệu và được dọn khi cũ hơn một ngày, lúc máy chủ mở lại.
 - Windows: đã thử AppContainer ngày 2026-12-28: chặn được cả mạng lẫn việc đọc thư mục nhà mà không cần quyền admin, node chạy được trong đó, nhưng `sh` của Git không khởi động, còn `git` và script node lỗi vì không đọc được gốc ổ đĩa. Để sau, chủ dự án quyết định.

@@ -1,7 +1,7 @@
 /** The developer mode: the stand-in server follows docs/dev-api.md, and one job runs from start to end. */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { request as plain } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { DemoServer } from "../src/dev/demo/server.ts";
 import { demoLink, demoShell, httpLink } from "../src/dev/client.ts";
 import { Lines } from "../src/dev/ansi.ts";
 import { freeKey, keyName } from "../src/dev/keys.ts";
+import { isConnected, modelOf } from "../src/dev/makers.ts";
 import { placeOf } from "../src/dev/notes.ts";
 import { problemsIn } from "../src/dev/problems.ts";
 import { inText, replaced } from "../src/dev/replace.ts";
@@ -147,6 +148,46 @@ const tests = {
     assert.match(seen, /<tiếng việt>/);
     shell.hear("\x1b[A\r");
     assert.equal(seen.match(/<tiếng việt>/g).length, 2);
+  },
+  async "the team of the demo can change, is kept, and refuses what cannot work"() {
+    let text = null;
+    const files = await sampleFiles(), kept = { read: () => text, write: (next) => { text = next; } };
+    const link = demoLink(new DemoServer({ files, kept }));
+    const { mates, skills } = await link.call("GET", "/crew");
+    const small = { id: "small", name: "Small", about: "", text: "Change little.", from: "own" };
+    const next = { mates: [...mates.map((mate) => (mate.id === "teo" ? { ...mate, model: "claude-haiku-5-5", skills: ["small"] } : mate)), { ...mates[1], id: "moi-1", name: "Mít" }], skills: [...skills, small] };
+    await link.call("PUT", "/crew", next);
+    for (const bad of [{ ...next, mates: next.mates.slice(1) }, { ...next, skills: [] }, { ...next, mates: next.mates.map((mate) => ({ ...mate, model: "nothing" })) }]) await assert.rejects(link.call("PUT", "/crew", bad), ({ code }) => code === "badRequest");
+    const again = await demoLink(new DemoServer({ files, kept })).call("GET", "/crew");
+    assert.deepEqual([again.mates.length, again.mates.find(({ id }) => id === "teo").skills, again.skills], [6, ["small"], [small]]);
+    text = "{ broken";
+    assert.equal((await demoLink(new DemoServer({ files, kept })).call("GET", "/crew")).mates.length, 5);
+  },
+  async "the demo asks no real model, knows today's prices, and a typed price is whole or nothing"() {
+    const link = demoLink(new DemoServer({ files: await sampleFiles() }));
+    const makers = await link.call("GET", "/makers");
+    assert.ok(makers.script && isConnected(makers) && !isConnected({ ...makers, script: false }));
+    await assert.rejects(link.call("PUT", "/makers/claude", { key: "not-a-real-key", keep: false }), ({ code }) => code === "notAllowed");
+    const list = await readFile(new URL("../src/team/cost.ts", import.meta.url), "utf8");
+    for (const { name, price } of (await link.call("GET", "/crew")).models) { const [, ...rate] = new RegExp(`"${name}": (?:\\{ \\.\\.\\.)?rate\\(([\\d.]+), ([\\d.]+), ([\\d.]+)\\)`).exec(list); assert.deepEqual(rate.map(Number), [price.input, price.output, price.cached], name); }
+    const of = (input, output, cached) => modelOf({ name: "m", input, output, cached });
+    assert.deepEqual([of("1,5", "4", ""), of("0", "0", "0"), of("", "", ""), of("1", "", ""), of("1.2.3", "4", "")], [{ name: "m", price: { input: 1.5, output: 4, cached: 1.5 } }, { name: "m", price: { input: 0, output: 0, cached: 0 } }, { name: "m", price: null }, null, null]);
+  },
+  async "whoever was sent home does not come back for the recording when somebody new can play them"() {
+    const demo = new DemoServer({ files: await sampleFiles(), rate: 1000 }), link = demoLink(demo);
+    const { mates, skills } = await link.call("GET", "/crew");
+    await link.call("PUT", "/crew", { skills, mates: [...mates.filter(({ id }) => id !== "teo"), { ...mates[1], id: "moi-1", name: "Mít" }] });
+    const until = async (state) => { for (let n = 0; n < 500; n++) { if (demo.events.findLast(({ body }) => body.kind === "job")?.body.job.state === state) return; await new Promise((done) => setTimeout(done, 10)); } assert.fail(state); };
+    await link.call("POST", "/jobs", { project: "p1", text: "x", budget: null, trust: "askSome", files: [] });
+    await until("approval");
+    await link.call("POST", "/jobs/j1/approve", { plan: demo.events.findLast(({ body }) => body.kind === "plan").body.plan });
+    for (let n = 0; n < 500 && !demo.events.some(({ body }) => body.kind === "ask"); n++) await new Promise((done) => setTimeout(done, 10));
+    const { agent, body: { ask } } = demo.events.find(({ body }) => body.kind === "ask");
+    assert.equal(agent, "moi-1");
+    await link.call("POST", `/asks/${ask.id}`, { answer: "no" });
+    await until("ready");
+    assert.ok(!demo.events.some((event) => JSON.stringify(event).includes('"teo"')));
+    assert.ok((await link.call("GET", "/jobs/j1/diff?agent=moi-1")).files.length);
   },
   async "a file somebody else changed is never written over without asking"() {
     const demo = new DemoServer({ files: await sampleFiles() });

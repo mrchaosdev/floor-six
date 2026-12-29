@@ -409,6 +409,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
   - Xong khi: trang web chỉ biết "đã có key", không đọc lại được. Có nút xóa hẳn.
+  - Đã có (2026-12-29): Windows và macOS, mặc định tắt vì lệnh agent trên Windows đọc được kho này. Còn: Linux, thử trên macOS thật.
 - [x] **S5-4 Che bí mật trong dự án.** Không gửi `.env`, khóa riêng, token cho hãng AI.
   - Vùng: `floor-tools/src/redact.rs`
   - Chờ: M3-8
@@ -448,6 +449,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevStart/`
   - Chờ: L6-1, S5-3
   - Xong khi: không có key vẫn đi hết được, có gợi ý dùng Ollama.
+  - Đã có (2026-12-29): nối AI và mở bản tập ngay ở trang đầu (`DevMakers`, `DevOpen`), không cần dòng lệnh.
 
 ## Đợt 7: thay máy chủ cũ và đóng gói
 
@@ -459,6 +461,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-server/build.rs`, `package.json`
   - Chờ: P7-1
   - Xong khi: chép một file sang máy trắng là chạy, có kèm giấy phép các thư viện.
+  - Đã có (2026-12-29): `npm run 3am:pack` ra một file kèm giấy phép, tự chạy thử trong thư mục trống. Còn: thử trên máy trắng, trang văn phòng chưa nối được AI thật trong bản này (P7-1).
 - [ ] **P7-3 Cửa sổ riêng.** So mở bằng trình duyệt với làm app riêng, rồi chọn.
   - Vùng: `docs/dev-window.md`
   - Chờ: P7-2
@@ -479,6 +482,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `.github/workflows/release.yml`
   - Chờ: P7-4 tới P7-6
   - Xong khi: chạy thử với bản nháp. Chủ dự án bấm mới công khai.
+  - Đã viết (2026-12-29), chưa chạy lần nào: gắn thẻ là có bản nháp. Chưa công khai trước khi qua S5-7.
 - [ ] **P7-8 Báo bản mới.** Hỏi trước khi kiểm tra, không tự cài.
   - Vùng: `floor-server/src/update.rs`
   - Chờ: P7-7

@@ -1,9 +1,13 @@
 use super::*;
 use floor_core::{
     store::Told,
-    wire::{AskAnswer, MergeState, Paper, PlanPart, Role, RunState, Step, StepState, Trust},
+    wire::{
+        AskAnswer, MergeState, Paper, PlanPart, Role, RunState, Skill, SkillFrom, Step, StepState,
+        Trust,
+    },
 };
-use floor_model::fake::Fake;
+use floor_model::{Count, Hear, Question, Reply, fake::Fake};
+use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::TempDir;
@@ -1262,4 +1266,84 @@ fn the_network_opens_for_the_one_command_that_got_a_yes_and_never_for_the_tests(
         assert!(printed.contains(wanted), "{wanted}: {printed}");
     }
     assert!(!printed.contains("three=undefined"), "{printed}");
+}
+
+/// Writes down what every thread was told before it began.
+struct Ear {
+    maker: Fake,
+    heard: Arc<Mutex<HashMap<String, String>>>,
+}
+
+impl Maker for Ear {
+    fn name(&self) -> &str {
+        "ear"
+    }
+
+    fn ask<'a>(&'a self, question: &'a Question, hear: Hear<'a>) -> BoxFuture<'a, Result<Reply>> {
+        lock(&self.heard).insert(question.thread.clone(), question.system.clone());
+        self.maker.ask(question, hear)
+    }
+
+    fn price(&self, model: &str, count: &Count) -> Option<f64> {
+        self.maker.price(model, count)
+    }
+}
+
+/// What everybody was told in a whole job, by thread. The team is changed after the plan and before the yes.
+fn told_with(change: impl Fn(&mut PutCrew)) -> (HashMap<String, String>, Desk) {
+    let desk = Desk::new(&serde_json::from_str(REPAIR).unwrap());
+    let heard = Arc::<Mutex<HashMap<String, String>>>::default();
+    desk.team().set_maker(Some(Arc::new(Ear {
+        maker: Fake::read(REPAIR).unwrap(),
+        heard: heard.clone(),
+    })));
+    desk.job(|_| ()).unwrap();
+    desk.until_job(&JobState::Approval);
+    let Crew { mates, skills, .. } = desk.team().crew().unwrap();
+    let mut crew = PutCrew { mates, skills };
+    change(&mut crew);
+    desk.team().put_crew(crew).unwrap();
+    desk.team().approve("j1", desk.plan(1)).unwrap();
+    desk.until_job(&JobState::Ready);
+    (lock(&heard).clone(), desk)
+}
+
+#[test]
+fn a_skill_reaches_whoever_carries_it_and_changes_nothing_for_the_others() {
+    let (plain, _) = told_with(|_| ());
+    let (taught, desk) = told_with(|crew| {
+        crew.skills.push(Skill {
+            id: "names".into(),
+            name: "Names".into(),
+            about: String::new(),
+            text: "Say what it is.".into(),
+            from: SkillFrom::Own,
+        });
+        let checker = crew
+            .mates
+            .iter_mut()
+            .find(|mate| mate.id == CHECKER)
+            .unwrap();
+        checker.name = "Mít".into();
+        checker.skills = vec!["names".into()];
+    });
+    assert_eq!(plain.len(), taught.len());
+    assert!(plain.keys().any(|thread| thread.contains("coder")));
+    for (thread, words) in &taught {
+        if thread.contains("checker") {
+            assert!(words.starts_with(&plain[thread]), "{thread}");
+            assert!(words.contains("Say what it is."), "{thread}");
+        } else {
+            assert_eq!(words, &plain[thread], "{thread}");
+        }
+    }
+    let last = desk.all(|one| match &one.body {
+        EventBody::Agent { agent } if agent.id == CHECKER => Some(agent.clone()),
+        _ => None,
+    });
+    let last = last.last().unwrap();
+    assert_eq!(
+        (last.name.as_str(), last.skills.as_slice()),
+        ("Mít", &["Names".to_owned()][..])
+    );
 }

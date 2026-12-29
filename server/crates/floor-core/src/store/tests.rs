@@ -57,6 +57,7 @@ fn agent(state: AgentState) -> EventBody {
             doing: "src/cart.js".into(),
             waits_for: Vec::new(),
             spend: cost(None),
+            skills: Vec::new(),
         },
     }
 }

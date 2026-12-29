@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, Check, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Ban, Check, FlaskConical, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DevWords } from "@/content/dev";
 import type { Link } from "@/dev/client";
+import { useMakers } from "@/dev/makers";
 import { paneStyle, usePanes } from "@/dev/panes";
 import type { Health, Project } from "@/dev/wire";
+import type { Lang } from "@/team/jobs";
+import { DevMakers } from "../DevMakers";
 import { DevPanes } from "../DevPanes";
 import { DevScene } from "../DevScene";
 
-type Props = { words: DevWords; link: Link; known: Project[]; onOpen: (project: Project) => void; onError: (error: unknown) => void };
+type Props = { words: DevWords; lang: Lang; link: Link; known: Project[]; onOpen: (project: Project) => void; onPractise: () => void; onError: (error: unknown) => void };
 
 /** Which folder to work in, in the same desk as everything after it. Only a real server asks for this: the demo has one project. */
-export function DevOpen({ words, link, known, onOpen, onError }: Props) {
+export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError }: Props) {
   const { open: say } = words;
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,6 +23,7 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
   /** Opened, and there is something to say about it first. */
   const [found, setFound] = useState<Project | null>(null);
   const panes = usePanes();
+  const makers = useMakers(link);
   const start = useRef<HTMLButtonElement>(null);
   useEffect(() => { link.call<Project[]>("GET", "/projects").then(setLast, (error) => { setLast([]); onError(error); }); link.call<Health>("GET", "/health").then(setHealth, () => {}); }, [link, onError]);
   useEffect(() => { start.current?.focus(); }, [found]);
@@ -35,6 +39,7 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
   const all = [...(last ?? []).map((one) => known.find(({ id }) => id === one.id) ?? one), ...known.filter(({ id }) => last && !last.some((one) => one.id === id))];
   const git = (project: Project) => (project.git ? <span className="flex items-center gap-1 whitespace-nowrap text-[var(--dim)]"><GitBranch size={12} aria-hidden />{project.git.branch ?? words.top.noBranch}{project.git.dirty ? <b title={words.top.dirty(project.git.dirty)} className="font-semibold text-[var(--sun)]">±{project.git.dirty}</b> : null}</span> : <span className="text-[var(--dim)]">{words.top.noGit}</span>);
   const rule = (Icon: typeof Check, look: string, title: string, lines: string[]): ReactNode => <div className="dev-open-rule"><h3 className="flex items-center gap-1.5 font-semibold text-white"><Icon size={13} aria-hidden className={look} />{title}</h3><ul className="mt-1 grid gap-1">{lines.map((line) => <li key={line}>{line}</li>)}</ul></div>;
+  const need = (what: string, where: string) => <p className="flex gap-2 text-[#ffe3a1]"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span>{what} <a href={where} target="_blank" rel="noreferrer" className="text-[var(--blue)] underline">{words.practice.get}</a></span></p>;
   const Shield = health?.sandbox.available ? ShieldCheck : ShieldAlert;
 
   return (
@@ -75,6 +80,16 @@ export function DevOpen({ words, link, known, onOpen, onError }: Props) {
             <div className="dev-open-keys mt-3 flex gap-2"><button ref={start} type="button" onClick={() => onOpen(found)} className="key">{say.anyway}</button><button type="button" onClick={() => setFound(null)} className="soft">{say.other}</button></div>
           </div>
         ) : null}
+        <div className="dev-open-start grid flex-none border-b xl:grid-cols-[minmax(17rem,1fr)_minmax(0,2.6fr)]">
+          <section aria-label={words.practice.title} className="dev-open-practice grid content-start justify-items-start gap-2 px-5 py-4 max-xl:border-b xl:border-r">
+            <h2 className="text-[15px] font-semibold text-white">{words.practice.title}</h2>
+            <p>{words.practice.what}</p>
+            <button type="button" onClick={onPractise} disabled={health?.git === false} className="key"><FlaskConical size={13} aria-hidden />{words.practice.go}</button>
+            {health && !health.git ? need(words.practice.noGit, "https://git-scm.com/downloads") : null}
+            {health && !health.node ? need(words.practice.noNode, "https://nodejs.org/en/download") : null}
+          </section>
+          <section aria-label={words.makers.title} className="dev-open-makers min-w-0 px-5 py-4"><h2 className="mb-3 text-[15px] font-semibold text-white">{words.makers.title}</h2><DevMakers {...{ words, lang, link }} desk={makers} /></section>
+        </div>
         <div className="dev-open-rules flex-none px-5 py-4">
           <p className="max-w-[110ch] text-[14px] text-white">{say.what}</p>
           {health ? <p className="mt-1.5 flex max-w-[110ch] gap-2 text-[#ffe3a1]"><ShieldAlert size={14} aria-hidden className="mt-1 shrink-0" /><span>{say.practice}</span></p> : null}

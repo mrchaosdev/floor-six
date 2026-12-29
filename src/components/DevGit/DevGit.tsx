@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, GitBranch, Plus, RotateCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, GitBranch, Plus, RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ago, rowTall, useDesk, useRows } from "@/dev/desk";
 import { inkOf } from "@/dev/faces";
-import { usePanes } from "@/dev/panes";
 import { errorOf, type DevError } from "@/dev/client";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Agent, GitFile, GitLog, GitStatus } from "@/dev/wire";
 import { DevHint } from "../DevHint";
-import { DevPanes } from "../DevPanes";
 import { MARK } from "../DevDiff/mark";
 
 type Whose = { file: GitFile; agent: Agent | null; me: boolean };
 
 /** What changed in the project and is not committed yet: yours, and what came from agents. */
-export function DevGit() {
-  const { link, project, store, book, books, docs, words, lang, tell, open, tree } = useDesk();
+export function DevGit({ head }: { head: ReactNode }) {
+  const { link, project, store, books, docs, words, lang, tell, open, tree } = useDesk();
   const { git: say } = words;
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [log, setLog] = useState<GitLog | null>(null);
@@ -23,8 +21,6 @@ export function DevGit() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
-  const { sizes } = usePanes();
-  const [shut, setShut] = useState(() => innerHeight < 800);
   const git = useCallback(<T,>(what: string, body?: unknown) => link.call<T>("POST", `/projects/${project.id}/git/${what}`, body), [link, project.id]);
 
   const turn = useRef(0);
@@ -72,27 +68,28 @@ export function DevGit() {
   const commit = async () => { if (text.trim() && staged.length && await run("commit", { message: text.trim() })) setText(""); };
 
   return (
-    <section aria-label={say.title} className="dev-git relative flex min-h-0 flex-none flex-col border-t" style={shut ? undefined : { [sizes.git ? "height" : "maxHeight"]: "var(--pane-git)" }}>
-      {shut ? null : <DevPanes id="git" words={words} />}
+    <section aria-label={say.title} className="dev-git flex min-h-0 flex-1 flex-col">
       <div className="dev-git-head head">
-        <button type="button" data-part="git" aria-expanded={!shut} onClick={() => setShut(!shut)} className="flex h-full items-center gap-1.5"><ChevronDown size={13} aria-hidden className={cn("text-[var(--dim)]", shut && "-rotate-90")} />{say.title}{files.length ? <span className="font-medium text-[var(--sun)]">±{files.length}</span> : null}</button>
+        {head}
         <DevHint about="git" words={words} />
-        {status ? (naming ? (
-          <form onSubmit={(event) => { event.preventDefault(); const branch = String(new FormData(event.currentTarget).get("branch") ?? "").trim(); if (branch) void run("switch", { branch, create: true }).then((done) => { if (done) setNaming(false); }); }} className="dev-git-new ml-auto flex min-w-0 flex-1 items-center pl-2">
+        <button type="button" onClick={() => void read()} title={say.again} aria-label={say.again} className="icon"><RotateCw size={13} /></button>
+      </div>
+      {status ? <div className="dev-git-branch mx-2 mb-1 flex h-[28px] flex-none items-center pointer-coarse:h-11">
+        {naming ? (
+          <form onSubmit={(event) => { event.preventDefault(); const branch = String(new FormData(event.currentTarget).get("branch") ?? "").trim(); if (branch) void run("switch", { branch, create: true }).then((done) => { if (done) setNaming(false); }); }} className="dev-git-new flex min-w-0 flex-1 items-center">
             <input name="branch" autoFocus aria-label={say.newBranch} placeholder={say.newBranch} spellCheck={false} onKeyDown={(event) => { if (event.key === "Escape") setNaming(false); }} className="field code h-[24px] w-full py-0 text-[12px]" />
             <button type="submit" title={say.make} aria-label={say.make} className="icon"><Check size={13} /></button>
           </form>
         ) : (
-          <span className="ml-auto flex min-w-0 items-center">
+          <>
             <GitBranch size={12} aria-hidden className="shrink-0 text-[var(--dim)]" />
-            <select value={status.branch ?? ""} disabled={busy} onChange={(event) => void run("switch", { branch: event.target.value, create: false })} aria-label={say.branch} className="code min-w-0 bg-transparent px-1 text-[12px] font-normal hover:text-white [&_option]:bg-[var(--t1)]">{status.branch === null ? <option value="">{words.top.noBranch}</option> : null}{status.branches.map((name) => <option key={name}>{name}</option>)}</select>
+            <select value={status.branch ?? ""} disabled={busy} onChange={(event) => void run("switch", { branch: event.target.value, create: false })} aria-label={say.branch} className="code min-w-0 flex-1 bg-transparent px-1 text-[12px] font-normal hover:text-white [&_option]:bg-[var(--t1)]">{status.branch === null ? <option value="">{words.top.noBranch}</option> : null}{status.branches.map((name) => <option key={name}>{name}</option>)}</select>
             {status.ahead || status.behind ? <span title={say.apart(status.ahead, status.behind)} className="text-[12px] font-normal whitespace-nowrap text-[var(--dim)]">{status.ahead ? `↑${status.ahead}` : ""}{status.behind ? `↓${status.behind}` : ""}</span> : null}
             <button type="button" onClick={() => setNaming(true)} title={say.newBranch} aria-label={say.newBranch} className="icon"><Plus size={13} /></button>
-            <button type="button" onClick={() => void read()} title={say.again} aria-label={say.again} className="icon"><RotateCw size={12} /></button>
-          </span>
-        )) : null}
-      </div>
-      {shut ? null : none ? <p className="px-3 text-[var(--dim)]">{words.errors.noGit.join(" ")}</p> : (
+          </>
+        )}
+      </div> : null}
+      {none ? <p className="px-3 text-[var(--dim)]">{words.errors.noGit.join(" ")}</p> : (
         <>
           {files.length ? (
             <form onSubmit={(event) => { event.preventDefault(); void commit(); }} className="dev-git-commit flex flex-none items-stretch gap-1.5 px-3 pb-2">
@@ -123,8 +120,7 @@ export function DevGit() {
               </div>
             ) : null; })}
             {log?.commits.length ? <h3 className="px-3 pt-2 pb-0.5 text-[12px] text-[var(--dim)]">{files.length ? say.before : say.clean}</h3> : null}
-            {/* Before the first job the log tells the rest of the story. */}
-            <ul>{(book ? log?.commits : log?.commits.slice(0, 1))?.map(({ id, subject, author, at }) => <li key={id} title={`${id.slice(0, 8)} · ${author}`} className="flex items-baseline gap-2 px-3 py-0.5"><span className="code text-[11px] text-[var(--dim)]">{id.slice(0, 7)}</span><span className="min-w-0 flex-1 truncate">{subject}</span><span className="shrink-0 text-[11px] text-[var(--dim)]">{ago(at, lang)}</span></li>)}</ul>
+            <ul>{log?.commits.map(({ id, subject, author, at }) => <li key={id} title={`${id.slice(0, 8)} · ${author}`} className="flex items-baseline gap-2 px-3 py-0.5"><span className="code text-[11px] text-[var(--dim)]">{id.slice(0, 7)}</span><span className="min-w-0 flex-1 truncate">{subject}</span><span className="shrink-0 text-[11px] text-[var(--dim)]">{ago(at, lang)}</span></li>)}</ul>
           </div>
         </>
       )}

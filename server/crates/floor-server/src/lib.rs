@@ -4,4 +4,5 @@ pub mod events;
 pub mod guard;
 pub mod http;
 pub mod log;
+pub mod safe;
 pub mod watches;

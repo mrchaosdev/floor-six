@@ -8,7 +8,7 @@ export type Beat = {
   /** The files of this agent from here on. */
   files?: Files;
 };
-export type Cast = Record<string, Omit<Agent, "state" | "doing" | "waitsFor" | "spend">>;
+export type Cast = Record<string, Omit<Agent, "state" | "doing" | "waitsFor" | "spend" | "skills">>;
 
 const COUPONS = "src/coupons.js", TAX = "src/tax.js", MONEY = "src/money.js", COUPON_TEST = "test/coupons.test.js", MONEY_TEST = "test/money.test.js";
 const HEAD = `/** Coupons that can be used together. \`off\` is a share of what is left to pay. */
@@ -109,7 +109,7 @@ export function story(lang: Lang): Beat[] {
   /** The state of an agent. Every turn costs something. */
   const is = (id: string, state: Agent["state"], doing: string, wait = 500, waitsFor: string[] = []): Beat => {
     const n = (turns[id] = (turns[id] ?? 0) + (state === "waiting" ? 0 : 1));
-    return { wait, agent: id, body: { kind: "agent", agent: { ...cast[id], state, doing, waitsFor, spend: { input: 2100 * n, cached: 900 * n, output: 310 * n, usd: Number((usd[id] * n).toFixed(3)) } } } };
+    return { wait, agent: id, body: { kind: "agent", agent: { ...cast[id], state, doing, waitsFor, skills: [], spend: { input: 2100 * n, cached: 900 * n, output: 310 * n, usd: Number((usd[id] * n).toFixed(3)) } } } };
   };
   const steps: Record<string, number> = {};
   const step = (id: string, tool: string, title: string, wait = 700, detail: string | null = null): Beat => ({ wait, agent: id, body: { kind: "step", step: { n: (steps[id] = (steps[id] ?? 0) + 1), tool, title, state: "ok", detail } } });

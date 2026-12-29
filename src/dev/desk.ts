@@ -9,6 +9,8 @@ import type { TabId } from "./tabs";
 import type { TreeModel } from "./tree";
 import type { Problem } from "./problems";
 import type { Tested } from "./tests";
+import type { CrewDesk } from "./crew";
+import type { MakersDesk } from "./makers";
 
 export type Question = { title: string; text: string; /** Shown whole, in the font of code. */ code?: string; answers: { id: string; label: string; look?: "main" | "danger" }[] };
 export type Place = { line: number; column?: number };
@@ -48,6 +50,12 @@ export type Desk = {
   /** Brings a part of the desk into view and puts the keyboard there. */
   goTo(part: Part): void;
   books: Book[];
+  /** Who is in the team, with their models and skills. */
+  crew: CrewDesk;
+  /** Which AI is connected. */
+  makers: MakersDesk;
+  /** Opens a new copy of the sample project, where agents may work. */
+  practise(): void;
   chooseJob(id: string): void;
   /** Notes that were written and not sent yet, for the job that is shown. */
   pinned: NewNote[];

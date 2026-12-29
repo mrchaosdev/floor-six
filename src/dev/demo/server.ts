@@ -1,18 +1,20 @@
-import type { Agent, ApiError, Approve, Control, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, NewJob, NewNotes, Note, Project, PutLimit, Terminal } from "../wire.ts";
+import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, Makers, Model, NewJob, NewNotes, Note, Project, PutCrew, PutLimit, Terminal } from "../wire.ts";
 import { diffOf, eolOf } from "../diff.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
 
 type Text = Record<string, string>;
 export type Reply = { status: number; body?: unknown };
-type Options = { files: Text; lang?: Lang; name?: string; /** 2 is twice as fast. */ rate?: number; /** The maker says no to the key. */ badKey?: boolean };
+type Options = { files: Text; lang?: Lang; name?: string; /** 2 is twice as fast. */ rate?: number; /** The maker says no to the key. */ badKey?: boolean; /** Where the team is kept from one visit to the next. */ kept?: { read(): string | null; write(text: string): void } };
 
-const ERRORS: Partial<Record<ErrorCode, number>> = { badRequest: 400, outside: 403, notFound: 404, changed: 409, exists: 409, noGit: 409, gitRefused: 409, notNow: 409, internal: 500 };
+const ERRORS: Partial<Record<ErrorCode, number>> = { badRequest: 400, outside: 403, notFound: 404, changed: 409, exists: 409, noGit: 409, gitRefused: 409, notNow: 409, notAllowed: 403, internal: 500 };
 class Refused extends Error {
   code: ErrorCode;
   constructor(code: ErrorCode, message: string) { super(message); this.code = code; }
 }
 const stampOf = (text: string) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
+/** With the prices of `src/team/cost.ts`, which a test compares. */
+const MODELS: Model[] = ([["claude-haiku-5-5", 0.1, 0.5, 0.01], ["claude-sonnet-5-6", 2, 10, 0.1], ["claude-opus-5-6", 4, 20, 0.2], ["claude-fable-5-2", 8, 40, 0.2]] as const).map(([name, input, output, cached]) => ({ name, maker: "claude", price: { input, output, cached } }));
 const NONE = { input: 0, cached: 0, output: 0, usd: 0 };
 
 /**
@@ -62,7 +64,10 @@ export class DemoServer {
   private terminals = new Map<string, Terminal>();
   private count = 0;
 
-  constructor({ files, lang = "en", name = "corner-shop", rate = 1, badKey = false }: Options) {
+  constructor({ files, lang = "en", name = "corner-shop", rate = 1, badKey = false, kept }: Options) {
+    // What was kept goes through the same checks, and is forgotten when it does not pass.
+    try { const text = kept?.read(); if (text) this.putCrew(JSON.parse(text) as PutCrew); } catch { /* the usual team */ }
+    this.shelf = kept;
     this.lang = lang; this.rate = rate; this.badKey = badKey;
     this.first = { ...files }; this.head = { ...files }; this.index = { ...files }; this.disk = { ...files };
     this.project = { id: "p1", name, path: `/demo/${name}`, languages: ["JavaScript"], test: "npm test", git: { branch: "main", dirty: 0 } };
@@ -83,6 +88,22 @@ export class DemoServer {
 
   /** One call of `docs/dev-api.md`. `path` comes with its query and without `/api/dev`. */
   private limit: number | null = null;
+  private shelf: Options["kept"];
+  private crew: PutCrew = { mates: ["hai", "teo", "tun", "ti", "bom"].map((id) => { const { name, role, model } = cast[id]; return { id, name, role, model, skills: [] }; }), skills: [] };
+  private team(): Crew { return { ...this.crew, models: MODELS }; }
+
+  private putCrew({ mates, skills }: PutCrew): Crew {
+    const no = (why: string) => new Refused("badRequest", why);
+    const of = (role: string) => mates.filter((mate) => mate.role === role).length;
+    if (of("lead") !== 1 || of("checker") !== 1 || of("coder") < 1 || of("coder") > 6 || of("scout")) throw no("This team cannot work.");
+    if (new Set(mates.map(({ id }) => id)).size < mates.length || new Set(mates.map(({ name }) => name.trim().toLowerCase())).size < mates.length || mates.some(({ id, name }) => !/^[a-z0-9-]{1,40}$/.test(id) || !name.trim() || [...name.trim()].length > 12)) throw no("Everybody needs an id and a name of their own.");
+    if (skills.some(({ id, name, text }) => !/^[a-z0-9-]{1,40}$/.test(id) || !name.trim() || !text.trim())) throw no("A skill needs a name and some words.");
+    const { models } = this.team(), known = new Set(skills.map(({ id }) => id));
+    if (mates.some((mate) => !models.some(({ name }) => name === mate.model) || mate.skills.some((id) => !known.has(id)))) throw no("There is no such model or skill.");
+    this.crew = { mates: mates.map((mate) => ({ ...mate, name: mate.name.trim() })), skills: skills.filter(({ from }) => from === "own") };
+    this.shelf?.write(JSON.stringify(this.crew));
+    return this.team();
+  }
 
   handle(method: string, path: string, body?: unknown): Reply {
     try {
@@ -99,7 +120,7 @@ export class DemoServer {
 
   private answer(method: string, [what, id, sub, more]: string[], query: URLSearchParams, body: unknown): unknown {
     const at = `${method} ${what}${sub ? `/${sub}` : ""}`;
-    if (at === "GET health") return { version: "demo", os: "demo", sandbox: { available: false, network: false, how: "Nothing runs in the demo." } };
+    if (at === "GET health") return { version: "demo", os: "demo", git: true, node: true, sandbox: { available: false, network: false, how: "Nothing runs in the demo." } };
     if (at === "POST projects") { this.say({ kind: "project", project: this.now() }); return this.now(); }
     if (at === "GET projects") return [this.now()];
     if (what === "projects") {
@@ -114,15 +135,18 @@ export class DemoServer {
       this.limit = usd;
       return undefined;
     }
-    if (what === "keys") { if (method === "GET") return [{ maker: "claude", saved: !this.badKey }]; return undefined; }
+    if (at === "GET crew") return this.team();
+    if (at === "PUT crew") return this.putCrew(body as PutCrew);
+    if (at === "POST practice") return this.now();
+    if (what === "makers") { if (method === "GET") return { safe: null, script: true, claude: "none", own: null } satisfies Makers; throw new Refused("notAllowed", "The demo asks no real model."); }
     if (at === "POST jobs") return this.start(body as NewJob);
     if (at === "GET jobs") return [...this.jobs.values()].reverse();
     if (at === "POST asks") {
       const { answer } = body as { answer: "once" | "job" | "no" };
       const asked = this.events.some((event) => event.job === this.job?.id && event.body.kind === "ask" && event.body.ask.id === id);
-      if (this.opened.has(id) || !asked || this.stopped.has("teo")) throw new Refused("notNow", "This was answered already.");
+      if (this.opened.has(id) || !asked || this.stopped.has(this.parts.get("teo") ?? "teo")) throw new Refused("notNow", "This was answered already.");
       this.opened.add(id);
-      this.say({ kind: "answered", ask: id, answer }, "teo");
+      this.say({ kind: "answered", ask: id, answer }, this.parts.get("teo") ?? "teo");
       this.next();
       return undefined;
     }
@@ -330,7 +354,7 @@ export class DemoServer {
     this.job = { id: `j${++this.count}`, project: "p1", text: given.text, state: "planning", trust: given.trust, budget: given.budget, spend: { ...NONE }, created: Date.now() };
     this.agents.clear(); this.stopped.clear(); this.held.clear(); this.opened.clear();
     this.work = {}; this.kept = { ...this.disk }; this.accepted = null; this.paused = false;
-    this.beats = story(this.lang);
+    this.beats = this.played();
     this.set("planning");
     if (this.badKey) {
       this.beats = [];
@@ -338,6 +362,19 @@ export class DemoServer {
       this.set("failed");
     } else this.next();
     return this.job;
+  }
+
+  /** Who plays whom. Somebody who was sent home does not come back for the recording as long as somebody new can take their place. */
+  private parts = new Map<string, string>();
+  private played(): Beat[] {
+    const coders = this.crew.mates.flatMap(({ id, role }) => (role === "coder" ? [id] : [])), free = coders.filter((id) => !(id in cast));
+    this.parts = new Map(Object.keys(cast).filter((id) => cast[id].role === "coder" && !coders.includes(id)).flatMap((id) => { const other = free.shift(); return other ? [[id, other] as const] : []; }));
+    const swap = (it: unknown): unknown => {
+      if (typeof it === "string") return this.parts.get(it) ?? it.replace(/^(floors\/j\d+-)(\w+)$/, (_, floor: string, id: string) => floor + (this.parts.get(id) ?? id));
+      if (Array.isArray(it)) return it.map(swap);
+      return it && typeof it === "object" ? Object.fromEntries(Object.entries(it).map(([name, value]) => [name, swap(value)])) : it;
+    };
+    return this.parts.size ? swap(story(this.lang)) as Beat[] : story(this.lang);
   }
 
   /** The one job repairs a mistake, so to play it again the mistake has to be there again. What you changed yourself stays. */
@@ -356,7 +393,7 @@ export class DemoServer {
     while (beat?.agent && this.stopped.has(beat.agent)) { this.beats.shift(); beat = this.beats[0]; }
     if (!beat) { this.finish(); return; }
     if (beat.gate) {
-      const skipped = beat.gate !== "approve" && this.stopped.has("teo");
+      const skipped = beat.gate !== "approve" && this.stopped.has(this.parts.get("teo") ?? "teo");
       if (!skipped && !this.opened.has(beat.gate)) { if (beat.gate === "approve") this.set("approval"); return; }
       this.beats.shift();
       this.next();
@@ -374,6 +411,8 @@ export class DemoServer {
     this.timer = setTimeout(() => {
       this.beats.shift();
       if (beat.files && beat.agent) this.work[beat.agent] = { ...this.work[beat.agent], ...beat.files };
+      // The names are yours, the rest is as it was recorded.
+      if (beat.body?.kind === "agent") { const { agent } = beat.body; beat.body = { kind: "agent", agent: { ...agent, name: this.crew.mates.find(({ id }) => id === agent.id)?.name ?? agent.name } }; }
       if (beat.body?.kind === "agent") this.agents.set(beat.body.agent.id, beat.body.agent);
       if (beat.body?.kind === "merge" && this.job?.state === "working") this.set("merging");
       if (beat.body) this.say(beat.body, beat.agent ?? null);
@@ -444,7 +483,7 @@ export class DemoServer {
     if (["ready", "accepted", "stopped", "failed"].includes(job.state)) throw new Refused("notNow", "This job is not running.");
     const change = (id: string, state: Agent["state"]) => { const one = this.agents.get(id); if (one) { this.agents.set(id, { ...one, state }); this.say({ kind: "agent", agent: { ...one, state } }, id); } };
     if (agent) {
-      if (!(agent in cast)) throw new Refused("notFound", "There is no such agent.");
+      if (!(agent in cast) && !this.agents.has(agent)) throw new Refused("notFound", "There is no such agent.");
       if (action === "stop") { this.stopped.add(agent); this.held.delete(agent); change(agent, "stopped"); }
       if (action === "pause") { this.held.add(agent); change(agent, "paused"); }
       if (action === "resume") { this.held.delete(agent); change(agent, "working"); }

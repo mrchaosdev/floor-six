@@ -2,8 +2,10 @@
 
 use crate::{
     budget::Budget,
+    crew::{Barracks, Squad},
     failures::Red,
-    live::{CHECKER, CODERS, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, name_of, now},
+    live::{CHECKER, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, now},
+    makers::Makers,
     plan::arrange,
     practice,
     work::{Record, build, folder, guarded, think},
@@ -12,11 +14,11 @@ use floor_core::{
     problem::Result,
     store::Store,
     wire::{
-        AgentState, AnswerAsk, ApiError, Control, ControlAction, Diff, ErrorCode, EventBody, Job,
-        JobState, NewJob, NewNotes, Note, Plan,
+        AgentState, AnswerAsk, ApiError, Control, ControlAction, Crew, Diff, ErrorCode, EventBody,
+        Job, JobState, NewJob, NewNotes, Note, Plan, PutCrew,
     },
 };
-use floor_model::{Count, Hear, Maker, Question, Reply};
+use floor_model::Maker;
 use floor_repo::{
     accept::{self, made},
     checkpoint::{forward, go_back, take_back},
@@ -29,7 +31,6 @@ use floor_tools::{
     policy::{Policy, Rules},
     sandbox::Holder,
 };
-use futures_util::future::BoxFuture;
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -56,35 +57,6 @@ fn nobody() -> ApiError {
     ApiError::new(ErrorCode::NotFound, "Nobody here is called that.")
 }
 
-/// Whoever is the maker at the moment. A key may come or go while a job rests.
-#[derive(Default)]
-struct Hand(Mutex<Option<Arc<dyn Maker>>>);
-
-impl Hand {
-    fn now(&self) -> Result<Arc<dyn Maker>> {
-        lock(&self.0).clone().ok_or_else(|| {
-            ApiError::new(
-                ErrorCode::BadKey,
-                "There is no key for a model yet. Add one in the settings.",
-            )
-        })
-    }
-}
-
-impl Maker for Hand {
-    fn name(&self) -> &str {
-        "whoever there is a key for"
-    }
-
-    fn ask<'a>(&'a self, question: &'a Question, hear: Hear<'a>) -> BoxFuture<'a, Result<Reply>> {
-        Box::pin(async move { self.now()?.ask(question, hear).await })
-    }
-
-    fn price(&self, model: &str, count: &Count) -> Option<f64> {
-        self.now().ok()?.price(model, count)
-    }
-}
-
 /// The jobs that somebody works on right now.
 type Busy = Arc<Mutex<Vec<String>>>;
 
@@ -95,10 +67,10 @@ pub struct Team {
     projects: Arc<Projects>,
     /// Our own folder.
     data: PathBuf,
-    models: Models,
+    crew: Barracks,
     tell: Tell,
     handle: Handle,
-    hand: Arc<Hand>,
+    makers: Arc<Makers>,
     live: Mutex<HashMap<String, Arc<Live>>>,
     busy: Busy,
     /// Locks the commands of agents into their folders.
@@ -118,16 +90,17 @@ impl Team {
         handle: Handle,
     ) -> Self {
         let data_sandbox = data.join("sandbox");
+        let makers = Arc::new(Makers::new(models));
         Self {
             budget: Arc::new(Budget::new(store.clone(), &data)),
             store,
             floors,
             projects,
+            crew: Barracks::new(&data, makers.clone()),
             data,
-            models,
             tell,
             handle,
-            hand: Arc::default(),
+            makers,
             live: Mutex::default(),
             busy: Arc::default(),
             turn: Mutex::default(),
@@ -141,8 +114,36 @@ impl Team {
         self
     }
 
+    /// The folder with the skills that the person has for other programs.
+    pub fn with_skills(mut self, home: PathBuf) -> Self {
+        self.crew.with_home(home);
+        self
+    }
+
+    pub fn crew(&self) -> Result<Crew> {
+        self.crew.now()
+    }
+
+    /// Counts for the next job, and for one of which the plan still waits for a yes.
+    pub fn put_crew(&self, wanted: PutCrew) -> Result<Crew> {
+        let _turn = self.turn();
+        self.crew.put(wanted)
+    }
+
+    /// The team as it is now, for a job that has not begun to change anything.
+    fn muster(&self, live: &Live) -> Result<()> {
+        let crew = self.crew.ready()?;
+        crew.keep(&folder(&self.data, &live.id))?;
+        live.set_crew(crew);
+        Ok(())
+    }
+
     pub fn set_maker(&self, maker: Option<Arc<dyn Maker>>) {
-        *lock(&self.hand.0) = maker;
+        self.makers.set_usual(maker);
+    }
+
+    pub fn makers(&self) -> &Arc<Makers> {
+        &self.makers
     }
 
     /// The most money for a day, and what is spent of it.
@@ -175,8 +176,12 @@ impl Team {
             project,
             floors: self.floors.clone(),
             data: self.data.clone(),
-            maker: self.hand.clone(),
-            models: self.models.clone(),
+            maker: self.makers.clone(),
+            models: self.makers.roles(),
+            crew: match Squad::kept(&folder(&self.data, id))? {
+                Some(crew) => crew,
+                None => self.crew.ready()?,
+            },
             handle: self.handle.clone(),
             budget: self.budget.clone(),
             store: self.store.clone(),
@@ -195,7 +200,7 @@ impl Team {
     /// Whether work may begin at all.
     fn may_begin(&self, project: &Root) -> Result<()> {
         practice::check(project, &self.data)?;
-        self.hand.now()?;
+        self.makers.any()?;
         self.budget.may_spend()?;
         if lock(&self.busy).len() >= MOST {
             return Err(not_now(
@@ -258,7 +263,10 @@ impl Team {
         }
         let _turn = self.turn();
         self.may_begin(&project)?;
+        // Before anything is written down, so that a skill that is gone leaves no job behind.
+        let crew = self.crew.ready()?;
         let job = self.store.new_job(&wanted, now())?;
+        crew.keep(&folder(&self.data, &job.id))?;
         let live = self.live(&job.id)?;
         // The store has written it down by itself, and the page does not know it yet.
         live.again();
@@ -284,8 +292,9 @@ impl Team {
                 "There is a newer plan than this one.",
             ));
         }
-        let mut plan = arrange(plan)?;
+        let mut plan = arrange(plan, &self.crew.ready()?.coders())?;
         self.may_begin(&live.project)?;
+        self.muster(&live)?;
         let changed = plan != last;
         plan.version += u32::from(changed);
         let mut record = Record::read(&self.data, id)?;
@@ -371,7 +380,7 @@ impl Team {
         }
         for note in &wanted.notes {
             let agent = note.agent.as_str();
-            if ![LEAD, CHECKER].contains(&agent) && !CODERS.iter().any(|(id, _)| *id == agent) {
+            if !live.crew().has(agent) {
                 return Err(nobody());
             }
             if note.text.trim().is_empty() || note.text.len() > LONGEST {
@@ -406,6 +415,7 @@ impl Team {
         }
         if !plan.is_empty() {
             let files = self.store.files(id)?;
+            self.muster(&live)?;
             self.think_again(&live, files, plan)?;
         }
         Ok(all)
@@ -537,7 +547,7 @@ impl Team {
             let (version, text) = self.last_summary(id)?;
             let more = format!(
                 "You took back what {} did since \"{}\". The tests were not run again after that.",
-                name_of(&mark.agent),
+                live.crew().name(&mark.agent),
                 mark.title
             );
             let text = format!("{text}\n\n{more}").trim().to_owned();

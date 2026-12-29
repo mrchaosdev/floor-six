@@ -37,7 +37,7 @@ A call that fails answers with a status and an `ApiError`:
 `GET /api/dev/health` gives `Health`. It is the only call that works without a token.
 
 ```json Health
-{"version":"0.1.0","os":"windows","sandbox":{"available":true,"how":"Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files is not blocked. Neither is the network: programs are only told not to use it.","network":false}}
+{"version":"0.1.0","os":"windows","git":true,"node":true,"sandbox":{"available":true,"how":"Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files is not blocked. Neither is the network: programs are only told not to use it.","network":false}}
 ```
 
 ## Projects
@@ -45,6 +45,7 @@ A call that fails answers with a status and an `ApiError`:
 | Call | Sends | Gives |
 |---|---|---|
 | `POST /api/dev/projects` | `OpenProject` | `Project`. Opening the same folder again gives the same `id` |
+| `POST /api/dev/practice` | | `Project`, a new copy of a small shop with mistakes in it. Agents only work on such copies for now |
 | `GET /api/dev/projects` | | `Project[]`, last opened first |
 | `GET /api/dev/projects/{id}/tree?path=` | | `Tree`, one folder. Follows `.gitignore`, and never shows `.git` |
 | `GET /api/dev/projects/{id}/find?q=` | | `Found`, files by name |
@@ -250,13 +251,30 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 {"files":null}
 ```
 
+## The team
+
+`GET /api/dev/crew` gives the `Crew`: who is in the team, the skills there are, and the models that can be chosen. `PUT /api/dev/crew` with `PutCrew` sets everybody at once and gives the `Crew` as it is then. It is kept in `crew.json` of our data folder.
+
+- One lead with the id `hai`, one checker with the id `bom`, and one to six who write code. Their ids are small letters, digits and `-`. No more than three work at the same time, however many there are.
+- It counts for the next job, and for one of which the plan still waits for a yes. After that a job keeps the team it began with. `approve` is refused when a part belongs to somebody who is gone.
+- The words of a skill go behind the usual words of whoever carries it, with every question. They do not change what an agent may do: commands go through the same rules. Without a skill the words are exactly the usual ones.
+- A skill with `from` `home` is a folder with a `SKILL.md` in `~/.claude/skills`. It is only read, and programs in that folder are not run. When one is gone that somebody carries, `POST /jobs` and `approve` answer `badRequest`. Skills in the project are not looked for: a stranger may have written them.
+
+```json Crew
+{"mates":[{"id":"hai","name":"Anh Hai","role":"lead","model":"claude-opus-5-6","skills":[]},{"id":"teo","name":"Tèo","role":"coder","model":"claude-sonnet-5-6","skills":["cause"]},{"id":"bom","name":"Bờm","role":"checker","model":"claude-sonnet-5-6","skills":[]}],"skills":[{"id":"cause","name":"Fix the cause","about":"For repairs.","text":"Find out why it goes wrong before you change anything.","from":"own"}],"models":[{"name":"claude-sonnet-5-6","maker":"claude","price":{"input":2.0,"output":10.0,"cached":0.1}},{"name":"our-model","maker":"own","price":null}]}
+```
+
+```json PutCrew
+{"mates":[{"id":"hai","name":"Anh Hai","role":"lead","model":"claude-opus-5-6","skills":[]},{"id":"teo","name":"Tèo","role":"coder","model":"claude-haiku-5-5","skills":[]},{"id":"bom","name":"Bờm","role":"checker","model":"claude-sonnet-5-6","skills":[]}],"skills":[]}
+```
+
 ## Money
 
 `GET /api/dev/limit` gives the `DayLimit`, and `PUT /api/dev/limit` with `PutLimit` sets it and gives `204`. It counts for all jobs of the last 24 hours together, and `null` takes it away. The `budget` of a job counts for that job alone.
 
 - When one of the two is reached, no model is asked again: a job that is going on gets a `trouble` with `budget`, and `POST /jobs`, `approve` and `resume` answer `budget` when it is the one of the day.
 - What an answer costs is only known when it is there. So the answers that are being written at that moment, up to three in each job, can still go a little over the limit.
-- With a limit, a model without a known price is not asked at all. Without one it is, and `usd` is then `null`.
+- With a limit, a model without a known price is not asked at all; the person can write one, see Makers. Without one it is, and `usd` is then `null`.
 
 ```json PutLimit
 {"usd":5.0}
@@ -268,16 +286,42 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 {"usd":5.0,"spend":{"input":5200,"cached":1000,"output":640,"usd":0.031}}
 ```
 
-## Keys
+## Makers
 
-`PUT /api/dev/keys/{maker}` with `PutKey` and `DELETE /api/dev/keys/{maker}` both give `204`. `GET /api/dev/keys` gives `KeyState[]`. No call gives a key back. `claude` is the only maker for now. A key is only kept in the memory of the server and is gone when it ends, so `saved` means that there is one. A server that plays a script instead of a model says `saved` and takes no key: `notAllowed`.
+Who thinks for the agents. Two can be connected at the same time: Claude with a key, and one address of the person that speaks the Chat Completions of OpenAI. Every agent has a model of one of them, and the question goes to whoever has that model.
 
-```json PutKey
-{"key":"not-a-real-key"}
+- `GET /api/dev/makers` gives `Makers`. Every call below that changes something gives the new one as well. No call gives a key back.
+- `PUT /api/dev/makers/claude` with `PutKey`, and `DELETE`.
+- `PUT /api/dev/makers/own` with `PutOwn`, and `DELETE`. The address goes up to and without `/chat/completions` and begins with `https://`, or with `http://` on this computer. Without a `key` the one from before stays, but only for the same address: a key never goes to an address it was not given for. An empty one means that none is needed.
+- `POST /api/dev/makers/own/models` with `LookOwn` asks the address for its models and gives `OwnModel[]`. It costs nothing. `notFound` means that the address has no such list, and the names have to be typed.
+- `POST /api/dev/makers/try` with `TryModel` asks one short question and gives `Tried`. It costs a little, so only a person starts it. A model without `tools` can talk but not work.
+- With `keep` a key goes to the place of the system for passwords, whose name is in `safe`: the Credential Manager of Windows or the keychain of macOS. Without it the key is only in the memory of the server and gone when that ends. It is never in a file of ours. On Windows that place is open to every program of the person, also to the commands of agents at low integrity (tried), so the page does not keep a key unless it is asked to. On Linux there is no `safe` yet, and `keep` gives `notAllowed`.
+- The address, the models and their prices are kept in `own.json` of our data folder. When the key is lost, `ready` is false.
+- A price is what the person typed, in dollars for a million tokens, and 0 is a price too. `null` means that nobody knows it. When an address does not say how many tokens it used, they are guessed from the length of the text, rather too many than too few.
+- A server that plays a script says so in `script` and takes no key: `notAllowed`.
+
+```json Makers
+{"safe":"Windows Credential Manager","script":false,"claude":"none","own":{"address":"https://api.example.com/v1","ready":true,"key":"safe","models":[{"name":"glm-5.3","price":{"input":1.0,"output":4.0,"cached":0.2}},{"name":"our-model","price":null}]}}
 ```
 
-```json KeyState
-{"maker":"claude","saved":true}
+```json PutKey
+{"key":"not-a-real-key","keep":true}
+```
+
+```json PutOwn
+{"address":"https://api.example.com/v1","key":null,"keep":true,"models":[{"name":"our-model","price":{"input":0.0,"output":0.0,"cached":0.0}}]}
+```
+
+```json LookOwn
+{"address":"https://api.example.com/v1","key":"not-a-real-key"}
+```
+
+```json TryModel
+{"model":"our-model"}
+```
+
+```json Tried
+{"tools":true,"spend":{"input":180,"cached":0,"output":20,"usd":0.0}}
 ```
 
 ## Events
@@ -306,7 +350,7 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 
 {"seq":5,"at":1798390800000,"job":"j1","agent":null,"body":{"kind":"plan","plan":{"version":1,"why":"One file, so one agent is enough.","parts":[]}}}
 
-{"seq":6,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"agent","agent":{"id":"teo","name":"Tèo","role":"coder","model":"claude-sonnet-5-6","state":"working","part":"a","doing":"src/cart.js","waitsFor":[],"spend":{"input":900,"cached":0,"output":120,"usd":null}}}}
+{"seq":6,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"agent","agent":{"id":"teo","name":"Tèo","role":"coder","model":"claude-sonnet-5-6","state":"working","part":"a","doing":"src/cart.js","waitsFor":[],"spend":{"input":900,"cached":0,"output":120,"usd":null},"skills":["Fix the cause"]}}}
 
 {"seq":7,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"step","step":{"n":1,"tool":"edit","title":"src/cart.js","state":"ok","detail":null}}}
 

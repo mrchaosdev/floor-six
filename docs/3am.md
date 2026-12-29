@@ -1,0 +1,50 @@
+# 3AM on your computer
+
+Tiếng Việt: [cai-3am.md](cai-3am.md)
+
+3AM is a desk for a small code project: files, editor, terminal, git and a team of agents. It opens in your browser and only answers your own computer.
+
+**What it cannot do yet:** agents only work on practice copies of a small sample project, not on your own code. Their tests are programs that could still read your files. Files, editor, terminal and git work in any folder.
+
+## With the program
+
+1. Download the file for your system from [Releases](https://github.com/mrchaosdev/floor-six/releases) and unpack it. When there is no release yet, take the way with the code below.
+2. Start `3am`. A window with text opens, and then the page in your browser. 3AM runs as long as that window is open.
+3. The program is not signed yet. Windows says that it does not know it: **More info**, then **Run anyway**. macOS refuses the first time: **System Settings**, **Privacy & Security**, **Open Anyway**. Only do this with a file from the page above. The `.sha256` next to it shows whether it arrived whole.
+
+You need [git](https://git-scm.com/downloads), and [Node.js](https://nodejs.org) for the tests of the practice project. Nothing is installed: to remove 3AM, disconnect the AI in it, delete the program and the data folder below.
+
+## With the code
+
+You need git, Node.js 22 or newer, and [Rust](https://rustup.rs) 1.96 or newer.
+
+```bash
+git clone https://github.com/mrchaosdev/floor-six
+cd floor-six
+npm run 3am:try
+```
+
+`3am:try` plays a whole job with prepared answers: no key and no cost. `npm run 3am` starts the real thing. The first start builds everything and takes some minutes. `npm run 3am:pack` makes the same file as in Releases.
+
+## Connect an AI
+
+On the first page, or later under **Settings**:
+
+- **Claude**, with a key from [platform.claude.com](https://platform.claude.com/keys/api-keys).
+- **Your own address**: any API that speaks the Chat Completions of OpenAI. Type the address up to `/v1`, the key, and press **Get its models**. When it has no such list, type the names.
+
+You can connect both and choose a model for each agent. **Try it** asks one short question and tells you whether the model can use tools. One that cannot is of no use to an agent.
+
+Write the price of your models, in dollars for a million tokens, 0 when it is free. Without a price a job with a money limit does not start with that model.
+
+The key is only in memory, so you type it again after each start, and the commands of agents cannot reach it. You can let it be remembered in the Credential Manager of Windows or the keychain of macOS, not yet on Linux. **On Windows a test or script that an agent runs could read it there** (tried), so give such a key a low limit at its maker. It is never in a file of 3AM. What the agents read is sent to the address you connected.
+
+## Where things are
+
+| System | Data folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Floor Six` |
+| macOS | `~/Library/Application Support/Floor Six` |
+| Linux | `~/.local/share/floor-six` |
+
+Jobs, practice copies, your team and a log are in there. `3am --help` shows the options, such as another port.

@@ -81,8 +81,8 @@ export function FloorSix() {
     return () => window.removeEventListener("beforeunload", stay);
   }, [paid]);
 
-  /** At three in the morning the desk of the developer takes the whole screen, unless a job from another page is on the floor. */
-  const desk = (view.phase === "idle" || director.auto) && look.id === "night" && page === "work";
+  /** At three in the morning the desk of the developer takes the whole screen, unless a job from another page is on the floor. It has a team of its own, and so its own page for them. */
+  const desk = (view.phase === "idle" || director.auto) && look.id === "night" && (page === "work" || page === "team");
 
   const take = (plan: OwnPlan, next: "work" | "plan") => {
     swapIn(plan);
@@ -111,7 +111,7 @@ export function FloorSix() {
     >
       <style>{CSS}</style>
       <div className="floor-six flex min-h-screen flex-col" lang={look.lang}>
-      {desk ? <Suspense fallback={<div className="floor-six-desk-wait h-svh bg-[var(--t0)]" />}><DevDesk director={director} look={look} /></Suspense> : null}
+      {desk ? <Suspense fallback={<div className="floor-six-desk-wait h-svh bg-[var(--t0)]" />}><DevDesk director={director} look={look} team={page === "team"} onWork={() => go("work")} /></Suspense> : null}
       <div className="floor-six-page contents" hidden={desk}>
       <Header director={director} look={look} page={page} />
 
@@ -124,7 +124,7 @@ export function FloorSix() {
         {typeof page === "string" ? null : <JobPage place={page} view={view} busy={view.phase !== "idle" && view.phase !== "done" && !director.auto} onRun={give} />}
         {page === "learn" ? <Lessons director={director} view={view} onRun={give} /> : null}
         {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
-        {page === "team" ? <Staff director={director} view={view} /> : null}
+        {page === "team" && !desk ? <Staff director={director} view={view} /> : null}
         {page === "connect" ? <Connect look={look} server={server} onChange={ask} /> : null}
         {page === "help" ? <Help look={look} /> : null}
         </Suspense>

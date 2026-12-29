@@ -2,6 +2,14 @@
 
 export type Health = { version: string, os: string, 
 /**
+ * Whether git is on this computer. Without it agents have no place to work.
+ */
+git: boolean, 
+/**
+ * Whether node is. The practice project runs its tests with it.
+ */
+node: boolean, 
+/**
  * Whether agents can be locked into their own folder on this computer, and how.
  */
 sandbox: Sandbox, };
@@ -222,7 +230,49 @@ doing: string,
 /**
  * The agents it waits for.
  */
-waitsFor: Array<string>, spend: Spend, };
+waitsFor: Array<string>, spend: Spend, 
+/**
+ * The names of the skills it works with in this job.
+ */
+skills: Array<string>, };
+
+export type Mate = { id: string, name: string, role: Role, model: string, 
+/**
+ * The ids of its skills.
+ */
+skills: Array<string>, };
+
+export type SkillFrom = "own" | "home";
+
+export type Skill = { id: string, name: string, 
+/**
+ * When it helps, in a sentence. No model reads this.
+ */
+about: string, 
+/**
+ * What goes behind the usual words of whoever carries it.
+ */
+text: string, from: SkillFrom, };
+
+export type Crew = { mates: Array<Mate>, skills: Array<Skill>, 
+/**
+ * The ones that can be chosen: those of every maker that is connected, or of Claude when nobody is.
+ */
+models: Array<Model>, };
+
+export type Model = { name: string, 
+/**
+ * `claude`, `own` for the address of the person, or `fake` for a script.
+ */
+maker: string, 
+/**
+ * Nothing when nobody knows it. Then it cannot be used together with a limit.
+ */
+price: Price | null, };
+
+export type Price = { input: number, output: number, cached: number, };
+
+export type PutCrew = { mates: Array<Mate>, skills: Array<Skill>, };
 
 export type ControlAction = "pause" | "resume" | "stop";
 
@@ -318,9 +368,35 @@ export type MergeState = "running" | "clean" | "conflict";
 
 export type Merge = { part: string, state: MergeState, conflicts: Array<Conflict>, };
 
-export type PutKey = { key: string, };
+export type KeyPlace = "none" | "memory" | "safe";
 
-export type KeyState = { maker: string, saved: boolean, };
+export type Makers = { 
+/**
+ * What the system calls its place for passwords. Nothing where we cannot use one.
+ */
+safe: string | null, 
+/**
+ * A script plays the maker, and no key is taken.
+ */
+script: boolean, claude: KeyPlace, own: Own | null, };
+
+export type Own = { address: string, 
+/**
+ * Not when its key was only in the memory of a server that ended.
+ */
+ready: boolean, key: KeyPlace, models: Array<OwnModel>, };
+
+export type OwnModel = { name: string, price: Price | null, };
+
+export type PutKey = { key: string, keep: boolean, };
+
+export type PutOwn = { address: string, key: string | null, keep: boolean, models: Array<OwnModel>, };
+
+export type LookOwn = { address: string, key: string | null, };
+
+export type TryModel = { model: string, };
+
+export type Tried = { tools: boolean, spend: Spend, };
 
 export type PutLimit = { usd: number | null, };
 

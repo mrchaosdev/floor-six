@@ -11,6 +11,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node test/run.mjs && node test/dev.mjs",
+    "3am": "node build/3am.mjs run",
+    "3am:try": "node build/3am.mjs try",
+    "3am:pack": "node build/3am.mjs pack",
     "build:app": "tsc --noEmit && vite build --ssr src/server/start.ts --outDir app && vite build --outDir app/page"
   },
   "bin": {

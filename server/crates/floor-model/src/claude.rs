@@ -81,7 +81,8 @@ fn message(one: &Message) -> Value {
             Part::Result { call, text, failed } => Some(
                 json!({"type": "tool_result", "tool_use_id": call, "content": text, "is_error": failed}),
             ),
-            Part::Own(block) => Some(block.clone()),
+            // Only its own blocks. The thoughts of another maker have no type.
+            Part::Own(block) => block["type"].is_string().then(|| block.clone()),
         })
         .collect();
     let role = match one.who {

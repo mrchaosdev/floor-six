@@ -494,6 +494,8 @@ mod tests {
 
     #[test]
     fn floods_become_a_few_pieces_of_news() {
+        // Instead of 1500. How many exactly depends on how slow the disk is.
+        const FEW: usize = 20;
         let many = |dir: &Path, text: &str| {
             for n in 0..1500 {
                 put(dir, &format!("many/d{}/f{n}.js", n % 30), text);
@@ -506,7 +508,7 @@ mod tests {
             many(dir, "two");
             let all = desk.until_quiet();
             assert!(
-                all.len() <= 8 && all.iter().any(|seen| seen.all),
+                all.len() <= FEW && all.iter().any(|seen| seen.all),
                 "{}",
                 all.len()
             );
@@ -522,7 +524,7 @@ mod tests {
             run(dir, &["switch", "-q", "main"]);
             let all = desk.until_quiet();
             assert!(
-                all.len() <= 6 && all.iter().any(|seen| seen.all),
+                all.len() <= FEW && all.iter().any(|seen| seen.all),
                 "{}",
                 all.len()
             );

@@ -1,6 +1,7 @@
 //! The addresses.
 
 mod jobs;
+mod makers;
 mod page;
 mod projects;
 pub mod reply;
@@ -10,6 +11,7 @@ use crate::{
     events::{Events, now},
     guard::{self, Guard},
     log::Log,
+    safe::{NoSafe, Safe},
     watches::Watches,
 };
 use axum::{
@@ -26,14 +28,16 @@ use floor_core::{
     wire::{ApiError, ErrorCode, EventBody, Health, JobState, Sandbox},
 };
 use floor_model::{Maker, fake::Fake};
-use floor_repo::{open::Projects, root::Root, worktree::Floors, write::Bin};
+use floor_repo::{open::Projects, worktree::Floors, write::Bin};
 use floor_team::{DRAFT, Models, Team};
 use floor_tools::{pty::Terminals, sandbox::Holder};
+pub use page::Page;
 use reply::{Asked, Failure};
 use serde::Deserialize;
 use std::{
-    path::Path,
-    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{Arc, Mutex, PoisonError},
 };
 use tokio::{runtime::Handle, sync::watch};
 
@@ -57,8 +61,10 @@ fn models(fake: bool) -> Models {
 /// Everything the addresses need.
 pub struct App {
     pub guard: Guard,
-    /// The folder with the built page. Without one there is only the api.
-    pub page: Option<Root>,
+    /// Our own folder.
+    pub data: PathBuf,
+    /// Without one there is only the api.
+    pub page: Option<Page>,
     pub events: Arc<Events>,
     pub projects: Arc<Projects>,
     pub terminals: Terminals,
@@ -71,8 +77,7 @@ pub struct App {
     pub sandbox: Arc<Holder>,
     /// Nothing without the store.
     pub team: Option<Team>,
-    /// Whether there is somebody to ask, by a key or by a script.
-    pub has_key: AtomicBool,
+    pub makers: makers::Desk,
     /// It plays a script, and no real model is ever asked.
     pub fake: bool,
     /// Whoever changes files waits here for their turn.
@@ -88,7 +93,7 @@ impl App {
     pub fn new(
         guard: Guard,
         run: String,
-        page: Option<Root>,
+        page: Option<Page>,
         data: &Path,
         bin: Box<dyn Bin>,
         log: Arc<Log>,
@@ -122,6 +127,10 @@ impl App {
                 Handle::current(),
             )
             .with_sandbox(sandbox.clone());
+            let team = match std::env::home_dir() {
+                Some(home) => team.with_skills(home.join(".claude/skills")),
+                None => team,
+            };
             team.set_maker(fake.map(|fake| Arc::new(fake) as Arc<dyn Maker>));
             team
         });
@@ -141,12 +150,19 @@ impl App {
             floors,
             sandbox,
             team,
-            has_key: AtomicBool::new(is_fake),
+            makers: makers::Desk::new(data, Box::new(NoSafe)),
+            data: data.into(),
             fake: is_fake,
             files: Mutex::new(()),
             index: Mutex::new(()),
             stop: watch::channel(false).0,
         }
+    }
+
+    /// Where keys may be kept. Without this they are gone when the server ends.
+    pub fn with_safe(mut self, safe: Box<dyn Safe>) -> Self {
+        self.makers = makers::Desk::new(&self.data, safe);
+        self
     }
 
     /// After a start, before anybody can ask for something: puts to rest what a run before this one was in the middle of,
@@ -165,6 +181,9 @@ impl App {
         });
         if let Err(error) = told {
             self.log.error("jobs", error);
+        }
+        if let Err(error) = makers::again(self) {
+            self.log.error("makers", error);
         }
     }
 
@@ -207,6 +226,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/health", get(health))
         .route("/events", get(events))
         .route("/projects", get(projects::list).post(projects::open))
+        .route("/practice", post(projects::practise))
         .nest("/projects/{id}", project)
         .route("/terminals", get(terminals::list).post(terminals::open))
         .route("/terminals/{id}", delete(terminals::close))
@@ -220,9 +240,16 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/jobs/{id}/undo", post(jobs::undo))
         .route("/jobs/{id}/checkpoints/{n}", post(jobs::checkpoint))
         .route("/asks/{id}", post(jobs::answer))
+        .route("/crew", get(jobs::crew).put(jobs::put_crew))
         .route("/limit", get(jobs::limit).put(jobs::put_limit))
-        .route("/keys", get(jobs::keys))
-        .route("/keys/{maker}", put(jobs::put_key).delete(jobs::drop_key));
+        .route("/makers", get(makers::list))
+        .route(
+            "/makers/claude",
+            put(makers::put_claude).delete(makers::drop_claude),
+        )
+        .route("/makers/own", put(makers::put_own).delete(makers::drop_own))
+        .route("/makers/own/models", post(makers::look))
+        .route("/makers/try", post(makers::attempt));
     Router::new()
         .nest("/api/dev", dev)
         .fallback(page::page)
@@ -264,28 +291,43 @@ async fn careful(State(app): State<Arc<App>>, request: Request, next: Next) -> R
     answer
 }
 
+fn has(program: &str) -> bool {
+    let mut asked = Command::new(program);
+    asked.arg("--version").stdin(Stdio::null());
+    asked.stdout(Stdio::null()).stderr(Stdio::null());
+    asked.status().is_ok_and(|status| status.success())
+}
+
 async fn health(State(app): State<Arc<App>>) -> Json<Health> {
     // The first time it is set up and tried, which takes a moment.
-    let asked = tokio::task::spawn_blocking(move || match app.sandbox.get() {
-        Ok(sandbox) => Sandbox {
-            available: true,
-            network: sandbox.blocks_network(),
-            how: sandbox.how().into(),
-        },
-        Err(why) => Sandbox {
+    let asked = tokio::task::spawn_blocking(move || {
+        let sandbox = match app.sandbox.get() {
+            Ok(sandbox) => Sandbox {
+                available: true,
+                network: sandbox.blocks_network(),
+                how: sandbox.how().into(),
+            },
+            Err(why) => Sandbox {
+                available: false,
+                network: false,
+                how: why.into(),
+            },
+        };
+        (sandbox, has("git"), has("node"))
+    });
+    let (sandbox, git, node) = asked.await.unwrap_or_else(|error| {
+        let sandbox = Sandbox {
             available: false,
             network: false,
-            how: why.into(),
-        },
-    });
-    let sandbox = asked.await.unwrap_or_else(|error| Sandbox {
-        available: false,
-        network: false,
-        how: error.to_string(),
+            how: error.to_string(),
+        };
+        (sandbox, false, false)
     });
     Json(Health {
         version: env!("CARGO_PKG_VERSION").into(),
         os: std::env::consts::OS.into(),
+        git,
+        node,
         sandbox,
     })
 }

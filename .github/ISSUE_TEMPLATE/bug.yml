@@ -1,0 +1,21 @@
+name: Something goes wrong / Có lỗi
+description: Tell us what happened. English or Vietnamese. / Kể lại chuyện gì xảy ra, tiếng Anh hay tiếng Việt đều được.
+body:
+  - type: markdown
+    attributes:
+      value: "Never paste a key here. / Đừng bao giờ dán key vào đây."
+  - type: dropdown
+    attributes:
+      label: Where / Ở đâu
+      options: [3AM on my computer / 3AM trên máy, The web page / Trang web, The code / Code]
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did you do, and what happened? / Bạn làm gì, và chuyện gì xảy ra?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: System and version / Hệ điều hành và phiên bản
+      placeholder: Windows 11, 3AM 0.1.0

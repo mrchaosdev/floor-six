@@ -1,6 +1,6 @@
 //! The plan: how it has to look, and what is put right in it, whoever wrote it.
 
-use crate::live::{CHECKER, CODERS};
+use crate::live::CHECKER;
 use floor_core::{
     problem::Result,
     wire::{ApiError, ErrorCode, Plan, PlanPart},
@@ -113,7 +113,7 @@ fn before(parts: &[PlanPart], id: &str) -> HashSet<String> {
 
 /// The plan as it can be carried out, or what is wrong with it. Parts that meet in a file go one after the other, and
 /// the check comes last.
-pub fn arrange(mut plan: Plan) -> Result<Plan> {
+pub fn arrange(mut plan: Plan, coders: &[String]) -> Result<Plan> {
     let is_check = |part: &PlanPart| part.agent == CHECKER;
     let work = plan.parts.iter().filter(|part| !is_check(part)).count();
     if work == 0 {
@@ -144,7 +144,7 @@ pub fn arrange(mut plan: Plan) -> Result<Plan> {
                 part.id
             )));
         }
-        if part.agent != CHECKER && !CODERS.iter().any(|(id, _)| *id == part.agent) {
+        if part.agent != CHECKER && !coders.contains(&part.agent) {
             return Err(wrong(format!("Nobody here is called {:?}.", part.agent)));
         }
         for file in &mut part.files {
@@ -202,7 +202,7 @@ pub fn arrange(mut plan: Plan) -> Result<Plan> {
 }
 
 /// Makes a plan out of what the lead handed in. The coders take turns.
-pub fn read(input: &Value, version: u32) -> Result<(Plan, Vec<Answer>)> {
+pub fn read(input: &Value, version: u32, coders: &[String]) -> Result<(Plan, Vec<Answer>)> {
     let draft: Draft = serde_json::from_value(input.clone())
         .map_err(|error| wrong("The plan cannot be read.").with(error))?;
     let mut parts: Vec<PlanPart> = draft
@@ -213,7 +213,10 @@ pub fn read(input: &Value, version: u32) -> Result<(Plan, Vec<Answer>)> {
             id: part.id,
             title: part.title,
             brief: part.brief,
-            agent: CODERS[n % CODERS.len()].0.into(),
+            agent: coders
+                .get(n % coders.len().max(1))
+                .cloned()
+                .unwrap_or_default(),
             files: part.files,
             after: part.after,
             done: part.done,
@@ -236,11 +239,12 @@ pub fn read(input: &Value, version: u32) -> Result<(Plan, Vec<Answer>)> {
             estimate: None,
         });
     }
-    let plan = arrange(Plan {
+    let plan = Plan {
         version,
         why: draft.why,
         parts,
-    })?;
+    };
+    let plan = arrange(plan, coders)?;
     Ok((plan, draft.answers))
 }
 
@@ -248,9 +252,18 @@ pub fn read(input: &Value, version: u32) -> Result<(Plan, Vec<Answer>)> {
 mod tests {
     use super::*;
 
+    fn coders() -> Vec<String> {
+        ["teo", "tun", "ti"].map(str::to_owned).into()
+    }
+
     fn handed(parts: Value) -> Result<Plan> {
         let check = json!({"title": "Check", "brief": "Run the tests.", "done": "Green"});
-        read(&json!({"why": "x", "parts": parts, "check": check}), 1).map(|(plan, _)| plan)
+        read(
+            &json!({"why": "x", "parts": parts, "check": check}),
+            1,
+            &coders(),
+        )
+        .map(|(plan, _)| plan)
     }
 
     fn part(id: &str, files: &[&str], after: &[&str]) -> Value {
@@ -291,6 +304,6 @@ mod tests {
         }
         let mut plan = handed(json!([part("a", &[], &[])])).unwrap();
         plan.parts[0].agent = "eve".into();
-        assert!(arrange(plan).is_err());
+        assert!(arrange(plan, &coders()).is_err());
     }
 }

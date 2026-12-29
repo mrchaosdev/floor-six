@@ -3,14 +3,14 @@
 
 use crate::{
     Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who,
-    net::{client, events, lost, offline, short, strange},
+    net::{client, events, lost, offline, short, strange, whole},
 };
 use floor_core::{
     problem::Result,
-    wire::{ApiError, ErrorCode},
+    wire::{ApiError, ErrorCode, OwnModel, Price},
 };
 use futures_util::future::BoxFuture;
-use reqwest::{Client, StatusCode, Url, header};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, header};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -24,7 +24,14 @@ pub struct OpenAi {
     key: String,
     /// What the field for the longest answer is called there.
     most: &'static str,
+    /// What the person says its models cost.
+    prices: Vec<OwnModel>,
 }
+
+/// Tokens for so many bytes, when a maker does not say. Rather too many than too few.
+const BYTES: usize = 3;
+/// Of a list of models. More than this and nobody finds theirs.
+const MOST_MODELS: usize = 500;
 
 fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
     let error = &body["error"];
@@ -117,7 +124,8 @@ fn messages(one: &Message) -> Vec<Value> {
     vec![message.into()]
 }
 
-fn body(question: &Question, most: &str) -> Value {
+/// Without `most` it is up to the maker how long an answer may get.
+fn body(question: &Question, most: Option<&str>) -> Value {
     let mut all = vec![json!({"role": "system", "content": question.system})];
     all.extend(question.messages.iter().flat_map(messages));
     let mut body = json!({
@@ -127,7 +135,9 @@ fn body(question: &Question, most: &str) -> Value {
         // Without this nobody says what it cost.
         "stream_options": {"include_usage": true},
     });
-    body[most] = question.most.into();
+    if let Some(most) = most {
+        body[most] = question.most.into();
+    }
     if !question.tools.is_empty() {
         let tools = question.tools.iter().map(|tool| {
             json!({
@@ -169,6 +179,18 @@ impl Writing {
             input: of(&usage["prompt_tokens"]).saturating_sub(cached),
             cached,
             output: of(&usage["completion_tokens"]),
+            ..Count::default()
+        };
+    }
+
+    /// Nobody said what was used. Nothing at all would let a limit pass that was reached long ago.
+    fn guess(&mut self, question: &Question) {
+        let tokens = |bytes: usize| bytes.div_ceil(BYTES) as u64;
+        let thoughts: usize = self.thoughts.values().map(String::len).sum();
+        let calls: usize = self.calls.values().map(|call| call.input.len()).sum();
+        self.count = Count {
+            input: tokens(body(question, None).to_string().len()),
+            output: tokens(self.text.len() + thoughts + calls),
             ..Count::default()
         };
     }
@@ -271,6 +293,25 @@ impl Writing {
     }
 }
 
+/// Some name their price for a single token, as text.
+fn listed(price: &Value) -> Option<Price> {
+    let of = |name: &str| {
+        let one = &price[name];
+        let one = one
+            .as_f64()
+            .or_else(|| one.as_str().and_then(|one| one.parse().ok()))?;
+        // To the millionth of a dollar, or the sum shows how computers count.
+        let million = (one * 1e12).round() / 1e6;
+        (million.is_finite() && million >= 0.0).then_some(million)
+    };
+    let (input, output) = (of("prompt")?, of("completion")?);
+    Some(Price {
+        input,
+        output,
+        cached: of("input_cache_read").unwrap_or(input),
+    })
+}
+
 /// With `https`, or on this computer. Anywhere else the key and the code would travel for everybody to read.
 fn address(text: &str) -> Result<String> {
     let wrong =
@@ -287,7 +328,10 @@ fn address(text: &str) -> Result<String> {
     {
         return Err(wrong("There may be no name, key or question in it."));
     }
-    Ok(url.as_str().trim_end_matches('/').to_owned())
+    let whole = url.as_str().trim_end_matches('/');
+    // Many makers show the whole address in their examples.
+    let short = whole.strip_suffix("/chat/completions").unwrap_or(whole);
+    Ok(short.trim_end_matches('/').to_owned())
 }
 
 impl OpenAi {
@@ -319,26 +363,98 @@ impl OpenAi {
             address: address(at)?,
             key: key.trim().into(),
             most: "max_tokens",
+            prices: Vec::new(),
         })
     }
 
-    async fn call(&self, question: &Question, hear: Hear<'_>) -> Result<Reply> {
-        let body = serde_json::to_vec(&body(question, self.most)).map_err(strange)?;
-        let mut call = self
+    pub fn with_prices(mut self, prices: Vec<OwnModel>) -> Self {
+        self.prices = prices;
+        self
+    }
+
+    /// As it is used, without what stood too much at its end.
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
+    fn signed(&self, call: RequestBuilder) -> Result<RequestBuilder> {
+        if self.key.is_empty() {
+            return Ok(call);
+        }
+        let mut key = header::HeaderValue::from_str(&format!("Bearer {}", self.key))
+            .map_err(|_| ApiError::new(ErrorCode::BadKey, "That cannot be a key."))?;
+        key.set_sensitive(true);
+        Ok(call.header(header::AUTHORIZATION, key))
+    }
+
+    /// The models it says it has, with a price where it names one. Asking for them costs nothing.
+    pub async fn models(&self) -> Result<Vec<OwnModel>> {
+        let call = self.client.get(format!("{}/models", self.address));
+        let answer = self
+            .signed(call)?
+            .send()
+            .await
+            .map_err(|error| lost(&error))?;
+        let status = answer.status();
+        if status == StatusCode::NOT_FOUND {
+            return Err(ApiError::new(
+                ErrorCode::NotFound,
+                "This address has no list of models. Write their names yourself.",
+            ));
+        }
+        // Some have hundreds, each with a page of words.
+        let body = whole(answer, 8 * 1024 * 1024).await;
+        if !status.is_success() {
+            return Err(refused(Some(status), &body));
+        }
+        let all = body["data"].as_array().or(body["models"].as_array());
+        let all = all.or(body.as_array()).ok_or_else(|| {
+            ApiError::new(
+                ErrorCode::NotFound,
+                "This address has no list of models. Write their names yourself.",
+            )
+        })?;
+        let names = all.iter().filter_map(|one| {
+            let name = one["id"].as_str().or(one["name"].as_str())?;
+            Some(OwnModel {
+                name: name.into(),
+                price: listed(&one["pricing"]),
+            })
+        });
+        Ok(names.take(MOST_MODELS).collect())
+    }
+
+    async fn send(&self, question: &Question, most: Option<&str>) -> Result<Response> {
+        let body = serde_json::to_vec(&body(question, most)).map_err(strange)?;
+        let call = self
             .client
             .post(format!("{}/chat/completions", self.address))
             .header(header::CONTENT_TYPE, "application/json")
             .body(body);
-        if !self.key.is_empty() {
-            let mut key = header::HeaderValue::from_str(&format!("Bearer {}", self.key))
-                .map_err(|_| ApiError::new(ErrorCode::BadKey, "That cannot be a key."))?;
-            key.set_sensitive(true);
-            call = call.header(header::AUTHORIZATION, key);
-        }
-        let answer = call.send().await.map_err(|error| lost(&error))?;
-        let status = answer.status();
+        self.signed(call)?
+            .send()
+            .await
+            .map_err(|error| lost(&error))
+    }
+
+    async fn call(&self, question: &Question, hear: Hear<'_>) -> Result<Reply> {
+        let mut answer = self.send(question, Some(self.most)).await?;
+        let mut status = answer.status();
         if !status.is_success() {
-            return Err(refused(Some(status), &short(answer).await));
+            let body = short(answer).await;
+            // A small model cannot write as much as we allow, or calls the field something else. It was not paid for.
+            let words = body.to_string().to_lowercase();
+            let about_length = ["max_tokens", "max_completion_tokens", "context length"]
+                .iter()
+                .any(|one| words.contains(one));
+            if status != StatusCode::BAD_REQUEST || !about_length {
+                return Err(refused(Some(status), &body));
+            }
+            answer = self.send(question, None).await?;
+            status = answer.status();
+            if !status.is_success() {
+                return Err(refused(Some(status), &short(answer).await));
+            }
         }
         let mut writing = Writing::default();
         events(answer, |data| {
@@ -351,6 +467,10 @@ impl OpenAi {
             Ok(false)
         })
         .await?;
+        if writing.count == Count::default() {
+            writing.guess(question);
+            hear(Piece::Count(writing.count));
+        }
         writing.reply()
     }
 }
@@ -366,6 +486,13 @@ impl Maker for OpenAi {
 
     /// Only where the list was made for: the same name at another address may cost anything. That of GLM is for `z.ai`.
     fn price(&self, model: &str, count: &Count) -> Option<f64> {
+        if let Some(own) = self.prices.iter().find(|one| one.name == model) {
+            let price = own.price.as_ref()?;
+            let sum = (count.input + count.stored) as f64 * price.input
+                + count.cached as f64 * price.cached
+                + count.output as f64 * price.output;
+            return Some(sum / 1e6);
+        }
         let own = match self.name.as_str() {
             "openai" => "gpt-",
             "deepseek" => "deepseek-",
@@ -566,6 +693,63 @@ data: [DONE]
             assert_eq!(failed.code, *code, "{status} {body}");
             assert!(!format!("{failed:?}").contains("not-a-real-key"));
         }
+    }
+
+    #[tokio::test]
+    async fn an_address_says_what_it_has_and_the_person_what_it_costs() {
+        let list = r#"{"data":[{"id":"glm-5.3"},{"id":"a/b","pricing":{"prompt":"0.0000011","completion":"0.000004"}},{"x":1}]}"#;
+        let there = stand_in(vec![(200, list.into()), (404, String::new())], false).await;
+        let at = format!("{}/v1/chat/completions", there.address);
+        let maker = OpenAi::at("own", &at, "not-a-real-key").unwrap();
+        let price = |input, output, cached| {
+            Some(Price {
+                input,
+                output,
+                cached,
+            })
+        };
+        let model = |name: &str, price| OwnModel {
+            name: name.into(),
+            price,
+        };
+        assert_eq!(
+            maker.models().await.unwrap(),
+            [model("glm-5.3", None), model("a/b", price(1.1, 4.0, 1.1))]
+        );
+        let heard = there.heard.lock().await[0].to_lowercase();
+        assert!(heard.starts_with("get /v1/models http/1.1"), "{heard}");
+        assert!(heard.contains("authorization: bearer not-a-real-key\r\n"));
+        assert_eq!(maker.models().await.unwrap_err().code, ErrorCode::NotFound);
+
+        let maker = maker.with_prices(vec![
+            model("glm-5.3", price(2.0, 8.0, 0.5)),
+            model("free", price(0.0, 0.0, 0.0)),
+            model("new", None),
+        ]);
+        let count = Count {
+            input: 1_000_000,
+            cached: 2_000_000,
+            output: 500_000,
+            ..Count::default()
+        };
+        assert_eq!(maker.price("glm-5.3", &count), Some(7.0));
+        assert_eq!(maker.price("free", &count), Some(0.0));
+        assert_eq!(maker.price("new", &count), None);
+    }
+
+    #[tokio::test]
+    async fn a_model_that_cannot_write_that_much_is_asked_again_without_a_length() {
+        let no = r#"{"error":{"message":"max_tokens is too large: 1000."}}"#;
+        let short = "data: {\"choices\":[{\"delta\":{\"content\":\"Yes.\"},\"finish_reason\":\"stop\"}]}\n\n";
+        let answers = vec![(400, no.into()), (200, short.into())];
+        let there = stand_in(answers, false).await;
+        let maker = OpenAi::at("own", &there.address, "").unwrap();
+        let (answer, count) = asked(&maker, &question()).await;
+        assert!(matches!(answer, Asked::Reply(reply) if reply.text() == "Yes."));
+        // Nobody said what was used, so it is guessed.
+        assert!(count.input > 50 && count.output == 2, "{count:?}");
+        let heard = there.heard.lock().await;
+        assert!(heard[0].contains("max_tokens") && !heard[1].contains("max_tokens"));
     }
 
     #[tokio::test]

@@ -25,6 +25,7 @@ use floor_repo::{
     root::Root,
     write,
 };
+use floor_team::practice;
 use serde::Deserialize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -35,14 +36,24 @@ pub fn alone(turn: &Mutex<()>) -> MutexGuard<'_, ()> {
     turn.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn begin(app: &Arc<App>, path: &str) -> Result<Project> {
+    let project = app.projects.open(path)?;
+    watch(app, &project.id, &app.projects.root(&project.id)?);
+    app.events.say(EventBody::Project {
+        project: project.clone(),
+    });
+    Ok(project)
+}
+
 pub async fn open(State(app): Here, Body(wanted): Body<OpenProject>) -> Answer<Project> {
+    Ok(Json(work(move || begin(&app, &wanted.path)).await?))
+}
+
+/// A new copy of the small shop with mistakes in it, already open. Agents only work on such copies for now.
+pub async fn practise(State(app): Here) -> Answer<Project> {
     let project = work(move || {
-        let project = app.projects.open(&wanted.path)?;
-        watch(&app, &project.id, &app.projects.root(&project.id)?);
-        app.events.say(EventBody::Project {
-            project: project.clone(),
-        });
-        Ok(project)
+        let folder = practice::make(&app.data)?;
+        begin(&app, &folder.to_string_lossy())
     });
     Ok(Json(project.await?))
 }

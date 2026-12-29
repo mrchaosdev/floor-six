@@ -5,9 +5,11 @@
 
 mod agent;
 mod budget;
+mod crew;
 mod failures;
 mod jobs;
 mod live;
+mod makers;
 mod plan;
 pub mod practice;
 mod review;
@@ -17,4 +19,5 @@ mod work;
 
 pub use jobs::Team;
 pub use live::Models;
+pub use makers::Makers;
 pub use work::DRAFT;

@@ -50,6 +50,10 @@ wire! {
     pub struct Health {
         pub version: String,
         pub os: String,
+        /// Whether git is on this computer. Without it agents have no place to work.
+        pub git: bool,
+        /// Whether node is. The practice project runs its tests with it.
+        pub node: bool,
         /// Whether agents can be locked into their own folder on this computer, and how.
         pub sandbox: Sandbox,
     }
@@ -357,7 +361,55 @@ wire! {
         /// The agents it waits for.
         pub waits_for: Vec<String>,
         pub spend: Spend,
+        /// The names of the skills it works with in this job.
+        #[serde(default)]
+        pub skills: Vec<String>,
     }
+
+    // ---- the team ----
+
+    /// One of the team, as the person set it up. `lead` is `hai` and `checker` is `bom`; everybody else is a `coder`.
+    pub struct Mate {
+        pub id: String,
+        pub name: String,
+        pub role: Role,
+        pub model: String,
+        /// The ids of its skills.
+        pub skills: Vec<String>,
+    }
+
+    /// `own` was written here. `home` comes from the folder of the person and is only read.
+    pub enum SkillFrom { Own, Home }
+
+    pub struct Skill {
+        pub id: String,
+        pub name: String,
+        /// When it helps, in a sentence. No model reads this.
+        pub about: String,
+        /// What goes behind the usual words of whoever carries it.
+        pub text: String,
+        pub from: SkillFrom,
+    }
+
+    pub struct Crew {
+        pub mates: Vec<Mate>,
+        pub skills: Vec<Skill>,
+        /// The ones that can be chosen: those of every maker that is connected, or of Claude when nobody is.
+        pub models: Vec<Model>,
+    }
+
+    pub struct Model {
+        pub name: String,
+        /// `claude`, `own` for the address of the person, or `fake` for a script.
+        pub maker: String,
+        /// Nothing when nobody knows it. Then it cannot be used together with a limit.
+        pub price: Option<Price>,
+    }
+    /// Dollars for a million tokens. `cached` is for what the maker still had in its memory.
+    pub struct Price { pub input: f64, pub output: f64, pub cached: f64 }
+
+    /// Everything at once. Skills that are not `own` are left as they are.
+    pub struct PutCrew { pub mates: Vec<Mate>, pub skills: Vec<Skill> }
 
     pub enum ControlAction { Pause, Resume, Stop }
     /// For one agent, or for the whole team when no agent is named.
@@ -451,10 +503,37 @@ wire! {
     pub enum MergeState { Running, Clean, Conflict }
     pub struct Merge { pub part: String, pub state: MergeState, pub conflicts: Vec<Conflict> }
 
-    // ---- keys ----
+    // ---- makers ----
 
-    pub struct PutKey { pub key: String }
-    pub struct KeyState { pub maker: String, pub saved: bool }
+    /// `memory` is gone when the server ends. `safe` is the place of the system for passwords.
+    pub enum KeyPlace { None, Memory, Safe }
+    pub struct Makers {
+        /// What the system calls its place for passwords. Nothing where we cannot use one.
+        pub safe: Option<String>,
+        /// A script plays the maker, and no key is taken.
+        pub script: bool,
+        pub claude: KeyPlace,
+        pub own: Option<Own>,
+    }
+    /// An address that speaks the Chat Completions of OpenAI, and which models of it are used.
+    pub struct Own {
+        pub address: String,
+        /// Not when its key was only in the memory of a server that ended.
+        pub ready: bool,
+        pub key: KeyPlace,
+        pub models: Vec<OwnModel>,
+    }
+    pub struct OwnModel { pub name: String, pub price: Option<Price> }
+
+    pub struct PutKey { pub key: String, pub keep: bool }
+    /// Without a `key` the one from before stays, but only for the same address. An empty one means that none is needed.
+    pub struct PutOwn { pub address: String, pub key: Option<String>, pub keep: bool, pub models: Vec<OwnModel> }
+    /// Asks an address which models it has.
+    pub struct LookOwn { pub address: String, pub key: Option<String> }
+    /// Asks a model one short question.
+    pub struct TryModel { pub model: String }
+    /// Without `tools` it only talks, and an agent needs hands.
+    pub struct Tried { pub tools: bool, pub spend: Spend }
 
     // ---- money ----
 

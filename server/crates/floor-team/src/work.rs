@@ -3,7 +3,7 @@
 use crate::{
     agent::{Kit, Outcome, Talk, as_data, note_text},
     failures::{Compared, Red, Tests, list},
-    live::{CHECKER, Going, Halt, LEAD, Live, lock, name_of},
+    live::{CHECKER, Going, Halt, LEAD, Live, lock},
     plan,
     review::{as_text, notes_text, review},
     schedule::{Board, State},
@@ -155,9 +155,10 @@ pub fn think(live: &Live, files: &[String], notes: &[Note]) -> Going<()> {
         }
     }
     let version = last.map_or(1, |plan| plan.version + 1);
+    let coders = live.crew().coders();
     let mut talk = Talk::new(live, LEAD, "lead", LEAD_PROMPT, Kit::Look(root));
     let handed = talk.go(&words, &|input, _| {
-        let (_, answers) = plan::read(input, version)?;
+        let (_, answers) = plan::read(input, version, &coders)?;
         let open = notes
             .iter()
             .find(|note| !answers.iter().any(|answer| answer.note == note.id));
@@ -169,7 +170,7 @@ pub fn think(live: &Live, files: &[String], notes: &[Note]) -> Going<()> {
     let Outcome::Handed(input) = handed else {
         return Err(ApiError::new(ErrorCode::Internal, "There is no plan.").into());
     };
-    let (plan, answers) = plan::read(&input, version)?;
+    let (plan, answers) = plan::read(&input, version, &coders)?;
     live.breathe(LEAD)?;
     live.has_plan(plan);
     for note in notes {
@@ -631,7 +632,13 @@ fn finish(desk: &Desk, board: &Board, check: Option<PlanPart>) -> Going<()> {
     }
     let plain: String = done
         .iter()
-        .map(|part| format!("Done: {} ({}).\n", part.title, name_of(&part.agent)))
+        .map(|part| {
+            format!(
+                "Done: {} ({}).\n",
+                part.title,
+                live.crew().name(&part.agent)
+            )
+        })
         .collect();
     let tests = match green {
         Some(true) => "All tests pass.\n",
