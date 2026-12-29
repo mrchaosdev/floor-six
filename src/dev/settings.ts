@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { KEYS, freeKey, type KeyId } from "./keys.ts";
 import type { Trust } from "./wire";
+import type { Recipe } from "@/content/dev-recipes";
 
 /** What is worth a notification. */
 export const NEWS = ["approval", "ask", "ready", "failed"] as const;
 export type News = (typeof NEWS)[number];
+/** Enough to have one for everything, and few enough to find it. */
+export const MOST_RECIPES = 20;
+const LONGEST_RECIPE = 4000;
 /** Every choice there is, so that nothing else gets in from an old visit or from a file. */
 export const CHOICES = {
   tone: ["night", "black"], trust: ["askAll", "askSome", "inFolder"], wrap: ["auto", "on", "off"], tab: ["auto", "2", "4", "8", "tab"], saves: ["hand", "soon"], history: [1000, 10_000, 50_000],
@@ -24,10 +28,12 @@ export type Settings = {
   wrap: "auto" | "on" | "off"; tab: (typeof CHOICES.tab)[number]; lines: boolean; saves: "hand" | "soon";
   /** The terminal that opens. Nothing leaves it to the server. */
   shell: string | null; history: (typeof CHOICES.history)[number]; blink: boolean;
+  /** Jobs of your own that you hand out again and again. */
+  recipes: Recipe[];
 };
 export const USUAL: Settings = {
   text: null, code: 13, tone: "night", trust: "askSome", budget: 0.5, sound: false, notify: false, news: [...NEWS], keys: {},
-  people: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true,
+  people: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true, recipes: [],
 };
 export const SIZES = { text: [12, 17], code: [11, 20] } as const;
 
@@ -41,6 +47,7 @@ export function clean(given: unknown): Settings {
   if (kept.budget === null || (typeof kept.budget === "number" && Number.isFinite(kept.budget) && kept.budget > 0)) good.budget = kept.budget;
   if (typeof kept.shell === "string" && kept.shell.length < 40) good.shell = kept.shell;
   if (Array.isArray(kept.news)) good.news = NEWS.filter((one) => (kept.news as unknown[]).includes(one));
+  if (Array.isArray(kept.recipes)) good.recipes = (kept.recipes as Partial<Recipe | null>[]).flatMap((one) => (typeof one?.name === "string" && typeof one.text === "string" && one.name.trim() && one.text.trim() && one.text.length <= LONGEST_RECIPE ? [{ name: one.name.slice(0, 40), text: one.text }] : [])).slice(0, MOST_RECIPES);
   if (kept.keys && typeof kept.keys === "object") good.keys = Object.fromEntries(Object.entries(kept.keys).filter(([id, name]) => id in KEYS && typeof name === "string" && freeKey(name)));
   return good as Settings;
 }

@@ -40,6 +40,10 @@ export type Project = { id: string, name: string, path: string, languages: Array
  */
 test: string | null, 
 /**
+ * The file in which the project says how it wants to be worked on. The team reads it first.
+ */
+guide: string | null, 
+/**
  * Nothing when the folder has no git.
  */
 git: GitHead | null, };

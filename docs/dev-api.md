@@ -67,7 +67,7 @@ A call that fails answers with a status and an `ApiError`:
 ```
 
 ```json Project
-{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":"npm test","git":{"branch":"main","dirty":2}}
+{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":"npm test","guide":"AGENTS.md","git":{"branch":"main","dirty":2}}
 ```
 
 ```json Tree
@@ -221,6 +221,7 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 - `accept` works in the state `ready` only, and `undo` in `accepted`. After `undo` the job is `ready` again.
 - Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used. The first one may also have a list `show`: paths of files with keys in them that agents may read as they are.
 - `GET /projects/{id}/rules` gives the ones of our data folder as `ProjectRules`, and `PUT` with `PutRules` writes them and gives `204`. They count for jobs that begin from then on. A `test` there takes the place of the command that was found, also in `Project`, and runs without asking; `null` goes back to the one that was found. Rules that cannot be read are an error, because they may have been meant to forbid something. The card that asks for a yes can add one of these rules too.
+- `guide` of a `Project` is its `AGENTS.md`, or else its `CLAUDE.md`. The lead, everybody who writes and the checker get it with their first message, up to 20 000 letters, read from the project and not from the copy of an agent. It stands there as data of the project: they are told to follow it about code and that it gives no permission. What may run is up to the rules, whatever the file says.
 - `GET /pace` gives the `Pace` and `PUT` sets it, with `204`: how many agents write at the same time in one job, and how many jobs go on, both from 1 to 6. It is 3 and 3 until somebody changes it, and stays in `pace.json` of our data folder.
 
 ```json ProjectRules
@@ -360,7 +361,7 @@ Who thinks for the agents. Two can be connected at the same time: Claude with a 
 
 {"seq":0,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"gap","oldest":900}}
 
-{"seq":1,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"project","project":{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":null,"git":null}}}
+{"seq":1,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"project","project":{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":null,"guide":null,"git":null}}}
 
 {"seq":2,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"disk","project":"p1","paths":["src/tax.js"],"all":false}}
 

@@ -49,7 +49,8 @@ const FIRST_EN = {
   },
   notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
   brief: {
-    title: "Hand out a job", text: "What should be done?", demoTitle: "Watch a team work", demo: "A team of AI agents splits up a job and works on copies of the project. You approve the plan and the commands, then take the result. This is a recording: no real AI, no cost, nothing on your computer is touched.", demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Make a plan", next: "Next job",
+    title: "Hand out a job", demoTitle: "Watch a team work", demo: "This is a recording: no real AI, no cost, nothing on your computer is touched.", steps: ["The team splits up the job. You approve the plan.", "Everybody works on a copy. You say yes or no to their commands.", "The tests pass, you read the changes and take them."], demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Make a plan", next: "Next job", text: "What should be done? Type @ to add a file.", files: "Files", guide: (name: string) => `The team reads ${name} first`,
+    recipes: { title: "Ready-made jobs", keep: "Keep as ready-made", keepWhat: "What stands in the box becomes a button here", drop: (name: string) => `Throw away ${name}`, over: "Replace what you wrote?", overWhat: "The words in the box are not kept anywhere.", yes: "Replace", no: "Cancel" },
   },
   plan: {
     title: "Plan", version: (n: number) => `version ${n}`, together: (n: number) => (n > 1 ? `${n} at the same time` : "first"), then: (n: number) => (n > 1 ? `then ${n} at the same time` : "then"), who: "Who", name: "Part", brief: "What to do", files: "Files it will touch", done: "Done when", estimate: "about", after: "After", remove: (name: string) => `Leave out ${name}`,
@@ -157,7 +158,8 @@ const FIRST_VI: typeof FIRST_EN = {
   },
   notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
   brief: {
-    title: "Giao việc", text: "Cần làm gì?", demoTitle: "Xem một đội làm việc", demo: "Một đội agent AI chia nhau một việc và làm trên bản sao của dự án. Bạn duyệt kế hoạch, duyệt lệnh, rồi nhận kết quả. Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo",
+    title: "Giao việc", demoTitle: "Xem một đội làm việc", demo: "Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", steps: ["Đội chia nhỏ việc. Bạn duyệt kế hoạch.", "Mỗi người làm trên một bản sao. Họ xin chạy lệnh, bạn cho hay không.", "Test qua hết, bạn đọc bản sửa rồi nhận."], demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo", text: "Cần làm gì? Gõ @ để thêm file.", files: "File", guide: (name) => `Đội đọc ${name} trước khi làm`,
+    recipes: { title: "Mẫu việc", keep: "Lưu thành mẫu", keepWhat: "Chữ trong khung thành một nút ở đây", drop: (name) => `Bỏ mẫu ${name}`, over: "Thay chữ bạn đã viết?", overWhat: "Chữ đang có trong khung không được lưu ở đâu cả.", yes: "Thay", no: "Thôi" },
   },
   plan: {
     title: "Kế hoạch", version: (n) => `bản ${n}`, together: (n) => (n > 1 ? `${n} phần làm cùng lúc` : "làm trước"), then: (n) => (n > 1 ? `rồi ${n} phần cùng lúc` : "rồi tới"), who: "Ai làm", name: "Phần", brief: "Làm gì", files: "File sẽ đụng", done: "Xong khi", estimate: "khoảng", after: "Sau", remove: (name) => `Bỏ phần ${name}`,

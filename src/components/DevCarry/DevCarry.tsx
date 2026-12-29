@@ -4,7 +4,7 @@ import { useDesk } from "@/dev/desk";
 import { usualPanes } from "@/dev/panes";
 import { USUAL, fileOf, fromFile, setSettings, settings } from "@/dev/settings";
 
-/** The settings as a file, back from one, and all of them as they were at the start. */
+/** The settings as a file, back from one, and all of them as they were at the start. Jobs you wrote yourself are work and no setting, so they stay. */
 export function DevCarry() {
   const { words: { settings: { about: say } }, ask, say: speak } = useDesk();
   const picked = useRef<HTMLInputElement>(null);
@@ -21,7 +21,7 @@ export function DevCarry() {
     if (found) setSettings({ ...found, notify: found.notify && typeof Notification !== "undefined" && Notification.permission === "granted" });
     speak(found ? say.taken : say.notOurs);
   };
-  const reset = async () => { if (await ask({ title: say.resetAsk, text: say.resetWhat, answers: [{ id: "no", label: say.no }, { id: "yes", label: say.reset, look: "danger" }] }) === "yes") { setSettings(USUAL); usualPanes(); } };
+  const reset = async () => { if (await ask({ title: say.resetAsk, text: say.resetWhat, answers: [{ id: "no", label: say.no }, { id: "yes", label: say.reset, look: "danger" }] }) === "yes") { setSettings({ ...USUAL, recipes: settings().recipes }); usualPanes(); } };
   return (
     <div className="dev-carry flex flex-wrap gap-2">
       <button type="button" onClick={save} className="soft"><Download size={13} aria-hidden />{say.save}</button>

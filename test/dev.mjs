@@ -16,6 +16,8 @@ import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
+import { mentionAt } from "../src/dev/mention.ts";
+import { RECIPES, gapIn } from "../src/content/dev-recipes.ts";
 import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { isTest, testsIn } from "../src/dev/tests.ts";
@@ -306,6 +308,19 @@ const tests = {
     const mine = { ...USUAL, tone: "black", text: 15, budget: null, whip: 0, tab: "4", saves: "soon", shell: "Git Bash", news: ["ask"], people: false, keys: { palette: "F9" } };
     assert.deepEqual(fromFile(fileOf(mine)), mine);
     for (const other of ["", "[]", "null", "{}", JSON.stringify(mine)]) assert.equal(fromFile(other), null, other);
+  },
+  async "an @ is a file only where a word begins"() {
+    assert.deepEqual(mentionAt("Fix @car", 8), { from: 4, name: "car" });
+    assert.deepEqual(mentionAt("@", 1), { from: 0, name: "" });
+    assert.deepEqual(mentionAt("Fix @src/cart.js now", 9), { from: 4, name: "src/" });
+    for (const [text, at] of [["an@home.vn", 10], ["Fix @cart now", 13], ["Fix it", 6], ["@a", 0]]) assert.equal(mentionAt(text, at), null, text);
+  },
+  async "every ready-made job has a part for the person, in both languages"() {
+    assert.equal(RECIPES.vi.length, RECIPES.en.length);
+    for (const { name, text } of [...RECIPES.vi, ...RECIPES.en]) assert.ok(gapIn(text) && text.split("‹").length === 2, name);
+    assert.equal(gapIn("nothing"), null);
+    const own = { name: "Mine", text: "Do it" };
+    assert.deepEqual(clean({ recipes: [own, null, { name: "x" }, { name: " ", text: "y" }, { ...own, more: 1 }] }).recipes, [own, own]);
   },
   async "a command can become a rule, unless it would never fit again"() {
     for (const command of ["npm install left-pad", "npx eslint src/a.js --fix", "git fetch"]) assert.equal(canBeRule(command), true, command);

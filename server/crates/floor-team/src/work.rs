@@ -157,6 +157,7 @@ pub fn think(live: &Live, files: &[String], notes: &[Note]) -> Going<()> {
     let version = last.map_or(1, |plan| plan.version + 1);
     let coders = live.crew().coders();
     let mut talk = Talk::new(live, LEAD, "lead", LEAD_PROMPT, Kit::Look(root));
+    words.push_str(&talk.guide());
     let handed = talk.go(&words, &|input, _| {
         let (_, answers) = plan::read(input, version, &coders)?;
         let open = notes
@@ -362,7 +363,7 @@ impl Desk<'_> {
             };
             let thread = format!("coder:{}", part.id);
             let mut talk = Talk::new(live, agent, &thread, CODER_PROMPT, kit);
-            let mut now = words.clone();
+            let mut now = format!("{words}{}", talk.guide());
             let mut before = Vec::new();
             loop {
                 talk.go(&now, &|_, _| Ok(()))?;

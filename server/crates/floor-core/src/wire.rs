@@ -99,6 +99,8 @@ wire! {
         pub languages: Vec<String>,
         /// The command that runs its tests, when one was found.
         pub test: Option<String>,
+        /// The file in which the project says how it wants to be worked on. The team reads it first.
+        pub guide: Option<String>,
         /// Nothing when the folder has no git.
         pub git: Option<GitHead>,
     }

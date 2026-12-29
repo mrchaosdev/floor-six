@@ -13,7 +13,7 @@ const written = ({ test, ...all }: ProjectRules): Written => ({ test: test ?? ""
 
 /** What agents may run in this project, one beginning of a command on each line, and how its tests run. */
 export function DevRules() {
-  const { words: { settings: { rules: say }, errors }, link, project, tell } = useDesk();
+  const { words: { settings: { rules: say }, errors }, link, project, tell, openFile } = useDesk();
   const [kept, setKept] = useState<ProjectRules | null>(null);
   const [now, setNow] = useState<Written>(NONE);
   const [wrong, setWrong] = useState<DevError | null>(null);
@@ -42,6 +42,7 @@ export function DevRules() {
   if (wrong) return <p role="alert" className="text-[#ffe3a1]">{say.broken} <span className="text-[var(--dim)]">{errors[wrong.code][0]}</span></p>;
   return (
     <form className="dev-rules @container grid gap-3" onSubmit={(event) => { event.preventDefault(); void keep(); }}>
+      <p>{project.guide ? <button type="button" onClick={() => openFile(project.guide!)} className="text-left text-[var(--blue)] hover:underline">{say.guide(project.guide)}</button> : <span className="text-[var(--dim)]">{say.noGuide}</span>}</p>
       <label className="grid gap-1"><span>{say.test}</span><input value={now.test} disabled={!kept} onChange={(event) => write({ test: event.target.value })} placeholder={kept?.found ?? say.noTest} spellCheck={false} className="field code w-full max-w-xl" /></label>
       <div className="dev-rules-lists grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
         {KINDS.map(([id, Sign, color]) => (

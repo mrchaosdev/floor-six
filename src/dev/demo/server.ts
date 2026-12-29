@@ -70,7 +70,7 @@ export class DemoServer {
     this.shelf = kept;
     this.lang = lang; this.rate = rate; this.badKey = badKey;
     this.first = { ...files }; this.head = { ...files }; this.index = { ...files }; this.disk = { ...files };
-    this.project = { id: "p1", name, path: `/demo/${name}`, languages: ["JavaScript"], test: "npm test", git: { branch: "main", dirty: 0 } };
+    this.project = { id: "p1", name, path: `/demo/${name}`, languages: ["JavaScript"], test: "npm test", guide: null, git: { branch: "main", dirty: 0 } };
   }
 
   /** Everything after `after`, then whatever comes. Gives back how to stop listening. */

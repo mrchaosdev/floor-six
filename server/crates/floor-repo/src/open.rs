@@ -45,6 +45,14 @@ pub struct Tests {
 
 const LONGEST_COMMAND: usize = 500;
 
+/// Where projects write down how they want to be worked on. The first one that is there counts.
+const GUIDES: &[&str] = &["AGENTS.md", "CLAUDE.md"];
+
+pub fn guide(root: &Root) -> Option<&'static str> {
+    let is_there = |name: &&&str| root.dir().join(name).is_file();
+    GUIDES.iter().find(is_there).copied()
+}
+
 /// `next` only goes up, so an address of an old project never leads to another one.
 #[derive(Serialize, Deserialize)]
 struct Memory {
@@ -229,6 +237,7 @@ impl Known {
             path,
             languages: self.languages.clone(),
             test: self.own_test.clone().or_else(|| self.test.clone()),
+            guide: guide(root).map(str::to_owned),
             git: git::head(root),
         }
     }
@@ -415,6 +424,11 @@ mod tests {
             Ok(project.clone())
         );
         assert_eq!(again.list()[0].id, project.id);
+        assert_eq!(project.guide, None);
+        for name in ["CLAUDE.md", "AGENTS.md"] {
+            put(&dir, name, "Use tabs.");
+            assert_eq!(again.now(&project.id).unwrap().guide.as_deref(), Some(name));
+        }
         // What the person wrote about the tests stays, also when the folder is opened again.
         again.set_test(&project.id, Some(" node --test ")).unwrap();
         assert!(again.set_test(&project.id, Some("a\nb")).is_err());

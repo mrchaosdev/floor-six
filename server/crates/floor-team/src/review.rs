@@ -160,6 +160,7 @@ fn judge(
             }
         }
     }
+    words.push_str(&talk.guide());
     if !before.is_empty() {
         words.push_str(&format!(
             "\nThis came back after an earlier check, which found:\n{}",
