@@ -122,7 +122,7 @@ Chỉ sang chặng sau khi người mới tự làm xong việc đầu mà khôn
 
 ### 15. Chế độ dev (3AM) và máy chủ Rust
 
-Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent rồi duyệt từng bản sửa. 104 việc nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md).
+Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent rồi duyệt từng bản sửa. 104 việc nằm ở [docs/TODO-DEV.md](docs/TODO-DEV.md). Làm gì trước, làm gì sau: [docs/KE-HOACH-3AM.md](docs/KE-HOACH-3AM.md).
 
 - [x] Đợt 0: hợp đồng và khung
 - [ ] Đợt 1 và 2: nền Rust xong; giao diện xong 26 trên 29 việc

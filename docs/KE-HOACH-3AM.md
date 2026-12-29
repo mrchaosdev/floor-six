@@ -1,0 +1,125 @@
+# Kế hoạch 3AM: dễ dùng, nhẹ, vui
+
+Đích đến: nhiều người tự tải về, dùng lại lần hai, rồi rủ người khác. Mã như U2-25 trỏ tới [TODO-DEV.md](TODO-DEV.md), nơi ghi điều kiện xong của từng việc. Việc không có mã là ý mới.
+
+## Ba lời hứa, và cách biết là đã giữ
+
+| Lời hứa | Coi là đạt khi | Hiện nay (30-12-2026) |
+|---|---|---|
+| Dễ dùng | 4 trên 5 người mới tự làm xong việc đầu trong 5 phút, không ai chỉ | Chưa có người ngoài nào thử |
+| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | Đã đo 3AM ([số đo](dev-speed.md)), chưa đo ba cái kia. Chưa được nói là nhẹ hơn |
+| Vui | Người thử tự khoe ảnh hoặc clip mà không ai nhờ | Có ruộng, có roi, chưa có gì để khoe |
+
+Cả ba đều vô nghĩa nếu đội không làm được trên code thật. Hiện đội chỉ làm trên bản tập, nên chặng 2 là chặng quyết định.
+
+## Chặng 1: nền chắc, dễ dùng thấy ngay
+
+- [ ] Chạy lại 3 bài test cần PowerShell sau khi khởi động lại máy
+- [ ] Chạy kiểm tra trên GitHub cho macOS và Linux
+- [ ] Cây thư mục cao hơn, giờ chỉ thấy vài file
+- [ ] Khai tên cho git ngay trong trang, khỏi gõ lệnh
+- [ ] Gõ `@` thêm được cả thư mục (U2-25)
+- [ ] Tìm trong dự án: kết quả hiện dần, dừng được (U2-16)
+- [ ] Nút dọn các bản tập cũ
+- [ ] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
+- [ ] Bản diễn thử có thêm `Ctrl+I` và xem ảnh
+- [ ] Mỗi lỗi hay gặp đều có nút sửa, không chỉ có câu báo
+- [ ] Đo VS Code, Cursor và Antigravity cùng điều kiện, ghi cả chỗ 3AM thua (D8-3)
+
+## Chặng 2: làm được việc thật
+
+An toàn:
+
+- [ ] Chặn mạng trên Windows (S5-6)
+- [ ] Chặn agent đọc file ngoài dự án (S5-2)
+- [ ] Chạy thử phần khóa trên macOS và Linux (S5-2)
+- [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3)
+- [ ] Soát an ninh, do người chưa viết phần này làm (S5-7)
+- [ ] Sửa hết lỗi nặng, rồi mới mở cho dự án thật
+
+AI thật, khi chủ dự án có key và muốn thử:
+
+- [ ] Claude (M3-2), địa chỉ kiểu OpenAI (M3-3), Gemini (M3-4)
+- [ ] Key sai báo ngay, quá tải thì chờ, mất mạng thì làm tiếp khi có lại (M3-5)
+- [ ] Chỉnh lời dặn từng vai theo kết quả thật (M3-12)
+- [ ] So số tiền 3AM tính với hóa đơn bên bán
+- [ ] Báo trước giá ước tính trước khi giao việc
+- [ ] Dùng 3AM sửa chính Floor Six, mười việc (D8-4)
+
+## Chặng 3: nhẹ hơn, có số để chứng minh
+
+- [ ] Bài đo chạy tự động, bản nào nặng hơn mức đã đặt thì báo hỏng (D8-3)
+- [ ] Đo khi mở nhiều giờ liền, và với dự án có `node_modules` lớn
+- [ ] Đo năm agent cùng viết, hiện tối đa ba
+- [ ] CPU lúc nghỉ xuống dưới 5% một nhân, hiện 10 tới 17%: cảnh ruộng ngủ khi không ai làm gì
+- [ ] Rà file tải về, bỏ phần không dùng
+- [ ] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau
+- [ ] So mở bằng trình duyệt với cửa sổ riêng, chọn theo số đo (P7-3)
+- [ ] Bảng so sánh công khai, kèm cách đo để ai cũng tự đo lại được
+
+## Chặng 4: vui, và có thứ để khoe
+
+- [ ] Bắp lớn dần theo tiến độ, nhận việc xong thì thu hoạch
+- [ ] Mỗi đứa một tính: phản ứng riêng khi xong, khi bị trả lại, khi bị quất
+- [ ] Bấm một nút ra ảnh hoặc clip ngắn của việc vừa xong. Không lộ code, tên dự án hay key
+- [ ] Xem lại cả việc như xem phim, tua nhanh được
+- [ ] Bảng cuối ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều
+- [ ] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng tròn
+- [ ] Đổi quần áo, đặt tên cho từng đứa
+- [ ] Tắt hết được bằng một nút, cho người chỉ muốn làm việc
+
+Luật của phần này: không che việc đang làm, không làm chậm, không giả vờ là roi làm agent nhanh hơn.
+
+## Chặng 5: đội giỏi hơn
+
+- [ ] Nhiều việc cùng lúc, không lẫn nhau (T4-8)
+- [ ] Agent mở trang vừa làm, bấm thử, chụp ảnh nộp kèm (T4-14, U2-27)
+- [ ] Tới chỗ định nghĩa, tìm nơi dùng, báo lỗi khi đang gõ (T4-15)
+- [ ] Lập chỉ mục dự án, không giúp gì thì bỏ (T4-16)
+- [ ] Nối công cụ ngoài qua MCP, mặc định tắt (T4-13)
+- [ ] Bộ chấm 20 việc code thật (D8-1)
+- [ ] Một agent so với cả đội, thua thì ghi là thua (D8-2)
+
+## Chặng 6: tới tay mọi người
+
+Cài đặt:
+
+- [ ] Chạy file đóng gói trên máy trắng (P7-2)
+- [ ] Trang văn phòng nối được AI thật trong bản đóng gói (P7-1)
+- [ ] Bộ cài Windows, macOS, Linux, gỡ ra sạch (P7-4 tới P7-6)
+- [ ] Ký bộ cài, để máy không cảnh báo người tải
+- [ ] Tự động phát hành, báo có bản mới nhưng không tự cài (P7-7, P7-8)
+
+Người dùng thật:
+
+- [ ] Ba lập trình viên và hai người mới dùng thử, ngồi xem mà không nhắc (D8-5)
+- [ ] Sửa ba chỗ nhiều người kẹt nhất, rồi thử lại với người khác
+- [ ] Thử trình đọc màn hình (D8-6)
+
+Giới thiệu:
+
+- [ ] README mở đầu bằng một clip ngắn và một nút tải
+- [ ] Trang diễn thử chạy ngay trên web, không cần cài, có nút tải ở cuối
+- [ ] Tài liệu và video cài đặt, nói rõ cả giới hạn (D8-7)
+- [ ] Bài kể: khi nào một AI là đủ, khi nào cần cả đội, dùng số từ D8-2
+- [ ] Giới thiệu trong nhóm lập trình tiếng Việt trước, sửa theo góp ý, rồi mới lên Show HN và Product Hunt
+- [ ] Việc nhỏ dán nhãn sẵn cho người muốn góp code
+
+## Thứ tự
+
+1. Chặng 1, vì thấy khác ngay và số đo VS Code cho biết lời hứa "nhẹ" có thật không.
+2. Chặng 2. Không phát hành trước khi qua S5-7.
+3. Chặng 3 và 4 làm xen nhau, mỗi đợt một ít.
+4. Năm người dùng thử ngay sau chặng 2, không chờ mọi thứ đẹp.
+5. Chặng 5 theo thứ người dùng thử thấy thiếu.
+6. Phần còn lại của chặng 6.
+
+## Cần chủ dự án
+
+- Khởi động lại máy
+- Key API, tự dán vào Cài đặt, với mức tiền thấp
+- Một người soát an ninh
+- Năm người dùng thử
+- Một máy Mac để thử
+- Quyết định có mua chứng chỉ ký hay không
+- Bấm phát hành
