@@ -34,7 +34,7 @@ use floor_tools::{
 };
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
     thread,
     time::{Duration, Instant},
@@ -155,6 +155,14 @@ impl Team {
     /// How many agents and jobs may be at work at the same time.
     pub fn paces(&self) -> &Paces {
         &self.paces
+    }
+
+    pub(crate) fn data(&self) -> &Path {
+        &self.data
+    }
+
+    pub(crate) fn store(&self) -> &Arc<Store> {
+        &self.store
     }
 
     fn turn(&self) -> MutexGuard<'_, ()> {

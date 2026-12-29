@@ -402,6 +402,11 @@
    {
     "say": "Three mistakes are repaired: the tax is rounded, a second coupon counts for what the first one left, and cents are written with two digits. All tests pass, and there is a new one for two coupons."
    }
+  ],
+  "change": [
+   {
+    "say": "These are prepared answers and no model, so nobody can change the lines you chose. Connect a model in the settings to try it."
+   }
   ]
  }
 }

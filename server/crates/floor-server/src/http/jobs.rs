@@ -10,8 +10,8 @@ use floor_core::{
     problem::Result,
     store::Store,
     wire::{
-        Accept, AnswerAsk, ApiError, Approve, Control, Crew, DayLimit, Diff, ErrorCode, EventBody,
-        Job, NewJob, NewNotes, Note, Pace, PutCrew, PutLimit,
+        Accept, AnswerAsk, ApiError, Approve, ChangeLines, ChangedLines, Control, Crew, DayLimit,
+        Diff, ErrorCode, EventBody, Job, NewJob, NewNotes, Note, Pace, PutCrew, PutLimit,
     },
 };
 use floor_team::Team;
@@ -122,6 +122,19 @@ pub async fn undo(State(app): Here, Named(id): Named<String>) -> Done {
 
 pub async fn checkpoint(State(app): Here, Named((id, n)): Named<(String, u32)>) -> Done {
     done(app, move |_, team| team.go_back(&id, n)).await
+}
+
+// ---- a few lines at once ----
+
+/// Whoever hangs up stops the model as well.
+pub async fn change(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(wanted): Body<ChangeLines>,
+) -> Answer<ChangedLines> {
+    let stop = app.stop.subscribe();
+    let change = work(move || team(&app)?.change(&app.projects.root(&id)?, &wanted)).await?;
+    Ok(Json(change.go(stop).await?))
 }
 
 // ---- the team ----

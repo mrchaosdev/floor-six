@@ -547,6 +547,14 @@ wire! {
     /// Without `tools` it only talks, and an agent needs hands.
     pub struct Tried { pub tools: bool, pub spend: Spend }
 
+    // ---- a few lines at once ----
+
+    /// The person chose lines of an open file and says what should change in them. `text` is the whole file as it is on the page,
+    /// with `\n` at the ends, and `from` and `to` are lines of it, counted from 1.
+    pub struct ChangeLines { pub path: String, pub text: String, pub from: u32, pub to: u32, pub wish: String }
+    /// The lines for the place of the chosen ones, empty to take them out. Without a `text` the model did not do it and `said` why.
+    pub struct ChangedLines { pub text: Option<String>, pub said: String, pub model: String, pub spend: Spend }
+
     // ---- money ----
 
     /// In dollars, for all jobs of the last 24 hours together. Nothing takes the limit away.

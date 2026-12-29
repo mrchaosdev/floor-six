@@ -664,6 +664,47 @@ async fn what_a_person_decides_for_a_project_is_kept() {
 }
 
 #[tokio::test]
+async fn a_few_lines_are_changed_by_one_question() {
+    let script = json!({"price": 3, "turns": {"change": [
+        {"calls": [{"tool": "replace", "input": {"lines": "export const RATE = 0.08;\r\n"}}]}
+    ]}});
+    let server = playing(Some(Fake::read(&script.to_string()).unwrap()));
+    let copy = floor_team::practice::make(&server.all.path().join("data")).unwrap();
+    let real = server.all.path().join("real");
+    fs::create_dir(&real).unwrap();
+    fs::write(real.join("a.js"), "x").unwrap();
+    for path in [&copy, &real] {
+        let body = json!({"path": path.to_str().unwrap()});
+        server.call(Method::POST, "/projects", body).await;
+    }
+    let ask = |path: &str, to: u32| json!({"path": path, "text": "a\nb\n", "from": 1, "to": to, "wish": "8 percent"});
+    let (status, got) = server
+        .call(Method::POST, "/projects/p1/change", ask("src/tax.js", 1))
+        .await;
+    assert_eq!(
+        (status, &got["text"]),
+        (200, &json!("export const RATE = 0.08;"))
+    );
+    // Every question begins at the top of the script, and all of them count for the day.
+    let first = got["spend"]["usd"].as_f64().unwrap();
+    server
+        .call(Method::POST, "/projects/p1/change", ask("src/tax.js", 1))
+        .await;
+    let (_, day) = server.call(Method::GET, "/limit", Value::Null).await;
+    assert!(first > 0.0 && day["spend"]["usd"].as_f64().unwrap() > first * 1.5);
+    let refused = async |project: &str, body: Value| {
+        let at = format!("/projects/{project}/change");
+        server.call(Method::POST, &at, body).await.1["code"].clone()
+    };
+    assert_eq!(refused("p2", ask("a.js", 1)).await, "notAllowed");
+    assert_eq!(refused("p1", ask("src/tax.js", 7)).await, "badRequest");
+    server
+        .call(Method::PUT, "/limit", json!({"usd": 1e-9}))
+        .await;
+    assert_eq!(refused("p1", ask("src/tax.js", 1)).await, "budget");
+}
+
+#[tokio::test]
 async fn a_job_goes_from_a_sentence_into_the_project() {
     let mut script: Value =
         serde_json::from_str(include_str!("../../../floor-team/scripts/repair.json")).unwrap();

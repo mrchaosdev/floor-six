@@ -26,7 +26,7 @@ fn keys() -> ApiError {
 }
 
 /// Also under the name that a link leads to.
-fn allowed(root: &Root, path: &str, shown: &[String]) -> Result<String> {
+pub fn allowed(root: &Root, path: &str, shown: &[String]) -> Result<String> {
     let path = clean(path)?;
     if shown.contains(&path) {
         return Ok(path);

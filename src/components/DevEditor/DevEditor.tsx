@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { openSearchPanel } from "@codemirror/search";
-import { Eye, Save, Search, Send } from "lucide-react";
+import { Eye, Save, Search, Send, WandSparkles } from "lucide-react";
 import { useDesk, useDoc } from "@/dev/desk";
 import { languageOf } from "@/dev/paint";
 import { isOver } from "@/dev/store";
 import { nameOf } from "@/dev/tree";
 import { settings, useSettings } from "@/dev/settings";
+import type { Lines } from "@/dev/inline";
+import { DevInline } from "../DevInline";
 import { DevPicture } from "../DevPicture";
 import { canPreview } from "../DevPreview";
 import { showFile, type Looks, type Spot } from "./view";
@@ -23,6 +25,11 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   const shown = useRef<Shown | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [name, setName] = useState("");
+  const [inline, setInline] = useState<Lines | null>(null);
+  // The recorded show has no model that could answer.
+  const startInline = () => { if (link.demo || !shown.current) return false; setInline(shown.current.lines()); return true; };
+  const inlined = useRef(startInline);
+  inlined.current = startInline;
   const ready = doc?.state === "text";
   const { code, wrap, lines, tab, saves } = useSettings();
   // By itself only text is wrapped: in code the lines mean something, unless there is no room for them.
@@ -46,7 +53,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current() });
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current() });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };
@@ -74,13 +81,11 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   const { clash } = doc;
   /** The lines that are chosen go into the box for the next job, by their numbers: the team reads the file itself. */
   const handOver = async () => {
-    const view = shown.current?.view;
-    if (!view) return;
-    const { from, to } = view.state.selection.main;
-    const first = view.state.doc.lineAt(from).number, end = view.state.doc.lineAt(to), last = end.from === to && end.number > first ? end.number - 1 : end.number;
+    const lines = shown.current?.lines();
+    if (!lines) return;
     // The copies of the team are made of what is on disk, where the lines may be others.
     if (doc.dirty && !await docs.save(path).catch((error) => { tell(error); return false; })) return;
-    const line = say.lines(path, first, last);
+    const line = say.lines(path, lines.from, lines.to);
     setWish({ text: wish.text.trim() ? `${wish.text.trimEnd()}\n${line} ` : `${line} `, files: [...new Set([...wish.files, path])] });
     goTo("you");
   };
@@ -98,9 +103,11 @@ export default function DevEditor({ path, active }: { path: string; active: bool
         </div>
       ) : null}
       <div ref={host} className="dev-editor-text min-h-0 flex-1 overflow-hidden" />
+      {inline ? <DevInline key={`${inline.from}:${inline.to}:${inline.text}`} path={path} lines={inline} now={() => shown.current?.view.state.doc.toString() ?? ""} onTake={(next) => { const done = shown.current?.replace(inline, next) ?? false; if (done) setInline(null); return done; }} onClose={() => { setInline(null); shown.current?.view.focus(); }} /> : null}
       <div className="dev-editor-foot flex h-6 flex-none items-center gap-4 border-t px-3 text-[12px] whitespace-nowrap text-[var(--dim)] pointer-coarse:h-11">
         <span className="code truncate text-[11px]">{path}</span>
         {canPreview(path) ? <button type="button" onClick={() => open(`preview:${path}`, { beside: true })} className="ml-auto flex items-center gap-1 hover:text-white"><Eye size={12} aria-hidden />{words.preview.show}</button> : <span className="ml-auto" />}
+        {spot?.cursors === 1 && !link.demo ? <button type="button" onClick={startInline} title={say.inlineWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><WandSparkles size={12} aria-hidden />{say.inline}</button> : null}
         {spot?.chosen && spot.cursors === 1 && !link.demo && (!book || isOver(book)) ? <button type="button" onClick={() => void handOver()} title={say.handWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Send size={12} aria-hidden />{say.hand}</button> : null}
         <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
         {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}

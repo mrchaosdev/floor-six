@@ -319,6 +319,18 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 {"usd":5.0,"spend":{"input":5200,"cached":1000,"output":640,"usd":0.031}}
 ```
 
+## A few lines at once
+
+`POST /api/dev/projects/{id}/change` with `ChangeLines` asks the model of the first coder in the team one question and gives `ChangedLines`. Nothing is written: the page shows the new lines next to the old ones, and only the person puts them into the file. It works on practice copies only, like a job, and counts for the limit of the day. Whoever hangs up stops it. Lines with a key in them, and files that hold keys, give `notAllowed`.
+
+```json ChangeLines
+{"path":"src/tax.js","text":"export const RATE = 0.1;\n","from":1,"to":1,"wish":"The rate is 8 percent"}
+```
+
+```json ChangedLines
+{"text":"export const RATE = 0.08;","said":"","model":"our-model","spend":{"input":420,"cached":0,"output":30,"usd":0.002}}
+```
+
 ## Makers
 
 Who thinks for the agents. Two can be connected at the same time: Claude with a key, and one address of the person that speaks the Chat Completions of OpenAI. Every agent has a model of one of them, and the question goes to whoever has that model.

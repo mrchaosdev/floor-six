@@ -1,11 +1,12 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { Annotation, Compartment, EditorState, StateEffect, StateField, Text, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
 import type { Docs } from "@/dev/docs";
 import { COLORS } from "@/dev/paint";
+import { withLines, type Lines } from "@/dev/inline";
 import type { Settings } from "@/dev/settings";
 
 /** What is kept of a file while it is not on the screen: also what can be undone. */
@@ -102,7 +103,7 @@ const BASE: Extension = [
   rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), wrongs, THEME,
 ];
 
-type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void };
+type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void; /** They want these lines changed. */ onInline: () => boolean };
 
 const spotOf = (state: EditorState): Spot => {
   const { main, ranges } = state.selection;
@@ -111,9 +112,10 @@ const spotOf = (state: EditorState): Spot => {
 };
 
 /** Puts a file on the screen, the way it was left. */
-export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite }: Hooks) {
+export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite, onInline }: Hooks) {
   const doc = docs.get(path)!;
   const mine: Extension = [
+    keymap.of([{ key: "Mod-i", run: onInline }]),
     EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
@@ -155,6 +157,23 @@ export function showFile(parent: HTMLElement, { docs, path, label, phrases, look
       while (top < old.length && top < next.length && old[top] === next[top]) top++;
       while (end < old.length - top && end < next.length - top && old[old.length - 1 - end] === next[next.length - 1 - end]) end++;
       view.dispatch({ changes: { from: top, to: old.length - end, insert: next.slice(top, next.length - end) } });
+    },
+    /** The whole lines that are chosen, or the one with the cursor. */
+    lines(): Lines {
+      const { doc, selection: { main: { from, to } } } = view.state;
+      const first = doc.lineAt(from), end = doc.lineAt(to), last = end.from === to && end.number > first.number ? doc.line(end.number - 1) : end;
+      return { from: first.number, to: last.number, text: doc.sliceString(first.from, last.to) };
+    },
+    /** Other words for these lines, as one step that can be undone. False when they are no longer what they were. */
+    replace(lines: Lines, next: string) {
+      const { doc } = view.state, after = withLines(doc.toString(), lines, next);
+      if (after === null) return false;
+      const all = next === "" && doc.lines > lines.to - lines.from + 1, from = doc.line(lines.from).from, to = doc.line(lines.to).to;
+      // A line that goes takes its end along, or for the last one the end of the line before.
+      const changes = all ? (to < doc.length ? { from, to: to + 1 } : { from: from - 1, to }) : { from, to, insert: next };
+      view.dispatch({ changes, selection: { anchor: changes.from + (all ? 0 : next.length) }, scrollIntoView: true, annotations: isolateHistory.of("full") });
+      view.focus();
+      return true;
     },
     mark(all: Wrong[]) { view.dispatch({ effects: setWrong.of(all) }); },
     go(line: number, column = 1) {

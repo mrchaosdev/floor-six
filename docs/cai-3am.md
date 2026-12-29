@@ -39,6 +39,16 @@ Ghi giá model của bạn, tính bằng đô la cho một triệu token, miễn
 
 Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của agent không với tới được. Bạn có thể cho nhớ trong Credential Manager của Windows hoặc Keychain của macOS, Linux thì chưa. **Trên Windows, test hay script agent chạy có thể đọc được key ở đó** (đã thử), nên key đó hãy đặt mức tiền thấp ở bên bán. Key không bao giờ nằm trong file của 3AM. Những gì agent đọc được gửi tới địa chỉ bạn nối.
 
+## Dùng hằng ngày
+
+- **Giao việc cho đội:** viết ở khung bên phải, gõ `@` để thêm file, hoặc bấm một mẫu có sẵn. Bạn duyệt kế hoạch rồi nhận kết quả.
+- **Sửa vài dòng:** chọn dòng trong file, bấm `Ctrl+I`, nói cần đổi gì, rồi nhận hoặc bỏ. `Ctrl+Z` trả lại như cũ.
+- **Commit:** ở mục Git, đánh dấu cả file, hoặc mở file ra rồi chỉ thêm vài đoạn.
+- **Luật riêng của dự án:** viết vào `AGENTS.md` ở thư mục gốc. Đội đọc nó trước mỗi việc.
+- **Biên bản:** ở Giấy tờ của việc, chép tất cả thành Markdown để dán vào pull request.
+
+`Ctrl+K` tìm mọi lệnh và file. Hiện đội và `Ctrl+I` chỉ làm trên bản tập.
+
 ## Dữ liệu nằm đâu
 
 | Hệ điều hành | Thư mục |

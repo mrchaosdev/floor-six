@@ -377,8 +377,24 @@ impl Store {
             .map_err(broken)
     }
 
+    /// One answer of a model that belongs to no job. It counts for the day.
+    pub fn pay_aside(&self, model: &str, cost: &Spend, at: u64) -> Result<()> {
+        self.change(|deed| {
+            let row = params![model, at, cost.input, cost.cached, cost.output, cost.usd];
+            deed.execute(
+                "INSERT INTO asides (model, at, input, cached, output, usd) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                row,
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
+    }
+
     pub fn spent_since(&self, at: u64) -> Result<Spend> {
-        let ask = format!("SELECT {SUMS} FROM costs WHERE at >= ?1");
+        let ask = format!(
+            "SELECT {SUMS} FROM (SELECT input, cached, output, usd FROM costs WHERE at >= ?1 \
+             UNION ALL SELECT input, cached, output, usd FROM asides WHERE at >= ?1)"
+        );
         self.line()
             .query_row(&ask, [at], |row| spend(row, 0))
             .map_err(broken)

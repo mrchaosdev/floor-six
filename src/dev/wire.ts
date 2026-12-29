@@ -414,6 +414,10 @@ export type TryModel = { model: string, };
 
 export type Tried = { tools: boolean, spend: Spend, };
 
+export type ChangeLines = { path: string, text: string, from: number, to: number, wish: string, };
+
+export type ChangedLines = { text: string | null, said: string, model: string, spend: Spend, };
+
 export type PutLimit = { usd: number | null, };
 
 export type DayLimit = { usd: number | null, 

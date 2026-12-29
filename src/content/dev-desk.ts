@@ -41,6 +41,11 @@ export const DESK_EN = {
     title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
     plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
   },
+  inline: {
+    title: "Change these lines", lines: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`), wish: "What should change?", ask: "Ask", again: "Ask again", stop: "Stop", take: "Take it", leave: "Close, the file stays as it is", busy: "Writing",
+    how: "One question to the model of the first coder. The lines and what stands around them go along. Nothing is written before you take it.", look: "Red goes, green comes. Ctrl+Z brings it back later.", same: "It would change nothing.", nothing: "The model gave no lines. Say it in another way.",
+    moved: "These lines are no longer the same. Close this and choose them again.", notHere: "This only works on a practice copy for now, and never with a key or a password in the text.", tooLong: "That is too much at once. Choose fewer lines, or give it to the team.",
+  },
   papers: { title: "Papers of the job", count: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`, answers: "This version answers", older: "An older version. The files now hold a newer one." },
   search: {
     title: "Search", find: "Search in the whole project", case: "Match case", word: "Whole words", regex: "Regular expression", replaceWith: "Replace with", replace: "Replace", replaceAsk: (n: number, files: number) => `Replace ${n} in ${files} ${files === 1 ? "file" : "files"}?`, replaceText: "Files with changes you have not saved are left alone.", nothing: "(nothing)",
@@ -139,6 +144,11 @@ export const DESK_VI: Desk = {
   record: {
     title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
     plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",
+  },
+  inline: {
+    title: "Sửa mấy dòng này", lines: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`), wish: "Cần đổi gì?", ask: "Hỏi", again: "Hỏi lại", stop: "Dừng", take: "Nhận", leave: "Đóng, file giữ nguyên", busy: "Đang viết",
+    how: "Hỏi một câu, model của người viết code đầu tiên trả lời. Gửi kèm các dòng này và đoạn quanh nó. Bạn nhận thì mới ghi vào.", look: "Đỏ là bỏ, xanh là thêm. Nhận rồi vẫn bấm Ctrl+Z để trả lại được.", same: "Không có gì khác.", nothing: "Model không đưa ra dòng nào. Thử nói cách khác.",
+    moved: "Mấy dòng này đã khác lúc hỏi. Đóng lại rồi chọn lại.", notHere: "Hiện chỉ dùng được trên bản tập, và không bao giờ gửi đoạn có key hay mật khẩu.", tooLong: "Nhiều quá. Chọn ít dòng hơn, hoặc giao cho đội.",
   },
   papers: { title: "Giấy tờ của việc", count: (n) => `${n} góp ý`, answers: "Bản này trả lời góp ý", older: "Bản cũ. File bây giờ đã là bản mới hơn." },
   search: {

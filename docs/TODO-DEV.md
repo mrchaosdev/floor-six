@@ -253,10 +253,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: U2-14
   - Xong khi: thấy rõ agent được đọc những gì trước khi gửi.
   - Đã có: file và dòng đang chọn. Còn thiếu: thư mục.
-- [ ] **U2-26 Sửa ngay tại chỗ.** Chọn vài dòng, nói cần đổi gì, nhận hoặc bỏ.
+- [x] **U2-26 Sửa ngay tại chỗ.** Chọn vài dòng, nói cần đổi gì, nhận hoặc bỏ.
   - Vùng: `src/components/DevInline/`
   - Chờ: U2-14
   - Xong khi: Ctrl+Z trả lại được, từ chối thì file không đổi một ký tự.
+  - Mới thử với câu trả lời soạn sẵn, chưa gọi API thật.
 - [ ] **U2-27 Giấy tờ của việc.** Kế hoạch, danh sách bước, bản sửa, kết quả test, ảnh chụp, bản tóm tắt.
   - Vùng: `src/components/DevPapers/`
   - Chờ: U2-5, U2-7

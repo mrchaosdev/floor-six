@@ -222,6 +222,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/entries/move", post(projects::shift))
         .route("/entries/trash", post(projects::trash))
         .route("/search", get(projects::search))
+        .route("/change", post(jobs::change))
         .route("/rules", get(projects::rules).put(projects::put_rules))
         .route("/git/{what}", post(projects::git));
     let dev = Router::new()

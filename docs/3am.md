@@ -39,6 +39,16 @@ Write the price of your models, in dollars for a million tokens, 0 when it is fr
 
 The key is only in memory, so you type it again after each start, and the commands of agents cannot reach it. You can let it be remembered in the Credential Manager of Windows or the keychain of macOS, not yet on Linux. **On Windows a test or script that an agent runs could read it there** (tried), so give such a key a low limit at its maker. It is never in a file of 3AM. What the agents read is sent to the address you connected.
 
+## Every day
+
+- **A job for the team:** write it on the right, with `@` for a file, or take a ready-made one. You approve the plan and take the result.
+- **A few lines:** choose them in a file and press `Ctrl+I`, say what should change, and take it or not. `Ctrl+Z` brings the old ones back.
+- **A commit:** under Git, tick whole files, or open one and add only some parts of it.
+- **The rules of your project:** write them into `AGENTS.md` in its top folder. The team reads it before every job.
+- **The record:** under Papers of the job, copy everything as Markdown for a pull request.
+
+`Ctrl+K` finds every command and file. Agents and `Ctrl+I` only work on practice copies for now.
+
 ## Where things are
 
 | System | Data folder |

@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { Bot, CircleX, GitBranch, Hand, LayoutDashboard, PanelBottom, PanelLeft, PanelRight, RotateCcw, Settings, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { money, useDesk } from "@/dev/desk";
+import { asideToday, hearAside } from "@/dev/inline";
 import { hideSide, usePanes, usualPanes } from "@/dev/panes";
 import { spentOn, waitsFor } from "@/dev/store";
 
@@ -9,7 +10,7 @@ const SIDES = [["left", PanelLeft], ["below", PanelBottom], ["right", PanelRight
 
 /** One thin line at the bottom. Every word on it is a way to the place it is about. */
 export function DevStatus() {
-  const { store, project, words, lang, book, problems, goTo, open } = useDesk();
+  const { link, store, project, words, lang, book, problems, goTo, open } = useDesk();
   const { status: say } = words;
   const { data } = useSyncExternalStore(store.subscribe, store.get);
   const { hidden, sizes } = usePanes();
@@ -17,7 +18,8 @@ export function DevStatus() {
   const working = data.jobs.flatMap(({ agents }) => agents).filter(({ state }) => state === "working" || state === "thinking").length;
   const waiting = data.jobs.reduce((sum, one) => sum + waitsFor(one), 0);
   const start = new Date().setHours(0, 0, 0, 0);
-  const spent = data.jobs.filter(({ job }) => job.created >= start).map((one) => spentOn(one).usd);
+  const aside = useSyncExternalStore(hearAside, asideToday);
+  const spent = [link.demo ? 0 : aside, ...data.jobs.filter(({ job }) => job.created >= start).map((one) => spentOn(one).usd)];
   const today = spent.some((usd) => usd === null) ? null : spent.reduce<number>((sum, usd) => sum + usd!, 0);
   const item = (key: string, title: string, go: () => void, inside: ReactNode, look = "") => <button key={key} type="button" title={title} onClick={go} className={cn("flex h-full items-center gap-1.5 px-2 hover:bg-[var(--t5)] hover:text-white", look)}>{inside}</button>;
   return (

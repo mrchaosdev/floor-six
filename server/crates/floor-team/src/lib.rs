@@ -5,6 +5,7 @@
 
 mod agent;
 mod budget;
+mod change;
 mod crew;
 mod failures;
 mod jobs;

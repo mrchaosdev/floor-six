@@ -8,7 +8,8 @@ use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 
 /// Every version is the one before plus one of these. A step that was ever on somebody's computer is never changed: add another one.
-pub const STEPS: &[&str] = &["
+pub const STEPS: &[&str] = &[
+    "
     CREATE TABLE jobs (
         -- Never given away twice, so that an old address never leads to another job.
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,7 +56,21 @@ pub const STEPS: &[&str] = &["
     ) STRICT;
     CREATE INDEX costs_of_a_job ON costs(job);
     CREATE INDEX costs_by_time ON costs(at);
-"];
+",
+    "
+    -- Answers of a model that belong to no job.
+    CREATE TABLE asides (
+        n INTEGER PRIMARY KEY AUTOINCREMENT,
+        model TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        input INTEGER NOT NULL,
+        cached INTEGER NOT NULL,
+        output INTEGER NOT NULL,
+        usd REAL
+    ) STRICT;
+    CREATE INDEX asides_by_time ON asides(at);
+",
+];
 
 pub(super) fn broken(error: rusqlite::Error) -> ApiError {
     ApiError::new(ErrorCode::Internal, "The list of jobs could not be used.").with(error)

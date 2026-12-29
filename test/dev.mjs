@@ -16,6 +16,7 @@ import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
+import { withLines } from "../src/dev/inline.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt } from "../src/dev/mention.ts";
 import { RECIPES, gapIn } from "../src/content/dev-recipes.ts";
@@ -460,6 +461,12 @@ const tests = {
     const status = await new Promise((done) => request({ port, host: "127.0.0.1", path: "/api/dev/projects", headers: { host: "evil.example", "x-floor-six-token": server.token } }, (answer) => { answer.resume(); done(answer.statusCode); }).end());
     assert.equal(status, 403);
     await server.close();
+  },
+  "new lines go in the place of the chosen ones, and only of those"() {
+    assert.equal(withLines("a\nb\nc\n", { from: 2, to: 2, text: "b" }, "x\ny"), "a\nx\ny\nc\n");
+    assert.equal(withLines("a\nb\nc", { from: 2, to: 3, text: "b\nc" }, ""), "a");
+    assert.equal(withLines("a", { from: 1, to: 1, text: "a" }, ""), "");
+    assert.equal(withLines("a\nB\nc", { from: 2, to: 2, text: "b" }, "x"), null);
   },
   async "files and git in the stand-in keep to the contract"() {
     const server = await devFake();
