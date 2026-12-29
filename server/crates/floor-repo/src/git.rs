@@ -663,7 +663,16 @@ pub fn commit(root: &Root, message: &str) -> Result<GitStatus> {
             .with(hidden.join("\n")));
         }
     }
-    run(root.dir(), &["commit", "-q", "-F", "-"], message)?;
+    run(root.dir(), &["commit", "-q", "-F", "-"], message).map_err(|error| {
+        let detail = error.detail.as_deref().unwrap_or_default();
+        // The first commit on a new computer. The page tells what to type.
+        if detail.contains("Please tell me who you are") {
+            let lines = "git config --global user.name \"Your Name\"\ngit config --global user.email \"you@example.com\"";
+            return ApiError::new(ErrorCode::GitRefused, "Git does not know who you are yet.")
+                .with(lines);
+        }
+        error
+    })?;
     status(root)
 }
 
@@ -1231,6 +1240,18 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn a_commit_by_nobody_says_what_is_missing() {
+        let (_all, root) = project();
+        git(root.dir(), &["config", "user.name", ""]);
+        git(root.dir(), &["config", "user.email", ""]);
+        put(root.dir(), "new.txt", "x\n");
+        stage(&root, &["new.txt".into()]).unwrap();
+        let error = commit(&root, "New").unwrap_err();
+        assert_eq!(error.message, "Git does not know who you are yet.");
+        assert!(error.detail.unwrap().contains("user.email"));
     }
 
     #[test]
