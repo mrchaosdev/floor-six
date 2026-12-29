@@ -12,10 +12,10 @@ use floor_core::{
     wire::{ApiError, ErrorCode, Trust},
 };
 use floor_repo::root::{Root, clean};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     cell::OnceCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs, io,
     path::{Path, PathBuf},
 };
@@ -59,7 +59,7 @@ impl Verdict {
 }
 
 /// Beginnings of commands, word by word: `npm run lint` also stands for `npm run lint -- --fix`.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Rules {
     pub run: Vec<String>,
@@ -69,7 +69,57 @@ pub struct Rules {
     pub show: Vec<String>,
 }
 
+/// More than anybody writes by hand.
+const MOST_RULES: usize = 100;
+const LONGEST_RULE: usize = 200;
+
+/// Where the rules of the person for a project are, in our own folder.
+pub fn rules_file(data: &Path, project: &str) -> PathBuf {
+    data.join("rules").join(format!("{project}.json"))
+}
+
 impl Rules {
+    /// Puts in order what a person typed, and refuses what would never fit anything.
+    pub fn tidy(mut self) -> Result<Self> {
+        for all in [
+            &mut self.run,
+            &mut self.ask,
+            &mut self.never,
+            &mut self.show,
+        ] {
+            for one in all.iter_mut() {
+                *one = one.trim().to_owned();
+            }
+            all.retain(|one| !one.is_empty());
+            let mut seen = HashSet::new();
+            all.retain(|one| seen.insert(one.clone()));
+            let odd = |one: &String| one.len() > LONGEST_RULE || one.chars().any(char::is_control);
+            if all.len() > MOST_RULES || all.iter().any(odd) {
+                return Err(ApiError::new(
+                    ErrorCode::BadRequest,
+                    "A rule is one short line, and there are at most 100 of a kind.",
+                ));
+            }
+        }
+        for one in &mut self.show {
+            *one = clean(one)?;
+        }
+        Ok(self)
+    }
+
+    pub fn write(&self, file: &Path) -> Result<()> {
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let new = file.with_extension("new");
+        fs::write(
+            &new,
+            serde_json::to_vec_pretty(self).map_err(io::Error::other)?,
+        )?;
+        fs::rename(new, file)?;
+        Ok(())
+    }
+
     /// Nothing there is fine. Something that cannot be read is an error, because it may have been meant to forbid.
     pub fn read(file: &Path) -> Result<Self> {
         match fs::read_to_string(file) {

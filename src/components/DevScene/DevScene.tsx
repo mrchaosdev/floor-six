@@ -6,7 +6,7 @@ import { setSettings, useSettings } from "@/dev/settings";
 import { isOver, type Book } from "@/dev/store";
 import { zoomNow } from "@/dev/zoom";
 import { painted } from "@/lib/painted";
-import { useStill } from "@/lib/still";
+import { useCalm } from "@/dev/calm";
 import { SHEETS } from "@/scene/world";
 import { drawField, paintField, shapeOf, type Hand, type Shape } from "./field";
 
@@ -28,7 +28,7 @@ const handsOf = (book: Book | null): Hand[] => (book?.agents.length
 export function DevScene({ book, words, onPick }: { book: Book | null; words: DevWords; onPick?: (agent: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const still = useStill();
+  const still = useCalm();
   const { sound } = useSettings();
   const now = useRef({ book, words, still, sound, onPick });
   now.current = { book, words, still, sound, onPick };

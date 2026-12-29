@@ -406,6 +406,34 @@ export type DayLimit = { usd: number | null,
  */
 spend: Spend, };
 
+export type Pace = { agents: number, jobs: number, };
+
+export type ProjectRules = { 
+/**
+ * Instead of the command that was found.
+ */
+test: string | null, 
+/**
+ * The command that was found for the tests.
+ */
+found: string | null, 
+/**
+ * Runs without asking.
+ */
+run: Array<string>, 
+/**
+ * Always asks first.
+ */
+ask: Array<string>, never: Array<string>, 
+/**
+ * Files with keys that agents may read as they are.
+ */
+show: Array<string>, };
+
+export type PutRules = { test: string | null, run: Array<string>, ask: Array<string>, never: Array<string>, show: Array<string>, };
+
+export type Home = { path: string, };
+
 export type Event = { 
 /**
  * Goes up by one each time.

@@ -40,6 +40,12 @@ A call that fails answers with a status and an `ApiError`:
 {"version":"0.1.0","os":"windows","git":true,"node":true,"sandbox":{"available":true,"how":"Windows runs the commands of agents at low integrity: they can only write in their own folder and their own temporary folder. Reading files is not blocked. Neither is the network: programs are only told not to use it.","network":false}}
 ```
 
+`GET /api/dev/home` gives `Home`: where our data folder is. It is not in `Health`, because that answers strangers too and the path has the name of the person in it.
+
+```json Home
+{"path":"C:\\Users\\an\\AppData\\Local\\Floor Six"}
+```
+
 ## Projects
 
 | Call | Sends | Gives |
@@ -203,7 +209,7 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 
 Agents cannot be locked into their folder yet. Until then a job is only taken for a practice copy, and `POST /jobs` answers `notAllowed` for any other project, whatever the maker and the trust. A practice copy lies in the temporary folder of the computer or in `practice` of our data folder, is the top of a repository of its own without any remote, and has the name `corner-shop` in its `package.json`. The server makes one with `--practice` and opens it. There is no call for it.
 
-- `POST /jobs` answers `badKey` when no model can be asked, and `notNow` when three jobs are going on.
+- `POST /jobs` answers `badKey` when no model can be asked, and `notNow` when as many jobs are going on as the `Pace` allows.
 - `approve` puts the plan in order first: parts that touch the same file go one after the other, and the check comes last. When that or the person changed something, the plan comes again as an event with the next `version`. A plan from which the check was removed is carried out without anybody checking.
 - `control` for `hai` is for the whole job, because nothing goes on without the lead. When only the checker is stopped, the rest goes on unchecked, and the summary says so. After the server was restarted a busy job is `paused`; `resume` goes on, and parts that were put together already are not done again.
 - `notes` for `hai` about a plan that waits for a yes give a new plan. Notes for a coder are read before its next step. Any other note is answered at once with `changed: false`.
@@ -214,6 +220,20 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 - What goes to a model is searched for keys first. They are replaced by `[hidden: looks like a key]`. An edit, a new file or a command with such a sign in it is refused, so the sign never gets into a file. This is a net and not a wall: a command that prints a key in pieces, or written in another way, gets it through.
 - `accept` works in the state `ready` only, and `undo` in `accepted`. After `undo` the job is `ready` again.
 - Rules for commands may stand in `rules/{project id}.json` of our data folder, and in `.floor-six/rules.json` of the project. Both have lists of the first words of commands: `run`, `ask` and `never`. The one of the project can only make it stricter, so its `run` is not used. The first one may also have a list `show`: paths of files with keys in them that agents may read as they are.
+- `GET /projects/{id}/rules` gives the ones of our data folder as `ProjectRules`, and `PUT` with `PutRules` writes them and gives `204`. They count for jobs that begin from then on. A `test` there takes the place of the command that was found, also in `Project`, and runs without asking; `null` goes back to the one that was found. Rules that cannot be read are an error, because they may have been meant to forbid something.
+- `GET /pace` gives the `Pace` and `PUT` sets it, with `204`: how many agents write at the same time in one job, and how many jobs go on, both from 1 to 6. It is 3 and 3 until somebody changes it, and stays in `pace.json` of our data folder.
+
+```json ProjectRules
+{"test":null,"found":"npm test","run":["npm run lint"],"ask":["npm install"],"never":["docker"],"show":[]}
+```
+
+```json PutRules
+{"test":"node --test","run":["npm run lint"],"ask":[],"never":[],"show":["config/.env.test"]}
+```
+
+```json Pace
+{"agents":3,"jobs":3}
+```
 
 ```json NewJob
 {"project":"p1","text":"The total is wrong when two coupons are used. Fix it and add a test.","budget":0.5,"trust":"askSome","files":["src/cart.js"]}
@@ -273,7 +293,7 @@ Agents cannot be locked into their folder yet. Until then a job is only taken fo
 `GET /api/dev/limit` gives the `DayLimit`, and `PUT /api/dev/limit` with `PutLimit` sets it and gives `204`. It counts for all jobs of the last 24 hours together, and `null` takes it away. The `budget` of a job counts for that job alone.
 
 - When one of the two is reached, no model is asked again: a job that is going on gets a `trouble` with `budget`, and `POST /jobs`, `approve` and `resume` answer `budget` when it is the one of the day.
-- What an answer costs is only known when it is there. So the answers that are being written at that moment, up to three in each job, can still go a little over the limit.
+- What an answer costs is only known when it is there. So the answers that are being written at that moment, up to six in each job, can still go a little over the limit.
 - With a limit, a model without a known price is not asked at all; the person can write one, see Makers. Without one it is, and `usd` is then `null`.
 
 ```json PutLimit

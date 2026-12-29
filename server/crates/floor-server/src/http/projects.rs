@@ -16,7 +16,7 @@ use floor_core::{
     problem::Result,
     wire::{
         ApiError, ErrorCode, EventBody, FileText, Found, GitCommit, GitPaths, Hits, MakeEntry,
-        MoveEntry, OpenProject, Project, SaveFile, Saved, TrashEntry, Tree,
+        MoveEntry, OpenProject, Project, ProjectRules, PutRules, SaveFile, Saved, TrashEntry, Tree,
     },
 };
 use floor_repo::{
@@ -26,6 +26,7 @@ use floor_repo::{
     write,
 };
 use floor_team::practice;
+use floor_tools::policy::{Rules, rules_file};
 use serde::Deserialize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -70,6 +71,62 @@ pub struct Words {
     regex: String,
     case: String,
     word: String,
+}
+
+/// What the person decided for a project.
+pub async fn rules(State(app): Here, Named(id): Named<String>) -> Answer<ProjectRules> {
+    let found = work(move || {
+        let tests = app.projects.tests(&id)?;
+        let Rules {
+            run,
+            ask,
+            never,
+            show,
+        } = Rules::read(&rules_file(&app.data, &id))?;
+        Ok(ProjectRules {
+            test: tests.own,
+            found: tests.found,
+            run,
+            ask,
+            never,
+            show,
+        })
+    });
+    Ok(Json(found.await?))
+}
+
+/// Counts for jobs that begin from now on.
+pub async fn put_rules(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(wanted): Body<PutRules>,
+) -> Done {
+    work(move || {
+        let PutRules {
+            test,
+            run,
+            ask,
+            never,
+            show,
+        } = wanted;
+        let rules = Rules {
+            run,
+            ask,
+            never,
+            show,
+        }
+        .tidy()?;
+        let _turn = alone(&app.files);
+        // First of all because it also knows whether there is such a project.
+        app.projects.set_test(&id, test.as_deref())?;
+        rules.write(&rules_file(&app.data, &id))?;
+        app.events.say(EventBody::Project {
+            project: app.projects.now(&id)?,
+        });
+        Ok(())
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn tree(

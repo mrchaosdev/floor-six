@@ -20,6 +20,7 @@ export type Part = "team" | "files" | "code" | "you" | "git" | "terminal" | "run
 /** What every part of the desk needs. */
 export type Desk = {
   lang: Lang;
+  speakIn(lang: Lang): void;
   words: DevWords;
   link: Link;
   store: DevStore;

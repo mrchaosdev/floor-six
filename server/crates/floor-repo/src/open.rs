@@ -32,7 +32,18 @@ struct Known {
     path: PathBuf,
     languages: Vec<String>,
     test: Option<String>,
+    /// The person knows better how the tests run.
+    #[serde(default)]
+    own_test: Option<String>,
 }
+
+/// How the tests of a project run: the way the person wrote, and the way that was found.
+pub struct Tests {
+    pub own: Option<String>,
+    pub found: Option<String>,
+}
+
+const LONGEST_COMMAND: usize = 500;
 
 /// `next` only goes up, so an address of an old project never leads to another one.
 #[derive(Serialize, Deserialize)]
@@ -217,7 +228,7 @@ impl Known {
                 .map_or(path.clone(), |name| name.to_string_lossy().into_owned()),
             path,
             languages: self.languages.clone(),
-            test: self.test.clone(),
+            test: self.own_test.clone().or_else(|| self.test.clone()),
             git: git::head(root),
         }
     }
@@ -280,11 +291,14 @@ impl Projects {
                 .projects
                 .iter()
                 .position(|one| one.path == root.dir());
-            let id = match at {
-                Some(at) => memory.projects.remove(at).id,
+            let (id, own_test) = match at {
+                Some(at) => {
+                    let old = memory.projects.remove(at);
+                    (old.id, old.own_test)
+                }
                 None => {
                     memory.next += 1;
-                    format!("p{}", memory.next - 1)
+                    (format!("p{}", memory.next - 1), None)
                 }
             };
             let known = Known {
@@ -292,6 +306,7 @@ impl Projects {
                 path: root.dir().into(),
                 languages,
                 test,
+                own_test,
             };
             memory.projects.insert(0, known.clone());
             memory.projects.truncate(MOST);
@@ -327,6 +342,33 @@ impl Projects {
 
     pub fn root(&self, id: &str) -> Result<Root> {
         Root::new(&self.known(id)?.path)
+    }
+
+    pub fn tests(&self, id: &str) -> Result<Tests> {
+        let known = self.known(id)?;
+        Ok(Tests {
+            own: known.own_test,
+            found: known.test,
+        })
+    }
+
+    /// Nothing, or nothing but spaces, goes back to the command that was found.
+    pub fn set_test(&self, id: &str, command: Option<&str>) -> Result<()> {
+        let command = command.map(str::trim).filter(|one| !one.is_empty());
+        if command.is_some_and(|one| one.len() > LONGEST_COMMAND || one.contains(char::is_control))
+        {
+            return Err(ApiError::new(
+                ErrorCode::BadRequest,
+                "The command for the tests has to be one short line.",
+            ));
+        }
+        let mut memory = self.memory();
+        let found = memory.projects.iter_mut().find(|one| one.id == id);
+        let known =
+            found.ok_or_else(|| ApiError::new(ErrorCode::NotFound, "There is no such project."))?;
+        known.own_test = command.map(str::to_owned);
+        self.remember(&memory)?;
+        Ok(())
     }
 
     /// How a project is now. Only git is asked again.
@@ -373,6 +415,14 @@ mod tests {
             Ok(project.clone())
         );
         assert_eq!(again.list()[0].id, project.id);
+        // What the person wrote about the tests stays, also when the folder is opened again.
+        again.set_test(&project.id, Some(" node --test ")).unwrap();
+        assert!(again.set_test(&project.id, Some("a\nb")).is_err());
+        assert!(again.set_test("p9", None).is_err());
+        let open = || projects.open(&dir.display().to_string()).unwrap().test;
+        assert_eq!(open().as_deref(), Some("node --test"));
+        projects.set_test(&project.id, Some(" ")).unwrap();
+        assert_eq!(open().as_deref(), Some("npm test"));
         // A folder that is gone is no longer shown, and its number is not given away.
         fs::remove_dir_all(&other).unwrap();
         assert_eq!(again.list().len(), 1);

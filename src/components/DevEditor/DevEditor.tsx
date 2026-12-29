@@ -4,11 +4,13 @@ import { Eye, Save, Search } from "lucide-react";
 import { useDesk, useDoc } from "@/dev/desk";
 import { languageOf } from "@/dev/paint";
 import { nameOf } from "@/dev/tree";
-import { useSettings } from "@/dev/settings";
+import { settings, useSettings } from "@/dev/settings";
 import { canPreview } from "../DevPreview";
-import { showFile, type Spot } from "./view";
+import { showFile, type Looks, type Spot } from "./view";
 
 type Shown = ReturnType<typeof showFile>;
+/** Long enough to finish a word, short enough to forget about saving. */
+const SOON = 1000;
 
 /** One file to write in. */
 export default function DevEditor({ path, active }: { path: string; active: boolean }) {
@@ -20,7 +22,21 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   const [spot, setSpot] = useState<Spot | null>(null);
   const [name, setName] = useState("");
   const ready = doc?.state === "text";
-  const { code } = useSettings();
+  const { code, wrap, lines, tab, saves } = useSettings();
+  // By itself only text is wrapped: in code the lines mean something, unless there is no room for them.
+  const looks: Looks = { lines, tab, wrap: wrap === "auto" ? /\.(md|txt)$/i.test(path) || matchMedia("(max-width: 40rem)").matches : wrap === "on" };
+  // It goes on after the file left the screen, or what you wrote last would stay behind.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const soon = () => {
+    clearTimeout(timer.current);
+    if (settings().saves !== "soon") return;
+    timer.current = setTimeout(() => { const now = docs.get(path); if (now?.saving) soon(); else if (now?.dirty && !now.clash) void docs.save(path).catch(tell); }, SOON);
+  };
+  const written = useRef(soon);
+  written.current = soon;
+  useEffect(() => { shown.current?.look(looks); }, [wrap, lines, tab]);
+  // What was written before it was turned on goes along.
+  useEffect(() => { if (saves === "soon") written.current(); }, [saves]);
   useEffect(() => { shown.current?.view.requestMeasure(); }, [code]);
 
   useEffect(() => { void docs.open(path); }, [docs, path]);
@@ -28,7 +44,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, wrap: /\.(md|txt)$/i.test(path) || matchMedia("(max-width: 40rem)").matches, onSpot: setSpot });
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current() });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };

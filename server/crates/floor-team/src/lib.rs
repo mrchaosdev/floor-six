@@ -10,6 +10,7 @@ mod failures;
 mod jobs;
 mod live;
 mod makers;
+mod pace;
 mod plan;
 pub mod practice;
 mod review;

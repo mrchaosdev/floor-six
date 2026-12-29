@@ -1,4 +1,4 @@
-import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, Makers, Model, NewJob, NewNotes, Note, Project, PutCrew, PutLimit, Terminal } from "../wire.ts";
+import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
 import { diffOf, eolOf } from "../diff.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
@@ -88,6 +88,8 @@ export class DemoServer {
 
   /** One call of `docs/dev-api.md`. `path` comes with its query and without `/api/dev`. */
   private limit: number | null = null;
+  private pace: Pace = { agents: 3, jobs: 3 };
+  private rules: PutRules = { test: null, run: [], ask: [], never: [], show: [] };
   private shelf: Options["kept"];
   private crew: PutCrew = { mates: ["hai", "teo", "tun", "ti", "bom"].map((id) => { const { name, role, model } = cast[id]; return { id, name, role, model, skills: [] }; }), skills: [] };
   private team(): Crew { return { ...this.crew, models: MODELS }; }
@@ -135,6 +137,14 @@ export class DemoServer {
       this.limit = usd;
       return undefined;
     }
+    if (at === "GET pace") return this.pace;
+    if (at === "PUT pace") {
+      const { agents, jobs } = body as Pace;
+      if ([agents, jobs].some((one) => !Number.isInteger(one) || one < 1 || one > 6)) throw new Refused("badRequest", "Between 1 and 6 can work at the same time.");
+      this.pace = { agents, jobs };
+      return undefined;
+    }
+    if (at === "GET home") return { path: "/demo" } satisfies Home;
     if (at === "GET crew") return this.team();
     if (at === "PUT crew") return this.putCrew(body as PutCrew);
     if (at === "POST practice") return this.now();
@@ -174,6 +184,15 @@ export class DemoServer {
   private inProject(method: string, sub: string, more: string | undefined, query: URLSearchParams, body: unknown): unknown {
     const at = `${method} ${sub}${more ? `/${more}` : ""}`;
     const given = (body ?? {}) as Record<string, string>;
+    if (at === "GET rules") return { ...this.rules, found: "npm test" } satisfies ProjectRules;
+    if (at === "PUT rules") {
+      const { test, run, ask, never, show } = body as PutRules;
+      const tidy = (all: string[]) => [...new Set(all.map((one) => one.trim()).filter(Boolean))];
+      this.rules = { test: test?.trim() || null, run: tidy(run), ask: tidy(ask), never: tidy(never), show: tidy(show).map((path) => this.safe(path)) };
+      this.project = { ...this.project, test: this.rules.test ?? "npm test" };
+      this.say({ kind: "project", project: this.now() });
+      return undefined;
+    }
     if (at === "GET tree") {
       const path = this.safe(query.get("path") ?? "");
       const inside = path ? `${path}/` : "";

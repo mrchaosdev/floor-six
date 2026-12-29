@@ -478,7 +478,8 @@ pub fn build(live: &Live) -> Going<()> {
         .into_iter()
         .partition(|part| part.agent == CHECKER);
     let check = check.into_iter().next();
-    let mut board = Board::new(parts.clone(), &record.done);
+    let most = live.paces.now().agents as usize;
+    let mut board = Board::new(parts.clone(), &record.done, most);
     // Backwards, so that everybody shows the first of their parts.
     for part in board.with(State::Waiting).into_iter().rev() {
         live.open_mail(&part.agent);

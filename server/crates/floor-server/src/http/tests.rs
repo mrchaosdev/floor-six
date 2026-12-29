@@ -628,6 +628,42 @@ async fn a_practice_copy_can_be_opened_from_the_page() {
 
 /// The whole way over the wire, with a script in the place of a model.
 #[tokio::test(flavor = "multi_thread")]
+async fn what_a_person_decides_for_a_project_is_kept() {
+    let server = server();
+    server.call(Method::POST, "/practice", Value::Null).await;
+    let rules = "/projects/p1/rules";
+    let (_, now) = server.call(Method::GET, rules, Value::Null).await;
+    assert_eq!((&now["test"], &now["run"]), (&Value::Null, &json!([])));
+    let found = now["found"].clone();
+    let put = |body: Value| server.call(Method::PUT, rules, body);
+    let body = json!({"test": "node --test", "run": [" npm run lint ", "", "npm run lint"], "ask": [], "never": ["npm publish"], "show": []});
+    assert_eq!(put(body.clone()).await.0, 204);
+    let (_, now) = server.call(Method::GET, rules, Value::Null).await;
+    assert_eq!(
+        now,
+        json!({"test": "node --test", "found": found, "run": ["npm run lint"], "ask": [], "never": ["npm publish"], "show": []})
+    );
+    let (_, all) = server.call(Method::GET, "/projects", Value::Null).await;
+    assert_eq!(all[0]["test"], "node --test");
+    // A wrong one changes nothing.
+    let mut wrong = body;
+    wrong["show"] = json!(["../../.env"]);
+    assert_eq!(put(wrong).await.0, 403);
+    let (_, now) = server.call(Method::GET, rules, Value::Null).await;
+    assert_eq!(now["show"], json!([]));
+    let nowhere = server.call(Method::GET, "/projects/p9/rules", Value::Null);
+    assert_eq!(nowhere.await.0, 404);
+
+    let pace = |body: Value| server.call(Method::PUT, "/pace", body);
+    assert_eq!(pace(json!({"agents": 0, "jobs": 1})).await.0, 400);
+    assert_eq!(pace(json!({"agents": 1, "jobs": 2})).await.0, 204);
+    let (_, now) = server.call(Method::GET, "/pace", Value::Null).await;
+    assert_eq!(now, json!({"agents": 1, "jobs": 2}));
+    let (_, home) = server.call(Method::GET, "/home", Value::Null).await;
+    assert!(home["path"].as_str().is_some_and(|path| !path.is_empty()));
+}
+
+#[tokio::test]
 async fn a_job_goes_from_a_sentence_into_the_project() {
     let mut script: Value =
         serde_json::from_str(include_str!("../../../floor-team/scripts/repair.json")).unwrap();

@@ -25,7 +25,7 @@ use axum::{
 };
 use floor_core::{
     store::{Store, Told},
-    wire::{ApiError, ErrorCode, EventBody, Health, JobState, Sandbox},
+    wire::{ApiError, ErrorCode, EventBody, Health, Home, JobState, Sandbox},
 };
 use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, worktree::Floors, write::Bin};
@@ -221,6 +221,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/entries/move", post(projects::shift))
         .route("/entries/trash", post(projects::trash))
         .route("/search", get(projects::search))
+        .route("/rules", get(projects::rules).put(projects::put_rules))
         .route("/git/{what}", post(projects::git));
     let dev = Router::new()
         .route("/health", get(health))
@@ -242,6 +243,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/asks/{id}", post(jobs::answer))
         .route("/crew", get(jobs::crew).put(jobs::put_crew))
         .route("/limit", get(jobs::limit).put(jobs::put_limit))
+        .route("/pace", get(jobs::pace).put(jobs::put_pace))
+        .route("/home", get(home))
         .route("/makers", get(makers::list))
         .route(
             "/makers/claude",
@@ -329,6 +332,13 @@ async fn health(State(app): State<Arc<App>>) -> Json<Health> {
         git,
         node,
         sandbox,
+    })
+}
+
+/// Apart from [`health`], which answers without a token: the path has the name of the person in it.
+async fn home(State(app): State<Arc<App>>) -> Json<Home> {
+    Json(Home {
+        path: app.data.to_string_lossy().into_owned(),
     })
 }
 

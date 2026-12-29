@@ -2,9 +2,6 @@
 
 use floor_core::wire::PlanPart;
 
-/// Agents at work at the same time. More of them mostly wait for each other, and for the computer.
-pub const MOST: usize = 3;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
     Waiting,
@@ -16,13 +13,15 @@ pub enum State {
 }
 
 pub struct Board {
+    /// Agents at work at the same time.
+    most: usize,
     parts: Vec<PlanPart>,
     states: Vec<State>,
 }
 
 impl Board {
     /// `done` are parts that were finished before a restart.
-    pub fn new(parts: Vec<PlanPart>, done: &[String]) -> Self {
+    pub fn new(parts: Vec<PlanPart>, done: &[String], most: usize) -> Self {
         let states = parts
             .iter()
             .map(|part| {
@@ -33,7 +32,11 @@ impl Board {
                 }
             })
             .collect();
-        Self { parts, states }
+        Self {
+            most,
+            parts,
+            states,
+        }
     }
 
     fn state(&self, id: &str) -> Option<State> {
@@ -54,7 +57,7 @@ impl Board {
                 .after
                 .iter()
                 .all(|id| self.state(id).is_none_or(|state| state == State::Done));
-            if self.states[at] == State::Waiting && ready && !taken && count < MOST {
+            if self.states[at] == State::Waiting && ready && !taken && count < self.most {
                 begin.push(part.clone());
                 self.states[at] = State::Busy;
             }
@@ -125,7 +128,7 @@ mod tests {
             part("e", "x", &[]),
             part("f", "y", &[]),
         ];
-        let mut board = Board::new(parts, &[]);
+        let mut board = Board::new(parts, &[], 3);
         assert_eq!(ids(board.next()), "abe");
         assert_eq!(ids(board.next()), "");
         board.over("a", true);
@@ -137,6 +140,16 @@ mod tests {
     }
 
     #[test]
+    fn with_a_pace_of_one_they_take_turns() {
+        let parts = vec![part("a", "teo", &[]), part("b", "tun", &[])];
+        let mut board = Board::new(parts, &[], 1);
+        assert_eq!(ids(board.next()), "a");
+        assert_eq!(ids(board.next()), "");
+        board.over("a", true);
+        assert_eq!(ids(board.next()), "b");
+    }
+
+    #[test]
     fn a_failure_stops_only_what_waits_for_it() {
         let parts = vec![
             part("a", "teo", &[]),
@@ -145,7 +158,7 @@ mod tests {
             part("d", "ti", &["c"]),
             part("e", "ti", &["b"]),
         ];
-        let mut board = Board::new(parts, &[]);
+        let mut board = Board::new(parts, &[], 3);
         assert_eq!(ids(board.next()), "ab");
         assert_eq!(ids(board.over("a", false)), "cd");
         assert_eq!(ids(board.over("b", true)), "");
@@ -159,7 +172,7 @@ mod tests {
     #[test]
     fn what_was_done_before_is_not_done_again() {
         let parts = vec![part("a", "teo", &[]), part("b", "teo", &["a"])];
-        let mut board = Board::new(parts, &["a".into()]);
+        let mut board = Board::new(parts, &["a".into()], 3);
         assert_eq!(ids(board.next()), "b");
     }
 }

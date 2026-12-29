@@ -11,7 +11,7 @@ use floor_core::{
     store::Store,
     wire::{
         Accept, AnswerAsk, ApiError, Approve, Control, Crew, DayLimit, Diff, ErrorCode, EventBody,
-        Job, NewJob, NewNotes, Note, PutCrew, PutLimit,
+        Job, NewJob, NewNotes, Note, Pace, PutCrew, PutLimit,
     },
 };
 use floor_team::Team;
@@ -142,4 +142,12 @@ pub async fn limit(State(app): Here) -> Answer<DayLimit> {
 
 pub async fn put_limit(State(app): Here, Body(PutLimit { usd }): Body<PutLimit>) -> Done {
     done(app, move |_, team| team.budget().set(usd)).await
+}
+
+pub async fn pace(State(app): Here) -> Answer<Pace> {
+    Ok(Json(work(move || Ok(team(&app)?.paces().now())).await?))
+}
+
+pub async fn put_pace(State(app): Here, Body(wanted): Body<Pace>) -> Done {
+    done(app, move |_, team| team.paces().set(wanted)).await
 }

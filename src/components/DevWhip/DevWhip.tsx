@@ -1,28 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDesk } from "@/dev/desk";
 import { faceOf, inkOf } from "@/dev/faces";
-import { settings } from "@/dev/settings";
+import { settings, useSettings } from "@/dev/settings";
 import type { Agent } from "@/dev/wire";
 import { painted } from "@/lib/painted";
-import { useStill } from "@/lib/still";
+import { useCalm } from "@/dev/calm";
 import { SHEETS } from "@/scene/world";
 import { HIGH, drawStrip } from "./draw";
 
 const SWING = 620, TALK = 2600;
 /** Milliseconds between two pictures: while the whip flies, and while somebody only hoes. */
 const LIVELY = 33, CALM = 190;
-/** He does it by himself this often, without a sound, and they only talk about it every third time. */
-const OFTEN = 5000, CHATTY = 3;
+/** By himself he does it without a sound, and they only talk about it every third time. */
+const CHATTY = 3;
+/** Milliseconds until he does it again by himself. */
+const often = () => (settings().whip || Infinity) * 1000;
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = src; });
 
-/** Two people on the edge of the box you write in: `who` works at one end, you stand at the other with the whip. It cracks every few seconds, and when you press it or send something (`sent` counts that). */
-export function DevWhip({ who, sent = 0 }: { who: Pick<Agent, "id" | "role" | "name">; sent?: number }) {
+/** Two people on the edge of the box you write in: `who` works at one end, you stand at the other with the whip. It cracks every few seconds, and when you press it or send something (`sent` counts that). Who wants a plain box has them go. */
+export function DevWhip(all: Strip) { return useSettings().people ? <Two {...all} /> : null; }
+
+type Strip = { who: Pick<Agent, "id" | "role" | "name">; sent?: number };
+function Two({ who, sent = 0 }: Strip) {
   const { words: { scene } } = useDesk();
-  const still = useStill();
+  const still = useCalm();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [said, setSaid] = useState("");
   const swung = useRef({ at: -1e5, count: 0, talks: false });
-  const wake = useRef(() => {});
+  const wake = useRef(() => {}), again = useRef(() => {});
   const now = useRef({ who, scene, still });
   now.current = { who, scene, still };
 
@@ -44,15 +49,15 @@ export function DevWhip({ who, sent = 0 }: { who: Pick<Agent, "id" | "role" | "n
     const host = canvas.current!, ink = host.getContext("2d");
     if (!ink) return;
     let live = true, seen = false, timer: ReturnType<typeof setTimeout> | undefined;
-    let next = performance.now() + OFTEN;
+    let next = performance.now() + often();
     let art: { city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     const draw = () => {
       clearTimeout(timer);
       if (!live || !art || !seen || document.hidden || !host.clientWidth) return;
       const time = performance.now(), { who, scene, still } = now.current;
-      if (time - swung.current.at < SWING) next = swung.current.at + OFTEN;
+      if (time - swung.current.at < SWING) next = swung.current.at + often();
       // Without you looking there is nobody to hurry them, and nothing to catch up on.
-      if (!still && time > next) { next = time + OFTEN; crack(false); return; }
+      if (!still && time > next) { next = time + often(); crack(false); return; }
       const { at, count, talks: chatty } = swung.current, since = time - at;
       const width = host.clientWidth, dpr = Math.min(4, host.getBoundingClientRect().width / width * (devicePixelRatio || 1)), [w, h] = [Math.round(width * dpr), Math.round(HIGH * dpr)];
       if (host.width !== w || host.height !== h) { host.width = w; host.height = h; }
@@ -63,6 +68,7 @@ export function DevWhip({ who, sent = 0 }: { who: Pick<Agent, "id" | "role" | "n
       if (talks || !still) timer = setTimeout(draw, swing < 1 && !still ? LIVELY : CALM);
     };
     wake.current = draw;
+    again.current = () => { next = performance.now() + often(); draw(); };
     document.addEventListener("visibilitychange", draw);
     const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; draw(); });
     const size = new ResizeObserver(draw);
@@ -72,6 +78,8 @@ export function DevWhip({ who, sent = 0 }: { who: Pick<Agent, "id" | "role" | "n
   }, [crack]);
   // Somebody else at the other end.
   useEffect(() => { wake.current(); }, [who.id, who.name]);
+  const { whip } = useSettings();
+  useEffect(() => { again.current(); }, [whip]);
 
   return (
     <button type="button" onClick={() => crack(true)} title={`${scene.whip}. ${scene.play}`} aria-label={`${scene.whip}: ${who.name}`} className="dev-whip block w-full cursor-crosshair" style={{ height: HIGH }}>

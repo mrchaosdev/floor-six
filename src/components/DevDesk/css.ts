@@ -19,6 +19,7 @@ export const CSS = `
 @media (prefers-reduced-motion:reduce){.dev-desk .turn{animation:none}}
 @media (pointer:coarse){.dev-desk .icon{width:40px;height:40px}.dev-desk .head{height:44px}}
 }
+.dev-desk[data-calm] *{animation:none!important;transition:none!important}
 .dev-desk[data-tone=black]{--t0:#000;--t1:#070810;--t5:#1b2142;--line:#262d54}
 .dev-lines{font-size:min(calc(var(--code-size) - .5px),15px)}
 .dev-desk{zoom:var(--zoom);height:calc(100dvh / var(--zoom))}

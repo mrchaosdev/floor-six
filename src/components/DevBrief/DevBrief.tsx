@@ -16,7 +16,7 @@ export function DevBrief({ again }: { again: boolean }) {
   const { brief: say } = words;
   const usual = useSettings();
   const coder = crew?.mates.find(({ role }) => role === "coder");
-  const [budget, setBudget] = useState(() => usual.budget.toFixed(2));
+  const [budget, setBudget] = useState(() => usual.budget?.toFixed(2) ?? "");
   const [trust, setTrust] = useState(usual.trust);
   const [busy, once] = useOnce();
   /** The server said that agents may not work in this folder. */

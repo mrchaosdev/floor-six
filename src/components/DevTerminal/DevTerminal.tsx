@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
 import { useDesk, type Desk } from "@/dev/desk";
 import { KEYS, keyName, type KeyId } from "@/dev/keys";
 import { placesIn } from "@/dev/places";
-import { settings, useSettings } from "@/dev/settings";
+import { setSettings, settings, useSettings } from "@/dev/settings";
+import { SHELLS } from "@/dev/shells";
 import type { Health, Terminal } from "@/dev/wire";
 import { useZoom, zoomNow } from "@/dev/zoom";
 
@@ -19,10 +20,8 @@ const THEME = {
   brightBlack: "#8a95c8", brightRed: "#ffb3ad", brightGreen: "#a5dc86", brightYellow: "#ffdc6b", brightBlue: "#b3cfff", brightMagenta: "#e6bfff", brightCyan: "#a8ece0", brightWhite: "#ffffff",
 };
 
-/** What there may be on a computer. The server says so when one is missing. */
-const SHELLS: Record<string, string[]> = { windows: ["PowerShell", "Git Bash", "Command Prompt"], macos: ["zsh", "bash", "fish", "sh"], linux: ["bash", "zsh", "fish", "sh"], demo: [] };
 /** Keys that go to the desk also while you are in a terminal. The rest belongs to the program in it. */
-const OURS: KeyId[] = ["palette", "search", "terminal"];
+const OURS: KeyId[] = ["palette", "search", "terminal", "settings"];
 
 /** The terminals of this project. */
 export default function DevTerminal({ shown }: { shown: boolean }) {
@@ -36,9 +35,16 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
   const [shells, setShells] = useState<string[]>([]);
   useEffect(() => { link.call<Health>("GET", "/health").then(({ os }) => setShells(SHELLS[os] ?? []), () => {}); }, [link]);
   const menu = useRef<HTMLDetailsElement>(null);
-  const add = async (shell: string | null = null) => {
+  const add = async (wanted: string | null = null): Promise<string | null> => {
     if (menu.current) menu.current.open = false;
-    try { const one = await link.call<Terminal>("POST", "/terminals", { project: project.id, shell, cols: 80, rows: 24 }); setOpen((all) => [...(all ?? []).filter(({ id }) => id !== one.id), one]); setAt(one.id); return one.id; } catch (error) { tell(error); return null; }
+    const shell = wanted ?? settings().shell;
+    try { const one = await link.call<Terminal>("POST", "/terminals", { project: project.id, shell, cols: 80, rows: 24 }); setOpen((all) => [...(all ?? []).filter(({ id }) => id !== one.id), one]); setAt(one.id); return one.id; } catch (error) {
+      tell(error);
+      if (wanted || !shell) return null;
+      // The usual one of the person is not on this computer, or not any more.
+      setSettings({ shell: null });
+      return add();
+    }
   };
   // The ones that were open before a reload are still there.
   const asked = useRef("");
@@ -113,7 +119,7 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
 function One({ terminal, desk, shown, onEnd, onHand }: { terminal: Terminal; desk: Desk; shown: boolean; onEnd: () => void; onHand: (type: ((text: string) => void) | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const screen = useRef<{ term: Screen; fit: () => void } | null>(null);
-  const { code, tone } = useSettings();
+  const { code, tone, history, blink } = useSettings();
   // The letters are measured in pixels of the screen, so they grow by their own size and not with the rest.
   const zoom = useZoom(), size = (code - 0.5) * zoom;
   const now = useRef({ desk, onEnd, onHand });
@@ -121,7 +127,7 @@ function One({ terminal, desk, shown, onEnd, onHand }: { terminal: Terminal; des
   useEffect(() => {
     if (!host.current) return;
     const { link, words } = now.current.desk;
-    const term = new Screen({ fontFamily: '"JetBrains Mono","M PLUS 1 Code",ui-monospace,Consolas,monospace', fontSize: (settings().code - 0.5) * zoomNow(), lineHeight: 1.25, theme: { ...THEME, background: BACK[settings().tone] }, cursorBlink: true, scrollback: 10_000, allowProposedApi: true, minimumContrastRatio: 4.5, linkHandler: null });
+    const term = new Screen({ fontFamily: '"JetBrains Mono","M PLUS 1 Code",ui-monospace,Consolas,monospace', fontSize: (settings().code - 0.5) * zoomNow(), lineHeight: 1.25, theme: { ...THEME, background: BACK[settings().tone] }, cursorBlink: settings().blink, scrollback: settings().history, allowProposedApi: true, minimumContrastRatio: 4.5, linkHandler: null });
     const room = new FitAddon();
     term.loadAddon(room);
     term.loadAddon(new WebLinksAddon((event, address) => { event.preventDefault(); window.open(address, "_blank", "noopener,noreferrer"); }));
@@ -172,6 +178,7 @@ function One({ terminal, desk, shown, onEnd, onHand }: { terminal: Terminal; des
   }, [terminal]);
   useEffect(() => { if (shown) screen.current?.fit(); }, [shown]);
   useEffect(() => { const one = screen.current; if (one) { one.term.options.fontSize = size; one.fit(); } }, [size]);
+  useEffect(() => { if (screen.current) { screen.current.term.options.scrollback = history; screen.current.term.options.cursorBlink = blink; } }, [history, blink]);
   useEffect(() => { if (screen.current) screen.current.term.options.theme = { ...THEME, background: BACK[tone] }; }, [tone]);
   return <div ref={host} hidden={!shown} style={{ zoom: 1 / zoom }} className="dev-terminal-screen absolute inset-0 overflow-hidden pl-3 [&_.xterm]:h-full [&_.xterm-viewport]:bg-transparent!" />;
 }

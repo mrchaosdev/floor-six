@@ -5,6 +5,7 @@ use crate::{
     agent::changed,
     budget::{Budget, fits},
     crew::{CLAUDE, Squad},
+    pace::Paces,
     work::folder,
 };
 use floor_core::{
@@ -196,6 +197,7 @@ pub struct Live {
     /// Who is in the team. It can change until the plan got its yes.
     crew: Mutex<Squad>,
     budget: Arc<Budget>,
+    pub paces: Arc<Paces>,
     store: Arc<Store>,
     tell: Tell,
     job: Mutex<Job>,
@@ -233,6 +235,7 @@ pub struct Setup {
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
     pub budget: Arc<Budget>,
+    pub paces: Arc<Paces>,
     pub store: Arc<Store>,
     pub tell: Tell,
     pub sandbox: Arc<Holder>,
@@ -306,6 +309,7 @@ impl Live {
             handle: setup.handle,
             sandbox: setup.sandbox,
             budget: setup.budget,
+            paces: setup.paces,
             store: setup.store,
             tell: setup.tell,
             job: Mutex::new(job),

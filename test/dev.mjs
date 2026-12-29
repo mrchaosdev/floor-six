@@ -14,6 +14,7 @@ import { placeOf } from "../src/dev/notes.ts";
 import { problemsIn } from "../src/dev/problems.ts";
 import { inText, replaced } from "../src/dev/replace.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
+import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { isTest, testsIn } from "../src/dev/tests.ts";
@@ -295,6 +296,26 @@ const tests = {
     const { server, call } = await wholeJob({});
     for (const usd of [2, null]) { assert.equal((await call("PUT", "/limit", { usd })).status, 204); assert.equal((await call("GET", "/limit")).body.usd, usd); }
     assert.equal((await call("PUT", "/limit", { usd: 0 })).status, 400);
+    await server.close();
+  },
+  async "settings from an old visit or a file are only taken over where they make sense"() {
+    assert.deepEqual(clean({}), USUAL);
+    assert.deepEqual(clean(null), USUAL);
+    assert.deepEqual(clean({ tone: "pink", trust: "all", text: 900, code: "13", budget: -1, whip: 1, tab: 4, sound: "yes", shell: 5, news: "all", keys: { palette: "Ctrl+T", nobody: "F4" }, more: 1 }), USUAL);
+    const mine = { ...USUAL, tone: "black", text: 15, budget: null, whip: 0, tab: "4", saves: "soon", shell: "Git Bash", news: ["ask"], people: false, keys: { palette: "F9" } };
+    assert.deepEqual(fromFile(fileOf(mine)), mine);
+    for (const other of ["", "[]", "null", "{}", JSON.stringify(mine)]) assert.equal(fromFile(other), null, other);
+  },
+  async "rules of a project and the pace of the team can be set"() {
+    const { server, call } = await wholeJob({});
+    const rules = { test: " node --test ", run: ["npm run lint", "", " npm run lint "], ask: [], never: ["docker"], show: [] };
+    assert.equal((await call("PUT", "/projects/p1/rules", rules)).status, 204);
+    assert.deepEqual((await call("GET", "/projects/p1/rules")).body, { test: "node --test", found: "npm test", run: ["npm run lint"], ask: [], never: ["docker"], show: [] });
+    assert.equal((await call("GET", "/projects")).body[0].test, "node --test");
+    assert.equal((await call("PUT", "/projects/p1/rules", { ...rules, show: ["../.env"] })).status, 403);
+    assert.equal((await call("PUT", "/pace", { agents: 0, jobs: 3 })).status, 400);
+    assert.equal((await call("PUT", "/pace", { agents: 1, jobs: 2 })).status, 204);
+    assert.deepEqual((await call("GET", "/pace")).body, { agents: 1, jobs: 2 });
     await server.close();
   },
   async "the changes of an earlier job can still be read"() {

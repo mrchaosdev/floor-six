@@ -74,7 +74,8 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
   /** Another project was asked for, so the last one does not open by itself. */
   const [choosing, setChoosing] = useState(false);
   const [keys, setKeys] = useState(false);
-  const { text, code, tone } = useSettings();
+  const { text, code, tone, calm } = useSettings();
+  const speakIn = (next: Lang) => { keepDevLang(next); setLang(next); };
   const zoom = useZoom();
   const [error, setError] = useState<{ what: string; how: string; detail: string | null; code?: DevError["code"] } | null>(null);
 
@@ -104,12 +105,12 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
   }, [session]);
 
   return (
-    <div lang={lang} data-tone={tone} style={{ "--zoom": zoom, "--code-size": `${code}px`, ...(text ? { fontSize: text } : {}) } as CSSProperties} className="dev-desk flex flex-col overflow-hidden bg-[var(--t0)] text-[var(--t4)]">
+    <div lang={lang} data-tone={tone} data-calm={calm || undefined} style={{ "--zoom": zoom, "--code-size": `${code}px`, ...(text ? { fontSize: text } : {}) } as CSSProperties} className="dev-desk flex flex-col overflow-hidden bg-[var(--t0)] text-[var(--t4)]">
       <style>{CSS}</style>
-      <DevTop team={team} director={director} look={look} lang={lang} words={words} store={session.store} project={project} book={book} onKeys={project ? () => setKeys(true) : undefined} onChange={session.server ? undefined : () => { setChosen(null); setChoosing(true); }} onLang={() => { const next = lang === "vi" ? "en" : "vi"; keepDevLang(next); setLang(next); }} />
+      <DevTop team={team} director={director} look={look} lang={lang} words={words} store={session.store} project={project} book={book} onKeys={project ? () => setKeys(true) : undefined} onChange={session.server ? undefined : () => { setChosen(null); setChoosing(true); }} onLang={() => speakIn(lang === "vi" ? "en" : "vi")} />
       {line.state === "no" ? (
         <main className="dev-desk-refused grid flex-1 place-content-center justify-items-center gap-2 p-6 text-center"><h2 className="text-lg font-semibold text-white">{words.errors[line.error.code][0]}</h2><p>{words.errors[line.error.code][1]}</p><button type="button" onClick={goDemo} className="soft mt-2">{words.top.toDemo}</button></main>
-      ) : project ? <Work key={project.id} {...{ lang, words, session, project, book, books, tell, say, chooseJob, practise, keys, setKeys, team, onWork }} jobs={data.jobs} /> : session.server ? null : <DevOpen words={words} lang={lang} link={session.link} known={data.projects} onOpen={open} onPractise={practise} onError={tell} />}
+      ) : project ? <Work key={project.id} {...{ lang, words, session, project, book, books, tell, say, chooseJob, practise, keys, setKeys, team, onWork, speakIn }} jobs={data.jobs} /> : session.server ? null : <DevOpen words={words} lang={lang} link={session.link} known={data.projects} onOpen={open} onPractise={practise} onError={tell} />}
       {error ? (
         <div role="alert" className="dev-desk-error fixed right-3 bottom-3 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] items-start gap-2 border border-[var(--red)] bg-[var(--t1)] p-3 shadow-xl max-lg:bottom-16 lg:bottom-9">
           <div className="dev-desk-why min-w-0 flex-1"><p className="font-semibold text-white">{error.what}</p><p>{error.how}</p>{error.detail ? <pre className="code mt-1 max-h-32 overflow-auto text-[12px] whitespace-pre-wrap text-[var(--dim)]">{error.detail}</pre> : null}</div>
@@ -120,7 +121,7 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
   );
 }
 
-type Work = Pick<Desk, "lang" | "words" | "project" | "book" | "books" | "tell" | "say" | "chooseJob" | "practise"> & { session: ReturnType<typeof openSession>; jobs: Desk["books"]; keys: boolean; setKeys: (open: boolean) => void; team: boolean; onWork: () => void };
+type Work = Pick<Desk, "speakIn" | "lang" | "words" | "project" | "book" | "books" | "tell" | "say" | "chooseJob" | "practise"> & { session: ReturnType<typeof openSession>; jobs: Desk["books"]; keys: boolean; setKeys: (open: boolean) => void; team: boolean; onWork: () => void };
 type Below = "runs" | "problems" | "log";
 /** The two pages under the field: the files, and what changed in them. */
 type Shelf = "files" | "git";
@@ -128,7 +129,7 @@ type Shelf = "files" | "git";
 const PLACES: Record<Part, string> = { team: ".dev-field", files: ".dev-tree-list", code: ".dev-tabs .cm-content, .dev-tabs [role=tab][aria-selected=true]", you: ".dev-you .key:enabled, .dev-you textarea, .dev-you input", git: ".dev-git textarea, .dev-git select, .dev-git-lists", terminal: ".dev-terminal-screen:not([hidden]) textarea", runs: ".dev-output-lines, .dev-output", problems: ".dev-problems li button, .dev-problems", log: ".dev-log-lines" };
 
 /** Everything about one project. */
-function Work({ lang, words, session, project, book, books, jobs, chooseJob, practise, tell, say, keys, setKeys, team, onWork }: Work) {
+function Work({ speakIn, lang, words, session, project, book, books, jobs, chooseJob, practise, tell, say, keys, setKeys, team, onWork }: Work) {
   /** Whatever is opened belongs to the page of the work. */
   const back = useRef(() => {});
   back.current = () => { if (team) onWork(); };
@@ -177,13 +178,13 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, pra
       const [found] = PLACES[part].split(", ").flatMap((place) => [...document.querySelectorAll<HTMLElement>(place)].filter((one) => one.offsetParent || one.closest(".xterm")));
       if (found && found.tabIndex < 0) found.tabIndex = -1;
       found?.focus();
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) found?.closest("section")?.animate([{ boxShadow: "inset 0 0 0 2px #f5c93b" }, { boxShadow: "inset 0 0 0 2px transparent" }], 700);
+      if (!settings().calm && !matchMedia("(prefers-reduced-motion: reduce)").matches) found?.closest("section")?.animate([{ boxShadow: "inset 0 0 0 2px #f5c93b" }, { boxShadow: "inset 0 0 0 2px transparent" }], 700);
     }, 30);
   }, []);
   const openFile = useCallback<Desk["openFile"]>((path, place) => { if (place) setTarget((old) => ({ path, place, turn: (old?.turn ?? 0) + 1 })); show(`file:${path}`); }, [show]);
 
   const desk: Desk = {
-    lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
+    speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
     heard(terminal, text) {
       const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));
@@ -266,6 +267,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, pra
     problem() { const next = problems[(past.current.problem = (past.current.problem + 1) % Math.max(1, problems.length))]; if (next) desk.openNamed(next.path, { line: next.line, column: next.column ?? undefined }); else goTo("problems"); },
     mine() { const other = waitsFor(book) ? null : jobs.find((one) => waitsFor(one)); if (other) chooseJob(other.job.id); goTo("you"); },
     search() { show("search"); setTimeout(() => document.querySelector<HTMLInputElement>("[data-part=search]")?.select(), 30); },
+    settings: () => show("settings"),
     terminal: () => (document.activeElement?.closest(".dev-terminal") ? goTo("code") : goTo("terminal")),
   };
   useEffect(() => {
@@ -275,7 +277,7 @@ function Work({ lang, words, session, project, book, books, jobs, chooseJob, pra
       const id = (Object.keys(KEYS) as KeyId[]).find((id) => (own[id] ?? KEYS[id]) === name);
       if (!id || event.defaultPrevented || question) return;
       // A program in the terminal keeps its own keys; only a few are ours there as well.
-      if (event.target instanceof Element && event.target.closest(".xterm") && !["palette", "search", "terminal"].includes(id)) return;
+      if (event.target instanceof Element && event.target.closest(".xterm") && !["palette", "search", "terminal", "settings"].includes(id)) return;
       event.preventDefault();
       act.current[id]();
     };

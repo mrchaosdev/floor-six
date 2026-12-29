@@ -6,6 +6,7 @@ use crate::{
     failures::Red,
     live::{CHECKER, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, now},
     makers::Makers,
+    pace::Paces,
     plan::arrange,
     practice,
     work::{Record, build, folder, guarded, think},
@@ -28,7 +29,7 @@ use floor_repo::{
     worktree::{Floor, Floors},
 };
 use floor_tools::{
-    policy::{Policy, Rules},
+    policy::{Policy, Rules, rules_file},
     sandbox::Holder,
 };
 use std::{
@@ -40,8 +41,6 @@ use std::{
 };
 use tokio::runtime::Handle;
 
-/// Jobs at work at the same time. Each has up to three agents and runs the tests again and again.
-const MOST: usize = 3;
 /// Of a job or a note, in bytes.
 const LONGEST: usize = 50_000;
 
@@ -63,6 +62,7 @@ type Busy = Arc<Mutex<Vec<String>>>;
 pub struct Team {
     store: Arc<Store>,
     budget: Arc<Budget>,
+    paces: Arc<Paces>,
     floors: Arc<Floors>,
     projects: Arc<Projects>,
     /// Our own folder.
@@ -93,6 +93,7 @@ impl Team {
         let makers = Arc::new(Makers::new(models));
         Self {
             budget: Arc::new(Budget::new(store.clone(), &data)),
+            paces: Arc::new(Paces::new(&data)),
             store,
             floors,
             projects,
@@ -151,6 +152,11 @@ impl Team {
         &self.budget
     }
 
+    /// How many agents and jobs may be at work at the same time.
+    pub fn paces(&self) -> &Paces {
+        &self.paces
+    }
+
     fn turn(&self) -> MutexGuard<'_, ()> {
         lock(&self.turn)
     }
@@ -164,14 +170,14 @@ impl Team {
         let job = self.store.job(id)?;
         let past = self.store.events(id)?;
         let project = self.projects.root(&job.project)?;
-        let own = self
-            .data
-            .join("rules")
-            .join(format!("{}.json", job.project));
+        let own = rules_file(&self.data, &job.project);
         let theirs = project.dir().join(".floor-six/rules.json");
+        let mut mine = Rules::read(&own)?;
+        // Whoever typed the command of the tests wants it to run.
+        mine.run.extend(self.projects.tests(&job.project)?.own);
         let setup = Setup {
             test: self.projects.now(&job.project)?.test,
-            policy: Policy::new(Rules::read(&own)?, Rules::read(&theirs)?),
+            policy: Policy::new(mine, Rules::read(&theirs)?),
             aliases: git::aliases(&project),
             project,
             floors: self.floors.clone(),
@@ -184,6 +190,7 @@ impl Team {
             },
             handle: self.handle.clone(),
             budget: self.budget.clone(),
+            paces: self.paces.clone(),
             store: self.store.clone(),
             tell: self.tell.clone(),
             sandbox: self.sandbox.clone(),
@@ -202,9 +209,9 @@ impl Team {
         practice::check(project, &self.data)?;
         self.makers.any()?;
         self.budget.may_spend()?;
-        if lock(&self.busy).len() >= MOST {
+        if lock(&self.busy).len() >= self.paces.now().jobs as usize {
             return Err(not_now(
-                "Three jobs are going on already. Wait for one of them, or stop it.",
+                "As many jobs as you allow are going on already. Wait for one of them, or stop it.",
             ));
         }
         Ok(())

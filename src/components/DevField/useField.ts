@@ -4,7 +4,7 @@ import { settings } from "@/dev/settings";
 import { isOver, type Book } from "@/dev/store";
 import { zoomNow } from "@/dev/zoom";
 import { painted } from "@/lib/painted";
-import { useStill } from "@/lib/still";
+import { useCalm } from "@/dev/calm";
 import type { Boss } from "@/scene/night";
 import { SHEETS } from "@/scene/world";
 import { drawPeople, paintGround, pathOf, type Hand, type Mood, type Shape } from "./draw";
@@ -25,7 +25,7 @@ type Visit = { to: string; crack: boolean; text: string; answer?: string };
 
 /** The life of the field: he walks, cracks the whip and shouts, they talk back. All of it is play, and nothing here reaches the job. */
 export function useField({ ground, people, book, hands, shape, words }: { ground: RefObject<HTMLCanvasElement | null>; people: RefObject<HTMLCanvasElement | null>; book: Book | null; hands: Hand[]; shape: Shape; words: DevWords }) {
-  const still = useStill();
+  const still = useCalm();
   const [said, setSaid] = useState<{ who: string; text: string } | null>(null);
   const [strike, setStrike] = useState(false);
   const now = useRef({ book, hands, shape, words, still, strike });

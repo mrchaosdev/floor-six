@@ -6,6 +6,7 @@ import { Annotation, Compartment, EditorState, StateEffect, StateField, Text, Tr
 import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
 import type { Docs } from "@/dev/docs";
 import { COLORS } from "@/dev/paint";
+import type { Settings } from "@/dev/settings";
 
 /** What is kept of a file while it is not on the screen: also what can be undone. */
 type Kept = { state: EditorState; turn: number; top: number };
@@ -44,7 +45,7 @@ const THEME = EditorView.theme({
 
 /** A change that came from the other half of the screen or from disk. */
 const passedOn = Annotation.define<boolean>();
-const [owner, language, wording] = [new Compartment(), new Compartment(), new Compartment()];
+const [owner, language, wording, looks] = [new Compartment(), new Compartment(), new Compartment(), new Compartment()];
 /** The same file may be open in both halves. */
 const views = new Map<string, Set<EditorView>>();
 const onDisk = new WeakMap<Docs, Map<string, { from: string; text: Text }>>();
@@ -88,13 +89,20 @@ function stepOf(text: string) {
   return !step ? "  " : step === "\t" ? "\t" : " ".repeat(Math.min(step.length, 4));
 }
 
+/** What the person chose about the page itself. It can change while a file is open. */
+export type Looks = { wrap: boolean; lines: boolean; tab: Settings["tab"] };
+const looksOf = ({ wrap, lines, tab }: Looks, text: string): Extension => [
+  lines ? [lineNumbers(), highlightActiveLineGutter()] : [], wrap ? EditorView.lineWrapping : [],
+  indentUnit.of(tab === "auto" ? stepOf(text) : tab === "tab" ? "\t" : " ".repeat(Number(tab))), EditorState.tabSize.of(Number(tab) || 4),
+];
+
 /** Words to finish come with Ctrl+Space only: by themselves they would take the Enter behind a Vietnamese word. */
 const BASE: Extension = [
-  lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(), EditorState.allowMultipleSelections.of(true), indentOnInput(), syntaxHighlighting(COLORS), bracketMatching(), closeBrackets(), autocompletion({ activateOnTyping: false }),
+  highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(), EditorState.allowMultipleSelections.of(true), indentOnInput(), syntaxHighlighting(COLORS), bracketMatching(), closeBrackets(), autocompletion({ activateOnTyping: false }),
   rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), wrongs, THEME,
 ];
 
-type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; wrap: boolean; onSpot: (spot: Spot) => void };
+type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void };
 
 const spotOf = (state: EditorState): Spot => {
   const { main, ranges } = state.selection;
@@ -103,17 +111,17 @@ const spotOf = (state: EditorState): Spot => {
 };
 
 /** Puts a file on the screen, the way it was left. */
-export function showFile(parent: HTMLElement, { docs, path, label, phrases, wrap, onSpot }: Hooks) {
+export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite }: Hooks) {
   const doc = docs.get(path)!;
   const mine: Extension = [
     EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
-    wrap ? EditorView.lineWrapping : [],
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         if (!update.transactions.some((one) => one.annotation(passedOn))) for (const other of views.get(path) ?? []) if (other !== update.view) other.dispatch({ changes: update.changes, annotations: [passedOn.of(true), Transaction.addToHistory.of(false)] });
         const { doc } = update.state;
         const disk = saved(docs, path);
         docs.edited(path, !(disk.length === doc.length && disk.eq(doc)), () => update.view.state.doc.toString());
+        if (!update.transactions.some((one) => one.annotation(passedOn))) onWrite();
       }
       if (update.docChanged || update.selectionSet) onSpot(spotOf(update.state));
     }),
@@ -122,8 +130,8 @@ export function showFile(parent: HTMLElement, { docs, path, label, phrases, wrap
   // In the other half it may have been changed since.
   const [other] = views.get(path) ?? [];
   let state = other ? undefined : kept?.state;
-  if (!state) state = EditorState.create({ doc: other?.state.doc ?? docs.now(path), extensions: [owner.of([]), language.of([]), wording.of([]), indentUnit.of(stepOf(doc.text)), BASE] });
-  state = state.update({ effects: [owner.reconfigure(mine), wording.reconfigure(EditorState.phrases.of(phrases))] }).state;
+  if (!state) state = EditorState.create({ doc: other?.state.doc ?? docs.now(path), extensions: [owner.of([]), language.of([]), wording.of([]), looks.of([]), BASE] });
+  state = state.update({ effects: [owner.reconfigure(mine), looks.reconfigure(looksOf(look, doc.text)), wording.reconfigure(EditorState.phrases.of(phrases))] }).state;
   const view = new EditorView({ state, parent });
   const all = views.get(path) ?? new Set();
   views.set(path, all.add(view));
@@ -134,6 +142,7 @@ export function showFile(parent: HTMLElement, { docs, path, label, phrases, wrap
 
   return {
     view,
+    look(now: Looks) { view.dispatch({ effects: looks.reconfigure(looksOf(now, docs.get(path)?.text ?? "")) }); },
     speak(support: Extension) { view.dispatch({ effects: language.reconfigure(support) }); },
     /** Takes over what came from disk, and touches only the part that is different so the cursor stays. */
     follow() {

@@ -545,6 +545,37 @@ wire! {
         pub spend: Spend,
     }
 
+    // ---- how the team works ----
+
+    /// How many work at the same time, between 1 and 6: agents in one job, and jobs.
+    pub struct Pace { pub agents: u32, pub jobs: u32 }
+
+    /// What a person decided for one project. Every rule is the beginning of a command.
+    pub struct ProjectRules {
+        /// Instead of the command that was found.
+        pub test: Option<String>,
+        /// The command that was found for the tests.
+        pub found: Option<String>,
+        /// Runs without asking.
+        pub run: Vec<String>,
+        /// Always asks first.
+        pub ask: Vec<String>,
+        pub never: Vec<String>,
+        /// Files with keys that agents may read as they are.
+        pub show: Vec<String>,
+    }
+
+    pub struct PutRules {
+        pub test: Option<String>,
+        pub run: Vec<String>,
+        pub ask: Vec<String>,
+        pub never: Vec<String>,
+        pub show: Vec<String>,
+    }
+
+    /// Where 3AM keeps its own things on this computer.
+    pub struct Home { pub path: String }
+
     // ---- events ----
 
     /// Everything that happens comes as one of these, in order.

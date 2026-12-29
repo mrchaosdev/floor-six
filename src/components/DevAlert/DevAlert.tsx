@@ -15,7 +15,7 @@ const newsOf = (books: Book[]) => new Map(books.flatMap((book): [string, { book:
 export function DevAlert({ jobs }: { jobs: Book[] }) {
   const { words, project, chooseJob, goTo } = useDesk();
   const { alerts: say } = words;
-  const { notify } = useSettings();
+  const { notify, news: wanted } = useSettings();
   const known = useRef<Set<string> | null>(null);
   const waiting = jobs.reduce((sum, book) => sum + waitsFor(book), 0);
   useEffect(() => {
@@ -24,6 +24,7 @@ export function DevAlert({ jobs }: { jobs: Book[] }) {
     known.current = new Set(news.keys());
     if (!fresh || !notify || (document.hasFocus() && !document.hidden) || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     for (const [key, { book, what, more }] of fresh) {
+      if (!wanted.includes(what)) continue;
       const one = new Notification(say[what], { body: more, tag: key, icon: `${import.meta.env.BASE_URL}favicon.svg` });
       one.onclick = () => { window.focus(); chooseJob(book.job.id); goTo("you"); one.close(); };
     }
