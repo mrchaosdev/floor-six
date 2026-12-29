@@ -43,13 +43,13 @@ const FIRST_EN = {
     title: "For you", quiet: "Nothing is waiting for you.",
     planTitle: "The plan waits for you", planText: (parts: number, usd: string | null) => `${parts} ${parts === 1 ? "part" : "parts"}${usd ? `, about ${usd}` : ""}. No command runs until you approve.`, planOpen: "Read and change", approve: "Approve the plan",
     sentBack: (part: string) => `Sent back: ${part}`, trouble: (name: string) => `${name} is stuck`, retry: (seconds: number) => `Tries again in ${seconds} s`,
-    ready: "Ready for your project", readyOpen: "See the changes", accept: "Put into the project", accepted: "In your project", undo: "Take it out again", stopped: "The job was stopped.", failed: "The job failed.",
+    ready: "Ready for your project", readyOpen: "See the changes", accept: "Put into the project", acceptBut: (n: number) => `Put in all but ${n}`, accepted: "In your project", undo: "Take it out again", commit: "Commit it",
     conflict: (path: string, names: string[]) => `${list(names, "and")} both changed ${path}`,
     states: { planning: "Making a plan", approval: "Waiting for you", working: "At work", paused: "Paused", merging: "Putting it together", ready: "Ready", accepted: "Accepted", stopped: "Stopped", failed: "Failed" } as Record<JobState, string>,
   },
   notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
   brief: {
-    title: "Hand out a job", demoTitle: "Watch a team work", demo: "This is a recording: no real AI, no cost, nothing on your computer is touched.", steps: ["The team splits up the job. You approve the plan.", "Everybody works on a copy. You say yes or no to their commands.", "The tests pass, you read the changes and take them."], demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Make a plan", next: "Next job", text: "What should be done? Type @ to add a file.", files: "Files", guide: (name: string) => `The team reads ${name} first`,
+    title: "Hand out a job", demoTitle: "Watch a team work", demo: "This is a recording: no real AI, no cost, nothing on your computer is touched.", demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Give to the team", next: "Next job", other: "Leave it, do another job", text: "What should be done? Type @ to add a file.", files: "Files", guide: (name: string) => `The team reads ${name} first`,
     recipes: { title: "Ready-made jobs", keep: "Keep as ready-made", keepWhat: "What stands in the box becomes a button here", drop: (name: string) => `Throw away ${name}`, over: "Replace what you wrote?", overWhat: "The words in the box are not kept anywhere.", yes: "Replace", no: "Cancel" },
   },
   plan: {
@@ -152,13 +152,13 @@ const FIRST_VI: typeof FIRST_EN = {
     title: "Chờ bạn", quiet: "Không có gì chờ bạn.",
     planTitle: "Kế hoạch chờ bạn duyệt", planText: (parts, usd) => `${parts} phần${usd ? `, khoảng ${usd}` : ""}. Bạn chưa duyệt thì chưa lệnh nào chạy.`, planOpen: "Đọc và sửa", approve: "Duyệt kế hoạch",
     sentBack: (part) => `Bị trả lại: ${part}`, trouble: (name) => `${name} bị kẹt`, retry: (seconds) => `Thử lại sau ${seconds} giây`,
-    ready: "Xong, chờ bạn nhận", readyOpen: "Xem bản sửa", accept: "Đưa vào dự án", accepted: "Đã vào dự án", undo: "Lấy ra lại", stopped: "Việc này đã dừng.", failed: "Việc này hỏng rồi.",
+    ready: "Xong, chờ bạn nhận", readyOpen: "Xem bản sửa", accept: "Đưa vào dự án", acceptBut: (n) => `Đưa vào, trừ ${n} file`, accepted: "Đã vào dự án", undo: "Lấy ra lại", commit: "Commit",
     conflict: (path, names) => `${list(names, "và")} cùng sửa ${path}`,
     states: { planning: "Đang chia việc", approval: "Chờ bạn duyệt", working: "Đang làm", paused: "Đang nghỉ", merging: "Đang gộp", ready: "Xong", accepted: "Đã nhận", stopped: "Đã dừng", failed: "Hỏng" },
   },
   notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
   brief: {
-    title: "Giao việc", demoTitle: "Xem một đội làm việc", demo: "Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", steps: ["Đội chia nhỏ việc. Bạn duyệt kế hoạch.", "Mỗi người làm trên một bản sao. Họ xin chạy lệnh, bạn cho hay không.", "Test qua hết, bạn đọc bản sửa rồi nhận."], demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Chia việc", next: "Việc tiếp theo", text: "Cần làm gì? Gõ @ để thêm file.", files: "File", guide: (name) => `Đội đọc ${name} trước khi làm`,
+    title: "Giao việc", demoTitle: "Xem một đội làm việc", demo: "Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Giao cho đội", next: "Việc tiếp theo", other: "Để đó, giao việc khác", text: "Cần làm gì? Gõ @ để thêm file.", files: "File", guide: (name) => `Đội đọc ${name} trước khi làm`,
     recipes: { title: "Mẫu việc", keep: "Lưu thành mẫu", keepWhat: "Chữ trong khung thành một nút ở đây", drop: (name) => `Bỏ mẫu ${name}`, over: "Thay chữ bạn đã viết?", overWhat: "Chữ đang có trong khung không được lưu ở đâu cả.", yes: "Thay", no: "Thôi" },
   },
   plan: {

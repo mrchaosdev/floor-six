@@ -105,12 +105,14 @@ export function DevField() {
               // A long list would push out who it is about.
               const state = mate && waits.length > 2 ? `${say.waits(waits.slice(0, 1))} +${waits.length - 1}` : full;
               const files = book?.files[agent.id]?.files ?? [];
+              // The plate is red then, and nobody should have to guess why.
+              const red = hands.find(({ id }) => id === agent.id)?.red;
               const talks = said?.who === agent.id;
               const words = (
                 <>
                   <span className="flex w-full items-center gap-1.5"><b className="shrink-0 text-[14px] font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b>{files.length ? <span className="code ml-auto shrink-0 text-[11px]"><span className="text-[var(--green)]">+{files.reduce((sum, file) => sum + file.added, 0)}</span> <span className="text-[var(--red)]">−{files.reduce((sum, file) => sum + file.removed, 0)}</span></span> : null}</span>
                   <span className="flex w-full items-center gap-1.5"><span title={full} className={cn("flex min-w-0 items-center gap-1 text-[12px] font-medium", here ? look : "text-[#d8b98f]")}>{here ? <Sign size={12} aria-hidden className="shrink-0" /> : null}<span className="truncate">{state}</span></span>{mate?.skills.length ? <span role="img" aria-label={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} title={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} className="ml-auto flex shrink-0 gap-0.5">{mate.skills.slice(0, 4).map((id) => <DevItem key={id} id={id} />)}</span> : null}</span>
-                  {talks ? <span className="max-w-full truncate text-[12px] font-medium text-white">“{said.text}”</span> : <span title={agent.doing} className="max-w-full truncate text-[12px] text-[#c9b3a4]">{agent.doing || (here ? say.roles[agent.role] : `${say.roles[agent.role]}, ${shortName(agent.model)}`)}</span>}
+                  {talks ? <span className="max-w-full truncate text-[12px] font-medium text-white">“{said.text}”</span> : red && agent.state !== "asking" ? <span className="max-w-full truncate text-[12px] text-[#ffb3ad]">{own.red}</span> : <span title={agent.doing} className="max-w-full truncate text-[12px] text-[#c9b3a4]">{agent.doing || (here ? say.roles[agent.role] : `${say.roles[agent.role]}, ${shortName(agent.model)}`)}</span>}
                 </>
               );
               const inside = "flex min-w-0 flex-1 flex-col items-start justify-center gap-px pr-4 pl-1.5 text-left leading-[1.35]";

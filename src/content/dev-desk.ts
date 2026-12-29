@@ -1,5 +1,6 @@
 import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
+import type { Stage, StageWord } from "@/dev/stage";
 import type { ErrorCode, Paper, Trust } from "@/dev/wire";
 import { CREW_EN, CREW_VI } from "./dev-crew";
 import { TERMS } from "./dev-terms";
@@ -40,6 +41,14 @@ export const DESK_EN = {
   record: {
     title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
     plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
+  },
+  steps: {
+    title: "The way of a job", done: "done", demo: "Start the recording below, then follow the steps: you approve, answer and take the result.", names: { give: "Job", approve: "Plan", work: "Team", take: "Take", commit: "Commit" } as Record<Stage, string>,
+    now: {
+      write: "Write down what should be done, or take a ready-made job.", again: "All done. The team is free for the next one.", plans: "The lead splits up the job. Nothing to do for you yet.", plan: "Read the plan, then approve it.",
+      works: "The team is at work, each on a copy. You are only asked when needed.", asks: "Somebody wants to run a command. Yes or no?", rests: "The team is resting. Press the triangle above the field to go on.", merges: "The parts are being put together.",
+      ready: "Read the changes, then put them into the project.", commit: "It is in the project. Commit it, so that you can always come back to it.", stopped: "This job was stopped. Say it another way, or hand out something else.", failed: "This job failed. Say it another way, or make it smaller.",
+    } as Record<StageWord, string>,
   },
   inline: {
     title: "Change these lines", lines: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`), wish: "What should change?", ask: "Ask", again: "Ask again", stop: "Stop", take: "Take it", leave: "Close, the file stays as it is", busy: "Writing",
@@ -94,7 +103,7 @@ type Desk = typeof DESK_EN;
 /** A few more words for the parts that were there before. */
 export const MORE_EN = {
   notes: { line: "Write a note on this line (c)", cancel: "Cancel", pin: "Add the note", unsent: "not sent yet", drop: "Take it back", sendAll: (n: number) => `Send ${n} ${n === 1 ? "note" : "notes"}`, on: (paper: string, name: string) => `Note on the ${paper.toLowerCase()}, for ${name}`, papers: { plan: "Plan", steps: "Steps", diff: "Changes", tests: "Tests", picture: "Picture", summary: "Summary" } as Record<Paper, string> },
-  output: { bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
+  output: { list: "As a list", raw: "What the program wrote", bad: "Only lines with errors", everything: "All lines", mine: "You", run: (command: string) => `Run ${command} in the terminal`, running: "Running", passed: (n: number) => `${n} passed`, failed: (n: number) => `${n} failed`, got: (got: string, should: string) => `gave ${got}, should be ${should}`, where: (name: string) => `Go to: ${name}`, notYet: "Not run yet", noCommand: "No test command was found in this project." },
   log: { wrote: "You saved" },
   brief: { dropFile: (name: string) => `Leave out ${name}`, },
   terminal: { which: "Choose a shell" },
@@ -103,7 +112,7 @@ export const MORE_EN = {
 };
 export const MORE_VI: typeof MORE_EN = {
   notes: { line: "Góp ý cho dòng này (c)", cancel: "Thôi", pin: "Ghi lại", unsent: "chưa gửi", drop: "Bỏ góp ý này", sendAll: (n) => `Gửi ${n} góp ý`, on: (paper, name) => `Góp ý cho ${paper.toLowerCase()}, gửi ${name}`, papers: { plan: "Kế hoạch", steps: "Các bước", diff: "Bản sửa", tests: "Test", picture: "Ảnh", summary: "Tóm tắt" } },
-  output: { bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
+  output: { list: "Xem dạng danh sách", raw: "Xem chữ gốc", bad: "Chỉ xem dòng lỗi", everything: "Xem hết", mine: "Bạn", run: (command) => `Chạy ${command} trong terminal`, running: "Đang chạy", passed: (n) => `${n} đạt`, failed: (n) => `${n} hỏng`, got: (got, should) => `ra ${got}, đúng ra phải là ${should}`, where: (name) => `Tới: ${name}`, notYet: "Chưa chạy lần nào", noCommand: "Dự án này chưa có lệnh chạy test." },
   log: { wrote: "Bạn lưu" },
   brief: { dropFile: (name) => `Bỏ ${name}`, },
   terminal: { which: "Chọn loại terminal" },
@@ -144,6 +153,14 @@ export const DESK_VI: Desk = {
   record: {
     title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
     plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",
+  },
+  steps: {
+    title: "Đường đi của một việc", done: "xong", demo: "Bấm nút vàng bên dưới, rồi đi theo từng bước: bạn duyệt, trả lời và nhận kết quả.", names: { give: "Giao", approve: "Duyệt", work: "Đội làm", take: "Nhận", commit: "Commit" },
+    now: {
+      write: "Viết việc cần làm, hoặc bấm một mẫu có sẵn.", again: "Xong hết rồi. Giao việc tiếp được.", plans: "Trưởng nhóm đang chia việc. Bạn chưa cần làm gì.", plan: "Đọc kế hoạch, thấy ổn thì duyệt.",
+      works: "Đội đang làm, mỗi người trên một bản sao. Khi cần mới hỏi bạn.", asks: "Có người xin chạy lệnh. Cho hay không?", rests: "Đội đang nghỉ. Bấm hình tam giác trên ruộng để làm tiếp.", merges: "Đang gộp phần của từng người.",
+      ready: "Xem bản sửa, thấy ổn thì đưa vào dự án.", commit: "Đã vào dự án. Commit để lúc nào cũng quay lại được bản này.", stopped: "Việc này đã dừng. Nói lại cách khác, hoặc giao việc mới.", failed: "Việc này hỏng. Nói lại cách khác, hoặc chia nhỏ hơn.",
+    },
   },
   inline: {
     title: "Sửa mấy dòng này", lines: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`), wish: "Cần đổi gì?", ask: "Hỏi", again: "Hỏi lại", stop: "Dừng", take: "Nhận", leave: "Đóng, file giữ nguyên", busy: "Đang viết",

@@ -1,19 +1,23 @@
-import { Check, CheckCheck, ClipboardList, GitCompare, GitMerge, LayoutDashboard, Settings, TriangleAlert, Undo2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, CheckCheck, ClipboardList, GitCommitHorizontal, GitCompare, GitMerge, LayoutDashboard, Settings, Plus, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { money, useDesk, useOnce, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
+import { lineFor } from "@/dev/stage";
 import { isOver, openAsks } from "@/dev/store";
+import type { Diff, GitStatus } from "@/dev/wire";
 import { DevAllow } from "../DevAllow";
 import { DevBrief } from "../DevBrief";
 import { DevNote } from "../DevNote";
 import { approvePlan } from "../DevPlan/approve";
+import { DevSteps } from "../DevSteps";
 
 const CARD = "border bg-[var(--t1)] p-3";
 
 /** Everything that waits for the person, the most pressing first. */
 export function DevYou() {
   const desk = useDesk();
-  const { book, words, lang, draft, link, tell, open, openFile, showDiff } = desk;
+  const { book, words, lang, draft, link, tell, open, openFile, showDiff, project, committed, left, message, setMessage, goTo } = desk;
   const { you: say } = words;
   const [busy, once] = useOnce();
   const plan = draft ?? book?.plan;
@@ -21,6 +25,27 @@ export function DevYou() {
   const over = !book || isOver(book);
   const called = (id: string | null) => callOf(id ?? "", book?.agents);
   const call = (what: string, body?: unknown) => once(async () => { try { await link.call("POST", `/jobs/${book!.job.id}/${what}`, body); } catch (error) { tell(error); } });
+  /** Everything, or all but the files that were left out in the list of changes. */
+  const take = () => once(async () => {
+    try {
+      const { job } = book!, all = left.size ? (await link.call<Diff>("GET", `/jobs/${job.id}/diff`)).files.map(({ path }) => path).filter((path) => !left.has(path)) : null;
+      if (all && !all.length) return showDiff(null);
+      await link.call("POST", `/jobs/${job.id}/accept`, { files: all });
+    } catch (error) { tell(error); }
+  });
+  /** The files of this job are ticked and the words are there. What is left is to press the button. */
+  const commit = () => once(async () => {
+    try {
+      const at = `/projects/${project.id}/git`, wrote = new Set(Object.values(book!.files).flatMap(({ files }) => files.map(({ path }) => path)));
+      const paths = (await link.call<GitStatus>("POST", `${at}/status`)).files.filter(({ path }) => wrote.has(path)).map(({ path }) => path);
+      if (paths.length) await link.call("POST", `${at}/stage`, { paths });
+      if (!message.trim()) setMessage(lineFor(book!.job.text));
+      goTo("git");
+    } catch (error) { tell(error); }
+  });
+  /** With a result that waits, the box for another job only comes when somebody wants it. */
+  const [other, setOther] = useState(false);
+  useEffect(() => setOther(false), [book?.job.id, book?.job.state]);
   // A part that came back is news until its writer has handed in something newer.
   const back = over ? [] : book.reviews.filter(({ part, passed, round }) => !passed && !book.reviews.some((one) => one.part === part && one.round > round));
   const clashes = book?.merges.filter(({ state }) => state === "conflict") ?? [];
@@ -29,7 +54,8 @@ export function DevYou() {
 
   return (
     <section aria-label={say.title} className="dev-you flex min-h-0 flex-1 flex-col">
-      <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2>{book && state ? <span className={cn("pr-2 font-medium", ["approval", "ready"].includes(state) ? "text-[var(--sun)]" : "text-[var(--dim)]")}>{say.states[state]}</span> : null}<button type="button" onClick={() => open("board")} title={words.board.title} aria-label={words.board.title} className="icon lg:hidden"><LayoutDashboard size={16} /></button><button type="button" onClick={() => open("settings")} title={words.settings.title} aria-label={words.settings.title} className="icon lg:hidden"><Settings size={16} /></button></div>
+      <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2><button type="button" onClick={() => open("board")} title={words.board.title} aria-label={words.board.title} className="icon lg:hidden"><LayoutDashboard size={16} /></button><button type="button" onClick={() => open("settings")} title={words.settings.title} aria-label={words.settings.title} className="icon lg:hidden"><Settings size={16} /></button></div>
+      <DevSteps />
       <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
         <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
           {asks.map((asked) => <DevAllow key={asked.id} asked={asked} />)}
@@ -53,21 +79,20 @@ export function DevYou() {
           {book?.summary && (state === "ready" || state === "accepted") ? (
             <div className={cn("dev-you-ready", CARD, state === "ready" && "border-[var(--sun)]")}>
               <h3 className="flex items-center gap-2 font-semibold text-white"><CheckCheck size={14} aria-hidden className="text-[var(--green)]" />{state === "ready" ? say.ready : say.accepted}</h3>
-              <p title={state === "accepted" ? book.summary.text : undefined} className={cn("mt-1", state === "accepted" && "line-clamp-2")}>{book.summary.text}</p>
+              <p title={state === "accepted" ? book.summary.text : undefined} className={cn("mt-1", state === "accepted" && "line-clamp-2 [@media(max-height:760px)]:lg:hidden")}>{book.summary.text}</p>
               <div className="dev-you-ready-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap">
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
-                {state === "ready" ? <button type="button" disabled={busy} onClick={() => void call("accept", { files: null })} className="key px-1"><Check size={14} aria-hidden />{say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
+                {state === "ready" ? <button type="button" disabled={busy} onClick={() => void take()} className="key px-1"><Check size={14} aria-hidden />{left.size ? say.acceptBut(left.size) : say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
+                {state === "accepted" && project.git?.dirty && !committed ? <button type="button" disabled={busy} onClick={() => void commit()} className="key"><GitCommitHorizontal size={14} aria-hidden />{say.commit}</button> : null}
               </div>
             </div>
           ) : null}
-          {state === "stopped" ? <p>{say.stopped}</p> : null}
-          {state === "failed" && !book?.troubles.length ? <p>{say.failed}</p> : null}
         </div>
         {over ? <DevBrief again={Boolean(book)} /> : null}
         {book && !over && state !== "approval" && state !== "ready" ? <div className={cn("dev-you-job px-3 pb-3", (asks.length || back.length || clashes.length || book.troubles.length) && "pt-3")}><p className="text-white">{book.job.text}</p><Parts openFile={openFile} /></div> : null}
         {over ? null : <DevNote />}
         {/* Whoever does not want the result leaves it and goes on with something else. */}
-        {state === "ready" ? <div className="dev-you-next border-t"><DevBrief again /></div> : null}
+        {state === "ready" ? <div className="dev-you-next border-t">{other ? <DevBrief again /> : <button type="button" onClick={() => setOther(true)} className="flex w-full items-center gap-1.5 px-3 py-2 text-left hover:text-white"><Plus size={13} aria-hidden />{words.brief.other}</button>}</div> : null}
       </div>
     </section>
   );

@@ -18,6 +18,8 @@ export function ripeOf(book: Book, agent: Agent): number {
 /** Whether the last word about their work was a bad one. */
 export function redOf(book: Book, agent: Agent): boolean {
   if (["ready", "accepted"].includes(book.job.state) || agent.state === "done") return false;
+  // Before anybody changed something the tests may well fail: that is why there is a job.
+  if (agent.role === "lead" && !book.merges.length) return false;
   const test = book.runs.filter((run) => run.agent === agent.id && run.test && run.state !== "running").at(-1);
   const part = book.plan?.parts.find((one) => one.agent === agent.id)?.id;
   const review = book.reviews.filter((one) => one.part === part).sort((a, b) => b.round - a.round)[0];

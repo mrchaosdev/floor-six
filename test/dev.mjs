@@ -17,6 +17,7 @@ import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { withLines } from "../src/dev/inline.ts";
+import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt } from "../src/dev/mention.ts";
 import { RECIPES, gapIn } from "../src/content/dev-recipes.ts";
@@ -467,6 +468,15 @@ const tests = {
     assert.equal(withLines("a\nb\nc", { from: 2, to: 3, text: "b\nc" }, ""), "a");
     assert.equal(withLines("a", { from: 1, to: 1, text: "a" }, ""), "");
     assert.equal(withLines("a\nB\nc", { from: 2, to: 2, text: "b" }, "x"), null);
+  },
+  "a job always says where it is and whether it is your turn"() {
+    const at = (state, dirty = false, asks = []) => { const { at, yours } = stageOf({ job: { state }, asks, agents: [{ id: "teo", state: "asking" }] }, dirty); return `${at} ${yours}`; };
+    assert.equal(stageOf(null, true).at, "give");
+    assert.deepEqual(["planning", "approval", "working", "merging", "ready"].map((state) => at(state)), ["approve false", "approve true", "work false", "work false", "take true"]);
+    assert.equal(at("working", false, [{ agent: "teo", answer: null }]), "work true");
+    assert.deepEqual([at("accepted", true), at("accepted")], ["commit true", "give true"]);
+    assert.equal(lineFor(`${"word ".repeat(30)}\nmore`).length <= 72, true);
+    assert.equal(lineFor("  Fix it\n\nplease"), "Fix it");
   },
   async "files and git in the stand-in keep to the contract"() {
     const server = await devFake();

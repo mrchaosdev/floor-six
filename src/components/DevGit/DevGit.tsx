@@ -13,12 +13,11 @@ type Whose = { file: GitFile; agent: Agent | null; me: boolean };
 
 /** What changed in the project and is not committed yet: yours, and what came from agents. */
 export function DevGit({ head }: { head: ReactNode }) {
-  const { link, project, store, books, docs, words, lang, tell, open, tree } = useDesk();
+  const { link, project, store, books, docs, words, lang, tell, open, tree, message: text, setMessage: setText, onCommit } = useDesk();
   const { git: say } = words;
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [log, setLog] = useState<GitLog | null>(null);
   const [none, setNone] = useState(!project.git);
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
   const git = useCallback(<T,>(what: string, body?: unknown) => link.call<T>("POST", `/projects/${project.id}/git/${what}`, body), [link, project.id]);
@@ -65,7 +64,7 @@ export function DevGit({ head }: { head: ReactNode }) {
   const { from: first, to: end } = useRows(list, files.length + groups.length, tall);
   const seen = (all: Whose[], above: number) => { const a = Math.min(all.length, Math.max(0, first - above)); return [a, Math.min(all.length, Math.max(a, end - above))] as const; };
   const staged = files.filter(({ file }) => file.staged);
-  const commit = async () => { if (text.trim() && staged.length && await run("commit", { message: text.trim() })) setText(""); };
+  const commit = async () => { if (text.trim() && staged.length && await run("commit", { message: text.trim() })) { setText(""); onCommit(); } };
 
   return (
     <section aria-label={say.title} className="dev-git flex min-h-0 flex-1 flex-col">

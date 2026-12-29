@@ -50,6 +50,15 @@ export type Desk = {
   diffAt: { path: string; line: number | null; turn: number } | null;
   /** Brings a part of the desk into view and puts the keyboard there. */
   goTo(part: Part): void;
+  /** Files of a finished job that the person does not want. Both buttons that take the result leave them out. */
+  left: Set<string>;
+  setLeft(change: (old: Set<string>) => Set<string>): void;
+  /** What stands in the box for the next commit. */
+  message: string;
+  setMessage(text: string): void;
+  /** The person committed something since the job that is shown came into the project. */
+  committed: boolean;
+  onCommit(): void;
   books: Book[];
   /** Who is in the team, with their models and skills. */
   crew: CrewDesk;

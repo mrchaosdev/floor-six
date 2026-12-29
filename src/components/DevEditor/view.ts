@@ -3,7 +3,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } 
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { Annotation, Compartment, EditorState, StateEffect, StateField, Text, Transaction, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, showTooltip, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
 import type { Docs } from "@/dev/docs";
 import { COLORS } from "@/dev/paint";
 import { withLines, type Lines } from "@/dev/inline";
@@ -25,6 +25,10 @@ const THEME = EditorView.theme({
   ".cm-activeLine": { backgroundColor: "#ffffff08" },
   ".cm-wrong": { backgroundColor: "#ff938b1f" },
   ".cm-wrong-why": { paddingLeft: "2ch", color: "var(--red)", fontFamily: "\"Bai Jamjuree\", sans-serif", fontStyle: "italic" },
+  ".cm-tooltip.cm-pick": { display: "flex", border: "1px solid var(--t3)", margin: "4px 0", boxShadow: "0 6px 18px #0009", fontFamily: "\"Bai Jamjuree\", sans-serif", fontSize: "13px" },
+  ".cm-pick button": { padding: "4px 10px", cursor: "pointer" },
+  ".cm-pick button:hover": { backgroundColor: "var(--t2)", color: "#fff" },
+  ".cm-pick kbd": { marginLeft: "7px", color: "var(--dim)", fontFamily: "var(--code)", fontSize: "11px" },
   ".cm-foldGutter .cm-gutterElement": { color: "#7d88ba" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--t5)", border: "none", color: "var(--t4)", padding: "0 6px" },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "#54609c80", outline: "none" },
@@ -103,7 +107,26 @@ const BASE: Extension = [
   rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]), wrongs, THEME,
 ];
 
-type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void; /** They want these lines changed. */ onInline: () => boolean };
+export type Pick = { id: string; label: string; key?: string; run: () => void };
+/** It stays the same one while the choice grows, so it moves along and does not blink. */
+const barOf = (picks: Pick[]) => () => {
+  const dom = document.createElement("div");
+  dom.className = "cm-pick";
+  for (const { id, label, key, run } of picks) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.pick = id;
+    button.textContent = label;
+    if (key) button.append(Object.assign(document.createElement("kbd"), { textContent: key }));
+    // Not on "click": the choice would be gone by then.
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", run);
+    dom.append(button);
+  }
+  return { dom };
+};
+
+type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void; /** They want these lines changed. */ onInline: () => boolean; /** What can be done with the words that are chosen, on a small bar next to them. */ picks: Pick[] };
 
 const spotOf = (state: EditorState): Spot => {
   const { main, ranges } = state.selection;
@@ -112,9 +135,11 @@ const spotOf = (state: EditorState): Spot => {
 };
 
 /** Puts a file on the screen, the way it was left. */
-export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite, onInline }: Hooks) {
+export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite, onInline, picks }: Hooks) {
   const doc = docs.get(path)!;
+  const create = barOf(picks);
   const mine: Extension = [
+    picks.length ? showTooltip.compute(["selection"], ({ selection: { main, ranges } }) => (main.empty || ranges.length > 1 ? null : { pos: main.head, above: main.head < main.anchor, create })) : [],
     keymap.of([{ key: "Mod-i", run: onInline }]),
     EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
     EditorView.updateListener.of((update) => {

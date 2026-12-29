@@ -70,7 +70,7 @@ export function DevBrief({ again }: { again: boolean }) {
     if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); add(found[Math.min(at, found.length - 1)]); }
     if (event.key === "Escape") { event.preventDefault(); setNaming(null); }
   };
-  // The demo starts with one press, so its button comes before the finer points.
+  // Right under the box, before the finer points: it must never be the thing that is out of sight.
   const end = (
     <div className="dev-brief-end flex items-center gap-2">
       <label className="flex items-center gap-2 text-[12px] text-[var(--dim)]">{say.budget}<span className="flex items-center gap-1 text-white">$<input value={budget} onChange={(event) => setBudget(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" aria-label={`${say.budget} ($)`} className="field w-16 text-right text-[13px]" /></span></label>
@@ -86,8 +86,8 @@ export function DevBrief({ again }: { again: boolean }) {
       {link.demo ? null : <DevRecipes text={wish.text} onPick={take} />}
       <div className="dev-brief-box relative flex flex-1 flex-col">
       {/* While a result waits, the box for notes has the strip already. */}
-      {coder && (!book || isOver(book)) ? <DevWhip who={coder} /> : null}
-      <textarea ref={box} data-part="brief" value={wanted} readOnly={link.demo} onChange={(event) => { setWish({ ...wish, text: event.target.value }); look(event.target); }} onSelect={(event) => look(event.currentTarget)} onBlur={() => setNaming(null)} onKeyDown={key} aria-label={say.text} placeholder={say.text} role={link.demo ? undefined : "combobox"} aria-expanded={link.demo ? undefined : found.length > 0} aria-controls="dev-brief-found" aria-activedescendant={found.length ? `dev-brief-found-${at}` : undefined} className={cn("field w-full flex-1 resize-none py-2 text-[14px]", link.demo ? "min-h-[4.5rem]" : "min-h-[6.5rem]")} />
+      {coder && (!book || isOver(book)) ? <div className={cn("dev-brief-whip", again && "[@media(max-height:760px)]:lg:hidden")}><DevWhip who={coder} /></div> : null}
+      <textarea ref={box} data-part="brief" value={wanted} readOnly={link.demo} onChange={(event) => { setWish({ ...wish, text: event.target.value }); look(event.target); }} onSelect={(event) => look(event.currentTarget)} onBlur={() => setNaming(null)} onKeyDown={key} aria-label={say.text} placeholder={say.text} role={link.demo ? undefined : "combobox"} aria-expanded={link.demo ? undefined : found.length > 0} aria-controls="dev-brief-found" aria-activedescendant={found.length ? `dev-brief-found-${at}` : undefined} className={cn("field w-full flex-1 resize-none py-2 text-[14px]", link.demo ? "min-h-[4.5rem]" : "min-h-[6.5rem] [@media(max-height:760px)]:min-h-[4.5rem]")} />
       {found.length ? (
         <ul id="dev-brief-found" role="listbox" aria-label={say.files} className="absolute inset-x-0 bottom-0 z-20 max-h-52 overflow-auto border border-[var(--t3)] bg-[var(--t0)] py-1 shadow-xl">
           {found.map((path, n) => <li key={path} id={`dev-brief-found-${n}`} role="option" aria-selected={n === at} onPointerDown={(event) => { event.preventDefault(); add(path); }} className={cn("flex min-h-6 cursor-pointer items-center gap-2 px-2 pointer-coarse:min-h-11", n === at ? "bg-[var(--t5)] text-white" : "hover:bg-[var(--t5)]")}><FileCode2 size={12} aria-hidden className="flex-none" />{nameOf(path)}<span className="min-w-0 truncate text-[12px] text-[var(--dim)]">{parentOf(path)}</span></li>)}
@@ -96,10 +96,8 @@ export function DevBrief({ again }: { again: boolean }) {
       </div>
       {wish.files.length ? <ul className="-mt-1 flex flex-wrap gap-1">{wish.files.map((path) => <li key={path} title={path} className="flex items-center gap-1 bg-[var(--t5)] pl-1.5 text-[12px]"><FileCode2 size={11} aria-hidden />{nameOf(path)}<button type="button" onClick={() => setWish({ ...wish, files: wish.files.filter((one) => one !== path) })} aria-label={say.dropFile(nameOf(path))} title={say.dropFile(nameOf(path))} className="icon size-5!"><X size={11} /></button></li>)}</ul> : null}
       {!link.demo && project.guide ? <button type="button" onClick={() => openFile(project.guide!)} className="-mt-1 justify-self-start text-left text-[12px] text-[var(--blue)] hover:underline">{say.guide(project.guide)}</button> : null}
-      {link.demo ? end : null}
-      {link.demo && !again ? <ol className="grid gap-1.5">{say.steps.map((step, n) => <li key={step} className="flex gap-2"><b className="grid size-5 flex-none place-items-center bg-[var(--t5)] text-[12px] text-[var(--sun)]">{n + 1}</b><span>{step}</span></li>)}</ol> : null}
-      <DevTrust name="dev-brief-trust" value={trust} words={words} onChange={setTrust} />
-      {link.demo ? null : end}
+      {end}
+      <DevTrust short name="dev-brief-trust" value={trust} words={words} onChange={setTrust} />
     </form>
   );
 }

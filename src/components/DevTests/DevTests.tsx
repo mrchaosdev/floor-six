@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Check, Circle, X } from "lucide-react";
 import { ago, useDesk } from "@/dev/desk";
-import { isTest, type Test } from "@/dev/tests";
+import { isTest, type Test, type Tested } from "@/dev/tests";
 import { nameOf } from "@/dev/tree";
 import type { Found, Hits } from "@/dev/wire";
 
 /** The tests of the project and how they went the last time the person ran them. */
-export function DevTests() {
-  const { tested, words, lang, project, link, openFile, openNamed, store } = useDesk();
+export function DevTests({ of }: { /** Those of somebody in the team. */ of?: Tested }) {
+  const { tested: own, words, lang, project, link, openFile, openNamed, store } = useDesk();
   const { output: say } = words;
+  const tested = of ?? own;
   const [files, setFiles] = useState<string[]>([]);
   useEffect(() => {
     if (tested) return;

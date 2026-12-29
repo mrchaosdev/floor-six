@@ -13,11 +13,10 @@ import { keepSide, wantsSide } from "./side";
 
 /** What the team changed: one file after the other, ready to be taken along or left out. */
 export default function DevDiff() {
-  const { book, words, link, tell, whose, showDiff, openFile, diffAt, pinned, setPinned, goTo } = useDesk();
+  const { book, words, link, tell, whose, showDiff, openFile, diffAt, pinned, setPinned, goTo, left, setLeft } = useDesk();
   const { diff: say } = words;
   const [diff, setDiff] = useState<Diff | null>(null);
   const [at, setAt] = useState("");
-  const [left, setLeft] = useState<Set<string>>(new Set());
   const [side, setSide] = useState(wantsSide);
   const [busy, once] = useOnce();
   const box = useRef<HTMLDivElement>(null);

@@ -146,6 +146,9 @@ function Work({ speakIn, lang, words, session, project, book, books, jobs, choos
   const [whose, setWhose] = useState<string | null>(null);
   const [diffAt, setDiffAt] = useState<Desk["diffAt"]>(null);
   const [wish, setWish] = useState<Desk["wish"]>({ text: "", files: [] });
+  const [left, setLeft] = useState<Set<string>>(new Set());
+  const [message, setMessage] = useState("");
+  const [committed, setCommitted] = useState(false);
   const [heard, setHeard] = useState<Record<string, string>>({});
   const results = `floor-six-dev-tests:${project.path}`;
   const [tested, setTested] = useState<Tested | null>(() => (session.server ? null : readTested(kept(results))));
@@ -184,7 +187,7 @@ function Work({ speakIn, lang, words, session, project, book, books, jobs, choos
   const openFile = useCallback<Desk["openFile"]>((path, place) => { if (place) setTarget((old) => ({ path, place, turn: (old?.turn ?? 0) + 1 })); show(`file:${path}`); }, [show]);
 
   const desk: Desk = {
-    speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
+    speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
     heard(terminal, text) {
       const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));
@@ -234,6 +237,8 @@ function Work({ speakIn, lang, words, session, project, book, books, jobs, choos
     if (state === before.current) return;
     const was = before.current, first = was === null;
     before.current = state;
+    setLeft(new Set());
+    setCommitted(false);
     if (book?.job.state === "approval") { setDraft(null); show("plan", { quiet: first || docs.dirty().length > 0 }); setBelow("log"); }
     // The files are others now, and in the demo the tests cost nothing.
     if (session.server && !first && (book?.job.state === "accepted" || was?.endsWith(":accepted"))) runTests();

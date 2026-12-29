@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { openSearchPanel } from "@codemirror/search";
-import { Eye, Save, Search, Send, WandSparkles } from "lucide-react";
+import { Eye, Save, Search, WandSparkles } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { useDesk, useDoc } from "@/dev/desk";
 import { languageOf } from "@/dev/paint";
 import { isOver } from "@/dev/store";
@@ -30,6 +31,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   const startInline = () => { if (link.demo || !shown.current) return false; setInline(shown.current.lines()); return true; };
   const inlined = useRef(startInline);
   inlined.current = startInline;
+  const hands = useRef(() => {});
   const ready = doc?.state === "text";
   const { code, wrap, lines, tab, saves } = useSettings();
   // By itself only text is wrapped: in code the lines mean something, unless there is no room for them.
@@ -53,7 +55,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current() });
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: link.demo ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, { id: "hand", label: say.hand, run: () => hands.current() }] });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };
@@ -89,12 +91,13 @@ export default function DevEditor({ path, active }: { path: string; active: bool
     setWish({ text: wish.text.trim() ? `${wish.text.trimEnd()}\n${line} ` : `${line} `, files: [...new Set([...wish.files, path])] });
     goTo("you");
   };
+  hands.current = () => void handOver();
   const mine = async () => {
     const yes = clash?.text === null || await ask({ title: say.mineAsk, text: say.mineText, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: say.mine, look: "danger" }] }) === "yes";
     if (yes) await docs.keepMine(path).catch(tell);
   };
   return (
-    <div className="dev-editor flex h-full min-h-0 flex-col">
+    <div className={cn("dev-editor flex h-full min-h-0 flex-col", inline && "[&_.cm-pick]:hidden!", book && !isOver(book) && "[&_[data-pick=hand]]:hidden")}>
       {clash ? (
         <div role="alert" className="dev-editor-clash flex flex-wrap items-center gap-2 border-b bg-[#3b2f1d] px-3 py-1.5 text-[#ffe3a1]">
           <span className="mr-auto">{clash.text === null ? say.gone : say.changed}</span>
@@ -108,7 +111,6 @@ export default function DevEditor({ path, active }: { path: string; active: bool
         <span className="code truncate text-[11px]">{path}</span>
         {canPreview(path) ? <button type="button" onClick={() => open(`preview:${path}`, { beside: true })} className="ml-auto flex items-center gap-1 hover:text-white"><Eye size={12} aria-hidden />{words.preview.show}</button> : <span className="ml-auto" />}
         {spot?.cursors === 1 && !link.demo ? <button type="button" onClick={startInline} title={say.inlineWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><WandSparkles size={12} aria-hidden />{say.inline}</button> : null}
-        {spot?.chosen && spot.cursors === 1 && !link.demo && (!book || isOver(book)) ? <button type="button" onClick={() => void handOver()} title={say.handWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Send size={12} aria-hidden />{say.hand}</button> : null}
         <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
         {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}
         {spot ? <span className="tabular-nums max-sm:hidden">{spot.cursors > 1 ? say.cursors(spot.cursors) : spot.chosen ? say.chosen(spot.chosen) : say.place(spot.line, spot.column)}</span> : null}
