@@ -7,6 +7,7 @@ import { lineFor } from "@/dev/stage";
 import { isOver, openAsks } from "@/dev/store";
 import type { Diff, GitStatus } from "@/dev/wire";
 import { DevAllow } from "../DevAllow";
+import { DevAway } from "../DevAway";
 import { DevBrief } from "../DevBrief";
 import { DevNote } from "../DevNote";
 import { approvePlan } from "../DevPlan/approve";
@@ -55,7 +56,7 @@ export function DevYou() {
   return (
     <section aria-label={say.title} className="dev-you flex min-h-0 flex-1 flex-col">
       <div className="dev-you-head head"><h2 className="mr-auto">{say.title}</h2><button type="button" onClick={() => open("board")} title={words.board.title} aria-label={words.board.title} className="icon lg:hidden"><LayoutDashboard size={16} /></button><button type="button" onClick={() => open("settings")} title={words.settings.title} aria-label={words.settings.title} className="icon lg:hidden"><Settings size={16} /></button></div>
-      <DevSteps />
+      {book || project.team ? <DevSteps /> : null}
       <div className="dev-you-list flex min-h-0 flex-1 flex-col overflow-auto">
         <div aria-live="polite" className="dev-you-cards grid content-start gap-2 px-3 empty:hidden">
           {asks.map((asked) => <DevAllow key={asked.id} asked={asked} />)}
@@ -88,7 +89,7 @@ export function DevYou() {
             </div>
           ) : null}
         </div>
-        {over ? <DevBrief again={Boolean(book)} /> : null}
+        {over ? (project.team ? <DevBrief again={Boolean(book)} /> : <DevAway />) : null}
         {book && !over && state !== "approval" && state !== "ready" ? <div className={cn("dev-you-job px-3 pb-3", (asks.length || back.length || clashes.length || book.troubles.length) && "pt-3")}><p className="text-white">{book.job.text}</p><Parts openFile={openFile} /></div> : null}
         {over ? null : <DevNote />}
         {/* Whoever does not want the result leaves it and goes on with something else. */}

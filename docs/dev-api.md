@@ -51,6 +51,8 @@ A call that fails answers with a status and an `ApiError`:
 | Call | Sends | Gives |
 |---|---|---|
 | `POST /api/dev/projects` | `OpenProject` | `Project`. Opening the same folder again gives the same `id` |
+| `GET /api/dev/folders?path=` | | `Folders`, the folders in one folder of this computer. Without a path: the home of the person, and `places` to begin at |
+| `POST /api/dev/projects/copy` | `CopyProject` | `Project`, fetched with git and open. Only `https://`, and no name or key in the address. Gives `exists` when there is such a folder already |
 | `POST /api/dev/practice` | | `Project`, a new copy of a small shop with mistakes in it. Agents only work on such copies for now |
 | `GET /api/dev/projects` | | `Project[]`, last opened first |
 | `GET /api/dev/projects/{id}/tree?path=` | | `Tree`, one folder. Follows `.gitignore`, and never shows `.git` |
@@ -67,12 +69,20 @@ A call that fails answers with a status and an `ApiError`:
 {"kind":"image/gif","data":"R0lGODlhAQABAAAAACw="}
 ```
 
+```json Folders
+{"path":"C:/work","up":"C:/","folders":[{"name":"sample-repo","path":"C:/work/sample-repo","git":true}],"more":false,"places":[]}
+```
+
+```json CopyProject
+{"address":"https://github.com/mrchaosdev/floor-six","into":"C:/work"}
+```
+
 ```json OpenProject
 {"path":"C:\\Users\\an\\Dự án của tôi"}
 ```
 
 ```json Project
-{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":"npm test","guide":"AGENTS.md","git":{"branch":"main","dirty":2}}
+{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":"npm test","guide":"AGENTS.md","git":{"branch":"main","dirty":2},"team":true}
 ```
 
 ```json Tree
@@ -126,6 +136,7 @@ All are `POST /api/dev/projects/{id}/git/{what}`, and only run when the person p
 | What | Sends | Gives |
 |---|---|---|
 | `status` | nothing | `GitStatus` |
+| `init` | nothing | `GitStatus`. Only for a folder that has no git |
 | `stage`, `unstage` | `GitPaths` | `GitStatus` |
 | `part` | `GitPart` | `GitStatus` |
 | `commit` | `GitCommit` | `GitStatus` |
@@ -385,7 +396,7 @@ Who thinks for the agents. Two can be connected at the same time: Claude with a 
 
 {"seq":0,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"gap","oldest":900}}
 
-{"seq":1,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"project","project":{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":null,"guide":null,"git":null}}}
+{"seq":1,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"project","project":{"id":"p1","name":"sample-repo","path":"C:/work/sample-repo","languages":["JavaScript"],"test":null,"guide":null,"git":null,"team":false}}}
 
 {"seq":2,"at":1798390800000,"job":null,"agent":null,"body":{"kind":"disk","project":"p1","paths":["src/tax.js"],"all":false}}
 

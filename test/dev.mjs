@@ -17,6 +17,7 @@ import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { withLines } from "../src/dev/inline.ts";
+import { isWhole, projectAt } from "../src/dev/address.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt } from "../src/dev/mention.ts";
@@ -496,6 +497,17 @@ const tests = {
     assert.equal((await call("POST", "/projects/p1/git/commit", { message: "Try" })).body.files.length, 0);
     assert.equal((await call("GET", "/projects/p1/search?q=RATE&case=1")).body.hits.length, 2);
     await server.close();
+  },
+  "the box for a project knows a folder from an address"() {
+    const at = (text) => { const found = projectAt(text); return found && `${found.address} ${found.name}`; };
+    const six = "https://github.com/mrchaosdev/floor-six floor-six";
+    for (const text of ["https://github.com/mrchaosdev/floor-six", " github.com/mrchaosdev/floor-six/ ", "https://github.com/mrchaosdev/floor-six/tree/next/src?a=1#b", "git clone https://github.com/mrchaosdev/floor-six"]) assert.equal(at(text), six, text);
+    assert.equal(at("git@github.com:a/b.git"), "https://github.com/a/b.git b");
+    assert.equal(at("https://gitlab.com/a/group/b/-/tree/main"), "https://gitlab.com/a/group/b b");
+    for (const text of ["", "C:\\work\\shop", "/home/an/shop", "https://github.com/a", "http://x.test/a/b", "https://", "floor-six"]) assert.equal(at(text), null, text);
+    // A key in it goes no further than the name in front of it, which the server refuses.
+    assert.equal(at("https://me:key@github.com/a/b"), "https://me@github.com/a/b b");
+    assert.deepEqual(["C:\\work", "c:/", "/home", "\\\\pc\\a", "//pc/a", "work", "C:"].map(isWhole), [true, true, true, false, false, false, false]);
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();

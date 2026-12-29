@@ -317,6 +317,41 @@ pub fn begin(dir: &Path, message: &str) -> Result<()> {
     start(&call).map(drop)
 }
 
+/// How long a project may take to come here.
+const COMES: Duration = Duration::from_secs(15 * 60);
+
+/// Fetches a project into an empty folder, over one way only: git knows others that start programs. For a private one the
+/// sign-in of git may open its own window, because a person is waiting for it.
+pub fn copy(address: &str, folder: &Path, over: &str) -> Result<()> {
+    let words = ["clone", "-q", "--", address, "."];
+    let mut call = Call::new(folder, &words);
+    call.settings = vec![
+        ("protocol.allow".into(), "never".into()),
+        (format!("protocol.{over}.allow"), "always".into()),
+    ];
+    call.env.push(("GCM_INTERACTIVE", "auto".into()));
+    call.patience = COMES;
+    start(&call).map(drop).map_err(|error| match error.code {
+        ErrorCode::GitRefused => ApiError {
+            message: "The project could not be fetched.".into(),
+            ..error
+        },
+        _ => error,
+    })
+}
+
+/// Lets git keep the history of a folder from now on. The first commit is up to the person.
+pub fn init(root: &Root) -> Result<GitStatus> {
+    if is_repo(root.dir()) {
+        return Err(ApiError::new(
+            ErrorCode::Exists,
+            "This folder has git already.",
+        ));
+    }
+    run(root.dir(), &["init", "-q", "-b", "main"], "")?;
+    status(root)
+}
+
 /// Without asking git, whose answer depends on the language of the computer.
 pub fn is_repo(dir: &Path) -> bool {
     dir.ancestors().any(|at| at.join(".git").exists())

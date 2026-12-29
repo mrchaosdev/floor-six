@@ -789,3 +789,31 @@ async fn a_job_goes_from_a_sentence_into_the_project() {
     );
     assert!(tax().contains("Math.floor"));
 }
+
+#[tokio::test]
+async fn a_folder_is_chosen_and_gets_its_git() {
+    let server = server();
+    let place = tempfile::tempdir().unwrap();
+    std::fs::create_dir(place.path().join("shop")).unwrap();
+    let path = place.path().to_string_lossy().replace('\\', "/");
+    let (status, found) = server
+        .call(Method::GET, &format!("/folders?path={path}"), Value::Null)
+        .await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found["folders"][0]["git"], false);
+    let shop = json!({ "path": found["folders"][0]["path"] });
+    let (_, project) = server.call(Method::POST, "/projects", shop).await;
+    assert_eq!(project["git"], Value::Null);
+    assert_eq!(project["team"], false);
+    let (_, copy) = server.call(Method::POST, "/practice", Value::Null).await;
+    assert_eq!(copy["team"], true);
+    let init = format!("/projects/{}/git/init", project["id"].as_str().unwrap());
+    let (status, now) = server.call(Method::POST, &init, Value::Null).await;
+    assert_eq!((status, &now["branch"]), (200, &json!("main")), "{now}");
+    let (status, again) = server.call(Method::POST, &init, Value::Null).await;
+    assert_eq!((status, &again["code"]), (409, &json!("exists")));
+    // Only over https.
+    let wanted = json!({ "address": "file:///x/y", "into": path });
+    let (status, _) = server.call(Method::POST, "/projects/copy", wanted).await;
+    assert_eq!(status, 400);
+}

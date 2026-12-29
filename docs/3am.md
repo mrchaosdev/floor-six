@@ -41,7 +41,8 @@ The key is only in memory, so you type it again after each start, and the comman
 
 ## Every day
 
-- **A job for the team:** write it on the right, with `@` for a file, or take a ready-made one. You approve the plan and take the result.
+- **Open a project:** click its folder in the list, or paste an address from GitHub to get the code into the folder you chose. A folder without git has a button for that.
+- **A job for the team:** write it on the right, with `@` for a file, or take a ready-made one. You approve the plan and take the result. The five steps at the top say where the job is and whether it waits for you.
 - **A few lines:** choose them in a file and press `Ctrl+I`, say what should change, and take it or not. `Ctrl+Z` brings the old ones back.
 - **A commit:** under Git, tick whole files, or open one and add only some parts of it.
 - **The rules of your project:** write them into `AGENTS.md` in its top folder. The team reads it before every job.

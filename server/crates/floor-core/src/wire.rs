@@ -92,6 +92,23 @@ wire! {
 
     pub struct OpenProject { pub path: String }
 
+    /// The folders in one folder of this computer.
+    pub struct Folders {
+        pub path: String,
+        /// Nothing at the top of a drive.
+        pub up: Option<String>,
+        pub folders: Vec<Folder>,
+        /// There are more than fit.
+        pub more: bool,
+        /// Where projects usually are, and the drives. Only when no path was asked for.
+        pub places: Vec<Folder>,
+    }
+
+    pub struct Folder { pub name: String, pub path: String, pub git: bool }
+
+    /// `into` is the folder in which the new one is made.
+    pub struct CopyProject { pub address: String, pub into: String }
+
     pub struct Project {
         pub id: String,
         pub name: String,
@@ -103,6 +120,8 @@ wire! {
         pub guide: Option<String>,
         /// Nothing when the folder has no git.
         pub git: Option<GitHead>,
+        /// Whether the team may work here. For now only in practice copies.
+        pub team: bool,
     }
 
     pub struct GitHead {

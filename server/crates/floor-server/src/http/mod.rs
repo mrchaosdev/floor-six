@@ -101,7 +101,10 @@ impl App {
     ) -> Self {
         let store = Store::open(data).map_err(|error| log.error("jobs", error));
         let store = store.ok().map(Arc::new);
-        let projects = Arc::new(Projects::new(data));
+        let projects = Arc::new(Projects::new(data).with_judge({
+            let data = data.to_owned();
+            move |root| floor_team::practice::check(root, &data).is_ok()
+        }));
         let floors = Arc::new(Floors::new(data));
         let events = Arc::new(Events::new(run));
         let is_fake = fake.is_some();
@@ -229,6 +232,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/health", get(health))
         .route("/events", get(events))
         .route("/projects", get(projects::list).post(projects::open))
+        .route("/projects/copy", post(projects::copy))
+        .route("/folders", get(projects::folders))
         .route("/practice", post(projects::practise))
         .nest("/projects/{id}", project)
         .route("/terminals", get(terminals::list).post(terminals::open))

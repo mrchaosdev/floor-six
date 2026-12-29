@@ -88,7 +88,7 @@ export function DevGit({ head }: { head: ReactNode }) {
           </>
         )}
       </div> : null}
-      {none ? <p className="px-3 text-[var(--dim)]">{words.errors.noGit.join(" ")}</p> : (
+      {none ? <div className="dev-git-none grid justify-items-start gap-2 px-3"><p>{say.none}</p><button type="button" disabled={busy} onClick={() => void run("init", undefined).then((done) => { if (done) { setNone(false); void read(); } })} className="key">{say.init}</button></div> : (
         <>
           {files.length ? (
             <form onSubmit={(event) => { event.preventDefault(); void commit(); }} className="dev-git-commit flex flex-none items-stretch gap-1.5 px-3 pb-2">

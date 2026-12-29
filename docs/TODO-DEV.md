@@ -155,11 +155,10 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevAgents/`
   - Chờ: U2-2
   - Xong khi: nhìn 3 giây biết ai kẹt, ai chờ mình. Có dấu hiệu ngoài màu sắc.
-- [ ] **U2-4 Mở dự án.** Chọn thư mục, dự án gần đây, cảnh báo khi còn thay đổi chưa commit.
+- [x] **U2-4 Mở dự án.** Chọn thư mục, dự án gần đây, cảnh báo khi còn thay đổi chưa commit.
   - Vùng: `src/components/DevOpen/`
   - Chờ: U2-2
   - Xong khi: người mới hiểu agent sẽ được phép làm gì trước khi bấm mở.
-  - Đã làm phần lớn, còn thiếu: chưa có nút chọn thư mục, phải gõ đường dẫn.
 - [x] **U2-5 Xem bản sửa.** Cũ và mới cạnh nhau hoặc gộp một cột, tô màu code, nhảy qua từng file.
   - Vùng: `src/components/DevDiff/`
   - Chờ: U2-2

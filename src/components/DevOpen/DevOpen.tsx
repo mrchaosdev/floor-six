@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, Check, FlaskConical, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Ban, Check, Download, FlaskConical, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DevWords } from "@/content/dev";
+import { projectAt } from "@/dev/address";
 import type { Link } from "@/dev/client";
 import { useMakers } from "@/dev/makers";
 import { paneStyle, usePanes } from "@/dev/panes";
-import type { Health, Project } from "@/dev/wire";
+import type { CopyProject, GitStatus, Health, Project } from "@/dev/wire";
 import type { Lang } from "@/team/jobs";
+import { DevFolders } from "../DevFolders";
 import { DevMakers } from "../DevMakers";
 import { DevPanes } from "../DevPanes";
 import { DevScene } from "../DevScene";
@@ -17,7 +19,9 @@ type Props = { words: DevWords; lang: Lang; link: Link; known: Project[]; onOpen
 export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError }: Props) {
   const { open: say } = words;
   const [path, setPath] = useState("");
-  const [busy, setBusy] = useState(false);
+  /** The folder in the list, where a project from the internet goes. */
+  const [into, setInto] = useState("");
+  const [busy, setBusy] = useState<"open" | "copy" | null>(null);
   const [last, setLast] = useState<Project[] | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   /** Opened, and there is something to say about it first. */
@@ -27,13 +31,25 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
   const start = useRef<HTMLButtonElement>(null);
   useEffect(() => { link.call<Project[]>("GET", "/projects").then(setLast, (error) => { setLast([]); onError(error); }); link.call<Health>("GET", "/health").then(setHealth, () => {}); }, [link, onError]);
   useEffect(() => { start.current?.focus(); }, [found]);
+  const address = projectAt(path);
+  const copy = async () => {
+    if (!address || !into) return;
+    setBusy("copy");
+    try { onOpen(await link.call<Project>("POST", "/projects/copy", { address: address.address, into } satisfies CopyProject)); } catch (error) { onError(error); }
+    setBusy(null);
+  };
+  const begin = async (project: Project) => {
+    setBusy("open");
+    try { const { branch, files } = await link.call<GitStatus>("POST", `/projects/${project.id}/git/init`); onOpen({ ...project, git: { branch, dirty: files.length } }); } catch (error) { onError(error); }
+    setBusy(null);
+  };
   const go = async (wanted: string) => {
-    setBusy(true);
+    setBusy("open");
     try {
       const project = await link.call<Project>("POST", "/projects", { path: wanted });
       if (!project.git) { setPath(project.path); setFound(project); } else onOpen(project);
     } catch (error) { onError(error); }
-    setBusy(false);
+    setBusy(null);
   };
   // The newest word about a project wins, and one that was just opened belongs in the list as well.
   const all = [...(last ?? []).map((one) => known.find(({ id }) => id === one.id) ?? one), ...known.filter(({ id }) => last && !last.some((one) => one.id === id))];
@@ -43,12 +59,12 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
   const Shield = health?.sandbox.available ? ShieldCheck : ShieldAlert;
 
   return (
-    <main style={paneStyle({ ...panes, hidden: [] })} className="dev-open grid min-h-0 flex-1 max-lg:content-start max-lg:overflow-auto lg:grid-cols-[var(--pane-left)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_var(--pane-below)]">
-      <aside aria-label={say.last} className="dev-open-last relative flex min-h-0 flex-col max-lg:row-start-2 max-lg:border-t lg:row-span-2 lg:border-r">
+    <main style={paneStyle({ ...panes, hidden: [] })} className="dev-open grid min-h-0 flex-1 max-lg:content-start max-lg:overflow-auto lg:grid-cols-[var(--pane-left)_minmax(0,1fr)]">
+      <aside aria-label={say.last} className="dev-open-last relative flex min-h-0 flex-col max-lg:row-start-2 max-lg:border-t lg:border-r">
         <DevPanes id="left" words={words} />
         <h2 className="head">{say.last}</h2>
         <ul className="min-h-0 flex-1 overflow-auto pb-2">
-          {all.map((one) => <li key={one.id}><button type="button" disabled={busy} title={one.path} onClick={() => void go(one.path)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-1.5 text-left hover:bg-[var(--t5)]"><FolderOpen size={14} aria-hidden className="text-[var(--sun)]" /><b className="truncate font-semibold text-white">{one.name}</b>{git(one)}<span dir="rtl" className="code col-span-2 col-start-2 truncate text-left text-[11.5px] text-[var(--dim)]"><bdi>{one.path}</bdi></span></button></li>)}
+          {all.map((one) => <li key={one.id}><button type="button" disabled={Boolean(busy)} title={one.path} onClick={() => void go(one.path)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-1.5 text-left hover:bg-[var(--t5)]"><FolderOpen size={14} aria-hidden className="text-[var(--sun)]" /><b className="truncate font-semibold text-white">{one.name}</b>{git(one)}<span dir="rtl" className="code col-span-2 col-start-2 truncate text-left text-[11.5px] text-[var(--dim)]"><bdi>{one.path}</bdi></span></button></li>)}
           {last && !all.length ? <li className="px-3 py-1 text-[var(--dim)]">{say.first}</li> : null}
         </ul>
         <section aria-label={say.server} className="dev-open-server flex-none border-t">
@@ -67,17 +83,18 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
       <section aria-label={say.title} className="dev-open-middle flex min-w-0 flex-col lg:min-h-0 lg:overflow-auto">
         <div className="dev-open-where flex-none border-b px-5 py-4">
           <h2 className="text-[17px] font-semibold text-white">{say.title}</h2>
-          <form className="dev-open-form mt-2.5 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (path.trim()) void go(path.trim().replace(/^"(.*)"$/, "$1")); }}>
+          <form className="dev-open-form mt-2.5 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (address) void copy(); else if (path.trim()) void go(path.trim().replace(/^"(.*)"$/, "$1")); }}>
             <input value={path} autoFocus onChange={(event) => { setPath(event.target.value); setFound(null); }} aria-label={say.path} placeholder={say.path} spellCheck={false} className="field code min-w-0 flex-1 py-1.5" />
-            <button type="submit" disabled={busy || !path.trim()} className={cn(found ? "soft" : "key", "px-5")}>{say.go}</button>
+            <button type="submit" disabled={Boolean(busy) || !path.trim() || Boolean(address && !into)} className={cn(found ? "soft" : "key", "px-5")}>{address ? <><Download size={13} aria-hidden />{say.copy}</> : say.go}</button>
           </form>
-          <p className="mt-1.5 text-[12px] text-[var(--dim)]">{health?.os === "macos" ? say.howMac : say.how}</p>
+          <p role="status" className={cn("mt-1.5", address ? "text-white" : "text-[var(--dim)]")}>{busy === "copy" ? say.copying : address ? say.into(`${into.replace(/\/$/, "")}/${address.name}`) : say.how}</p>
+          <DevFolders {...{ words, link, path, onError }} busy={Boolean(busy)} onPath={(next) => { setPath(next); setFound(null); }} onShown={setInto} onOpen={(next) => void go(next)} />
         </div>
         {found ? (
           <div role="alert" className="dev-open-found flex-none border-b bg-[#2b2a1c] px-5 py-4">
             <p className="flex items-center gap-3"><b className="text-[15px] font-semibold text-white">{found.name}</b>{git(found)}<span className="text-[var(--dim)]">{found.languages.join(", ")}</span></p>
             <p className="mt-1.5 flex gap-2 text-[#ffe3a1]"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="max-w-[75ch]">{say.noGit}</span></p>
-            <div className="dev-open-keys mt-3 flex gap-2"><button ref={start} type="button" onClick={() => onOpen(found)} className="key">{say.anyway}</button><button type="button" onClick={() => setFound(null)} className="soft">{say.other}</button></div>
+            <div className="dev-open-keys mt-3 flex gap-2"><button ref={start} type="button" disabled={Boolean(busy)} onClick={() => void begin(found)} className="key">{say.begin}</button><button type="button" onClick={() => onOpen(found)} className="soft">{say.anyway}</button><button type="button" onClick={() => setFound(null)} className="soft">{say.other}</button></div>
           </div>
         ) : null}
         <div className="dev-open-start grid flex-none border-b xl:grid-cols-[minmax(17rem,1fr)_minmax(0,2.6fr)]">
@@ -100,12 +117,6 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
           </div>
         </div>
         <div className="dev-open-field relative min-h-52 flex-1 border-t"><DevScene book={null} words={words} /></div>
-      </section>
-
-      <section aria-label={words.terminal.title} className="dev-open-terminal relative min-h-0 border-t bg-[var(--t1)] max-lg:hidden">
-        <DevPanes id="below" words={words} />
-        <h2 className="head">{words.terminal.title}</h2>
-        <p className="code px-3 text-[12.5px]"><span className="text-[var(--sun)]">{path.trim() || "~"}</span> <span className="text-[var(--dim)]">$ {say.terminal}</span></p>
       </section>
     </main>
   );

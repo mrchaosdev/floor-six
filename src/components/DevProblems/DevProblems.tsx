@@ -7,7 +7,7 @@ import { isOver } from "@/dev/store";
 
 /** Everything that went wrong with a file and a line to it, from tests, type checks, lints and whoever checks. */
 export function DevProblems({ head }: { head: ReactNode }) {
-  const { problems, words, openNamed, book, link, setWish, setPinned, goTo, say: speak } = useDesk();
+  const { problems, words, project, openNamed, book, link, setWish, setPinned, goTo, say: speak } = useDesk();
   const { problems: say } = words;
   const fix = (all: Problem[]) => {
     const text = all.map(({ path, line, text }) => `${path}:${line} ${text}`).join("\n");
@@ -24,7 +24,7 @@ export function DevProblems({ head }: { head: ReactNode }) {
   };
   return (
     <section aria-label={say.title} className="dev-problems flex h-full min-h-0 flex-col">
-      <div className="dev-problems-head head">{head}{problems.length > 1 ? <button type="button" onClick={() => fix(problems)} className="soft min-h-[22px] py-0"><Send size={12} aria-hidden />{say.fixAll(problems.length)}</button> : null}</div>
+      <div className="dev-problems-head head">{head}{project.team && problems.length > 1 ? <button type="button" onClick={() => fix(problems)} className="soft min-h-[22px] py-0"><Send size={12} aria-hidden />{say.fixAll(problems.length)}</button> : null}</div>
       {problems.length ? (
         <ul className="min-h-0 flex-1 overflow-auto pb-2">
           {problems.map((problem) => {
@@ -36,7 +36,7 @@ export function DevProblems({ head }: { head: ReactNode }) {
                   <Sign size={13} aria-label={say.levels[level]} className={level === "error" ? "mt-0.5 shrink-0 text-[var(--red)]" : "mt-0.5 shrink-0 text-[var(--sun)]"} />
                   <span className="min-w-0"><span className="text-white">{text}</span> <span className="text-[12px] whitespace-nowrap text-[var(--blue)]" title={path}>{nameOf(path)}:{line}</span> <span className="text-[12px] text-[var(--dim)]">{parentOf(path)}{parentOf(path) ? " · " : ""}{from}</span></span>
                 </button>
-                <button type="button" onClick={() => fix([problem])} title={say.fix} aria-label={`${say.fix}: ${text}`} className="icon"><Send size={12} /></button>
+                {project.team ? <button type="button" onClick={() => fix([problem])} title={say.fix} aria-label={`${say.fix}: ${text}`} className="icon"><Send size={12} /></button> : null}
               </li>
             );
           })}

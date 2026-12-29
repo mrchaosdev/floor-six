@@ -19,7 +19,7 @@ const SOON = 1000;
 
 /** One file to write in. */
 export default function DevEditor({ path, active }: { path: string; active: boolean }) {
-  const { docs, words, target, tell, open, ask, problems, tested, book, link, wish, setWish, goTo } = useDesk();
+  const { docs, words, target, tell, open, ask, problems, tested, book, link, project, wish, setWish, goTo } = useDesk();
   const { editor: say } = words;
   const doc = useDoc(docs, path);
   const host = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: link.demo ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, { id: "hand", label: say.hand, run: () => hands.current() }] });
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: link.demo || !project.team ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, { id: "hand", label: say.hand, run: () => hands.current() }] });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };

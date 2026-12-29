@@ -88,7 +88,7 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
 
   // The project you were in last time, or the only one the demo has.
   useEffect(() => { if (!chosen && !choosing) { const id = session.server ? data.projects[0]?.id : kept(LAST); const found = data.projects.find((one) => one.id === id || one.path === id); if (found) setChosen(found); } }, [data.projects, chosen, choosing, session]);
-  const open = (project: Project) => { keep(LAST, project.path); setChosen(project); setChoosing(false); };
+  const open = (project: Project) => { keep(LAST, project.path); setChosen(project); setChoosing(false); setError(null); };
   const practise = useCallback(() => { session.link.call<Project>("POST", "/practice").then(open, tell); }, [session, tell]);
   // The newest word about it wins.
   const project = chosen ? data.projects.find(({ id }) => id === chosen.id) ?? chosen : null;

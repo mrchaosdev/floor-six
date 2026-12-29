@@ -34,6 +34,24 @@ message: string, detail: string | null, };
 
 export type OpenProject = { path: string, };
 
+export type Folders = { path: string, 
+/**
+ * Nothing at the top of a drive.
+ */
+up: string | null, folders: Array<Folder>, 
+/**
+ * There are more than fit.
+ */
+more: boolean, 
+/**
+ * Where projects usually are, and the drives. Only when no path was asked for.
+ */
+places: Array<Folder>, };
+
+export type Folder = { name: string, path: string, git: boolean, };
+
+export type CopyProject = { address: string, into: string, };
+
 export type Project = { id: string, name: string, path: string, languages: Array<string>, 
 /**
  * The command that runs its tests, when one was found.
@@ -46,7 +64,11 @@ guide: string | null,
 /**
  * Nothing when the folder has no git.
  */
-git: GitHead | null, };
+git: GitHead | null, 
+/**
+ * Whether the team may work here. For now only in practice copies.
+ */
+team: boolean, };
 
 export type GitHead = { 
 /**

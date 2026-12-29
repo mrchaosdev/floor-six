@@ -15,14 +15,14 @@ use axum::{
 use floor_core::{
     problem::Result,
     wire::{
-        ApiError, ErrorCode, EventBody, FileText, Found, GitCommit, GitPaths, Hits, MakeEntry,
-        MoveEntry, OpenProject, Picture, Project, ProjectRules, PutRules, SaveFile, Saved,
-        TrashEntry, Tree,
+        ApiError, CopyProject, ErrorCode, EventBody, FileText, Folders, Found, GitCommit, GitPaths,
+        Hits, MakeEntry, MoveEntry, OpenProject, Picture, Project, ProjectRules, PutRules,
+        SaveFile, Saved, TrashEntry, Tree,
     },
 };
 use floor_repo::{
     files::{self, Search},
-    git, picture,
+    folders, git, picture,
     root::Root,
     write,
 };
@@ -49,6 +49,20 @@ fn begin(app: &Arc<App>, path: &str) -> Result<Project> {
 
 pub async fn open(State(app): Here, Body(wanted): Body<OpenProject>) -> Answer<Project> {
     Ok(Json(work(move || begin(&app, &wanted.path)).await?))
+}
+
+/// The folders of this computer, so that nobody has to type a path.
+pub async fn folders(Asked(asked): Asked<Words>) -> Answer<Folders> {
+    Ok(Json(work(move || folders::list(&asked.path)).await?))
+}
+
+/// Fetches a project from the internet and opens it.
+pub async fn copy(State(app): Here, Body(wanted): Body<CopyProject>) -> Answer<Project> {
+    let project = work(move || {
+        let folder = folders::copy(&wanted.address, &wanted.into)?;
+        begin(&app, &folder.to_string_lossy())
+    });
+    Ok(Json(project.await?))
 }
 
 /// A new copy of the small shop with mistakes in it, already open. Agents only work on such copies for now.
@@ -267,6 +281,7 @@ pub async fn git(
         }
         let _turn = alone(&app.index);
         let status = match what.as_str() {
+            "init" => git::init(&root)?,
             "stage" => git::stage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "unstage" => git::unstage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "part" => git::part(&root, &parse(&body)?)?,

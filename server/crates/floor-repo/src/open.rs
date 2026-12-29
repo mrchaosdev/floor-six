@@ -64,6 +64,8 @@ struct Memory {
 pub struct Projects {
     file: PathBuf,
     memory: Mutex<Memory>,
+    /// Whether agents may work in a folder. Not up to this crate.
+    judge: Box<dyn Fn(&Root) -> bool + Send + Sync>,
 }
 
 /// Where the server keeps what it remembers, when `FLOOR_SIX_DATA` does not say otherwise.
@@ -221,7 +223,7 @@ fn test_command(dir: &Path) -> Option<String> {
 }
 
 impl Known {
-    fn now(&self, root: &Root) -> Project {
+    fn now(&self, root: &Root, team: bool) -> Project {
         let path = root.dir().to_string_lossy();
         let path = if cfg!(windows) {
             path.replace('\\', "/")
@@ -239,6 +241,7 @@ impl Known {
             test: self.own_test.clone().or_else(|| self.test.clone()),
             guide: guide(root).map(str::to_owned),
             git: git::head(root),
+            team,
         }
     }
 }
@@ -252,7 +255,18 @@ impl Projects {
                 next: 1,
                 projects: Vec::new(),
             }),
+            judge: Box::new(|_| false),
         }
+    }
+
+    /// Without this, agents may work nowhere.
+    pub fn with_judge(mut self, judge: impl Fn(&Root) -> bool + Send + Sync + 'static) -> Self {
+        self.judge = Box::new(judge);
+        self
+    }
+
+    fn told(&self, known: &Known, root: &Root) -> Project {
+        known.now(root, (self.judge)(root))
     }
 
     /// What is on disk now: another window of the server may have opened something in the meantime.
@@ -323,7 +337,7 @@ impl Projects {
             let _ = self.remember(&memory);
             known
         };
-        Ok(known.now(&root))
+        Ok(self.told(&known, &root))
     }
 
     /// The ones that are still there, last opened first.
@@ -332,7 +346,7 @@ impl Projects {
         thread::scope(|scope| {
             let asked: Vec<_> = all
                 .iter()
-                .map(|known| scope.spawn(|| Some(known.now(&Root::new(&known.path).ok()?))))
+                .map(|known| scope.spawn(|| Some(self.told(known, &Root::new(&known.path).ok()?))))
                 .collect();
             asked
                 .into_iter()
@@ -383,7 +397,7 @@ impl Projects {
     /// How a project is now. Only git is asked again.
     pub fn now(&self, id: &str) -> Result<Project> {
         let known = self.known(id)?;
-        Ok(known.now(&Root::new(&known.path)?))
+        Ok(self.told(&known, &Root::new(&known.path)?))
     }
 }
 

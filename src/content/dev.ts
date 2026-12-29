@@ -105,6 +105,9 @@ const FIRST_EN = {
     "Nobody knows the price of this model, so the limit cannot be kept. Write its price in the settings, 0 when it is free, or take the limit away.": ["Nobody knows what this model costs, so the money limit cannot be kept.", "Write its price in the settings, 0 when it is free. Or take the limit away."],
     "The agent finished without an answer.": ["It stopped without an answer.", "Hand the job out again."],
     "No part of the job was finished.": ["No part was finished, so there is nothing to look at.", "Your files are as they were. See above why it stopped."],
+    "The project could not be fetched.": ["The code could not be fetched.", "Check the address. A private project needs the sign-in of git on this computer."],
+    "A folder with this name is there already.": ["There is a folder with this name already.", "Open that one, or choose another place below."],
+    "There is a name or a key in the address.": ["There is a name or a key in this address.", "Take the part before the @ out. Git would write it into the project."],
   } as Record<string, [string, string]>,
 };
 
@@ -212,6 +215,9 @@ const FIRST_VI: typeof FIRST_EN = {
     "Nobody knows the price of this model, so the limit cannot be kept. Write its price in the settings, 0 when it is free, or take the limit away.": ["Chưa biết giá model này nên không giữ được mức tiền.", "Ghi giá trong Cài đặt, miễn phí thì ghi 0. Hoặc bỏ mức tiền đi."],
     "The agent finished without an answer.": ["Nó dừng mà không trả lời.", "Giao lại việc này."],
     "No part of the job was finished.": ["Chưa phần nào xong nên không có gì để xem.", "File của bạn vẫn như cũ. Xem lý do dừng ở trên."],
+    "The project could not be fetched.": ["Không tải được code về.", "Xem lại địa chỉ. Dự án riêng tư thì git trên máy này phải đăng nhập rồi."],
+    "A folder with this name is there already.": ["Ở đó đã có thư mục tên này.", "Mở thư mục đó, hoặc chọn chỗ khác ở dưới."],
+    "There is a name or a key in the address.": ["Địa chỉ này có kèm tên hoặc key.", "Bỏ phần trước dấu @ đi, không thì git sẽ ghi nó vào dự án."],
   },
 };
 
