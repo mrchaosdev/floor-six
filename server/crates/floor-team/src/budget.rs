@@ -88,7 +88,7 @@ impl Budget {
         let mut most = lock(&self.most);
         let new = self.file.with_extension("new");
         fs::write(&new, serde_json::to_vec(&wanted).map_err(io::Error::other)?)?;
-        fs::rename(new, &self.file)?;
+        floor_repo::write::rename(&new, &self.file)?;
         *most = Ok(wanted);
         Ok(())
     }

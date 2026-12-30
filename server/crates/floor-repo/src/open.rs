@@ -287,8 +287,7 @@ impl Projects {
         fs::create_dir_all(folder)?;
         let mut file = NamedTempFile::new_in(folder)?;
         file.write_all(&serde_json::to_vec_pretty(memory)?)?;
-        file.persist(&self.file)?;
-        Ok(())
+        crate::write::replace(file, &self.file)
     }
 
     pub fn open(&self, path: &str) -> Result<Project> {

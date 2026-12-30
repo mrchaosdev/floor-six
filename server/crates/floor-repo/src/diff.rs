@@ -599,7 +599,7 @@ impl Step {
             fs::set_permissions(file.path(), fs::Permissions::from_mode(mode))?;
         }
         if known {
-            replace(file, &place)
+            Ok(replace(file, &place)?)
         } else {
             file.persist_noclobber(&place)
                 .map_err(|error| error.error)?;
@@ -670,7 +670,7 @@ fn write_down(steps: &[Step], keep: &Path) -> Result<()> {
     }
     let text = serde_json::to_vec_pretty(&kept).map_err(io::Error::from)?;
     put("undo.tmp", &text)?;
-    fs::rename(keep.join("undo.tmp"), keep.join(RECORD))?;
+    crate::write::rename(&keep.join("undo.tmp"), &keep.join(RECORD))?;
     Ok(())
 }
 

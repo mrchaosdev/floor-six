@@ -57,21 +57,34 @@ pub(crate) fn beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     Ok(file)
 }
 
-pub(crate) fn replace(mut file: NamedTempFile, path: &Path) -> Result<()> {
-    // On Windows a virus scanner may hold either file for a moment.
-    for wait in [10, 40, 150, 400] {
+/// On Windows a file cannot be replaced while somebody reads it: a virus scanner, or this program itself. That is over in a moment.
+const WAITS: [u64; 4] = [10, 40, 150, 400];
+
+/// `fs::rename` that waits for whoever holds one of the files.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    for wait in WAITS {
+        match fs::rename(from, to) {
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                thread::sleep(Duration::from_millis(wait));
+            }
+            done => return done,
+        }
+    }
+    fs::rename(from, to)
+}
+
+pub(crate) fn replace(mut file: NamedTempFile, path: &Path) -> io::Result<()> {
+    for wait in WAITS {
         match file.persist(path) {
             Ok(_) => return Ok(()),
             Err(error) if error.error.kind() == io::ErrorKind::PermissionDenied => {
                 file = error.file;
                 thread::sleep(Duration::from_millis(wait));
             }
-            Err(error) => return Err(error.error.into()),
+            Err(error) => return Err(error.error),
         }
     }
-    file.persist(path)
-        .map(drop)
-        .map_err(|error| error.error.into())
+    file.persist(path).map(drop).map_err(|error| error.error)
 }
 
 /// Puts `text` in the file when it still is what the page read. Whoever stops halfway leaves the old file whole.
@@ -190,7 +203,7 @@ pub fn shift(root: &Root, wanted: &MoveEntry) -> Result<[String; 2]> {
         fs::create_dir_all(folder)?;
         root.still_inside(folder)?;
     }
-    fs::rename(&from, &to)?;
+    rename(&from, &to)?;
     Ok(paths)
 }
 
@@ -229,6 +242,32 @@ mod tests {
         put(&dir, "src/tax.js", "export const RATE = 0.1;\n");
         let root = Root::new(&dir).unwrap();
         (all, root)
+    }
+
+    #[test]
+    fn a_file_that_somebody_reads_is_replaced_all_the_same() {
+        let all = tempfile::tempdir().unwrap();
+        let file = all.path().join("a.json");
+        fs::write(&file, "0").unwrap();
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let order = std::sync::atomic::Ordering::Relaxed;
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(order) {
+                    let _ = fs::read(&file);
+                    thread::sleep(Duration::from_micros(200));
+                }
+            });
+            let last = (0..300).find_map(|n| {
+                let new = all.path().join("a.new");
+                fs::write(&new, n.to_string()).unwrap();
+                let first = rename(&new, &file);
+                let second = replace(beside(&file, b"x").unwrap(), &file);
+                first.and(second).err()
+            });
+            done.store(true, order);
+            assert!(last.is_none(), "{last:?}");
+        });
     }
 
     fn put_back(root: &Root, path: &str, text: &str, stamp: Option<String>) -> Result<Saved> {

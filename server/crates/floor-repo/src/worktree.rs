@@ -9,6 +9,7 @@ use crate::{
     files::walker,
     git::{self, Call, Place},
     root::{Root, plain},
+    write::replace,
 };
 use floor_core::{
     problem::Result,
@@ -241,7 +242,7 @@ impl Floors {
         if new {
             file.persist_noclobber(to).map_err(|error| error.error)?;
         } else {
-            file.persist(to).map_err(|error| error.error)?;
+            replace(file, &to)?;
         }
         Ok(())
     }
@@ -837,8 +838,9 @@ mod tests {
                     "worktree::tests::makes_floors_until_it_is_killed",
                 ])
                 .env("FLOOR_SIX_TEST_FLOORS", all.path())
+                .arg("--nocapture")
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(fs::File::create(all.path().join("said.txt")).unwrap())
                 .spawn()
                 .unwrap();
             let start = Instant::now();
@@ -850,7 +852,13 @@ mod tests {
             thread::sleep(Duration::from_millis(wait));
             other.kill().unwrap();
             other.wait().unwrap();
-            assert!(!floors.list().is_empty());
+            let said = fs::read_to_string(all.path().join("said.txt")).unwrap();
+            assert!(said.is_empty(), "it stopped by itself: {said}");
+            assert!(
+                !floors.list().is_empty(),
+                "nothing after {:?}",
+                start.elapsed()
+            );
             // The git that it started may still be busy for a moment.
             let start = Instant::now();
             while !floors.sweep(|_| false).is_empty() || !floors.list().is_empty() {

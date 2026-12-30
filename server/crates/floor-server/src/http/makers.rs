@@ -146,7 +146,7 @@ impl Desk {
             &new,
             serde_json::to_vec_pretty(own).map_err(io::Error::other)?,
         )?;
-        fs::rename(new, &self.file)?;
+        floor_repo::write::rename(&new, &self.file)?;
         Ok(())
     }
 }

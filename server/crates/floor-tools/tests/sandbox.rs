@@ -426,8 +426,7 @@ fn windows_starts_nothing_for_an_agent() {
         "reg add 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' /v FloorSixTrial /d calc.exe /f".into(),
     ];
     for line in &lines {
-        let ran = go(Some(sandbox), &desk.floor, line);
-        println!("{line}\n  -> {:?} {}", ran.code, ran.text.trim());
+        go(Some(sandbox), &desk.floor, line);
     }
     std::thread::sleep(Duration::from_secs(2));
     assert!(!out.exists());
