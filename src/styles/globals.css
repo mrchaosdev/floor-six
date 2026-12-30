@@ -1,6 +1,7 @@
 /* What the first page needs. The desk of the developer has a sheet of its own, so nobody else fetches it. */
 @import "tailwindcss" source("..");
 @import "./shared.css";
+@import "./fonts.css";
 @source not "../components/Dev*";
 @source "../components/DevChecker/*.tsx";
 @source "../components/DevLessons/*.tsx";

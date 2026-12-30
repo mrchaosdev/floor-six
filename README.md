@@ -118,4 +118,4 @@ Every box on the page has a class of its own, first in its `className` and named
 
 ## License
 
-[MIT](LICENSE). The people and rooms are drawn by [Kenney](https://kenney.nl) and are CC0. The signs of files and folders in 3AM are [Catppuccin Perfect Icons](https://github.com/thang-nm/Catppuccin-Perfect-Icons) by thang-nm and [Catppuccin](https://github.com/catppuccin/vscode-icons), MIT, with their licence in `src/dev/icons.json`. The fonts in `build/fonts` have the SIL Open Font License, next to them.
+[MIT](LICENSE). The people and rooms are drawn by [Kenney](https://kenney.nl) and are CC0. The signs of files and folders in 3AM are [Catppuccin Perfect Icons](https://github.com/thang-nm/Catppuccin-Perfect-Icons) by thang-nm and [Catppuccin](https://github.com/catppuccin/vscode-icons), MIT, with their licence in `src/dev/icons.json`. The fonts in `build/fonts` and `src/fonts` have the SIL Open Font License, which lies in `public/fonts`.
