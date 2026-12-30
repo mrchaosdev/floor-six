@@ -204,7 +204,9 @@ fn looks_like_a_key(value: &str) -> bool {
             && value.bytes().any(|one| one.is_ascii_alphabetic()))
 }
 
-fn environment(all: impl Iterator<Item = (OsString, OsString)>) -> Vec<(OsString, OsString)> {
+pub(crate) fn environment(
+    all: impl Iterator<Item = (OsString, OsString)>,
+) -> Vec<(OsString, OsString)> {
     let mut kept: Vec<_> = all
         .filter(|(name, value)| {
             let name = name.to_string_lossy().to_uppercase();

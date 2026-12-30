@@ -14,6 +14,7 @@ use super::{
     low::{git_folders, icacls, plain_name, stamp, tidy},
     put_away,
 };
+use crate::run::environment;
 use rappct::{
     AppContainerProfile, AppContainerSid, KnownCapability, SecurityCapabilities,
     SecurityCapabilitiesBuilder, derive_sid_from_name,
@@ -234,13 +235,10 @@ fn has_null(sid: &AppContainerSid, shell: &Path) -> io::Result<bool> {
         security: nothing(sid).build().map_err(io::Error::other)?,
         shell: shell.join("sh.exe"),
     };
-    let settings = [
-        ("FLOOR_LINE", Some("true > /dev/null || exit 7".into())),
-        ("SystemRoot", std::env::var_os("SystemRoot")),
-    ];
-    let settings = settings.into_iter();
-    let settings = settings.filter_map(|(name, value)| Some((name.into(), value?)));
-    let (running, out, errors) = start.start(shell, settings.collect())?;
+    // Without the usual ones, such as LOCALAPPDATA, Windows starts nothing in a container.
+    let mut settings = environment(std::env::vars_os());
+    settings.push(("FLOOR_LINE".into(), "true > /dev/null || exit 7".into()));
+    let (running, out, errors) = start.start(shell, settings)?;
     for print in [out, errors].into_iter().flatten() {
         let _ = io::copy(&mut &print, &mut io::sink());
     }
