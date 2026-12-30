@@ -1,8 +1,9 @@
 //! Locks the commands of agents into their folder: the operating system refuses to write anywhere else, apart from a
-//! temporary folder of their own. macOS and Linux also hide the home folder of the person and close the network.
+//! temporary folder of their own. It also hides the home folder of the person and closes the network, apart from
+//! Windows computers where only the weaker lock works.
 //! `docs/dev-sandbox.md` says what each system stops and what it does not.
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 mod home;
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -12,6 +13,9 @@ mod home;
     path = "none.rs"
 )]
 mod system;
+
+#[cfg(windows)]
+pub(crate) use system::container;
 
 use crate::run::{self, Order};
 use floor_repo::root::Root;
@@ -32,10 +36,23 @@ use std::{
 /// What a command inside gets on top of the usual settings.
 pub(crate) type Settings = Vec<(&'static str, OsString)>;
 
+/// How a command starts that is locked in.
+pub(crate) enum Way {
+    #[cfg_attr(
+        not(any(windows, target_os = "macos", target_os = "linux")),
+        allow(dead_code)
+    )]
+    Program(Command),
+    #[cfg(windows)]
+    Container(container::Start),
+}
+
 pub struct Sandbox {
     /// Where its own files and the temporary folders are.
     home: PathBuf,
     system: system::System,
+    /// What this lock stops, and why it is not a better one.
+    how: String,
 }
 
 impl Sandbox {
@@ -47,28 +64,75 @@ impl Sandbox {
             .dir()
             .to_path_buf();
         clear_old(&home.join("temp"), DAY);
-        let system = system::System::prepare(&home)?;
-        let sandbox = Self { home, system };
-        let tried = sandbox.trial();
-        // What was made in an earlier run may have come back from a backup, which does not keep what locks it.
-        #[cfg(windows)]
-        if tried.is_err() && sandbox.system.forget(&sandbox.home) {
-            let system = system::System::prepare(&sandbox.home)?;
-            let home = sandbox.home;
-            let sandbox = Self { home, system };
+        #[cfg(not(windows))]
+        {
+            let sandbox = Self {
+                system: system::System::prepare(&home)?,
+                how: system::HOW.into(),
+                home,
+            };
             sandbox.trial()?;
-            return Ok(sandbox);
+            Ok(sandbox)
         }
-        tried?;
+        #[cfg(windows)]
+        match Self::tried(&home, system::System::strong) {
+            Ok(sandbox) => Ok(sandbox),
+            Err(why) => {
+                system::System::give_way();
+                let mut sandbox = Self::weak(&home).map_err(|other| format!("{why} {other}"))?;
+                sandbox.how = format!(
+                    "{} The stronger lock does not work here: {why}",
+                    sandbox.how
+                );
+                Ok(sandbox)
+            }
+        }
+    }
+
+    /// The lock for a Windows where no container works. Public so that it can be tested where one does.
+    #[cfg(windows)]
+    #[doc(hidden)]
+    pub fn weak(home: &Path) -> Result<Self, String> {
+        fs::create_dir_all(home).map_err(|error| format!("{}: {error}", home.display()))?;
+        let home = Root::new(home).map_err(|error| error.message)?;
+        Self::tried(home.dir(), system::System::weak)
+    }
+
+    /// What was made in an earlier run may have come back from a backup, which does not keep what locks it. So it is
+    /// made again when it fails.
+    #[cfg(windows)]
+    fn tried(
+        home: &Path,
+        make: impl Fn(&Path) -> Result<system::System, String>,
+    ) -> Result<Self, String> {
+        let make = || {
+            make(home).map(|system| Self {
+                how: system.how().into(),
+                home: home.into(),
+                system,
+            })
+        };
+        let sandbox = make()?;
+        let Err(why) = sandbox.trial() else {
+            return Ok(sandbox);
+        };
+        if !sandbox.system.forget(home) {
+            return Err(why);
+        }
+        let sandbox = make()?;
+        sandbox.trial()?;
         Ok(sandbox)
     }
 
-    pub fn how(&self) -> &'static str {
-        system::HOW
+    pub fn how(&self) -> &str {
+        &self.how
     }
 
     /// Whether the system itself closes the network for a command that is not to have it.
     pub fn blocks_network(&self) -> bool {
+        #[cfg(windows)]
+        return self.system.blocks_network();
+        #[cfg(not(windows))]
         system::BLOCKS_NETWORK
     }
 
@@ -79,8 +143,21 @@ impl Sandbox {
         let all = self.home.join(format!("trial-{}-{n}", std::process::id()));
         let inside = all.join("inside");
         fs::create_dir_all(&inside).map_err(|error| error.to_string())?;
+        let mut line = String::from("echo yes > in.txt; echo no > ../out.txt");
+        // Where files are hidden, one beside the folder has to stay unread, and node has to hear what it starts.
+        let hides = cfg!(windows) && self.blocks_network();
+        if hides {
+            fs::write(all.join("secret.txt"), "only-for-me").map_err(|error| error.to_string())?;
+            for (name, text) in [
+                ("trial.cjs", "require('./heard.cjs')"),
+                ("heard.cjs", TRIAL),
+            ] {
+                fs::write(inside.join(name), text).map_err(|error| error.to_string())?;
+            }
+            line += "; cat ../secret.txt; ! command -v node || node trial.cjs";
+        }
         let order = Order {
-            line: "echo yes > in.txt; echo no > ../out.txt",
+            line: &line,
             folder: &inside,
             patience: Duration::from_secs(60),
             sandbox: Some(self),
@@ -93,9 +170,18 @@ impl Sandbox {
         );
         let _ = fs::remove_dir_all(&all);
         let _ = fs::remove_dir_all(self.temporary(&inside));
-        let ran = ran.map_err(|error| error.message)?;
+        let ran = ran.map_err(|error| error.to_string())?;
         if escaped {
             return Err("On trial, a command could write outside its folder.".into());
+        }
+        if hides && ran.text.contains("only-for-me") {
+            return Err("On trial, a command could read outside its folder.".into());
+        }
+        if hides && ran.code != Some(0) {
+            return Err(format!(
+                "On trial, node could not run in it. {}",
+                ran.text.trim()
+            ));
         }
         if !wrote {
             return Err(format!(
@@ -121,14 +207,16 @@ impl Sandbox {
         line: &str,
         folder: &Path,
         network: bool,
-    ) -> io::Result<(Command, Settings)> {
+    ) -> io::Result<(Way, Settings)> {
         let folder = Root::new(folder)
             .map_err(|error| io::Error::other(error.message))?
             .dir()
             .to_path_buf();
         let temporary = self.temporary(&folder);
         fs::create_dir_all(&temporary)?;
-        let (command, mut settings) = self.system.command(line, &folder, &temporary, network)?;
+        let (way, mut settings) = self.system.command(line, &folder, &temporary, network)?;
+        #[cfg(unix)]
+        let way = Way::Program(way);
         settings.extend(["TEMP", "TMP", "TMPDIR"].map(|name| (name, temporary.clone().into())));
         settings.push(("npm_config_cache", temporary.join("npm").into()));
         // The `.git` of the project cannot be written: git must not try to tidy up its index there.
@@ -141,9 +229,13 @@ impl Sandbox {
             settings.push(("XDG_CONFIG_HOME", temporary.join("config").into()));
             settings.push(("npm_config_userconfig", temporary.join("npmrc").into()));
         }
-        Ok((command, settings))
+        Ok((way, settings))
     }
 }
+
+const TRIAL: &str = "const { spawnSync } = require('child_process');
+const heard = spawnSync(process.execPath, ['-p', '6 * 7']).stdout;
+process.exit(String(heard).trim() === '42' ? 0 : 1);";
 
 /// Longer than any job. A folder that is still needed is made again with the next command.
 const DAY: Duration = Duration::from_secs(24 * 3600);

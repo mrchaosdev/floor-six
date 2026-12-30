@@ -30,8 +30,10 @@ Cả ba đều vô nghĩa nếu đội không làm được trên code thật. H
 
 An toàn:
 
-- [ ] Chặn mạng trên Windows (S5-6). Chưa tìm ra cách nào không cần quyền admin, [bốn đường để chọn](dev-sandbox.md)
-- [ ] Chặn agent đọc file ngoài dự án (S5-2). Thư mục nhà đã giấu trên macOS và Linux; Windows chung một lựa chọn với chặn mạng
+- [x] Chặn mạng trên Windows (S5-6), bằng AppContainer, [không cần quyền admin](dev-sandbox.md)
+- [x] Chặn agent đọc thư mục nhà (S5-2), trừ chỗ để công cụ, trên cả ba hệ. Trên macOS và Linux file ngoài thư mục nhà vẫn đọc được
+- [ ] Mỗi agent một container riêng trên Windows, để không đọc được bản tập của nhau
+- [ ] Đường tải mã nguồn BusyBox kèm bản phát hành cho Windows (giấy phép GPL bắt buộc)
 - [x] Chạy thử phần khóa trên macOS và Linux (S5-2), trên máy của GitHub
 - [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3). Đã chạy trên máy của GitHub, còn thử trên một máy Mac của người dùng
 - [ ] Soát an ninh, do người chưa viết phần này làm (S5-7)
@@ -116,7 +118,6 @@ Giới thiệu:
 
 ## Cần chủ dự án
 
-- Chọn cách chặn mạng trên Windows, [bốn đường](dev-sandbox.md)
 - Key API, tự dán vào Cài đặt, với mức tiền thấp
 - Một người soát an ninh
 - Năm người dùng thử

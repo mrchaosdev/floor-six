@@ -127,7 +127,7 @@ Giống VS Code và Antigravity: tự viết code, hoặc giao cho nhiều agent
 - [x] Đợt 0: hợp đồng và khung
 - [ ] Đợt 1 và 2: nền Rust xong; giao diện xong 28 trên 29 việc
 - [ ] Đợt 3 và 4: bộ não, nhiều agent, xong 15 trên 28 việc. Mới chạy trên bản sao để tập, với model giả
-- [ ] Đợt 5: an toàn, xong 3 trên 7 việc. Agent đã bị khóa ghi trên Windows, macOS và Linux chưa thử, Windows chưa chặn được mạng nên chưa dùng cho code thật
+- [ ] Đợt 5: an toàn, xong 3 trên 7 việc. Agent đã bị khóa ghi, khóa đọc thư mục nhà và khóa mạng trên cả ba hệ, chờ người ngoài soát (S5-7) rồi mới dùng cho code thật
 - [ ] Đợt 6 tới 8: dạy, đóng gói, thử thật
 - [x] Chạy lại 3 test cần PowerShell (28-12-2026): cả ba đều qua, PowerShell hết treo
 

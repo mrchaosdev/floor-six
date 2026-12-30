@@ -404,7 +404,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/sandbox/`
   - Chờ: S5-1
   - Xong khi: có bảng ghi rõ từng hệ chặn được gì, chưa chặn được gì. Máy nào không có thì phải báo cho người dùng, không im lặng bỏ qua.
-  - Còn: khóa ghi đã làm và đã thử trên Windows. macOS và Linux cũng giấu thư mục nhà và chặn mạng, đã chạy thử trên máy của GitHub (2026-12-31). Windows chưa chặn đọc file và mạng. Xem [dev-sandbox.md](dev-sandbox.md).
+  - Còn: khóa ghi đã làm và đã thử trên Windows. macOS và Linux cũng giấu thư mục nhà và chặn mạng, đã chạy thử trên máy của GitHub (2026-12-31). Windows cũng vậy từ 2026-12-31, bằng AppContainer; máy không chạy được thì dùng khóa ghi và trang nói rõ. Còn: các agent trên Windows chung một container nên thấy bản tập của nhau. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-3 Cất key.** Dùng kho mật khẩu của Windows, macOS và Linux.
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
@@ -422,7 +422,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/net.rs`
   - Chờ: S5-1
   - Xong khi: ghi rõ lệnh con như `npm install` được kiểm soát tới đâu.
-  - Còn: Windows không khóa mạng, chỉ dặn công cụ. Đã thử AppContainer hai lần, cần chủ dự án chọn một trong bốn đường. Đã đồng ý thì lệnh đó gọi được mọi địa chỉ. Xem [dev-sandbox.md](dev-sandbox.md).
+  - Còn: cả ba hệ đã khóa mạng (Windows từ 2026-12-31, khi khóa mạnh chạy được). Đã đồng ý thì lệnh đó gọi được mọi địa chỉ. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-7 Soát an ninh toàn bộ.** Người soát chưa viết dòng nào của phần này.
   - Vùng: chỉ đọc, báo cáo ở `docs/dev-security.md`
   - Chờ: S5-1 tới S5-6

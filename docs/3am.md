@@ -4,7 +4,7 @@ Tiếng Việt: [cai-3am.md](cai-3am.md)
 
 3AM is a desk for a small code project: files, editor, terminal, git and a team of agents. It opens in your browser and only answers your own computer.
 
-**What it cannot do yet:** agents only work on practice copies of a small sample project, not on your own code. Their tests are programs that could still read your files. Files, editor, terminal and git work in any folder.
+**What it cannot do yet:** agents only work on practice copies of a small sample project, not on your own code. What keeps them in their folder has not been checked by an outsider yet. Files, editor, terminal and git work in any folder.
 
 ## With the program
 

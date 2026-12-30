@@ -91,6 +91,7 @@ async function pack() {
   cpSync(join(ROOT, "LICENSE"), join(folder, "LICENSE.txt"));
   cpSync(join(DIST, "licenses.md"), join(folder, "LICENSES-PAGE.md"));
   writeFileSync(join(folder, "LICENSES-SERVER.txt"), licences(target));
+  if (windows) cpSync(join(SERVER, "crates/floor-tools/box/NOTICE.md"), join(folder, "LICENSE-BUSYBOX.md"));
   cpSync(join(ROOT, "docs/3am.md"), join(folder, "README.md"));
   cpSync(join(ROOT, "docs/cai-3am.md"), join(folder, "DOC-TRUOC.md"));
   const tried = await tryOut(program);

@@ -51,11 +51,11 @@ fn closed_programs_fail_at_once() {
 }
 
 /// A program that asks nobody and looks at no setting. The address belongs to nobody and is kept for examples.
-#[cfg(unix)]
 #[test]
 fn a_plain_socket_does_not_get_out_either() {
     let folder = tempfile::tempdir().unwrap();
     for sandbox in both().into_iter().flatten() {
+        assert!(sandbox.blocks_network(), "{}", sandbox.how());
         let line = "node -e \"const s = require('net').connect(9, '192.0.2.1'); s.setTimeout(8000, () => { console.log('waits'); process.exit(3) }); s.on('error', (e) => { console.log(e.code); process.exit(1) })\"";
         let ran = go(Some(sandbox), folder.path(), line, false);
         assert_eq!(ran.code, Some(1), "{}", ran.text);
@@ -101,8 +101,9 @@ fn a_server_on_this_computer_is_still_reached() {
 fn only_a_closed_command_gets_the_settings() {
     let folder = tempfile::tempdir().unwrap();
     for sandbox in both() {
-        let closed = go(sandbox, folder.path(), "env", false).text;
-        let open = go(sandbox, folder.path(), "env", true).text;
+        // Windows does not tell large letters from small ones here, and one of the shells only prints large ones.
+        let closed = go(sandbox, folder.path(), "env", false).text.to_uppercase();
+        let open = go(sandbox, folder.path(), "env", true).text.to_uppercase();
         for name in [
             "HTTPS_PROXY=http://127.0.0.1:9",
             "NODE_USE_ENV_PROXY=1",
@@ -111,11 +112,12 @@ fn only_a_closed_command_gets_the_settings() {
             "PIP_NO_INDEX=1",
             "GOPROXY=off",
         ] {
+            let name = &name.to_uppercase();
             assert!(closed.contains(name), "{name}: {closed}");
             assert!(!open.contains(name), "{name}: {open}");
         }
-        assert!(!open.to_lowercase().contains("_proxy="), "{open}");
+        assert!(!open.contains("_PROXY="), "{open}");
         // What keeps git from sending and fetching stays.
-        assert!(open.contains("GIT_ALLOW_PROTOCOL=none"), "{open}");
+        assert!(open.contains("GIT_ALLOW_PROTOCOL=NONE"), "{open}");
     }
 }

@@ -4,7 +4,7 @@
 use crate::{
     policy::Shell,
     redact::{cut_end, cut_start},
-    sandbox::Sandbox,
+    sandbox::{Sandbox, Way},
     shells,
     tree::Tree,
 };
@@ -17,7 +17,7 @@ use std::{
     ffi::OsString,
     io::Read,
     path::Path,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel},
     thread,
     time::{Duration, Instant},
@@ -136,7 +136,7 @@ const QUIET: &[(&str, &str)] = &[
 ];
 
 /// Sends programs that listen to these to a port where nobody is, so that they fail fast. With a sandbox on macOS
-/// and Linux the system blocks the network as well. On Windows this is all there is: it does not lock anybody in.
+/// and Linux, and with a container on Windows, the system blocks the network as well.
 const CLOSED: &[(&str, &str)] = &[
     ("HTTP_PROXY", NOWHERE),
     ("HTTPS_PROXY", NOWHERE),
@@ -375,18 +375,69 @@ fn unlocked(line: &str) -> Command {
     command
 }
 
+/// What a command prints, line by line or as it comes.
+type Prints = Option<Box<dyn Read + Send>>;
+
+/// A command at work, with everything that it started.
+enum Running {
+    Program {
+        child: Child,
+        tree: Tree,
+    },
+    #[cfg(windows)]
+    Container(crate::sandbox::container::Running),
+}
+
+impl Running {
+    fn is_over(&mut self) -> Result<bool> {
+        match self {
+            Self::Program { child, .. } => is_over(child),
+            #[cfg(windows)]
+            Self::Container(running) => Ok(running.is_over()),
+        }
+    }
+
+    /// Ends whatever is still there. The code is only worth something when it was over before.
+    fn end(self) -> Result<Option<i32>> {
+        match self {
+            Self::Program { mut child, tree } => {
+                tree.end();
+                let _ = child.kill();
+                Ok(child.wait()?.code())
+            }
+            #[cfg(windows)]
+            Self::Container(running) => Ok(running.end()),
+        }
+    }
+}
+
 /// With a sandbox it is locked or it does not run at all.
-fn command(order: &Order) -> std::io::Result<Command> {
-    let (mut command, settings) = match order.sandbox {
+fn start(order: &Order) -> std::io::Result<(Running, Prints, Prints)> {
+    let (way, settings) = match order.sandbox {
         Some(sandbox) => sandbox.command(order.line, order.folder, order.network)?,
-        None => (unlocked(order.line), Vec::new()),
+        None => (Way::Program(unlocked(order.line)), Vec::new()),
+    };
+    let mut all = environment(std::env::vars_os());
+    all.extend(
+        settings
+            .into_iter()
+            .map(|(name, value)| (name.into(), value)),
+    );
+    let closed = CLOSED.iter().filter(|_| !order.network);
+    all.extend(closed.map(|(name, value)| ((*name).into(), (*value).into())));
+    let mut command = match way {
+        Way::Program(command) => command,
+        #[cfg(windows)]
+        Way::Container(start) => {
+            let (running, out, errors) = start.start(order.folder, all)?;
+            let prints = |file: Option<std::fs::File>| file.map(|file| Box::new(file) as _);
+            return Ok((Running::Container(running), prints(out), prints(errors)));
+        }
     };
     command
         .current_dir(order.folder)
         .env_clear()
-        .envs(environment(std::env::vars_os()))
-        .envs(settings)
-        .envs(CLOSED.iter().copied().filter(|_| !order.network))
+        .envs(all)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -401,7 +452,11 @@ fn command(order: &Order) -> std::io::Result<Command> {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    Ok(command)
+    let mut child = command.spawn()?;
+    let tree = Tree::of_program(&child);
+    let out = child.stdout.take().map(|out| Box::new(out) as _);
+    let errors = child.stderr.take().map(|errors| Box::new(errors) as _);
+    Ok((Running::Program { child, tree }, out, errors))
 }
 
 /// Runs it to its end, until `stop` says so, or until it took too long. `hear` gets what it prints while it runs.
@@ -413,15 +468,11 @@ pub fn run(order: &Order, stop: &dyn Fn() -> bool, hear: &mut dyn FnMut(&str)) -
             text: String::new(),
         });
     }
-    let mut child = command(order)
-        .and_then(|mut command| command.spawn())
-        .map_err(|error| {
-            ApiError::new(ErrorCode::Internal, "The command could not be started.").with(error)
-        })?;
-    let tree = Tree::of_program(&child);
+    let (mut running, out, errors) = start(order).map_err(|error| {
+        ApiError::new(ErrorCode::Internal, "The command could not be started.").with(error)
+    })?;
     let (say, pieces) = sync_channel(64);
     let more = say.clone();
-    let (out, errors) = (child.stdout.take(), child.stderr.take());
     thread::spawn(move || out.map(|out| read_all(out, &say)));
     thread::spawn(move || errors.map(|errors| read_all(errors, &more)));
     let mut hearing = Hearing {
@@ -449,19 +500,11 @@ pub fn run(order: &Order, stop: &dyn Fn() -> bool, hear: &mut dyn FnMut(&str)) -
         if start.elapsed() > order.patience {
             break End::TooLong;
         }
-        if is_over(&mut child)? {
+        if running.is_over()? {
             break End::Ended;
         }
     };
-    tree.end();
-    let code = match end {
-        End::Ended => child.wait()?.code(),
-        _ => {
-            let _ = child.kill();
-            child.wait()?;
-            None
-        }
-    };
+    let code = running.end()?.filter(|_| end == End::Ended);
     hearing.rest(&pieces);
     Ok(Ran {
         end,

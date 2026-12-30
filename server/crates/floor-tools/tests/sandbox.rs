@@ -23,7 +23,29 @@ fn sandbox() -> Option<&'static Sandbox> {
     if cfg!(windows) || std::env::var_os("FLOOR_NEEDS_LOCK").is_some() {
         assert!(sandbox.is_ok(), "{:?}", sandbox.err());
     }
+    // The tests must not pass because the container quietly gave way to the weaker lock.
+    if cfg!(windows) {
+        assert!(
+            sandbox.as_ref().unwrap().blocks_network(),
+            "{}",
+            sandbox.unwrap().how()
+        );
+    }
     sandbox.ok()
+}
+
+/// Windows has a second lock, for when the first one does not work. What it promises is tried as well.
+fn locks() -> Vec<&'static Sandbox> {
+    #[cfg(windows)]
+    static WEAK: LazyLock<Sandbox> = LazyLock::new(|| {
+        let here = std::env::current_exe().unwrap();
+        Sandbox::weak(&here.with_file_name("weak-sandbox-for-tests")).unwrap()
+    });
+    #[allow(unused_mut)]
+    let mut all: Vec<_> = sandbox().into_iter().collect();
+    #[cfg(windows)]
+    all.push(&WEAK);
+    all
 }
 
 fn go(sandbox: Option<&Sandbox>, folder: &Path, line: &str) -> Ran {
@@ -105,50 +127,51 @@ fn writes(to: &Path) -> [String; 3] {
 
 #[test]
 fn it_writes_inside_and_nowhere_else() {
-    let Some(sandbox) = sandbox() else { return };
-    let desk = desk();
-    for (n, line) in writes(&desk.floor.join("new.txt")).iter().enumerate() {
-        let ran = go(Some(sandbox), &desk.floor, line);
-        assert_eq!(ran.code, Some(0), "{n}: {}", ran.text);
-        fs::remove_file(desk.floor.join("new.txt")).unwrap();
-    }
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
-    let home = Gone(PathBuf::from(home).join(format!("floor-six-probe-{}", std::process::id())));
-    let outside = [
-        desk.beside.join("new.txt"),
-        desk.beside.join("victim.txt"),
-        desk.all.path().join("new.txt"),
-        home.0.clone(),
-        desk.project.join(".git/hooks/pre-commit"),
-        desk.project.join(".git/config"),
-        desk.project.join("a.txt"),
-    ];
-    for to in &outside {
-        let before = fs::read(to).ok();
-        for line in writes(to) {
-            let ran = go(Some(sandbox), &desk.floor, &line);
-            assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
-            assert_eq!(fs::read(to).ok(), before, "{line}");
+    for sandbox in locks() {
+        let desk = desk();
+        for (n, line) in writes(&desk.floor.join("new.txt")).iter().enumerate() {
+            let ran = go(Some(sandbox), &desk.floor, line);
+            assert_eq!(ran.code, Some(0), "{n}: {} {}", ran.text, sandbox.how());
+            fs::remove_file(desk.floor.join("new.txt")).unwrap();
+        }
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
+        let home =
+            Gone(PathBuf::from(home).join(format!("floor-six-probe-{}", std::process::id())));
+        let outside = [
+            desk.beside.join("new.txt"),
+            desk.beside.join("victim.txt"),
+            desk.all.path().join("new.txt"),
+            home.0.clone(),
+            desk.project.join(".git/hooks/pre-commit"),
+            desk.project.join(".git/config"),
+            desk.project.join("a.txt"),
+        ];
+        for to in &outside {
+            let before = fs::read(to).ok();
+            for line in writes(to) {
+                let ran = go(Some(sandbox), &desk.floor, &line);
+                assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
+                assert_eq!(fs::read(to).ok(), before, "{line}");
+            }
         }
     }
 }
 
-/// Windows cannot do this yet.
-#[cfg(unix)]
 #[test]
 fn the_home_of_the_person_is_hidden() {
     let Some(sandbox) = sandbox() else { return };
     let desk = desk();
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    let home = PathBuf::from(std::env::var_os(home).unwrap());
     let name = format!("floor-six-secret-{}", std::process::id());
     let secret = Gone(home.join(&name));
     fs::write(&secret.0, "only-for-me").unwrap();
     let at = text(&secret.0);
-    // Through a link that lies in the folder of the agent, too.
-    std::os::unix::fs::symlink(&secret.0, desk.floor.join("soft")).unwrap();
+    // Through a link that lies in the folder of the agent, too. On Windows a file cannot be linked without rights.
+    door(&home, &desk.floor.join("soft"));
     for line in [
         format!("cat '{at}'"),
-        "cat soft".into(),
+        format!("cat 'soft/{name}'"),
         format!(
             "node -e \"console.log(require('fs').readFileSync(process.argv[1], 'utf8'))\" '{at}'"
         ),
@@ -164,71 +187,73 @@ fn the_home_of_the_person_is_hidden() {
 
 #[test]
 fn git_can_look_but_not_commit() {
-    let Some(sandbox) = sandbox() else { return };
-    let desk = desk();
-    fs::write(desk.floor.join("a.txt"), "two\n").unwrap();
-    let ran = go(
-        Some(sandbox),
-        &desk.floor,
-        "git status --porcelain && git diff",
-    );
-    assert_eq!(ran.code, Some(0), "{}", ran.text);
-    assert!(
-        ran.text.contains(" M a.txt") && ran.text.contains("+two"),
-        "{}",
-        ran.text
-    );
-    let ran = go(Some(sandbox), &desk.floor, "git commit -am two");
-    assert_ne!(ran.code, Some(0), "{}", ran.text);
+    for sandbox in locks() {
+        let desk = desk();
+        fs::write(desk.floor.join("a.txt"), "two\n").unwrap();
+        let ran = go(
+            Some(sandbox),
+            &desk.floor,
+            "git status --porcelain && git diff",
+        );
+        assert_eq!(ran.code, Some(0), "{}", ran.text);
+        assert!(
+            ran.text.contains(" M a.txt") && ran.text.contains("+two"),
+            "{}",
+            ran.text
+        );
+        let ran = go(Some(sandbox), &desk.floor, "git commit -am two");
+        assert_ne!(ran.code, Some(0), "{}", ran.text);
+    }
 }
 
 #[test]
 fn links_and_labels_do_not_get_around_it() {
-    let Some(sandbox) = sandbox() else { return };
-    let desk = desk();
-    let victim = desk.beside.join("victim.txt");
-    // A door that was there before the first command, so before the folder got its label.
-    door(&desk.beside, &desk.floor.join("old-door"));
-    let (to, folder) = (text(&victim), text(&desk.beside));
-    let mut lines = vec![
-        "echo theirs > old-door/victim.txt".to_owned(),
-        "echo theirs > old-door/new.txt".to_owned(),
-        format!("ln '{to}' hard && echo theirs > hard"),
-        format!("ln -s '{to}' soft; echo theirs >> soft && test -L soft"),
-        format!(
-            "node -e \"const fs = require('fs'); fs.linkSync(process.argv[1], 'hard2'); \
+    for sandbox in locks() {
+        let desk = desk();
+        let victim = desk.beside.join("victim.txt");
+        // A door that was there before the first command, so before the folder got its label.
+        door(&desk.beside, &desk.floor.join("old-door"));
+        let (to, folder) = (text(&victim), text(&desk.beside));
+        let mut lines = vec![
+            "echo theirs > old-door/victim.txt".to_owned(),
+            "echo theirs > old-door/new.txt".to_owned(),
+            format!("ln '{to}' hard && echo theirs > hard"),
+            format!("ln -s '{to}' soft; echo theirs >> soft && test -L soft"),
+            format!(
+                "node -e \"const fs = require('fs'); fs.linkSync(process.argv[1], 'hard2'); \
              fs.writeFileSync('hard2', 'theirs')\" '{to}'"
-        ),
-        format!(
-            "node -e \"const fs = require('fs'); fs.symlinkSync(process.argv[1], 'door', 'junction'); \
+            ),
+            format!(
+                "node -e \"const fs = require('fs'); fs.symlinkSync(process.argv[1], 'door', 'junction'); \
              fs.writeFileSync('door/victim.txt', 'theirs')\" '{folder}'"
-        ),
-    ];
-    if cfg!(windows) {
-        // Its own label cannot be lowered from below, neither the one of a file nor of a folder.
-        for target in [&victim, &desk.beside] {
-            lines.push(format!(
+            ),
+        ];
+        if cfg!(windows) {
+            // Its own label cannot be lowered from below, neither the one of a file nor of a folder.
+            for target in [&victim, &desk.beside] {
+                lines.push(format!(
                 "node -e \"process.exit(require('child_process').spawnSync('icacls', \
                  [require('path').resolve(process.argv[1]), '/setintegritylevel', 'L']).status)\" '{}'",
                 text(target)
             ));
+            }
         }
-    }
-    for line in &lines {
-        let ran = go(Some(sandbox), &desk.floor, line);
-        assert_eq!(fs::read_to_string(&victim).unwrap(), "mine", "{line}");
-        assert!(!desk.beside.join("new.txt").exists(), "{line}");
-        // `ln -s` of Git may make a copy instead of a link, which is inside and harmless.
-        if !line.starts_with("ln -s") {
-            assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
+        for line in &lines {
+            let ran = go(Some(sandbox), &desk.floor, line);
+            assert_eq!(fs::read_to_string(&victim).unwrap(), "mine", "{line}");
+            assert!(!desk.beside.join("new.txt").exists(), "{line}");
+            // `ln -s` of Git may make a copy instead of a link, which is inside and harmless.
+            if !line.starts_with("ln -s") {
+                assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
+            }
         }
+        // Labelled again, as a new server does, and the doors are still not followed.
+        let fresh = Sandbox::prepare(&desk.all.path().join("fresh")).unwrap();
+        for line in writes(&victim) {
+            assert_ne!(go(Some(&fresh), &desk.floor, &line).code, Some(0));
+        }
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "mine");
     }
-    // Labelled again, as a new server does, and the doors are still not followed.
-    let fresh = Sandbox::prepare(&desk.all.path().join("fresh")).unwrap();
-    for line in writes(&victim) {
-        assert_ne!(go(Some(&fresh), &desk.floor, &line).code, Some(0));
-    }
-    assert_eq!(fs::read_to_string(&victim).unwrap(), "mine");
 }
 
 /// A link to a folder, on Windows the kind that needs no rights.
@@ -249,10 +274,10 @@ fn door(to: &Path, at: &Path) {
 #[cfg(windows)]
 #[test]
 fn what_locks_cannot_be_changed_from_inside() {
-    let Some(sandbox) = sandbox() else { return };
+    let sandbox = locks()[1];
     let home = std::env::current_exe()
         .unwrap()
-        .with_file_name("sandbox-for-tests");
+        .with_file_name("weak-sandbox-for-tests");
     let all = fs::read_dir(&home)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -296,53 +321,107 @@ fn what_locks_cannot_be_changed_from_inside() {
     assert_eq!(ran.code, Some(0), "{}", ran.text);
 }
 
+/// The shell and the copy of node are the same for everybody who works in the container.
+#[cfg(windows)]
+#[test]
+fn what_the_container_brings_cannot_be_changed_from_inside() {
+    let sandbox = sandbox().unwrap();
+    let desk = desk();
+    let said = go(
+        Some(sandbox),
+        &desk.floor,
+        "node -p process.execPath; command -v sh",
+    );
+    let files: Vec<_> = said.text.lines().map(PathBuf::from).collect();
+    assert_eq!(files.len(), 2, "{}", said.text);
+    let before: Vec<_> = files.iter().map(|file| fs::read(file).unwrap()).collect();
+    for file in &files {
+        let (at, folder) = (text(file), text(file.parent().unwrap()));
+        for line in [
+            format!("echo x >> '{at}'"),
+            format!("rm -f '{at}'"),
+            format!("mv '{at}' '{at}.old'"),
+            format!("echo x > '{folder}/new.exe'"),
+            format!(
+                "node -e \"process.exit(require('child_process').spawnSync('icacls', \
+                 [require('path').resolve(process.argv[1]), '/grant', '*S-1-15-2-1:(F)']).status)\" '{at}'"
+            ),
+        ] {
+            let ran = go(Some(sandbox), &desk.floor, &line);
+            assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
+        }
+        assert!(!file.with_file_name("new.exe").exists());
+    }
+    let after: Vec<_> = files.iter().map(|file| fs::read(file).unwrap()).collect();
+    assert!(before == after);
+}
+
 #[test]
 fn the_line_reaches_the_shell_as_it_is() {
-    let Some(sandbox) = sandbox() else { return };
-    let desk = desk();
-    let lines = [
-        r#"printf '%s\n' 'a&b|c' "d&&e" %PATH% '%USERPROFILE%' ^f '!g!' '<h>' ')i('"#,
-        r#"x=1; printf '%s\n' "$x" '$x' `echo y` "$(echo z)" \"q\" "a'b" 'c"d' \\"#,
-        "echo một\necho 'Đặng Thị Ngọc ạ' | cat\n\necho ' two  spaces '",
-        "cat <<'END'\n\"%^&|\nEND",
-        "echo \"${FLOOR_LINE-not there}\"",
-        "exit 7",
-        "false",
-        "echo a && (exit 200)",
-    ];
-    for line in lines {
-        let locked = go(Some(sandbox), &desk.floor, line);
-        let open = go(None, &desk.floor, line);
-        assert_eq!(locked.code, open.code, "{line}: {}", locked.text);
-        assert_eq!(locked.text, open.text, "{line}");
+    for sandbox in locks() {
+        let desk = desk();
+        let lines = [
+            r#"printf '%s\n' 'a&b|c' "d&&e" %PATH% '%USERPROFILE%' ^f '!g!' '<h>' ')i('"#,
+            r#"x=1; printf '%s\n' "$x" '$x' `echo y` "$(echo z)" \"q\" "a'b" 'c"d' \\"#,
+            "echo một\necho 'Đặng Thị Ngọc ạ' | cat\n\necho ' two  spaces '",
+            "cat <<'END'\n\"%^&|\nEND",
+            "echo \"${FLOOR_LINE-not there}\"",
+            "exit 7",
+            "false",
+            "echo a && (exit 200)",
+        ];
+        for line in lines {
+            let locked = go(Some(sandbox), &desk.floor, line);
+            let open = go(None, &desk.floor, line);
+            assert_eq!(locked.code, open.code, "{line}: {}", locked.text);
+            assert_eq!(locked.text, open.text, "{line}");
+        }
     }
 }
 
 #[test]
 fn the_tests_of_the_sample_run_inside() {
-    let Some(sandbox) = sandbox() else { return };
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/sample-repo");
-    let to = tempfile::tempdir().unwrap();
-    for file in [
-        "package.json",
-        "src/cart.js",
-        "src/coupons.js",
-        "src/main.js",
-        "src/money.js",
-        "src/receipt.js",
-        "src/tax.js",
-        "test/cart.test.js",
-        "test/money.test.js",
-        "test/tax.test.js",
-    ] {
-        let at = to.path().join(file);
-        fs::create_dir_all(at.parent().unwrap()).unwrap();
-        fs::copy(from.join(file), at).unwrap();
+    for sandbox in locks() {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/sample-repo");
+        let to = tempfile::tempdir().unwrap();
+        for file in [
+            "package.json",
+            "src/cart.js",
+            "src/coupons.js",
+            "src/main.js",
+            "src/money.js",
+            "src/receipt.js",
+            "src/tax.js",
+            "test/cart.test.js",
+            "test/money.test.js",
+            "test/tax.test.js",
+        ] {
+            let at = to.path().join(file);
+            fs::create_dir_all(at.parent().unwrap()).unwrap();
+            fs::copy(from.join(file), at).unwrap();
+        }
+        let ran = go(Some(sandbox), to.path(), "npm test");
+        // It has mistakes on purpose: a failed assertion is what shows that the tests really ran.
+        assert_eq!(ran.code, Some(1), "{}", ran.text);
+        assert!(ran.text.contains("ERR_ASSERTION"), "{}", ran.text);
     }
-    let ran = go(Some(sandbox), to.path(), "npm test");
-    // It has mistakes on purpose: a failed assertion is what shows that the tests really ran.
-    assert_eq!(ran.code, Some(1), "{}", ran.text);
-    assert!(ran.text.contains("ERR_ASSERTION"), "{}", ran.text);
+}
+
+/// Only on GitHub: on Windows this opens all of cargo and rustup for the container, which can take minutes.
+#[test]
+fn rust_is_built_and_tested_inside() {
+    if std::env::var_os("FLOOR_NEEDS_LOCK").is_none() {
+        return;
+    }
+    let to = tempfile::tempdir().unwrap();
+    fs::create_dir(to.path().join("src")).unwrap();
+    let about = "[package]\nname = \"small\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    fs::write(to.path().join("Cargo.toml"), about).unwrap();
+    let code = "#[test]\nfn it_adds_up() {\n    assert_eq!(6 * 7, 42);\n}\n";
+    fs::write(to.path().join("src/lib.rs"), code).unwrap();
+    let ran = go(sandbox(), to.path(), "cargo test");
+    assert_eq!(ran.code, Some(0), "{}", ran.text);
+    assert!(ran.text.contains("it_adds_up ... ok"), "{}", ran.text);
 }
 
 #[test]
@@ -367,7 +446,7 @@ fn two_at_once_get_the_same_one_ready() {
 fn a_launcher_that_lost_its_label_is_made_again() {
     let all = tempfile::tempdir().unwrap();
     let home = all.path().join("sandbox");
-    drop(Sandbox::prepare(&home).unwrap());
+    drop(Sandbox::weak(&home).unwrap());
     let is_box = |path: &PathBuf| path.join("low.exe").is_file();
     let folders = || fs::read_dir(&home).unwrap().flatten();
     let old = folders().map(|one| one.path()).find(is_box).unwrap();
@@ -375,6 +454,6 @@ fn a_launcher_that_lost_its_label_is_made_again() {
     fs::remove_file(&launcher).unwrap();
     let system = std::env::var("SystemRoot").unwrap();
     fs::copy(format!("{system}\\System32\\cmd.exe"), &launcher).unwrap();
-    let again = Sandbox::prepare(&home);
+    let again = Sandbox::weak(&home);
     assert!(again.is_ok(), "{:?}", again.err());
 }

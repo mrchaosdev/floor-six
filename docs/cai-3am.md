@@ -4,7 +4,7 @@ English: [3am.md](3am.md)
 
 3AM là bàn làm việc cho một dự án code nhỏ: file, trình soạn code, terminal, git và một đội agent. Nó mở trong trình duyệt và chỉ trả lời máy của bạn.
 
-**Chưa làm được:** agent chỉ làm trên bản tập của một dự án mẫu, chưa làm trên code của bạn. Test chúng chạy là chương trình, vẫn có thể đọc file của bạn. Còn xem file, viết code, terminal và git thì dùng được với mọi thư mục.
+**Chưa làm được:** agent chỉ làm trên bản tập của một dự án mẫu, chưa làm trên code của bạn. Phần khóa agent trong thư mục của nó chưa được người ngoài soát lại. Còn xem file, viết code, terminal và git thì dùng được với mọi thư mục.
 
 ## Cách 1: tải file về chạy
 

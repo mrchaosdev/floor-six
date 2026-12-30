@@ -1,9 +1,9 @@
 //! What a command may still read in the home folder of the person, where keys, mails and other projects are. Everything
-//! else in there is hidden from it on macOS and Linux.
+//! else in there is hidden from it.
 
 use std::{
     ffi::OsString,
-    fs,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -30,12 +30,25 @@ pub(super) struct Home {
 
 /// Nothing when there is no home folder that could be hidden.
 pub(super) fn look(folder: &Path) -> Option<Home> {
-    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+    let home = PathBuf::from(home);
     find(&home, folder, |name| std::env::var_os(name))
 }
 
+/// The real name. On Windows without the `\\?\` in front of it, which many programs do not know.
+pub(super) fn real(path: &Path) -> io::Result<PathBuf> {
+    let real = fs::canonicalize(path)?;
+    #[cfg(windows)]
+    if let Some(rest) = real.to_string_lossy().strip_prefix(r"\\?\")
+        && !rest.starts_with("UNC\\")
+    {
+        return Ok(rest.into());
+    }
+    Ok(real)
+}
+
 fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> Option<Home> {
-    let home = fs::canonicalize(home).ok()?;
+    let home = real(home).ok()?;
     // The whole disk, or a folder with the one of the agent as its own: nothing would be left to work with.
     home.parent()?;
     if folder == home || home.starts_with(folder) {
@@ -53,7 +66,19 @@ fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> O
     for bin in std::env::split_paths(&set("PATH").unwrap_or_default()) {
         // A tool has its libraries next to its programs, as in `node/24/bin`. Next to `~/bin` and `~/.local/bin` is
         // everything else, and next to the one of cargo are its keys.
-        let shared = |up: &Path| up == home || up == home.join(".local") || up == cargo;
+        let shared = |up: &Path| {
+            up == home
+                || up == cargo
+                || [
+                    ".local",
+                    "AppData",
+                    "AppData/Local",
+                    "AppData/Local/Programs",
+                    "AppData/Roaming",
+                ]
+                .iter()
+                .any(|name| up == home.join(name))
+        };
         let is_bin = bin.file_name().is_some_and(|name| name == "bin");
         match bin.parent() {
             Some(up) if is_bin && !shared(up) => open.push(up.into()),
@@ -61,11 +86,8 @@ fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> O
         }
     }
     // The real place as well: on macOS only that one counts.
-    let real: Vec<_> = open
-        .iter()
-        .filter_map(|one| fs::canonicalize(one).ok())
-        .collect();
-    open.extend(real);
+    let names: Vec<_> = open.iter().filter_map(|one| real(one).ok()).collect();
+    open.extend(names);
     // A setting must not open the home folder itself, or what is around it.
     open.retain(|one| one.starts_with(&home) && *one != home && one.exists());
     open.sort();
@@ -74,23 +96,28 @@ fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> O
 }
 
 /// The repository that a worktree belongs to. Git needs it to say what changed.
-fn common_git(folder: &Path) -> Option<PathBuf> {
-    let link = fs::read_to_string(folder.join(".git")).ok()?;
-    let own = folder.join(link.strip_prefix("gitdir:")?.trim());
+pub(super) fn common_git(folder: &Path) -> Option<PathBuf> {
+    let file = folder.join(".git");
+    let link = fs::read_to_string(&file).ok()?;
+    let own = real(&folder.join(link.strip_prefix("gitdir:")?.trim())).ok()?;
     let common = fs::read_to_string(own.join("commondir")).ok()?;
-    let common = fs::canonicalize(own.join(common.trim())).ok()?;
-    // The agent can write the file that leads there, so only a real repository is opened.
-    (common.join("HEAD").is_file() && common.join("objects").is_dir()).then_some(common)
+    let common = real(&own.join(common.trim())).ok()?;
+    // The agent can write the file that leads there. So the repository has to know this worktree as well, in a place
+    // where the agent cannot write.
+    let back = fs::read_to_string(own.join("gitdir")).ok()?;
+    let knows = own.starts_with(common.join("worktrees"))
+        && real(&own.join(back.trim())).ok()? == real(&file).ok()?;
+    (knows && common.join("HEAD").is_file() && common.join("objects").is_dir()).then_some(common)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn tools_stay_open_and_keys_do_not() {
         let all = tempfile::tempdir().unwrap();
-        let home = fs::canonicalize(all.path()).unwrap().join("an");
+        let home = real(all.path()).unwrap().join("an");
         for folder in [
             ".cargo/bin",
             ".cargo/registry",
@@ -121,5 +148,44 @@ mod tests {
         ];
         assert_eq!(found.open, wanted.map(|one| home.join(one)));
         assert!(find(&home, &home, set).is_none());
+    }
+
+    #[test]
+    fn only_the_repository_of_the_worktree_itself_is_opened() {
+        let all = tempfile::tempdir().unwrap();
+        let all = real(all.path()).unwrap();
+        for name in ["mine", "other"] {
+            let git = all.join(name).join(".git");
+            fs::create_dir_all(git.join("objects")).unwrap();
+            fs::create_dir_all(git.join("worktrees/floor")).unwrap();
+            fs::write(git.join("HEAD"), "ref: refs/heads/main").unwrap();
+            fs::write(git.join("worktrees/floor/commondir"), "../..\n").unwrap();
+            fs::write(
+                git.join("worktrees/floor/gitdir"),
+                all.join(name).join("x").to_str().unwrap(),
+            )
+            .unwrap();
+        }
+        let floor = all.join("floor");
+        fs::create_dir(&floor).unwrap();
+        let lead = |to: &Path| {
+            fs::write(floor.join(".git"), format!("gitdir: {}\n", to.display())).unwrap();
+            common_git(&floor)
+        };
+        let own = all.join("mine/.git/worktrees/floor");
+        assert_eq!(lead(&own), None);
+        fs::write(own.join("gitdir"), floor.join(".git").to_str().unwrap()).unwrap();
+        assert_eq!(lead(&own), Some(real(&all.join("mine/.git")).unwrap()));
+        assert_eq!(lead(&all.join("other/.git/worktrees/floor")), None);
+        // One that the agent made itself, and that leads to the other repository.
+        let made = floor.join("made");
+        fs::create_dir(&made).unwrap();
+        fs::write(
+            made.join("commondir"),
+            all.join("other/.git").to_str().unwrap(),
+        )
+        .unwrap();
+        fs::write(made.join("gitdir"), floor.join(".git").to_str().unwrap()).unwrap();
+        assert_eq!(lead(&made), None);
     }
 }
