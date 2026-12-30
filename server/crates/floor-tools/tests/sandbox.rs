@@ -330,3 +330,21 @@ fn two_at_once_get_the_same_one_ready() {
     // All of it can be deleted again, also the program that nobody may change.
     home.close().unwrap();
 }
+
+/// A backup, or whatever else copies files, does not bring the label along.
+#[cfg(windows)]
+#[test]
+fn a_launcher_that_lost_its_label_is_made_again() {
+    let all = tempfile::tempdir().unwrap();
+    let home = all.path().join("sandbox");
+    drop(Sandbox::prepare(&home).unwrap());
+    let is_box = |path: &PathBuf| path.join("low.exe").is_file();
+    let folders = || fs::read_dir(&home).unwrap().flatten();
+    let old = folders().map(|one| one.path()).find(is_box).unwrap();
+    let launcher = old.join("low.exe");
+    fs::remove_file(&launcher).unwrap();
+    let system = std::env::var("SystemRoot").unwrap();
+    fs::copy(format!("{system}\\System32\\cmd.exe"), &launcher).unwrap();
+    let again = Sandbox::prepare(&home);
+    assert!(again.is_ok(), "{:?}", again.err());
+}

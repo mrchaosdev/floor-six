@@ -47,7 +47,17 @@ impl Sandbox {
         clear_old(&home.join("temp"), DAY);
         let system = system::System::prepare(&home)?;
         let sandbox = Self { home, system };
-        sandbox.trial()?;
+        let tried = sandbox.trial();
+        // What was made in an earlier run may have come back from a backup, which does not keep what locks it.
+        #[cfg(windows)]
+        if tried.is_err() && sandbox.system.forget(&sandbox.home) {
+            let system = system::System::prepare(&sandbox.home)?;
+            let home = sandbox.home;
+            let sandbox = Self { home, system };
+            sandbox.trial()?;
+            return Ok(sandbox);
+        }
+        tried?;
         Ok(sandbox)
     }
 

@@ -102,7 +102,8 @@ impl Desk {
     }
 
     fn until<T>(&self, what: &str, look: impl Fn(&[Told]) -> Option<T>) -> T {
-        for _ in 0..3000 {
+        // Long, because all tests run at once and each starts real programs. Only a test that fails waits this long.
+        for _ in 0..9000 {
             if let Some(found) = look(&lock(&self.told)) {
                 return found;
             }

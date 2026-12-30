@@ -185,6 +185,17 @@ impl System {
         })
     }
 
+    /// Puts the launcher and the shell away, so that they are made again. Not while somebody uses them.
+    pub(super) fn forget(&self, home: &Path) -> bool {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let gone = home.join(format!("gone-{}", now.map_or(0, |time| time.as_nanos())));
+        let put_away = fs::rename(&self.all, &gone).is_ok();
+        if put_away {
+            let _ = fs::remove_dir_all(gone);
+        }
+        put_away
+    }
+
     /// Gives the folder, and all that is in it, the low label. Once: what is made in it later gets it by itself.
     /// Windows does not follow junctions while it does that.
     fn label(&self, folder: &Path) -> io::Result<()> {
