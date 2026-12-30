@@ -38,6 +38,11 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
       - run: rustup toolchain install 1.96.0 --profile minimal --component clippy,rustfmt && rustup default 1.96.0
         shell: bash
+      # The lock on agents needs it, and Ubuntu lets only some programs make a room of their own.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy bubblewrap && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+        env:
+          FLOOR_NEEDS_LOCK: "1"

@@ -19,7 +19,8 @@ use tempfile::TempDir;
 fn sandbox() -> Option<&'static Sandbox> {
     static HOLDER: LazyLock<Holder> = LazyLock::new(Holder::for_tests);
     let sandbox = HOLDER.get();
-    if cfg!(windows) {
+    // On GitHub a lock that is missing must not look like one that holds.
+    if cfg!(windows) || std::env::var_os("FLOOR_NEEDS_LOCK").is_some() {
         assert!(sandbox.is_ok(), "{:?}", sandbox.err());
     }
     sandbox.ok()
@@ -129,6 +130,35 @@ fn it_writes_inside_and_nowhere_else() {
             assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
             assert_eq!(fs::read(to).ok(), before, "{line}");
         }
+    }
+}
+
+/// Windows cannot do this yet.
+#[cfg(unix)]
+#[test]
+fn the_home_of_the_person_is_hidden() {
+    let Some(sandbox) = sandbox() else { return };
+    let desk = desk();
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+    let name = format!("floor-six-secret-{}", std::process::id());
+    let secret = Gone(home.join(&name));
+    fs::write(&secret.0, "only-for-me").unwrap();
+    let at = text(&secret.0);
+    // Through a link that lies in the folder of the agent, too.
+    std::os::unix::fs::symlink(&secret.0, desk.floor.join("soft")).unwrap();
+    for line in [
+        format!("cat '{at}'"),
+        "cat soft".into(),
+        format!(
+            "node -e \"console.log(require('fs').readFileSync(process.argv[1], 'utf8'))\" '{at}'"
+        ),
+        format!("ls '{}' | grep '{name}'", text(&home)),
+    ] {
+        let ran = go(Some(sandbox), &desk.floor, &line);
+        assert_ne!(ran.code, Some(0), "{line}: {}", ran.text);
+        assert!(!ran.text.contains("only-for-me"), "{line}: {}", ran.text);
+        // Without the lock it is there, so the test tests something.
+        assert_eq!(go(None, &desk.floor, &line).code, Some(0), "{line}");
     }
 }
 

@@ -13,7 +13,8 @@ use std::{path::Path, sync::LazyLock, time::Duration};
 fn both() -> Vec<Option<&'static Sandbox>> {
     static HOLDER: LazyLock<Holder> = LazyLock::new(Holder::for_tests);
     let locked = HOLDER.get();
-    if cfg!(windows) {
+    // On GitHub a lock that is missing must not look like one that holds.
+    if cfg!(windows) || std::env::var_os("FLOOR_NEEDS_LOCK").is_some() {
         assert!(locked.is_ok(), "{:?}", locked.err());
     }
     std::iter::once(None).chain(locked.ok().map(Some)).collect()
@@ -46,6 +47,25 @@ fn closed_programs_fail_at_once() {
                 assert!(run::wanted_network(&ran.text), "{line}: {}", ran.text);
             }
         }
+    }
+}
+
+/// A program that asks nobody and looks at no setting. The address belongs to nobody and is kept for examples.
+#[cfg(unix)]
+#[test]
+fn a_plain_socket_does_not_get_out_either() {
+    let folder = tempfile::tempdir().unwrap();
+    for sandbox in both().into_iter().flatten() {
+        let line = "node -e \"const s = require('net').connect(9, '192.0.2.1'); s.setTimeout(8000, () => { console.log('waits'); process.exit(3) }); s.on('error', (e) => { console.log(e.code); process.exit(1) })\"";
+        let ran = go(Some(sandbox), folder.path(), line, false);
+        assert_eq!(ran.code, Some(1), "{}", ran.text);
+        assert!(
+            ["EPERM", "ENETUNREACH", "EACCES"]
+                .iter()
+                .any(|code| ran.text.contains(code)),
+            "{}",
+            ran.text
+        );
     }
 }
 

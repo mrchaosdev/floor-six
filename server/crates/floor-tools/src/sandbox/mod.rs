@@ -1,7 +1,9 @@
 //! Locks the commands of agents into their folder: the operating system refuses to write anywhere else, apart from a
-//! temporary folder of their own. Reading and the network are not locked. `docs/dev-sandbox.md` says what each system
-//! stops and what it does not.
+//! temporary folder of their own. macOS and Linux also hide the home folder of the person and close the network.
+//! `docs/dev-sandbox.md` says what each system stops and what it does not.
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod home;
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -131,6 +133,14 @@ impl Sandbox {
         settings.push(("npm_config_cache", temporary.join("npm").into()));
         // The `.git` of the project cannot be written: git must not try to tidy up its index there.
         settings.push(("GIT_OPTIONAL_LOCKS", "0".into()));
+        // The files with the settings of the person are hidden, and some hold keys. Tools take a file that they may not
+        // read for a mistake, but not one that is missing.
+        #[cfg(unix)]
+        {
+            settings.push(("GIT_CONFIG_GLOBAL", "/dev/null".into()));
+            settings.push(("XDG_CONFIG_HOME", temporary.join("config").into()));
+            settings.push(("npm_config_userconfig", temporary.join("npmrc").into()));
+        }
         Ok((command, settings))
     }
 }
