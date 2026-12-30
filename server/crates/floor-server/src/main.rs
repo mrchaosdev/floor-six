@@ -14,9 +14,15 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
     sync::Arc,
+    thread,
     time::{Duration, Instant},
 };
-use tokio::{net::TcpListener, runtime::Runtime, sync::watch, time::timeout};
+use tokio::{
+    net::TcpListener,
+    runtime::{Builder, Runtime},
+    sync::{oneshot, watch},
+    time::timeout,
+};
 
 const PORT: u16 = 4777;
 /// How many ports after the wanted one are tried.
@@ -151,6 +157,19 @@ async fn hear_stops(count: watch::Sender<u32>) -> io::Result<()> {
     }
 }
 
+/// On a thread of its own, which ends with the program. With the rest of the server it would end a moment too soon, and
+/// Windows ends a program by force when nobody listens. Says why when it cannot listen.
+fn listen_for_stops(count: watch::Sender<u32>) -> oneshot::Receiver<io::Error> {
+    let (deaf, is_deaf) = oneshot::channel();
+    thread::spawn(move || {
+        let ears = Builder::new_current_thread().enable_all().build();
+        if let Err(error) = ears.and_then(|ears| ears.block_on(hear_stops(count))) {
+            let _ = deaf.send(error);
+        }
+    });
+    is_deaf
+}
+
 fn page(wanted: Option<&Path>) -> Option<Page> {
     if wanted.is_none()
         && let Some(page) = Page::inside()
@@ -218,10 +237,10 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
         open_browser(&address);
     }
     let (count, mut stops) = watch::channel(0);
-    let mut ears = tokio::spawn(hear_stops(count));
+    let mut ears = listen_for_stops(count);
     tokio::select! {
         done = &mut server => return Ok(done.map_err(io::Error::other)??),
-        deaf = &mut ears => return Ok(deaf.map_err(io::Error::other)??),
+        deaf = &mut ears => return Err(deaf.map_err(io::Error::other)?.into()),
         _ = stops.wait_for(|n| *n > 0) => {}
     }
     println!("Stopping.");
