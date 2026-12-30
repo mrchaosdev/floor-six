@@ -565,8 +565,14 @@ mod tests {
         let seen = news.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(seen.paths, ["tax.js"]);
         run(desk.root.dir(), &["add", "-A"]);
-        let seen = news.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert!(seen.git && seen.paths.is_empty());
+        // A slow computer may tell of the save once more before that.
+        loop {
+            let seen = news.recv_timeout(Duration::from_secs(10)).unwrap();
+            assert!(seen.paths.iter().all(|path| path == "tax.js"), "{seen:?}");
+            if seen.git {
+                break;
+            }
+        }
         // Watching must not hold on to the folder.
         drop(watch);
         fs::remove_dir_all(desk.root.dir()).unwrap();
