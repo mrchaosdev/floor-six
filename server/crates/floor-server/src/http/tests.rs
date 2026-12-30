@@ -302,7 +302,14 @@ async fn a_file_is_opened_saved_and_searched() {
         .filter(|line| !line.is_empty())
         .map(|line| serde_json::from_slice(line).unwrap())
         .collect();
-    assert_eq!(parts[0]["hits"], hits["hits"]);
+    // A slow computer says in between that there is nothing new yet.
+    let found = parts
+        .iter()
+        .flat_map(|part| part["hits"].as_array().unwrap());
+    assert_eq!(
+        found.collect::<Vec<_>>(),
+        hits["hits"].as_array().unwrap().iter().collect::<Vec<_>>()
+    );
     let last = json!({"hits": [], "done": true, "cut": false});
     assert_eq!(parts.last(), Some(&last));
     let wrong = format!("{live}(");

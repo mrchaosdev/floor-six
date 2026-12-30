@@ -606,13 +606,20 @@ fn a_job_rests_goes_on_and_stops_at_once() {
     let count = || desk.steps("teo").len();
     desk.until("a step", |_| (count() > 0).then_some(()));
     control(ControlAction::Pause, None).unwrap();
-    thread::sleep(Duration::from_millis(500));
+    desk.until_job(&JobState::Paused);
+    // The step that was going on ends first.
+    desk.until("the rest", |all| {
+        let last = all.iter().rev().find_map(|one| match &one.body {
+            EventBody::Agent { agent } if agent.id == "teo" => Some(agent.state.clone()),
+            _ => None,
+        });
+        (last == Some(AgentState::Paused)).then_some(())
+    });
     let there = count();
     assert!(there < 8);
     thread::sleep(Duration::from_millis(800));
     assert_eq!(count(), there);
     assert_eq!(desk.state_of("teo"), AgentState::Paused);
-    desk.until_job(&JobState::Paused);
     control(ControlAction::Resume, None).unwrap();
     desk.until_job(&JobState::Working);
     assert!(control(ControlAction::Pause, Some("eve")).is_err());

@@ -26,6 +26,8 @@ const SOON: Duration = Duration::from_millis(500);
 const SELDOM: Duration = Duration::from_secs(8);
 /// More paths than this are not worth naming.
 const MOST: usize = 200;
+/// Nobody waits longer than this for the watching to begin. The tests run many programs at once and mean what comes after.
+const READY: Duration = Duration::from_secs(if cfg!(test) { 60 } else { 2 });
 /// Folders of which it is remembered whether they are ignored.
 const REMEMBERED: usize = 50_000;
 
@@ -62,29 +64,43 @@ impl Drop for Watch {
 }
 
 impl Watch {
-    /// Comes back when it watches, or after two seconds when the project is so large that this takes longer.
+    /// Comes back when it watches, or after two seconds when the project is so large that this takes longer. What changed
+    /// in between is not known then, and that is told as well.
     pub fn new(root: &Root, tell: impl Fn(News) + Send + 'static) -> Self {
-        Self::with(root, false, tell)
+        Self::with(root, false, READY, tell)
     }
 
-    fn with(root: &Root, by_folder: bool, tell: impl Fn(News) + Send + 'static) -> Self {
+    fn with(
+        root: &Root,
+        by_folder: bool,
+        longest: Duration,
+        tell: impl Fn(News) + Send + 'static,
+    ) -> Self {
         // Linux watches single folders and has a limit for them, so there only the ones that matter are watched. And it
         // never tells what was written into a new folder before that was watched: `below` looks for that itself.
         let by_folder = by_folder || cfg!(target_os = "linux");
         let (stop, words) = mpsc::channel();
         let (ready, is_ready) = mpsc::channel();
         let (root, hand) = (root.clone(), stop.clone());
+        let begun = Instant::now();
         thread::spawn(move || {
             let hear = move |event| drop(hand.send(Word::Changed(event)));
             match Eye::open(&root, by_folder, hear) {
                 Ok(mut eye) => {
-                    let _ = ready.send(());
+                    let is_late = ready.send(()).is_err() || begun.elapsed() >= longest;
+                    if is_late {
+                        tell(News::Changed(Seen {
+                            all: true,
+                            git: true,
+                            ..Seen::default()
+                        }));
+                    }
                     eye.look(&words, &tell);
                 }
                 Err(error) => tell(News::Blind(error.to_string())),
             }
         });
-        let _ = is_ready.recv_timeout(Duration::from_secs(2));
+        let _ = is_ready.recv_timeout(longest);
         Self { stop }
     }
 }
@@ -417,7 +433,7 @@ mod tests {
         commit_all(&dir, "Open the shop");
         let root = Root::new(&dir).unwrap();
         let (tell, news) = mpsc::channel();
-        let watch = Watch::with(&root, by_folder, move |one| {
+        let watch = Watch::with(&root, by_folder, READY, move |one| {
             if let News::Changed(seen) = one {
                 let _ = tell.send(seen);
             }
@@ -535,6 +551,19 @@ mod tests {
             }
             assert_eq!(desk.until_quiet(), []);
         }
+    }
+
+    #[test]
+    fn who_begins_late_says_that_anything_may_have_changed() {
+        let desk = desk(false, |_| {});
+        let (tell, news) = mpsc::channel();
+        let _watch = Watch::with(&desk.root, false, Duration::ZERO, move |one| {
+            if let News::Changed(seen) = one {
+                let _ = tell.send(seen);
+            }
+        });
+        let seen = news.recv_timeout(Duration::from_secs(60)).unwrap();
+        assert!(seen.all && seen.git, "{seen:?}");
     }
 
     #[test]
