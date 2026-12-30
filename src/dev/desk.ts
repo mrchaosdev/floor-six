@@ -20,6 +20,8 @@ export type Part = "team" | "files" | "code" | "you" | "git" | "terminal" | "run
 
 /** What every part of the desk needs. */
 export type Desk = {
+  /** There is no server: what is shown was recorded. */
+  demo: boolean;
   lang: Lang;
   speakIn(lang: Lang): void;
   words: DevWords;

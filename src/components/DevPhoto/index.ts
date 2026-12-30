@@ -1,0 +1,1 @@
+export { DevPhoto } from "./DevPhoto";

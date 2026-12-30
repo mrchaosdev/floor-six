@@ -207,7 +207,7 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
   useEffect(() => { mend.current = fix; return () => { mend.current = null; }; });
 
   const desk: Desk = {
-    fix, speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
+    demo: Boolean(session.server), fix, speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
     heard(terminal, text) {
       const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));

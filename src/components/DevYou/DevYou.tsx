@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, CheckCheck, ClipboardList, GitCommitHorizontal, GitCompare, GitMerge, LayoutDashboard, Settings, Plus, TriangleAlert, Undo2 } from "lucide-react";
+import { Camera, Check, CheckCheck, ClipboardList, GitCommitHorizontal, GitCompare, GitMerge, LayoutDashboard, Settings, Plus, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { money, useDesk, useOnce, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
@@ -11,6 +11,7 @@ import { DevAllow } from "../DevAllow";
 import { DevAway } from "../DevAway";
 import { DevBrief } from "../DevBrief";
 import { DevNote } from "../DevNote";
+import { DevPhoto } from "../DevPhoto";
 import { approvePlan } from "../DevPlan/approve";
 import { DevSteps } from "../DevSteps";
 
@@ -47,6 +48,7 @@ export function DevYou() {
   });
   /** With a result that waits, the box for another job only comes when somebody wants it. */
   const [other, setOther] = useState(false);
+  const [photo, setPhoto] = useState(false);
   useEffect(() => setOther(false), [book?.job.id, book?.job.state]);
   // A part that came back is news until its writer has handed in something newer.
   const back = over ? [] : book.reviews.filter(({ part, passed, round }) => !passed && !book.reviews.some((one) => one.part === part && one.round > round));
@@ -86,7 +88,9 @@ export function DevYou() {
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
                 {state === "ready" ? <button type="button" disabled={busy} onClick={() => void take()} className="key px-1"><Check size={14} aria-hidden />{left.size ? say.acceptBut(left.size) : say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
                 {state === "accepted" && project.git?.dirty && !committed ? <button type="button" disabled={busy} onClick={() => void commit()} className="key"><GitCommitHorizontal size={14} aria-hidden />{say.commit}</button> : null}
+                <button type="button" onClick={() => setPhoto(true)} className="soft"><Camera size={13} aria-hidden />{words.photo.open}</button>
               </div>
+              {photo ? <DevPhoto book={book} onClose={() => setPhoto(false)} /> : null}
             </div>
           ) : null}
         </div>

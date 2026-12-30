@@ -21,6 +21,7 @@ import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
 import { fixOf, fixOfTrouble } from "../src/dev/fix.ts";
+import { bragOf } from "../src/dev/brag.ts";
 import { guessOf } from "../src/dev/estimate.ts";
 import { GUIDE, guideOf } from "../src/dev/guide.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
@@ -573,6 +574,17 @@ const tests = {
     assert.deepEqual(guessOf([job(3), job(1), job(2, "ready", "b")], mates), { jobs: 3, low: 1, usual: 2, high: 3 });
     assert.deepEqual(guessOf([job(4), job(1), job(2), job(3)], mates), { jobs: 4, low: 1, usual: 2.5, high: 4 });
     assert.equal(guessOf([job(99), ...Array.from({ length: 10 }, () => job(1))], mates).high, 1);
+  },
+  "the picture of a job counts what happened"() {
+    const job = (state) => ({ kind: "job", job: { state } });
+    const book = {
+      job: { state: "accepted", spend: { usd: 0.5 } }, agents: [{}, {}],
+      log: [{ at: 0, body: job("planning") }, { at: 170_000, body: job("ready") }, { at: 9_000_000, body: job("accepted") }],
+      files: { ti: { files: [{ path: "a", added: 1, removed: 2 }] }, teo: { files: [{ path: "a", added: 3, removed: 0 }, { path: "b", added: 1, removed: 1 }] } },
+      reviews: [{ passed: false }, { passed: true }],
+      runs: [{ test: true, state: "failed", agent: "ti" }, { test: false, state: "failed", agent: "ti" }, { test: true, state: "failed", agent: null }],
+    };
+    assert.deepEqual(bragOf(book), { hands: 2, minutes: 3, files: 2, added: 5, removed: 3, back: 1, red: 1, usd: 0.5 });
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();

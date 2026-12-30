@@ -52,6 +52,8 @@ Các biến kiểm soát từng công cụ tới đâu (với khóa yếu của 
 
 ## Windows: khóa mạnh làm thế nào
 
+**Máy nào có khóa mạnh:** đã chạy được trên Windows 11 bản 26200 và 26300. Windows Server 2022 và 2025 thì không, vì ở đó Windows không cho container dùng thiết bị `NUL` mà git và node cần. Các bản Windows khác chưa thử. Máy không có thì tự dùng khóa yếu, và trang ghi lý do.
+
 Lúc mở, máy chủ thử khóa mạnh thật: ghi ra ngoài, đọc một file bị giấu, chạy node. Hỏng một bước là chuyển sang khóa yếu, và trang nói rõ đang dùng khóa nào. Code ở `server/crates/floor-tools/src/sandbox/container.rs`.
 
 AppContainer chặn quá tay với công cụ lập trình, nên 3AM mang theo ba thứ:

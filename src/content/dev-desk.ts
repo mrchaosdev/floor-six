@@ -42,6 +42,12 @@ export const DESK_EN = {
   },
   status: { git: "To Git", problems: "To the problems", agents: "To the team", working: (n: number) => `${n} at work`, you: "To what waits for you", waiting: (n: number) => `${n} waiting for you`, money: "All jobs of today", today: "Today", board: "All jobs", side: (name: string, hidden: boolean) => `${hidden ? "Show" : "Hide"} the ${name}` },
   board: { title: "Jobs", none: "No jobs yet.", asks: "Asks you", groups: { mine: "Waiting for you", going: "Running", done: "Done", failed: "Stopped or failed" } },
+  photo: {
+    title: "Picture of the job", what: "Only numbers and the names of the team: no code, no files, not what you asked for.", label: "The team in their field, and what they did in numbers", open: "Picture to share",
+    copy: "Copy", copied: "Copied", save: "Save the picture", close: "Close", noCopy: "This browser does not allow copying a picture. Save it instead.", failed: "The picture could not be drawn.", demo: "a recording",
+    head: (minutes: number) => (minutes === 1 ? "Done in a minute." : `Done in ${minutes} minutes.`), under: (hands: number) => `${hands === 1 ? "One agent" : `${hands} agents`}, one field of corn and somebody with a whip.`,
+    files: "files changed", lines: "lines", back: "sent back", red: "red tests", price: "for the AI",
+  },
   record: {
     title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
     plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
@@ -179,6 +185,12 @@ export const DESK_VI: Desk = {
   },
   status: { git: "Tới Git", problems: "Tới bảng lỗi", agents: "Tới đội", working: (n) => `${n} đang làm`, you: "Tới chỗ chờ bạn", waiting: (n) => `${n} việc chờ bạn`, money: "Mọi việc hôm nay", today: "Hôm nay", board: "Mọi việc", side: (name, hidden) => `${hidden ? "Hiện" : "Ẩn"} ${name}` },
   board: { title: "Các việc", none: "Chưa có việc nào.", asks: "Đang hỏi bạn", groups: { mine: "Chờ bạn", going: "Đang chạy", done: "Xong", failed: "Đã dừng hoặc hỏng" } },
+  photo: {
+    title: "Ảnh của việc này", what: "Chỉ có con số và tên của đội: không có code, tên file hay nội dung việc.", label: "Cả đội đứng ở ruộng, và những gì đã làm bằng con số", open: "Ảnh để khoe",
+    copy: "Chép ảnh", copied: "Đã chép", save: "Lưu ảnh", close: "Đóng", noCopy: "Trình duyệt không cho chép ảnh. Hãy lưu ảnh.", failed: "Không vẽ được ảnh.", demo: "bản ghi mẫu",
+    head: (minutes) => `Xong trong ${minutes} phút.`, under: (hands) => `${hands} đứa, một ruộng bắp và một người cầm roi.`,
+    files: "file đã sửa", lines: "dòng", back: "lần bị trả lại", red: "lần test đỏ", price: "tiền AI",
+  },
   record: {
     title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
     plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",

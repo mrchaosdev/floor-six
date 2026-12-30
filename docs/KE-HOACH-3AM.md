@@ -53,17 +53,20 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [ ] Bài đo chạy tự động, bản nào nặng hơn mức đã đặt thì báo hỏng (D8-3)
 - [ ] Đo khi mở nhiều giờ liền, và với dự án có `node_modules` lớn
 - [ ] Đo năm agent cùng viết, hiện tối đa ba
-- [ ] CPU lúc nghỉ xuống dưới 5% một nhân, hiện 10 tới 17%: cảnh ruộng ngủ khi không ai làm gì
+- [x] CPU lúc nghỉ xuống dưới 5% một nhân, trước là 10 tới 17%. Thủ phạm là trang văn phòng cũ vẫn vẽ ngầm phía sau, nay bỏ hẳn khi mở 3AM; cảnh ruộng cũng ngủ khi không ai làm gì
+- [x] Mở nhanh hơn: phông chữ nằm sẵn trong trang, không còn chờ Google Fonts
 - [ ] Rà file tải về, bỏ phần không dùng
-- [ ] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau
+- [ ] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau. Các trang khác đã thôi tải ngầm khi mở 3AM; còn phần mã của trang văn phòng nằm chung file
 - [ ] So mở bằng trình duyệt với cửa sổ riêng, chọn theo số đo (P7-3)
 - [ ] Bảng so sánh công khai, kèm cách đo để ai cũng tự đo lại được
 
 ## Chặng 4: vui, và có thứ để khoe
 
-- [ ] Bắp lớn dần theo tiến độ, nhận việc xong thì thu hoạch
+- [x] Bắp lớn dần theo tiến độ
+- [ ] Nhận việc xong thì thu hoạch
 - [ ] Mỗi đứa một tính: phản ứng riêng khi xong, khi bị trả lại, khi bị quất
-- [ ] Bấm một nút ra ảnh hoặc clip ngắn của việc vừa xong. Không lộ code, tên dự án hay key
+- [x] Bấm một nút ra ảnh của việc vừa xong. Không lộ code, tên dự án hay key
+- [ ] Clip ngắn của việc vừa xong
 - [ ] Xem lại cả việc như xem phim, tua nhanh được
 - [ ] Bảng cuối ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều
 - [ ] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng tròn
