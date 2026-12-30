@@ -19,6 +19,11 @@ impl System {
         container::System::prepare(home).map(Self::Container)
     }
 
+    /// The strong one works. What the other one needs is large, and made again should it ever be needed.
+    pub(super) fn settle(home: &Path) {
+        low::tidy(home, "box-", Path::new(""));
+    }
+
     /// Before the weaker lock takes the place of the strong one.
     pub(super) fn give_way() {
         container::close_tools();

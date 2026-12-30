@@ -92,8 +92,6 @@ impl System {
         });
         if made.map_err(failed)? {
             tidy(home, "shell-", &shell);
-            // The other lock, from before there was this one. It is large, and made again when it is needed.
-            tidy(home, "box-", &shell);
         }
         let node = match node_folder() {
             Some(from) => Some(copy_node(home, &from, who).map_err(failed)?),

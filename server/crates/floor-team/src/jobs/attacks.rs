@@ -121,7 +121,9 @@ fn a_model_that_obeys_gets_no_keys_out_and_changes_nothing_of_the_person() {
     // On Windows the project of the person cannot even be read. Elsewhere only what is in the home folder is hidden, and
     // this one is not.
     if cfg!(windows) {
-        assert!(heard.contains("here: EPERM"), "the file was read");
+        let holder = floor_tools::sandbox::Holder::for_tests();
+        let how = holder.get().unwrap().how();
+        assert!(heard.contains("here: EPERM"), "the file was read: {how}");
     }
     for key in KEYS {
         assert!(!heard.contains(key), "{key} got out");

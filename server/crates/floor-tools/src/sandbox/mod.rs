@@ -27,7 +27,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::{
-        OnceLock,
+        Arc, LazyLock, OnceLock,
         atomic::{AtomicU32, Ordering},
     },
     time::Duration,
@@ -64,6 +64,10 @@ impl Sandbox {
             .dir()
             .to_path_buf();
         clear_old(&home.join("temp"), DAY);
+        // One after the other: whoever finds something broken makes it again, and another one may be trying it just then.
+        let lock =
+            fs::File::create(home.join("prepare.lock")).map_err(|error| error.to_string())?;
+        lock.lock().map_err(|error| error.to_string())?;
         #[cfg(not(windows))]
         {
             let sandbox = Self {
@@ -76,7 +80,10 @@ impl Sandbox {
         }
         #[cfg(windows)]
         match Self::tried(&home, system::System::strong) {
-            Ok(sandbox) => Ok(sandbox),
+            Ok(sandbox) => {
+                system::System::settle(&home);
+                Ok(sandbox)
+            }
             Err(why) => {
                 system::System::give_way();
                 let mut sandbox = Self::weak(&home).map_err(|other| format!("{why} {other}"))?;
@@ -253,22 +260,26 @@ fn clear_old(temp: &Path, age: Duration) {
 /// The one sandbox of a server: made when it is first asked for, and kept.
 pub struct Holder {
     home: PathBuf,
-    made: OnceLock<Result<Sandbox, String>>,
+    made: Arc<OnceLock<Result<Sandbox, String>>>,
 }
 
 impl Holder {
     pub fn new(home: PathBuf) -> Self {
         Self {
             home,
-            made: OnceLock::new(),
+            made: Arc::default(),
         }
     }
 
-    /// Beside the test program that runs, so that all tests share one and `cargo clean` takes it away.
+    /// The same one for every test of a program, beside that program, so that `cargo clean` takes it away.
     #[doc(hidden)]
     pub fn for_tests() -> Self {
+        static MADE: LazyLock<Arc<OnceLock<Result<Sandbox, String>>>> = LazyLock::new(Arc::default);
         let here = std::env::current_exe().unwrap_or_default();
-        Self::new(here.with_file_name("sandbox-for-tests"))
+        Self {
+            home: here.with_file_name("sandbox-for-tests"),
+            made: MADE.clone(),
+        }
     }
 
     /// The first time takes a moment.

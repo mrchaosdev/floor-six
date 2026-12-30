@@ -425,6 +425,7 @@ fn start(order: &Order) -> std::io::Result<(Running, Prints, Prints)> {
     );
     let closed = CLOSED.iter().filter(|_| !order.network);
     all.extend(closed.map(|(name, value)| ((*name).into(), (*value).into())));
+    #[cfg_attr(not(windows), allow(clippy::infallible_destructuring_match))]
     let mut command = match way {
         Way::Program(command) => command,
         #[cfg(windows)]
