@@ -129,7 +129,16 @@ fn tree(dir: &Path, place: &[&str], index: &Path) -> Result<String> {
     match fs::copy(index, &copy) {
         // Nothing was ever added.
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        done => drop(done?),
+        done => {
+            done?;
+            // Git looks into a file that is as old as its index, for it may have changed in the same second without
+            // becoming longer. A copy that looks newer would hide such a change.
+            let made = fs::metadata(index)?.modified()?;
+            File::options()
+                .write(true)
+                .open(&copy)?
+                .set_modified(made)?;
+        }
     }
     let ask = |words: &[&str]| {
         let args = [place, words].concat();
@@ -531,6 +540,35 @@ mod tests {
 
     fn text(path: PathBuf) -> String {
         fs::read_to_string(path).unwrap()
+    }
+
+    /// On Linux the copy of the index used to look newer than it is, and the change was lost.
+    #[test]
+    fn a_change_in_the_same_second_and_as_long_as_before_is_seen() {
+        let second = || {
+            let now = std::time::SystemTime::now();
+            now.duration_since(std::time::UNIX_EPOCH).unwrap()
+        };
+        let all = tempfile::tempdir().unwrap();
+        let dir = all.path();
+        repo(dir);
+        let index = dir.join(".git/index");
+        for _ in 0..20 {
+            let left = 1_000_000_000 - second().subsec_nanos();
+            std::thread::sleep(Duration::from_nanos(left.into()));
+            let begun = second().as_secs();
+            put(dir, "tax.js", "Math.floor");
+            git(dir, &["add", "-A"]);
+            let before = git(dir, &["write-tree"]);
+            put(dir, "tax.js", "Math.round");
+            if second().as_secs() != begun {
+                // Too slow this time.
+                continue;
+            }
+            std::thread::sleep(Duration::from_millis(1100));
+            assert_ne!(tree(dir, &[], &index).unwrap(), before.trim());
+            return;
+        }
     }
 
     #[test]
