@@ -73,7 +73,7 @@ function Film({ book }: { book: NonNullable<ReturnType<typeof useDesk>["book"]> 
                   <span className="min-w-0"><b className="block truncate font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b><span className="block h-[1.4em] truncate text-[12px] text-[var(--dim)]" title={doing}>{now ? doing || people.states[now.state] : ""}</span></span>
                 </div>
                 <div onClick={click} className="dev-film-track relative h-full min-h-11 cursor-pointer">
-                  {spans.map(({ from, to, state }) => <span key={from + state} title={people.states[state]} style={{ left: at(from), width: `max(1px, ${at(to - from)})` }} className={cn("absolute top-1/2 h-2.5 -translate-y-1/2", LOOKS[state], from > time && "opacity-25")} />)}
+                  {spans.map(({ from, to, state }, n) => <span key={n} title={people.states[state]} style={{ left: at(from), width: `max(1px, ${at(to - from)})` }} className={cn("absolute top-1/2 h-2.5 -translate-y-1/2", LOOKS[state], from > time && "opacity-25")} />)}
                   {film.marks.filter((mark) => mark.agent === agent.id).map(({ at: when, n, kind, text }) => { const [Icon, look] = SIGNS[kind]; const label = `${say.marks[kind]}: ${text}`; return <button key={n} type="button" onClick={(event) => { event.stopPropagation(); go(when); }} title={label} aria-label={label} style={{ left: at(when) }} className={cn("absolute top-1/2 grid size-[18px] min-h-0! -translate-x-1/2 -translate-y-1/2 place-items-center border border-[var(--t0)] text-[#14182f]", look, when > time && "opacity-30")}><Icon size={12} strokeWidth={2.6} /></button>; })}
                   <span aria-hidden style={{ left: at(time) }} className="absolute inset-y-0 w-px bg-white" />
                 </div>
