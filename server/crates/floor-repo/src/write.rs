@@ -38,11 +38,16 @@ fn taken() -> ApiError {
 
 /// The whole new content next to the old file, on the disk before anything is replaced.
 pub(crate) fn beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
+    beside_as(path, bytes, ".floor-six-")
+}
+
+/// The same with a beginning for its name by which it is found again when the program was killed before it was in place.
+pub(crate) fn beside_as(path: &Path, bytes: &[u8], prefix: &str) -> Result<NamedTempFile> {
     let folder = path
         .parent()
         .ok_or_else(|| ApiError::new(ErrorCode::BadRequest, "That is not a file."))?;
     let mut builder = Builder::new();
-    builder.prefix(".floor-six-").suffix(".tmp");
+    builder.prefix(prefix).suffix(".tmp");
     #[cfg(unix)]
     let anyone = {
         use std::os::unix::fs::PermissionsExt;

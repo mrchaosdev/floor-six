@@ -9,7 +9,7 @@ use crate::{
     root::Root,
     text,
     worktree::Floor,
-    write::{beside, replace},
+    write::{beside_as, replace},
 };
 use floor_core::{
     problem::Result,
@@ -581,7 +581,7 @@ impl Step {
             fs::create_dir_all(folder)?;
             root.still_inside(folder)?;
         }
-        let file = beside(&place, after)?;
+        let file = beside_as(&place, after, PUT)?;
         let known = rights.is_some();
         if let Some(rights) = rights {
             fs::set_permissions(file.path(), rights)?;
@@ -641,6 +641,29 @@ struct Kept {
 }
 
 const RECORD: &str = "undo.json";
+/// How the files begin that are about to take the place of others.
+const PUT: &str = ".floor-six-put-";
+
+/// A program that is killed between writing a file and putting it in place leaves it lying next to the old one, where it
+/// would count as work of somebody.
+fn sweep(root: &Root, kept: &[Kept]) {
+    for one in kept {
+        let Ok(place) = root.place(&one.path) else {
+            continue;
+        };
+        let found = place.parent().map(fs::read_dir);
+        for entry in found.into_iter().flatten().flatten().flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with(PUT)
+                && name.ends_with(".tmp")
+                && entry.file_type().is_ok_and(|kind| kind.is_file())
+            {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
 
 /// Both versions of every file, on the disk before the first one is changed. The record comes last: without it nothing was done yet.
 fn write_down(steps: &[Step], keep: &Path) -> Result<()> {
@@ -699,6 +722,7 @@ pub fn undo(root: &Root, keep: &Path) -> Result<Vec<String>> {
             ApiError::new(ErrorCode::Internal, "The way back cannot be read.").with(error)
         })?,
     };
+    sweep(root, &kept);
     let count = kept.len();
     let mut steps = Vec::new();
     for (n, one) in kept.into_iter().enumerate() {
@@ -1056,6 +1080,17 @@ mod tests {
             write_down(&steps, &desk.keep()).unwrap();
             for step in &steps[..done] {
                 step.go(&desk.root).unwrap();
+            }
+            // And the next one was written, but not yet in place.
+            if let Some(Step {
+                path,
+                after: Some(after),
+                ..
+            }) = steps.get(done)
+            {
+                let place = desk.root.dir().join(path);
+                fs::create_dir_all(place.parent().unwrap()).unwrap();
+                beside_as(&place, after, PUT).unwrap().keep().unwrap();
             }
             assert_eq!(undo(&desk.root, &desk.keep()).unwrap().len(), done);
             assert!(desk.files() == before, "after {done}");

@@ -18,6 +18,7 @@ use floor_core::{
 };
 use floor_repo::{
     accept::made,
+    diff::Changes,
     merge::{Merged, merge, take_out},
     root::Root,
     worktree::{Floor, Start},
@@ -451,10 +452,16 @@ fn recover(live: &Live, draft: &Floor, record: &Record) -> Result<String> {
     if record.tree.as_ref() == Some(&now) {
         Ok(now)
     } else {
-        Err(ApiError::new(
-            ErrorCode::Internal,
-            "The draft is not as it was left.",
-        ))
+        let error = ApiError::new(ErrorCode::Internal, "The draft is not as it was left.");
+        let tree = record.tree.as_deref().unwrap_or(&draft.start);
+        Err(match Changes::between(draft, tree, &now) {
+            Ok(changes) => {
+                let files = changes.shown().files;
+                let paths: Vec<_> = files.into_iter().map(|file| file.path).collect();
+                error.with(paths.join(", "))
+            }
+            Err(_) => error,
+        })
     }
 }
 
