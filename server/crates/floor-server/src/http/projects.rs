@@ -32,6 +32,8 @@ use serde::Deserialize;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    thread,
+    time::Duration,
 };
 
 type Here = State<Arc<App>>;
@@ -120,6 +122,15 @@ pub async fn old_copies(State(app): Here) -> Answer<OldCopies> {
 pub async fn tidy_copies(State(app): Here) -> Answer<OldCopies> {
     let left = work(move || {
         let _turn = alone(&app.files);
+        // On Windows a virus scanner or git may hold a folder for a moment.
+        for wait in [50, 150, 400, 1000] {
+            let copies = old(&app)?;
+            let held = copies.iter().filter(|copy| app.bin.throw(copy).is_err());
+            if held.count() == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(wait));
+        }
         for copy in old(&app)? {
             if let Err(error) = app.bin.throw(&copy) {
                 app.log.error("practice", error);

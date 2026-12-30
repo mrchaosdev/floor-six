@@ -642,6 +642,18 @@ async fn a_practice_copy_can_be_opened_from_the_page() {
         .new_job(&serde_json::from_value(job).unwrap(), 1)
         .unwrap();
     assert_eq!(copies(Method::GET).await.1, json!({"count": 1}));
+    #[cfg(windows)]
+    {
+        // As a virus scanner does it: for a moment nobody can take this file away.
+        use std::os::windows::fs::OpenOptionsExt;
+        let file = std::path::Path::new(project["path"].as_str().unwrap()).join("package.json");
+        let held = fs::OpenOptions::new().read(true).share_mode(1).open(file);
+        let held = held.unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+    }
     assert_eq!(copies(Method::DELETE).await, (200, none));
     let there = |project: &Value| std::path::Path::new(project["path"].as_str().unwrap()).exists();
     assert_eq!([&project, &second, &third].map(there), [false, true, true]);
