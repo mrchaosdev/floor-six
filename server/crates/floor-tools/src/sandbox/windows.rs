@@ -13,7 +13,10 @@ use std::{
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Mutex, PoisonError},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -163,11 +166,14 @@ impl System {
         let all = home.join(format!("box-{msys:x}-{cmd:x}"));
         if !all.is_dir() {
             // Built beside and then renamed: it is there as a whole or not at all, also when two do this at once.
+            // The clock stands still for a moment on some computers, so two at once need a number as well.
+            static BUILT: AtomicU32 = AtomicU32::new(0);
             let now = SystemTime::now().duration_since(UNIX_EPOCH);
             let new = home.join(format!(
-                "new-{}-{}",
+                "new-{}-{}-{}",
                 std::process::id(),
-                now.map_or(0, |time| time.as_nanos())
+                now.map_or(0, |time| time.as_nanos()),
+                BUILT.fetch_add(1, Ordering::Relaxed)
             ));
             let built = build(&new, &git).and_then(|()| fs::rename(&new, &all));
             if let Err(error) = built {

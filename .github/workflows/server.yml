@@ -40,9 +40,22 @@ jobs:
         shell: bash
       # The lock on agents needs it, and Ubuntu lets only some programs make a room of their own.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy bubblewrap && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        run: sudo apt-get update -q && sudo apt-get install -qy bubblewrap libsecret-tools gnome-keyring dbus-x11 && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
         env:
           FLOOR_NEEDS_LOCK: "1"
+      # In a keyring that is made for this and thrown away with the computer.
+      - if: runner.os == 'Linux'
+        run: dbus-run-session -- bash -c 'echo -n trial | gnome-keyring-daemon --unlock --components=secrets && cargo test -p floor-server --lib --locked a_key_is_kept'
+        env:
+          FLOOR_TRY_KEYS: "1"
+      - if: runner.os == 'macOS'
+        run: |
+          security create-keychain -p trial trial.keychain
+          security default-keychain -s trial.keychain
+          security unlock-keychain -p trial trial.keychain
+          cargo test -p floor-server --lib --locked a_key_is_kept
+        env:
+          FLOOR_TRY_KEYS: "1"

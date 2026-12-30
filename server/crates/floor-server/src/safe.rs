@@ -99,33 +99,40 @@ mod system {
             }
         }
     }
-
-    /// Not on a Mac: there a test may not open the keychain.
-    #[cfg(all(test, windows))]
-    mod tests {
-        use super::*;
-
-        /// With an entry of its own, which is gone afterwards.
-        #[test]
-        fn a_key_is_kept_and_forgotten() {
-            let safe = System::open().unwrap();
-            let what = format!("test {}", std::process::id());
-            assert_eq!(safe.read(&what).unwrap(), None);
-            safe.write(&what, "not-a-real-key").unwrap();
-            let read = System::open().unwrap().read(&what);
-            safe.forget(&what).unwrap();
-            assert_eq!(read.unwrap().as_deref(), Some("not-a-real-key"));
-            assert_eq!(safe.read(&what).unwrap(), None);
-            safe.forget(&what).unwrap();
-        }
-    }
 }
+
+#[cfg(target_os = "linux")]
+#[path = "safe/linux.rs"]
+mod system;
 
 /// The one of this system.
 pub fn system() -> Box<dyn Safe> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let Ok(safe) = system::System::open() {
         return Box::new(safe);
     }
     Box::new(NoSafe)
+}
+
+#[cfg(all(test, any(windows, target_os = "macos", target_os = "linux")))]
+mod tests {
+    use super::{Safe, system::System};
+
+    /// With an entry of its own, which is gone afterwards. Only GitHub sets the word: on the Mac or the Linux of a
+    /// person a test may not open the place where the passwords are.
+    #[test]
+    fn a_key_is_kept_and_forgotten() {
+        if !cfg!(windows) && std::env::var_os("FLOOR_TRY_KEYS").is_none() {
+            return;
+        }
+        let safe = System::open().unwrap();
+        let what = format!("test {}", std::process::id());
+        assert_eq!(safe.read(&what).unwrap(), None);
+        safe.write(&what, "not-a-real-key").unwrap();
+        let read = System::open().unwrap().read(&what);
+        safe.forget(&what).unwrap();
+        assert_eq!(read.unwrap().as_deref(), Some("not-a-real-key"));
+        assert_eq!(safe.read(&what).unwrap(), None);
+        safe.forget(&what).unwrap();
+    }
 }
