@@ -27,8 +27,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   const [spot, setSpot] = useState<Spot | null>(null);
   const [name, setName] = useState("");
   const [inline, setInline] = useState<Lines | null>(null);
-  // The recorded show has no model that could answer.
-  const startInline = () => { if (link.demo || !shown.current) return false; setInline(shown.current.lines()); return true; };
+  const startInline = () => { if (!shown.current) return false; setInline(shown.current.lines()); return true; };
   const inlined = useRef(startInline);
   inlined.current = startInline;
   const hands = useRef(() => {});
@@ -55,7 +54,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: link.demo || !project.team ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, { id: "hand", label: say.hand, run: () => hands.current() }] });
+    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: !project.team ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, ...(link.demo ? [] : [{ id: "hand", label: say.hand, run: () => hands.current() }])] });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };
@@ -110,7 +109,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
       <div className="dev-editor-foot flex h-6 flex-none items-center gap-4 border-t px-3 text-[12px] whitespace-nowrap text-[var(--dim)] pointer-coarse:h-11">
         <span className="code truncate text-[11px]">{path}</span>
         {canPreview(path) ? <button type="button" onClick={() => open(`preview:${path}`, { beside: true })} className="ml-auto flex items-center gap-1 hover:text-white"><Eye size={12} aria-hidden />{words.preview.show}</button> : <span className="ml-auto" />}
-        {spot?.cursors === 1 && !link.demo ? <button type="button" onClick={startInline} title={say.inlineWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><WandSparkles size={12} aria-hidden />{say.inline}</button> : null}
+        {spot?.cursors === 1 ? <button type="button" onClick={startInline} title={say.inlineWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><WandSparkles size={12} aria-hidden />{say.inline}</button> : null}
         <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
         {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}
         {spot ? <span className="tabular-nums max-sm:hidden">{spot.cursors > 1 ? say.cursors(spot.cursors) : spot.chosen ? say.chosen(spot.chosen) : say.place(spot.line, spot.column)}</span> : null}

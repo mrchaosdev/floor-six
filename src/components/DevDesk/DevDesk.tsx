@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { Bot, Files, FileCode2, Hand, SquareTerminal, X } from "lucide-react";
 import { devWords, firstDevLang, keepDevLang } from "@/content/dev";
 import type { Look } from "@/content/looks";
@@ -8,6 +8,7 @@ import { useCrew } from "@/dev/crew";
 import { useMakers } from "@/dev/makers";
 import { DeskContext, type Desk, type Part, type Question } from "@/dev/desk";
 import { callOf } from "@/dev/faces";
+import { fixOf, type FixId } from "@/dev/fix";
 import { KEYS, keyName, type KeyId } from "@/dev/keys";
 import { hideSide, paneStyle, usePanes } from "@/dev/panes";
 import { settings, useSettings } from "@/dev/settings";
@@ -77,12 +78,15 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
   const { text, code, tone, calm } = useSettings();
   const speakIn = (next: Lang) => { keepDevLang(next); setLang(next); };
   const zoom = useZoom();
-  const [error, setError] = useState<{ what: string; how: string; detail: string | null; code?: DevError["code"] } | null>(null);
+  const [error, setError] = useState<{ what: string; how: string; detail: string | null; code?: DevError["code"]; message?: string } | null>(null);
 
   useEffect(() => { session.server?.speak(lang); }, [lang, session]);
-  const tell = useCallback((problem: unknown) => { const { code, detail, message } = errorOf(problem) as DevError; const [what, how] = words.ends[message] ?? words.errors[code] ?? words.errors.internal; setError({ what, how, detail, code }); }, [words]);
+  const tell = useCallback((problem: unknown) => { const { code, detail, message } = errorOf(problem) as DevError; const [what, how] = words.ends[message] ?? words.errors[code] ?? words.errors.internal; setError({ what, how, detail, code, message }); }, [words]);
   const say = useCallback((what: string) => setError({ what, how: "", detail: null }), []);
 
+  /** What a project can do about a problem, while one is open. */
+  const mend = useRef<((id: FixId) => void) | null>(null);
+  const fix = (id: FixId) => { setError(null); if (id === "retry") session.store.retry(); else if (id === "reload") location.reload(); else mend.current?.(id); };
   // It says "no connection" until there is one.
   useEffect(() => { if (line.state !== "off") setError((old) => (old?.code === "offline" ? null : old)); }, [line.state]);
 
@@ -104,16 +108,18 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
     setJobId(id);
   }, [session]);
 
+  const mendable = error && fixOf(error, Boolean(project));
+
   return (
     <div lang={lang} data-tone={tone} data-calm={calm || undefined} style={{ "--zoom": zoom, "--code-size": `${code}px`, ...(text ? { fontSize: text } : {}) } as CSSProperties} className="dev-desk flex flex-col overflow-hidden bg-[var(--t0)] text-[var(--t4)]">
       <style>{CSS}</style>
       <DevTop team={team} director={director} look={look} lang={lang} words={words} store={session.store} project={project} book={book} onKeys={project ? () => setKeys(true) : undefined} onChange={session.server ? undefined : () => { setChosen(null); setChoosing(true); }} onLang={() => speakIn(lang === "vi" ? "en" : "vi")} />
       {line.state === "no" ? (
         <main className="dev-desk-refused grid flex-1 place-content-center justify-items-center gap-2 p-6 text-center"><h2 className="text-lg font-semibold text-white">{words.errors[line.error.code][0]}</h2><p>{words.errors[line.error.code][1]}</p><button type="button" onClick={goDemo} className="soft mt-2">{words.top.toDemo}</button></main>
-      ) : project ? <Work key={project.id} {...{ lang, words, session, project, book, books, tell, say, chooseJob, practise, keys, setKeys, team, onWork, speakIn }} jobs={data.jobs} /> : session.server ? null : <DevOpen words={words} lang={lang} link={session.link} known={data.projects} onOpen={open} onPractise={practise} onError={tell} />}
+      ) : project ? <Work key={project.id} {...{ mend, lang, words, session, project, book, books, tell, say, chooseJob, practise, keys, setKeys, team, onWork, speakIn }} jobs={data.jobs} /> : session.server ? null : <DevOpen words={words} lang={lang} link={session.link} known={data.projects} onOpen={open} onPractise={practise} onError={tell} />}
       {error ? (
         <div role="alert" className="dev-desk-error fixed right-3 bottom-3 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] items-start gap-2 border border-[var(--red)] bg-[var(--t1)] p-3 shadow-xl max-lg:bottom-16 lg:bottom-9">
-          <div className="dev-desk-why min-w-0 flex-1"><p className="font-semibold text-white">{error.what}</p><p>{error.how}</p>{error.detail ? <pre className="code mt-1 max-h-32 overflow-auto text-[12px] whitespace-pre-wrap text-[var(--dim)]">{error.detail}</pre> : null}</div>
+          <div className="dev-desk-why min-w-0 flex-1"><p className="font-semibold text-white">{error.what}</p><p>{error.how}</p>{error.detail ? <pre className="code mt-1 max-h-32 overflow-auto text-[12px] whitespace-pre-wrap text-[var(--dim)]">{error.detail}</pre> : null}{mendable ? <button type="button" onClick={() => fix(mendable)} className="key mt-2">{words.fixes[mendable]}</button> : null}</div>
           <button type="button" onClick={() => setError(null)} aria-label={words.dismiss} title={words.dismiss} className="icon -mt-1 -mr-1"><X size={14} /></button>
         </div>
       ) : null}
@@ -121,7 +127,7 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
   );
 }
 
-type Work = Pick<Desk, "speakIn" | "lang" | "words" | "project" | "book" | "books" | "tell" | "say" | "chooseJob" | "practise"> & { session: ReturnType<typeof openSession>; jobs: Desk["books"]; keys: boolean; setKeys: (open: boolean) => void; team: boolean; onWork: () => void };
+type Work = { mend: RefObject<((id: FixId) => void) | null> } & Pick<Desk, "speakIn" | "lang" | "words" | "project" | "book" | "books" | "tell" | "say" | "chooseJob" | "practise"> & { session: ReturnType<typeof openSession>; jobs: Desk["books"]; keys: boolean; setKeys: (open: boolean) => void; team: boolean; onWork: () => void };
 type Below = "runs" | "problems" | "log";
 /** The two pages under the field: the files, and what changed in them. */
 type Shelf = "files" | "git";
@@ -129,7 +135,7 @@ type Shelf = "files" | "git";
 const PLACES: Record<Part, string> = { team: ".dev-field", files: ".dev-tree-list", code: ".dev-tabs .cm-content, .dev-tabs [role=tab][aria-selected=true]", you: ".dev-you .key:enabled, .dev-you textarea, .dev-you input", git: ".dev-git textarea, .dev-git select, .dev-git-lists", terminal: ".dev-terminal-screen:not([hidden]) textarea", runs: ".dev-output-lines, .dev-output", problems: ".dev-problems li button, .dev-problems", log: ".dev-log-lines" };
 
 /** Everything about one project. */
-function Work({ speakIn, lang, words, session, project, book, books, jobs, chooseJob, practise, tell, say, keys, setKeys, team, onWork }: Work) {
+function Work({ mend, speakIn, lang, words, session, project, book, books, jobs, chooseJob, practise, tell, say, keys, setKeys, team, onWork }: Work) {
   /** Whatever is opened belongs to the page of the work. */
   const back = useRef(() => {});
   back.current = () => { if (team) onWork(); };
@@ -186,8 +192,22 @@ function Work({ speakIn, lang, words, session, project, book, books, jobs, choos
   }, []);
   const openFile = useCallback<Desk["openFile"]>((path, place) => { if (place) setTarget((old) => ({ path, place, turn: (old?.turn ?? 0) + 1 })); show(`file:${path}`); }, [show]);
 
+  const fix = (id: FixId) => {
+    switch (id) {
+      case "again": if (book && !wish.text.trim()) setWish({ text: book.job.text, files: [] }); goTo("you"); break;
+      case "settings": show("settings"); break;
+      case "init": session.link.call("POST", `/projects/${project.id}/git/init`).then(() => { tree.again(); goTo("git"); }, tell); break;
+      case "files": tree.again(); goTo("files"); break;
+      case "git": case "terminal": case "you": goTo(id); break;
+      case "retry": session.store.retry(); break;
+      case "reload": location.reload();
+    }
+  };
+  // Each time anew: another project comes in before this one is gone.
+  useEffect(() => { mend.current = fix; return () => { mend.current = null; }; });
+
   const desk: Desk = {
-    speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
+    fix, speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
     heard(terminal, text) {
       const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));

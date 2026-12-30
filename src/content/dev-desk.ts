@@ -1,5 +1,6 @@
 import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
+import type { FixId } from "@/dev/fix";
 import type { GuideStep } from "@/dev/guide";
 import type { Stage, StageWord } from "@/dev/stage";
 import type { ErrorCode, Paper, Trust } from "@/dev/wire";
@@ -45,6 +46,7 @@ export const DESK_EN = {
     title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
     plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
   },
+  fixes: { again: "Write it again", settings: "Open the settings", git: "Look at git", init: "Set up git", files: "Look in the files", terminal: "To the terminal", you: "Look at the job", retry: "Try now", reload: "Reload the page" } as Record<FixId, string>,
   guide: {
     skip: "Skip the guide. The settings bring it back.", done: "Close the guide", watch: "Watch a recording, no key needed", fill: "Write a first job for me",
     steps: {
@@ -72,7 +74,7 @@ export const DESK_EN = {
     } as Record<StageWord, string>,
   },
   inline: {
-    title: "Change these lines", lines: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`), wish: "What should change?", ask: "Ask", again: "Ask again", stop: "Stop", take: "Take it", leave: "Close, the file stays as it is", busy: "Writing",
+    demo: "In the demo this answer was written beforehand, and no AI is asked. With 3AM on your computer your own model answers.", demoWish: "Repair what is wrong here", title: "Change these lines", lines: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from} to ${to}`), wish: "What should change?", ask: "Ask", again: "Ask again", stop: "Stop", take: "Take it", leave: "Close, the file stays as it is", busy: "Writing",
     how: "One question to the model of the first coder. The lines and what stands around them go along. Nothing is written before you take it.", look: "Red goes, green comes. Ctrl+Z brings it back later.", same: "It would change nothing.", nothing: "The model gave no lines. Say it in another way.",
     moved: "These lines are no longer the same. Close this and choose them again.", notHere: "This only works on a practice copy for now, and never with a key or a password in the text.", tooLong: "That is too much at once. Choose fewer lines, or give it to the team.",
   },
@@ -181,6 +183,7 @@ export const DESK_VI: Desk = {
     title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
     plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",
   },
+  fixes: { again: "Viết lại việc này", settings: "Mở Cài đặt", git: "Xem bảng Git", init: "Khai git cho thư mục", files: "Tìm trong cây file", terminal: "Tới terminal", you: "Xem việc tới đâu", retry: "Thử ngay", reload: "Tải lại trang" },
   guide: {
     skip: "Bỏ qua hướng dẫn. Bật lại trong Cài đặt.", done: "Đóng hướng dẫn", watch: "Xem bản ghi, không cần key", fill: "Viết giúp tôi việc đầu tiên",
     steps: {
@@ -208,7 +211,7 @@ export const DESK_VI: Desk = {
     },
   },
   inline: {
-    title: "Sửa mấy dòng này", lines: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`), wish: "Cần đổi gì?", ask: "Hỏi", again: "Hỏi lại", stop: "Dừng", take: "Nhận", leave: "Đóng, file giữ nguyên", busy: "Đang viết",
+    demo: "Trong bản diễn thử, câu trả lời đã soạn sẵn, không hỏi AI. Cài 3AM thì model của bạn trả lời.", demoWish: "Sửa chỗ sai ở đây", title: "Sửa mấy dòng này", lines: (from, to) => (from === to ? `Dòng ${from}` : `Dòng ${from} tới ${to}`), wish: "Cần đổi gì?", ask: "Hỏi", again: "Hỏi lại", stop: "Dừng", take: "Nhận", leave: "Đóng, file giữ nguyên", busy: "Đang viết",
     how: "Hỏi một câu, model của người viết code đầu tiên trả lời. Gửi kèm các dòng này và đoạn quanh nó. Bạn nhận thì mới ghi vào.", look: "Đỏ là bỏ, xanh là thêm. Nhận rồi vẫn bấm Ctrl+Z để trả lại được.", same: "Không có gì khác.", nothing: "Model không đưa ra dòng nào. Thử nói cách khác.",
     moved: "Mấy dòng này đã khác lúc hỏi. Đóng lại rồi chọn lại.", notHere: "Hiện chỉ dùng được trên bản tập, và không bao giờ gửi đoạn có key hay mật khẩu.", tooLong: "Nhiều quá. Chọn ít dòng hơn, hoặc giao cho đội.",
   },

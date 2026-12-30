@@ -10,6 +10,7 @@ import type { TreeModel } from "./tree";
 import type { Problem } from "./problems";
 import type { Tested } from "./tests";
 import type { CrewDesk } from "./crew";
+import type { FixId } from "./fix";
 import type { MakersDesk } from "./makers";
 
 export type Question = { title: string; text: string; /** Shown whole, in the font of code. */ code?: string; answers: { id: string; label: string; look?: "main" | "danger" }[] };
@@ -40,6 +41,8 @@ export type Desk = {
   /** Says what went wrong and what can be done about it. */
   tell(error: unknown): void;
   say(text: string): void;
+  /** Does what the button under a problem says. */
+  fix(id: FixId): void;
   /** The plan as it is being changed, before it is approved. */
   draft: Plan | null;
   setDraft(plan: Plan | null): void;

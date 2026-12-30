@@ -1,5 +1,6 @@
-import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, HitsPart, Hunk, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
+import type { Agent, ApiError, Approve, ChangedLines, ChangeLines, Picture, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, HitsPart, Hunk, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
 import { diffOf, eolOf, withPart } from "../diff.ts";
+import { RECORDED, UNKNOWN, repaired } from "./inline.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
 
@@ -15,6 +16,9 @@ class Refused extends Error {
 const stampOf = (text: string) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
 /** With the prices of `src/team/cost.ts`, which a test compares. */
 const MODELS: Model[] = ([["claude-haiku-5-5", 0.1, 0.5, 0.01], ["claude-sonnet-5-6", 2, 10, 0.1], ["claude-opus-5-6", 4, 20, 0.2], ["claude-fable-5-2", 8, 40, 0.2]] as const).map(([name, input, output, cached]) => ({ name, maker: "claude", price: { input, output, cached } }));
+/** Pictures lie in the same place as the text of the other files, in base64. */
+const isPicture = (path: string) => /\.png$/i.test(path);
+const sizeOf = (path: string, text: string) => (isPicture(path) ? Math.floor((text.replace(/=+$/, "").length * 3) / 4) : new TextEncoder().encode(text).length);
 const NONE = { input: 0, cached: 0, output: 0, usd: 0 };
 
 /**
@@ -204,7 +208,7 @@ export class DemoServer {
         const [name, ...deeper] = file.slice(inside.length).split("/");
         const git = marks.get(file) ?? null;
         if (deeper.length) seen.set(name, { name, path: inside + name, kind: "folder", size: 0, git: git ? "changed" : seen.get(name)?.git ?? null });
-        else seen.set(name, { name, path: file, kind: "file", size: new TextEncoder().encode(text).length, git });
+        else seen.set(name, { name, path: file, kind: "file", size: sizeOf(file, text), git });
       }
       if (path && !seen.size && !this.folders.has(path)) throw new Refused("notFound", "There is no such folder.");
       const entries = [...seen.values()].sort((a, b) => Number(b.kind === "folder") - Number(a.kind === "folder") || (a.name < b.name ? -1 : 1));
@@ -252,7 +256,20 @@ export class DemoServer {
       this.touched(path);
       return undefined;
     }
-    if (at === "GET picture") throw new Refused("notText", "The sample has no pictures.");
+    if (at === "GET picture") {
+      const path = this.safe(query.get("path") ?? ""), data = this.disk[path];
+      if (data === undefined) throw new Refused("notFound", "There is no such file.");
+      if (!isPicture(path) || !data) throw new Refused("notText", "This is no picture.");
+      return { kind: "image/png", data } satisfies Picture;
+    }
+    if (at === "POST change") {
+      const { path, text, from, to, wish } = body as ChangeLines;
+      const lines = text.split("\n");
+      if (this.disk[this.safe(path)] === undefined) throw new Refused("notFound", "There is no such file.");
+      if (!wish.trim() || !(from >= 1 && from <= to && to <= lines.length)) throw new Refused("badRequest", "These lines are not in the file.");
+      const next = repaired(lines.slice(from - 1, to).join("\n"));
+      return { text: next, said: next === null ? UNKNOWN[this.lang] : "", model: RECORDED[this.lang], spend: { ...NONE } } satisfies ChangedLines;
+    }
     if (at === "GET search/live") { const { hits, cut } = this.search(query); return [{ hits, done: true, cut }] satisfies HitsPart[]; }
     if (at === "GET search") return this.search(query);
     if (method === "POST" && sub === "git") return this.git(more ?? "", (body ?? {}) as Record<string, never>);
@@ -262,6 +279,7 @@ export class DemoServer {
   private read(path: string): FileText {
     const raw = this.disk[path];
     if (raw === undefined) throw new Refused("notFound", "There is no such file.");
+    if (isPicture(path)) return { path, state: "binary", text: null, stamp: stampOf(raw), size: sizeOf(path, raw), eol: "lf", encoding: "utf8" };
     return { path, state: "text", text: raw.replace(/\r\n/g, "\n"), stamp: stampOf(raw), size: new TextEncoder().encode(raw).length, eol: eolOf(raw), encoding: "utf8" };
   }
 
@@ -272,7 +290,7 @@ export class DemoServer {
     let source = on("regex") ? wanted : wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (on("word")) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
     const pattern = new RegExp(source, on("case") ? "gu" : "giu");
-    const hits = Object.entries(this.disk).flatMap(([path, text]) => text.split(/\r?\n/).flatMap((line, n) => [...line.matchAll(pattern)].filter((hit) => hit[0]).map((hit) => ({ path, line: n + 1, column: hit.index + 1, length: hit[0].length, text: line.slice(0, 400) }))));
+    const hits = Object.entries(this.disk).filter(([path]) => !isPicture(path)).flatMap(([path, text]) => text.split(/\r?\n/).flatMap((line, n) => [...line.matchAll(pattern)].filter((hit) => hit[0]).map((hit) => ({ path, line: n + 1, column: hit.index + 1, length: hit[0].length, text: line.slice(0, 400) }))));
     return { hits: hits.slice(0, 2000), files: new Set(hits.map(({ path }) => path)).size, cut: hits.length > 2000 };
   }
 
@@ -345,7 +363,7 @@ export class DemoServer {
     if (!command) return "";
     if (command === "ls" || command === "dir") return this.handle("GET", `/projects/p1/tree?path=${encodeURIComponent(rest[0] ?? "")}`).status === 200
       ? (this.inProject("GET", "tree", undefined, new URLSearchParams({ path: rest[0] ?? "" }), null) as { entries: Entry[] }).entries.map(({ name, kind }) => (kind === "folder" ? `\x1b[34m${name}/\x1b[0m` : name)).join("  ") : `ls: ${rest[0]}?`;
-    if (command === "cat" || command === "type") return this.disk[rest[0]]?.replace(/\n$/, "") ?? `cat: ${rest[0] ?? ""}?`;
+    if (command === "cat" || command === "type") return isPicture(rest[0] ?? "") ? "PNG" : this.disk[rest[0]]?.replace(/\n$/, "") ?? `cat: ${rest[0] ?? ""}?`;
     if (line.trim() === "git status") return [`On branch ${this.branch}`, ...this.status().files.map(({ path, staged, unstaged }) => `  ${unstaged ? "\x1b[31m" : "\x1b[32m"}${unstaged ?? staged}: ${path}\x1b[0m`)].join("\n");
     if (command === "help") return "npm test, ls, cat, git status, help";
     if (/^(npm (run )?test|npm t|node --test)$/.test(line.trim().replace(/\s+/g, " "))) return recordedTests(this.disk, this.first, this.project.name) ?? (vi ? "Bản diễn thử chỉ phát lại kết quả đã ghi, và chưa ai chạy test cho cách sửa này. Cài về máy thì chạy được thật." : "The demo plays recorded results, and nobody has run the tests on this version of the files. With the app on your computer they really run.");

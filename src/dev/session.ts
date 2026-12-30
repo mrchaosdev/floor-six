@@ -1,6 +1,7 @@
 import type { Lang } from "@/team/jobs";
 import { demoLink, httpLink, type Link } from "./client";
 import { DemoServer } from "./demo/server";
+import { SHOP } from "./demo/shop";
 import { DevStore } from "./store";
 import { Docs } from "./docs";
 import { TreeModel } from "./tree";
@@ -34,7 +35,7 @@ let session: Session | null = null;
 export function openSession(lang: Lang): Session {
   if (session) return session;
   const token = takeToken();
-  const server = token ? null : new DemoServer({ files: sample(), lang, kept });
+  const server = token ? null : new DemoServer({ files: { ...sample(), "docs/shop.png": SHOP }, lang, kept });
   const link = server ? demoLink(server) : httpLink(location.origin, token!);
   const store = new DevStore(link);
   const rooms = new Map<string, Room>();

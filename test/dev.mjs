@@ -6,6 +6,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DemoServer } from "../src/dev/demo/server.ts";
+import { SHOP } from "../src/dev/demo/shop.ts";
 import { demoLink, demoShell, httpLink } from "../src/dev/client.ts";
 import { Lines } from "../src/dev/ansi.ts";
 import { freeKey, keyName } from "../src/dev/keys.ts";
@@ -19,6 +20,7 @@ import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
+import { fixOf, fixOfTrouble } from "../src/dev/fix.ts";
 import { GUIDE, guideOf } from "../src/dev/guide.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
@@ -492,6 +494,30 @@ const tests = {
     assert.equal(guideOf(stageOf(null, false), false), "connect");
     assert.deepEqual([at("failed"), at("stopped"), at("paused")], [null, null, null]);
     assert.equal(clean({ guide: false }).guide, false);
+  },
+  async "a problem comes with the button that helps"() {
+    assert.deepEqual(["badKey", "noGit", "notFound", "offline", "exists", "tooLarge"].map((code) => fixOf({ code })), ["settings", "init", "files", "retry", null, null]);
+    assert.deepEqual(["badKey", "offline", "internal"].map((code) => fixOf({ code }, false)), [null, "retry", "reload"]);
+    const busy = { code: "offline", message: "The maker is too busy at the moment." };
+    // The words go back into the box only when nobody works on them any more.
+    assert.deepEqual([fixOfTrouble(busy, false), fixOfTrouble(busy, true)], [null, "again"]);
+    assert.equal(fixOfTrouble({ code: "budget", message: "The limit for this job is reached." }, false), "settings");
+    assert.equal(fixOfTrouble({ code: "internal", message: "x" }, true), "again");
+  },
+  async "the demo repairs chosen lines and shows a picture, and says so when it has no answer"() {
+    const link = demoLink(new DemoServer({ files: { ...await sampleFiles(), "docs/shop.png": SHOP }, lang: "vi" }));
+    const ask = async (path, line) => { const { text } = await link.call("GET", `/projects/p1/file?path=${path}`); return link.call("POST", "/projects/p1/change", { path, text, from: line, to: line, wish: "Sửa" }); };
+    assert.equal((await ask("src/tax.js", 5)).text, "  return Math.round(cents * RATE);");
+    assert.match((await ask("src/coupons.js", 12)).text, /left \* COUPONS/);
+    assert.match((await ask("src/money.js", 3)).text, /padStart\(2, "0"\)/);
+    const none = await ask("src/tax.js", 1);
+    assert.deepEqual([none.text, /tax\.js/.test(none.said), none.spend.usd], [null, true, 0]);
+    assert.equal((await link.call("GET", "/projects/p1/file?path=docs/shop.png")).state, "binary");
+    const { kind, data } = await link.call("GET", "/projects/p1/picture?path=docs/shop.png");
+    assert.equal(kind, "image/png");
+    assert.equal(Buffer.from(data, "base64").subarray(1, 4).toString(), "PNG");
+    await assert.rejects(link.call("GET", "/projects/p1/picture?path=src/tax.js"), { code: "notText" });
+    assert.equal((await link.call("GET", "/projects/p1/search?q=iVBOR")).hits.length, 0);
   },
   async "files and git in the stand-in keep to the contract"() {
     const server = await devFake();

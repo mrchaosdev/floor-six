@@ -21,7 +21,7 @@ type Props = {
 export function DevInline({ path, lines, now, onTake, onClose }: Props) {
   const { link, project, words, lang } = useDesk();
   const { inline: say } = words;
-  const [wish, setWish] = useState("");
+  const [wish, setWish] = useState(link.demo ? say.demoWish : "");
   const [busy, setBusy] = useState(false);
   const [got, setGot] = useState<(ChangedLines & { before: string }) | null>(null);
   const [wrong, setWrong] = useState("");
@@ -60,7 +60,7 @@ export function DevInline({ path, lines, now, onTake, onClose }: Props) {
         <button type="button" onClick={onClose} title={say.leave} aria-label={say.leave} className="icon"><X size={14} /></button>
       </form>
       <p role="status" className="flex min-h-5 flex-none items-center gap-1.5 px-3 pb-1.5 text-[12px] text-[var(--dim)]">
-        {busy ? <><LoaderCircle size={12} aria-hidden className="turn" />{say.busy}</> : wrong ? <span className="text-[#ffb3ad]">{wrong}</span> : !got ? say.how : <>{got.text === null ? <span className="text-white">{got.said || say.nothing}</span> : file ? say.look : say.same}<span className="ml-auto whitespace-nowrap">{got.model} · {money(got.spend.usd, lang)}</span></>}
+        {busy ? <><LoaderCircle size={12} aria-hidden className="turn" />{say.busy}</> : wrong ? <span className="text-[#ffb3ad]">{wrong}</span> : !got ? (link.demo ? say.demo : say.how) : <>{got.text === null ? <span className="text-white">{got.said || say.nothing}</span> : file ? say.look : say.same}<span className="ml-auto whitespace-nowrap">{got.model} · {money(got.spend.usd, lang)}</span></>}
       </p>
       {file ? <div className="dev-inline-diff flex min-h-0 flex-col border-t" style={{ height: rows * lineTall() + 2 }}><DevLines file={file} side={wantsSide()} label={words.diff.lines(path)} box={box} /></div> : null}
     </section>
