@@ -404,7 +404,7 @@ Who thinks for the agents. Two can be connected at the same time: Claude with a 
 - `gap` also has `seq` 0. It means that the events after yours are no longer all kept: forget everything, what follows is a fresh start.
 - `job`, `agent`, `plan`, `run`, `note` and `step` carry the whole thing. A later one with the same `id` (a step: the same agent and `n`) replaces the earlier one. `output` is added to what its run already printed.
 - `disk` tells of every file that changes in an open project, whoever changes it: this page, an editor, a build, git in a terminal. What git ignores is left out. Many changes at once become a few events; with `all` there were too many to name, so read again whatever is on the screen. A save by the page may be told twice.
-- `project` comes again when the branch or the index of git changed, also from outside. The marks in the tree are then different.
+- `project` comes again when the branch or the index of git changed, also from outside, and when the result of a job went into the files or out again. The marks in the tree are then different.
 - A page that is too slow is cut off, and comes back with `after`. It never holds up an agent.
 
 ```json Event

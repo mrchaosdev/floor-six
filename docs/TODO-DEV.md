@@ -444,11 +444,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 - [x] **L6-4 Từ khó.** Worktree, nhánh, diff, test, merge, thêm vào trang Hỏi đáp.
   - Vùng: `src/content/help.ts`
   - Xong khi: mỗi từ một hai câu, không giải thích bằng từ khó khác.
-- [ ] **L6-5 Lần đầu mở chương trình.** Nối AI, mở dự án mẫu, chạy một việc nhỏ.
+- [x] **L6-5 Lần đầu mở chương trình.** Nối AI, mở dự án mẫu, chạy một việc nhỏ.
   - Vùng: `src/components/DevStart/`
   - Chờ: L6-1, S5-3
   - Xong khi: không có key vẫn đi hết được, có gợi ý dùng Ollama.
   - Đã có (2026-12-29): nối AI và mở bản tập ngay ở trang đầu (`DevMakers`, `DevOpen`), không cần dòng lệnh.
+  - Xong (2026-12-30): khung dẫn từng bước cho việc đầu tiên (`DevGuide`), bỏ qua được, bật lại trong Cài đặt. Chưa có key thì xem bản ghi ở tab mới. Chưa gợi ý Ollama trong khung dẫn: máy yếu chạy không nổi, ai có thì nối ở ô Địa chỉ riêng.
 
 ## Đợt 7: thay máy chủ cũ và đóng gói
 

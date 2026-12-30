@@ -99,10 +99,14 @@ async fn into_project(
         let _turn = alone(&app.files);
         let (project, paths) = how(team)?;
         app.events.say(EventBody::Disk {
-            project,
+            project: project.clone(),
             paths,
             all: false,
         });
+        // Now there is something to commit, or no longer.
+        if let Ok(project) = app.projects.now(&project) {
+            app.events.say(EventBody::Project { project });
+        }
         Ok(())
     })
     .await

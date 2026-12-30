@@ -19,6 +19,7 @@ import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
+import { GUIDE, guideOf } from "../src/dev/guide.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt, offered } from "../src/dev/mention.ts";
@@ -483,6 +484,14 @@ const tests = {
     assert.deepEqual([at("accepted", true), at("accepted")], ["commit true", "give true"]);
     assert.equal(lineFor(`${"word ".repeat(30)}\nmore`).length <= 72, true);
     assert.equal(lineFor("  Fix it\n\nplease"), "Fix it");
+  },
+  async "somebody new is led through a whole job, with a key or without"() {
+    const at = (state, dirty = false, asks = []) => guideOf(stageOf(state && { job: { state }, asks, agents: [{ id: "teo", state: "asking" }] }, dirty), true);
+    const way = [at(null), at("planning"), at("approval"), at("working"), at("working", false, [{ agent: "teo", answer: null }]), at("ready"), at("accepted", true), at("accepted")];
+    assert.deepEqual(["connect", ...way], [...GUIDE]);
+    assert.equal(guideOf(stageOf(null, false), false), "connect");
+    assert.deepEqual([at("failed"), at("stopped"), at("paused")], [null, null, null]);
+    assert.equal(clean({ guide: false }).guide, false);
   },
   async "files and git in the stand-in keep to the contract"() {
     const server = await devFake();

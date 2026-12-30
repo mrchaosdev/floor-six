@@ -4,12 +4,13 @@ import { cn } from "@/lib/cn";
 import type { DevWords } from "@/content/dev";
 import { projectAt } from "@/dev/address";
 import type { Link } from "@/dev/client";
-import { useMakers } from "@/dev/makers";
+import { isConnected, useMakers } from "@/dev/makers";
 import { paneStyle, usePanes } from "@/dev/panes";
 import type { CopyProject, GitStatus, Health, OldCopies, Project } from "@/dev/wire";
 import type { Lang } from "@/team/jobs";
 import { DevAsk } from "../DevAsk";
 import { DevFolders } from "../DevFolders";
+import { DevRecording } from "../DevGuide";
 import { DevMakers } from "../DevMakers";
 import { DevPanes } from "../DevPanes";
 import { DevScene } from "../DevScene";
@@ -120,6 +121,7 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
             <h2 className="text-[15px] font-semibold text-white">{words.practice.title}</h2>
             <p>{words.practice.what}</p>
             <button type="button" onClick={onPractise} disabled={health?.git === false} className="key"><FlaskConical size={13} aria-hidden />{words.practice.go}</button>
+            {makers.makers && !isConnected(makers.makers) ? <DevRecording words={words} /> : null}
             {old.count ? <button type="button" disabled={Boolean(busy)} onClick={() => setOld({ count: old.count, asked: true })} className="soft"><Trash2 size={12} aria-hidden />{words.practice.old(old.count)}</button> : null}
             {old.left ? <p role="status" className="text-[var(--dim)]">{words.practice.oldLeft(old.count)}</p> : null}
             {old.asked ? <DevAsk question={{ title: words.practice.oldAsk(old.count), text: words.practice.oldText, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: words.practice.oldGo, look: "danger" }] }} onAnswer={(id) => void tidy(id === "yes")} /> : null}

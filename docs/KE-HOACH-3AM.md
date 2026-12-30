@@ -21,7 +21,7 @@ Cả ba đều vô nghĩa nếu đội không làm được trên code thật. H
 - [x] Gõ `@` thêm được cả thư mục (U2-25)
 - [x] Tìm trong dự án: kết quả hiện dần, dừng được (U2-16)
 - [x] Nút dọn các bản tập cũ
-- [ ] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
+- [x] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
 - [ ] Bản diễn thử có thêm `Ctrl+I` và xem ảnh
 - [ ] Mỗi lỗi hay gặp đều có nút sửa, không chỉ có câu báo
 - [ ] Đo VS Code, Cursor và Antigravity cùng điều kiện, ghi cả chỗ 3AM thua (D8-3)

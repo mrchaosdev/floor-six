@@ -1,5 +1,6 @@
 import type { KeyId } from "@/dev/keys";
 import type { PaneId } from "@/dev/panes";
+import type { GuideStep } from "@/dev/guide";
 import type { Stage, StageWord } from "@/dev/stage";
 import type { ErrorCode, Paper, Trust } from "@/dev/wire";
 import { CREW_EN, CREW_VI } from "./dev-crew";
@@ -44,6 +45,24 @@ export const DESK_EN = {
     title: "Record of the job", what: "Everything about this job as Markdown, ready for a pull request", copy: "Copy the record", copied: "Copied", save: "Save as a file", noCopy: "This browser does not allow copying. Save it as a file.",
     plan: "Plan", result: "Result", changes: "Changes", tests: "Tests at the end", back: "Sent back by the checker", notes: "Notes", asked: "Commands that were asked for", yes: "allowed", no: "refused", round: (n: number) => `check ${n}`, more: (n: number) => `and ${n} more`, cost: (usd: string) => `Cost ${usd}.`, unknown: "Nobody knows what it cost.",
   },
+  guide: {
+    skip: "Skip the guide. The settings bring it back.", done: "Close the guide", watch: "Watch a recording, no key needed", fill: "Write a first job for me",
+    steps: {
+      connect: ["First, somebody to do the work", "Agents think with an AI that you connect with a key. No key? Watch a recording of a whole job: it is free."],
+      give: ["1. Say what you want", "Write it as you would to a colleague, then press the yellow button. The shop in this project adds up wrong, so there is something to fix."],
+      splits: ["2. The lead makes a plan", "It reads the code and splits up the job. On the left you see who does what. Nothing to press yet."],
+      plan: ["2. You decide", "Read who does what. You may change it. No command runs before you approve."],
+      works: ["3. The team works", "Each coder writes in a copy, and somebody else checks it. Your files stay as they are."],
+      asks: ["3. An agent asks first", "Read the command and what it does. When in doubt say No: the team looks for another way."],
+      take: ["4. Look before you take it", "Red lines go, green lines come. Your files only change when you put it into the project."],
+      commit: ["5. Keep this version", "A commit is a saved version that you can always come back to. Press Commit it, then look at the line and confirm."],
+      end: ["That was a whole job", "Every job goes this way: say it, approve, look, take it."],
+    } as Record<GuideStep, [string, string]>,
+    demo: {
+      give: ["1. Every job starts with a sentence", "Here it is written already: a shop that adds up wrong. Press the yellow button."],
+      end: ["That was a whole job", "Every job goes this way. To let a team work on your computer, install 3AM."],
+    } as Partial<Record<GuideStep, [string, string]>>,
+  },
   steps: {
     title: "The way of a job", done: "done", demo: "Start the recording below, then follow the steps: you approve, answer and take the result.", names: { give: "Job", approve: "Plan", work: "Team", take: "Take", commit: "Commit" } as Record<Stage, string>,
     now: {
@@ -66,7 +85,7 @@ export const DESK_EN = {
   alerts: { approval: "A plan waits for you", ready: "Ready for your project", failed: "A job failed", ask: "An agent asks to run" },
   settings: {
     title: "Settings", noLimit: "No limit", spent: (usd: string) => `${usd} so far`, dayFailed: "The limit was not kept. Try again.", find: "Find a setting", none: "No setting by that name.", names: { makers: "AI that works for the team", text: "Text size", code: "Code size", tone: "Background", trust: "Freedom of the team", budget: "Limit for each job", day: "Limit for all jobs in 24 hours", sound: "Sound of the whip", notify: "Notifications", panes: "Sizes of the panels",
-      crew: "Members, models and skills", pace: "At the same time", commands: (project: string) => `Commands and tests of ${project}`, lang: "Language", calm: "Nothing moves", people: "The two on the box you write in", whip: "The whip cracks by itself", lines: "Line numbers", saves: "Saving", wrap: "Long lines", tab: "Tab key", shell: "Terminal that opens first", history: "Lines it remembers", blink: "Blinking cursor", kinds: "Tell me when", carry: "Take the settings along", about: "This 3AM" }, tones: { night: "Night", black: "Black" },
+      crew: "Members, models and skills", pace: "At the same time", commands: (project: string) => `Commands and tests of ${project}`, lang: "Language", calm: "Nothing moves", guide: "Guide for the first job", people: "The two on the box you write in", whip: "The whip cracks by itself", lines: "Line numbers", saves: "Saving", wrap: "Long lines", tab: "Tab key", shell: "Terminal that opens first", history: "Lines it remembers", blink: "Blinking cursor", kinds: "Tell me when", carry: "Take the settings along", about: "This 3AM" }, tones: { night: "Night", black: "Black" },
     next: "For the next job", notifyWhat: "Only when something is done, failed or waits for you", noNotify: "This browser does not allow notifications. Allow them for this page first.", off: "Off", on: "On", taken: (name: string) => `${name} belongs to the browser or to typing. Choose another one.`, twice: (name: string, other: string) => `${name} is already for: ${other}.`,
     key: "Key", keys: { palette: "commands", board: "all jobs and back", problem: "next problem", mine: "what waits for you", search: "search", terminal: "terminal", settings: "settings" } as Record<KeyId, string>, press: "Press a key", back: "Usual value", moved: "changed",
     groups: { ai: "AI and team", rules: "What they may do", look: "Look", fun: "Fun", editor: "Editor", terminal: "Terminal", news: "Notifications", keys: "Keys", about: "3AM" },
@@ -162,6 +181,24 @@ export const DESK_VI: Desk = {
     title: "Hồ sơ của việc", what: "Mọi thứ về việc này dạng Markdown, dán thẳng vào pull request", copy: "Chép hồ sơ", copied: "Đã chép", save: "Lưu ra file", noCopy: "Trình duyệt không cho chép. Hãy lưu ra file.",
     plan: "Kế hoạch", result: "Kết quả", changes: "Đã sửa", tests: "Test lúc cuối", back: "Bị người soát trả lại", notes: "Góp ý", asked: "Lệnh đã xin chạy", yes: "cho chạy", no: "từ chối", round: (n) => `lần soát ${n}`, more: (n) => `và ${n} file nữa`, cost: (usd) => `Tốn ${usd}.`, unknown: "Không rõ tốn bao nhiêu.",
   },
+  guide: {
+    skip: "Bỏ qua hướng dẫn. Bật lại trong Cài đặt.", done: "Đóng hướng dẫn", watch: "Xem bản ghi, không cần key", fill: "Viết giúp tôi việc đầu tiên",
+    steps: {
+      connect: ["Trước hết, cần có AI", "Agent suy nghĩ bằng AI mà bạn nối vào bằng key. Chưa có key thì xem bản ghi cả một việc, không tốn tiền."],
+      give: ["1. Nói bạn muốn gì", "Viết như nhắn đồng nghiệp, rồi bấm nút vàng. Cửa hàng trong dự án này đang tính sai tiền, nên có việc để sửa."],
+      splits: ["2. Trưởng nhóm lên kế hoạch", "Nó đọc code rồi chia việc. Bên trái là ai đang làm gì. Chưa cần bấm gì."],
+      plan: ["2. Bạn quyết định", "Đọc xem ai làm gì, sửa cũng được. Bạn chưa duyệt thì chưa lệnh nào chạy."],
+      works: ["3. Cả đội làm", "Mỗi người viết trên một bản sao, rồi có người khác kiểm tra. File của bạn vẫn nguyên."],
+      asks: ["3. Agent hỏi trước khi chạy", "Đọc lệnh và xem nó làm gì. Không chắc thì bấm Không, đội sẽ tìm cách khác."],
+      take: ["4. Xem rồi mới nhận", "Đỏ là bỏ, xanh là thêm. Bạn đưa vào dự án thì file của bạn mới đổi."],
+      commit: ["5. Giữ lại bản này", "Commit là một bản đã lưu, lúc nào cũng quay lại được. Bấm Commit, xem lại câu mô tả rồi xác nhận."],
+      end: ["Vậy là xong trọn một việc", "Việc nào cũng đi như vậy: nói, duyệt, xem, nhận."],
+    },
+    demo: {
+      give: ["1. Việc nào cũng bắt đầu bằng một câu", "Ở đây câu đó đã viết sẵn: một cửa hàng tính sai tiền. Bấm nút vàng."],
+      end: ["Vậy là xong trọn một việc", "Việc nào cũng đi như vậy. Muốn có một đội làm trên máy bạn thì cài 3AM."],
+    },
+  },
   steps: {
     title: "Đường đi của một việc", done: "xong", demo: "Bấm nút vàng bên dưới, rồi đi theo từng bước: bạn duyệt, trả lời và nhận kết quả.", names: { give: "Giao", approve: "Duyệt", work: "Đội làm", take: "Nhận", commit: "Commit" },
     now: {
@@ -184,7 +221,7 @@ export const DESK_VI: Desk = {
   alerts: { approval: "Có kế hoạch chờ bạn duyệt", ready: "Xong, chờ bạn nhận", failed: "Có việc bị hỏng", ask: "Có agent xin chạy lệnh" },
   settings: {
     title: "Cài đặt", noLimit: "Không giới hạn", spent: (usd) => `Đã tiêu ${usd}`, dayFailed: "Chưa lưu được mức tiền. Thử lại nhé.", find: "Tìm cài đặt", none: "Không có cài đặt nào tên như vậy.", names: { makers: "AI làm việc cho đội", text: "Cỡ chữ", code: "Cỡ chữ của code", tone: "Màu nền", trust: "Mức tự làm của đội", budget: "Mức tiền mỗi việc", day: "Mức tiền mọi việc trong 24 giờ", sound: "Tiếng roi", notify: "Thông báo", panes: "Cỡ các ô",
-      crew: "Thành viên, model và skill", pace: "Làm cùng lúc", commands: (project) => `Lệnh và test của ${project}`, lang: "Ngôn ngữ", calm: "Đứng yên hết", people: "Hai nhân vật trên khung viết", whip: "Tự quất roi", lines: "Số dòng", saves: "Lưu file", wrap: "Dòng dài", tab: "Phím Tab", shell: "Terminal mở đầu tiên", history: "Số dòng nhớ lại", blink: "Con trỏ nhấp nháy", kinds: "Báo khi", carry: "Mang cài đặt đi", about: "Bản 3AM này" }, tones: { night: "Đêm", black: "Đen" },
+      crew: "Thành viên, model và skill", pace: "Làm cùng lúc", commands: (project) => `Lệnh và test của ${project}`, lang: "Ngôn ngữ", calm: "Đứng yên hết", guide: "Hướng dẫn việc đầu tiên", people: "Hai nhân vật trên khung viết", whip: "Tự quất roi", lines: "Số dòng", saves: "Lưu file", wrap: "Dòng dài", tab: "Phím Tab", shell: "Terminal mở đầu tiên", history: "Số dòng nhớ lại", blink: "Con trỏ nhấp nháy", kinds: "Báo khi", carry: "Mang cài đặt đi", about: "Bản 3AM này" }, tones: { night: "Đêm", black: "Đen" },
     next: "Áp dụng từ việc sau", notifyWhat: "Chỉ khi có việc xong, hỏng hoặc chờ bạn", noNotify: "Trình duyệt đang chặn thông báo. Hãy cho phép trang này trước.", off: "Tắt", on: "Bật", taken: (name) => `${name} là phím của trình duyệt hoặc để gõ chữ. Chọn phím khác.`, twice: (name, other) => `${name} đang dùng cho: ${other}.`,
     key: "Phím", keys: { palette: "bảng lệnh", board: "xem mọi việc và quay lại", problem: "lỗi tiếp theo", mine: "chỗ đang chờ bạn", search: "tìm", terminal: "terminal", settings: "cài đặt" }, press: "Bấm một phím", back: "Về mặc định", moved: "đã đổi",
     groups: { ai: "AI và đội", rules: "Quyền của đội", look: "Giao diện", fun: "Cho vui", editor: "Viết code", terminal: "Terminal", news: "Thông báo", keys: "Phím tắt", about: "3AM" },

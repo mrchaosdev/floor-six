@@ -787,9 +787,11 @@ async fn a_job_goes_from_a_sentence_into_the_project() {
     let mut line = Box::pin(server.app.events.listen(0, stop));
     let mut heard = String::new();
     let mut hear = async |what: &str| {
+        // For all of it: the line says something every few seconds, also when there is no news.
+        let end = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
         while !heard.contains(what) {
-            let piece = tokio::time::timeout(std::time::Duration::from_secs(60), line.next());
-            let piece = piece.await.unwrap().unwrap().unwrap();
+            let piece = tokio::time::timeout_at(end, line.next()).await;
+            let piece = piece.expect(what).unwrap().unwrap();
             heard.push_str(std::str::from_utf8(&piece).unwrap());
         }
         heard.clone()
@@ -833,6 +835,8 @@ async fn a_job_goes_from_a_sentence_into_the_project() {
     assert_eq!(accept.await.0, 204);
     let tax = || fs::read_to_string(copy.join("src/tax.js")).unwrap();
     assert!(tax().contains("Math.round"));
+    // The page offers a commit only when it hears that there is something to commit.
+    hear(r#""dirty":5"#).await;
     assert_eq!(
         server
             .call(Method::POST, "/jobs/j1/undo", Value::Null)

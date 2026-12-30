@@ -84,7 +84,7 @@ export function DevBrief({ again }: { again: boolean }) {
     <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="dev-brief flex flex-[1_0_auto] flex-col gap-2.5 p-3">
       <h3 className="font-semibold text-white">{link.demo ? say.demoTitle : again ? say.next : say.title}</h3>
       {locked ? <p role="alert" className="grid justify-items-start gap-2 bg-[#3b2f1d] p-2.5 text-[#ffe3a1]">{words.practice.only}<button type="button" onClick={practise} className="key"><FolderOpen size={13} aria-hidden />{words.practice.go}</button></p> : null}
-      {makers && !link.demo && !isConnected(makers) ? <p className="grid justify-items-start gap-2 bg-[#3b2f1d] p-2.5 text-[#ffe3a1]">{words.makers.none}<button type="button" onClick={() => open("settings")} className="key"><Plug size={13} aria-hidden />{words.makers.go}</button></p> : null}
+      {makers && !link.demo && !isConnected(makers) && !(usual.guide && !book) ? <p className="grid justify-items-start gap-2 bg-[#3b2f1d] p-2.5 text-[#ffe3a1]">{words.makers.none}<button type="button" onClick={() => open("settings")} className="key"><Plug size={13} aria-hidden />{words.makers.go}</button></p> : null}
       {link.demo && !again ? <p className="-mt-1">{say.demo}</p> : null}
       {link.demo ? null : <DevRecipes text={wish.text} onPick={take} />}
       <div className="dev-brief-box relative flex flex-1 flex-col">

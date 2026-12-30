@@ -1,12 +1,29 @@
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useDesk } from "@/dev/desk";
+import { guideOf } from "@/dev/guide";
+import { isConnected } from "@/dev/makers";
+import { useSettings } from "@/dev/settings";
 import { STAGES, stageOf, type Stage } from "@/dev/stage";
+import { DevGuide } from "../DevGuide";
 
 /** Where this job is on its way, and the one thing to do now. Every step leads to the place it is about. */
 export function DevSteps() {
-  const { link, book, project, committed, words: { steps: say }, open, goTo, showDiff } = useDesk();
-  const { at, word, yours } = stageOf(book, Boolean(project.git?.dirty) && !committed);
+  const { link, book, project, committed, makers: { makers }, words: { steps: say }, open, goTo, showDiff } = useDesk();
+  const stage = stageOf(book, Boolean(project.git?.dirty) && !committed);
+  const { at, word, yours } = stage;
+  // Git tells of the new files a moment after the job is taken. Until then nobody can say that all is done.
+  const state = book?.job.state, before = useRef(state);
+  const [settled, setSettled] = useState(true);
+  useEffect(() => {
+    if (before.current === state) return;
+    before.current = state;
+    setSettled(false);
+    const timer = setTimeout(() => setSettled(true), 1500);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const guide = useSettings().guide ? guideOf(stage, link.demo || !makers || isConnected(makers)) : null;
   const now = STAGES.indexOf(at);
   const go: Record<Stage, (() => void) | null> = {
     give: () => goTo("you"),
@@ -31,7 +48,7 @@ export function DevSteps() {
           );
         })}
       </ol>
-      <p role="status" className={cn("mt-1.5", yours ? "text-white" : "")}>{link.demo && at === "give" ? say.demo : say.now[word]}</p>
+      {guide ? <DevGuide step={guide === "end" && (!settled || state !== before.current) ? "take" : guide} /> : <p role="status" className={cn("mt-1.5", yours ? "text-white" : "")}>{link.demo && at === "give" ? say.demo : say.now[word]}</p>}
     </section>
   );
 }
