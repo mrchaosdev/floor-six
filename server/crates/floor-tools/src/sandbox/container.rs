@@ -12,6 +12,7 @@ use super::{
     super::{Settings, Way, home},
     build_once,
     low::{git_folders, icacls, plain_name, stamp, tidy},
+    msvc::Msvc,
     put_away,
 };
 use crate::run::environment;
@@ -38,10 +39,10 @@ pub(super) const HOW: &str = "Windows runs the commands of agents in a container
 const NAME: &str = "floor-six.agents";
 const BUSYBOX: &[u8] = include_bytes!("../../box/busybox.exe");
 const LSTAT: &str = include_str!("lstat.js");
-/// Every one is BusyBox, which looks at the name it was started with.
+/// Every one is BusyBox, which looks at the name it was started with. Not `link`: Rust looks for the one of Microsoft.
 const TOOLS: &str = "sh bash ash awk base64 basename bunzip2 bzcat bzip2 cat chmod cksum clear cmp comm cp cut date dd \
     df diff dirname dos2unix du echo ed env expand expr factor false find fold getopt grep egrep fgrep gunzip gzip head \
-    hexdump id install join less link ln ls md5sum mkdir mktemp mv nl nproc od paste patch pgrep pidof printenv printf \
+    hexdump id install join less ln ls md5sum mkdir mktemp mv nl nproc od paste patch pgrep pidof printenv printf \
     ps pwd readlink realpath rev rm rmdir sed seq sha1sum sha256sum sha512sum shuf sleep sort split stat strings sum \
     sync tac tail tar tee test time timeout touch tr true truncate tsort uname unexpand uniq unix2dos unlink unxz unzip \
     uudecode uuencode wc which whoami xargs xxd xzcat yes zcat";
@@ -67,6 +68,7 @@ pub(crate) struct System {
     opened: Mutex<HashMap<PathBuf, SystemTime>>,
     tools: OnceLock<Vec<PathBuf>>,
     large: OnceLock<Vec<PathBuf>>,
+    msvc: OnceLock<Option<Msvc>>,
 }
 
 fn failed(error: impl std::fmt::Display) -> String {
@@ -81,7 +83,7 @@ impl System {
         register().map_err(failed)?;
         let sid = derive_sid_from_name(NAME).map_err(failed)?;
         let who = sid.as_string();
-        let shell = home.join(format!("shell-{:x}", BUSYBOX.len()));
+        let shell = home.join(format!("shell-{:x}-{:x}", BUSYBOX.len(), TOOLS.len()));
         let made = build_once(home, &shell, |new| {
             fs::create_dir_all(new)?;
             let first = new.join("busybox.exe");
@@ -109,6 +111,7 @@ impl System {
             opened: Mutex::default(),
             tools: OnceLock::new(),
             large: OnceLock::new(),
+            msvc: OnceLock::new(),
         })
     }
 
@@ -160,13 +163,13 @@ impl System {
     }
 
     /// Ours first. Another node would wait forever, and the shell of Git does not start.
-    fn path(&self) -> io::Result<OsString> {
+    fn path(&self, more: &[PathBuf]) -> io::Result<OsString> {
         let theirs = git_folders();
         let usual = std::env::var_os("PATH").unwrap_or_default();
         let rest = std::env::split_paths(&usual)
             .filter(|one| !theirs.contains(&plain_name(one)) && !one.join("node.exe").is_file());
         let ours = std::iter::once(self.shell.clone()).chain(self.node.clone());
-        std::env::join_paths(ours.chain(rest)).map_err(io::Error::other)
+        std::env::join_paths(ours.chain(rest).chain(more.iter().cloned())).map_err(io::Error::other)
     }
 
     pub(super) fn command(
@@ -211,9 +214,12 @@ impl System {
         // Windows moves LOCALAPPDATA and TEMP of a container to here, but does not make the folders.
         fs::create_dir_all(settings_of_apps.join(format!("Packages/{NAME}/AC/Temp")))?;
         let open: Vec<_> = open.iter().map(|one| one.to_string_lossy()).collect();
-        let settings = vec![
+        let msvc = needs_large(folder);
+        let msvc = msvc.then(|| self.msvc.get_or_init(Msvc::find).as_ref());
+        let msvc = msvc.flatten();
+        let mut settings = vec![
             ("FLOOR_LINE", line.into()),
-            ("PATH", self.path()?),
+            ("PATH", self.path(msvc.map_or(&[], |msvc| &msvc.bin))?),
             ("FLOOR_OPEN", open.join(";").into()),
             ("NODE_OPTIONS", node_options().into()),
             ("SHELL", self.shell.join("sh.exe").into()),
@@ -222,6 +228,7 @@ impl System {
             ("APPDATA", settings_of_apps.clone().into()),
             ("LOCALAPPDATA", settings_of_apps.into()),
         ];
+        settings.extend(msvc.into_iter().flat_map(|msvc| msvc.settings.clone()));
         if network {
             security = security.with_known(&[
                 KnownCapability::InternetClient,

@@ -5,6 +5,8 @@
 pub(crate) mod container;
 #[path = "low.rs"]
 mod low;
+#[path = "msvc.rs"]
+mod msvc;
 
 use super::{Settings, Way};
 use std::{io, path::Path};

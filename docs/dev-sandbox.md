@@ -63,6 +63,7 @@ AppContainer chặn quá tay với công cụ lập trình, nên 3AM mang theo b
 | `sh` của Git for Windows không khởi động | Mang theo BusyBox (khoảng 0,8 MB, giấy phép GPL 2, ghi trong `box/NOTICE.md`) |
 | Node gọi chương trình con thì chờ mãi: nó đặt tên ống (pipe) mà container không cho dùng | Một bản sao `node.exe` trong thư mục dữ liệu, đổi đúng một chuỗi tên ống. Node của bạn giữ nguyên. Đã thử với node 24.21.0 và 26.3.1. Gặp node không nhận ra thì dùng khóa yếu |
 | Node đọc cả `C:\` khi tìm file, mà gốc ổ đĩa không mở | `lstat.js`, nạp qua `NODE_OPTIONS`, trả lời thay cho các thư mục cha |
+| Rust hỏi bộ cài của Visual Studio xem `link.exe` ở đâu, mà trong container không ai trả lời | Máy chủ tìm hộ từ ngoài rồi đưa đường dẫn vào (`msvc.rs`). Đã build và test được dự án Rust, kể cả có thư viện đã tải sẵn |
 
 **Những gì 3AM đổi trên máy Windows của bạn**, ngoài thư mục dữ liệu:
 
