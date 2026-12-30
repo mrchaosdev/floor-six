@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { DevWords } from "@/content/dev";
+import { isAway, onBack } from "@/dev/around";
 import { settings } from "@/dev/settings";
 import { isOver, type Book } from "@/dev/store";
 import { zoomNow } from "@/dev/zoom";
@@ -13,8 +14,6 @@ import { drawPeople, paintGround, pathOf, type Hand, type Mood, type Shape } fro
 const LONG = 20_000;
 /** Milliseconds between two pictures: while something moves, and while everybody rests. A picture costs work even when nothing happens in it, and one that nobody sees is not drawn at all. */
 const LIVELY = 33, CALM = 1000;
-/** Without a job they stay up for as long as you are around. After this long without you they sleep. */
-const UP = 45_000;
 /** Now and then a buffalo comes by, and takes its time. */
 const BUFFALO = 40_000, CROSSING = 11_000, PARTY = 4500;
 /** And now and then a shower. */
@@ -64,7 +63,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
   useEffect(() => {
     const ink = people.current?.getContext("2d"), soil = ground.current?.getContext("2d");
     if (!ink || !soil) return;
-    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, moved = performance.now(), chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, rain = performance.now() + 40_000 - RAIN, party = -1e5;
+    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, rain = performance.now() + 40_000 - RAIN, party = -1e5;
     let art: { night: typeof import("@/scene/night"); city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     const boss: Boss = { ...pathOf(now.current.shape, 0), face: "down", step: 0 };
     let hit = { to: "", at: -1e4 }, goal: { y: number; then?: () => void } | null = null, says = { text: "", until: 0 };
@@ -99,7 +98,8 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
     const draw = (time: number) => {
       const { book, hands, shape, still, strike, words: { scene, crew: say } } = now.current;
       const free = !book || isOver(book) || book.job.state === "ready";
-      const resting = free && time - moved > UP;
+      // Without a job they stay up for as long as you are around.
+      const resting = free && isAway();
       const calm = !seen || !art || document.hidden || still || (resting && !goal && !queue.current.length && !says.text && !strike && time - hit.at > SWING);
       naps = calm;
       if (!calm) frame = requestAnimationFrame(draw); else if (seen && art && !document.hidden) rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, CALM);
@@ -146,15 +146,13 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
 
     wake.current = () => { if (!live || !naps) return; naps = false; clearTimeout(rest); cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
     const up = () => wake.current();
-    const around = () => { const slept = performance.now() - moved > UP; moved = performance.now(); if (slept) up(); };
+    const deaf = onBack(up);
     document.addEventListener("visibilitychange", up);
-    window.addEventListener("pointermove", around, { passive: true });
-    window.addEventListener("keydown", around);
     const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; up(); });
     watch.observe(ink.canvas);
     void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) { art = { night, city, dev: night.dressDev(city) }; up(); } }, () => { /* No pictures, and the words work all the same. */ });
     frame = requestAnimationFrame(draw);
-    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener("visibilitychange", up); window.removeEventListener("pointermove", around); window.removeEventListener("keydown", around); };
+    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener("visibilitychange", up); deaf(); };
   }, []);
 
   return { said, strike, whip, treat, cheer };
