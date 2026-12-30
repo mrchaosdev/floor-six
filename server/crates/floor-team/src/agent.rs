@@ -34,8 +34,17 @@ const SAME_AGAIN: usize = 3;
 const GOING_ROUND: usize = 6;
 /// How long to wait before each new try, in seconds.
 const AGAIN: &[u64] = &[2, 6, 20, 60];
+/// After those it goes on like this, for as long as the tries cost nothing.
+const STILL_AGAIN: u64 = 120;
 
 const COMMON: &str = include_str!("../prompts/common.md");
+
+/// How many seconds to wait after a try that failed, or nothing when trying again does not help. `tries` failed before
+/// this one. `paid` of them, with this one, cost something: an answer that always breaks off must not eat the money.
+fn wait_before(error: &ApiError, tries: usize, paid: usize) -> Option<u64> {
+    (error.code == ErrorCode::Offline && paid <= AGAIN.len())
+        .then(|| AGAIN.get(tries).copied().unwrap_or(STILL_AGAIN))
+}
 
 /// What an agent has in its hands.
 pub enum Kit {
@@ -347,7 +356,7 @@ impl<'a> Talk<'a> {
 
     /// One answer of the model. When the maker is busy or the line is down, it tries again after a while.
     fn ask(&self) -> Going<floor_model::Reply> {
-        let mut again = AGAIN.iter();
+        let (mut tries, mut paid) = (0, 0);
         loop {
             // Also before a new try: a call that broke off was paid for.
             self.live.may_spend(&self.agent)?;
@@ -362,16 +371,17 @@ impl<'a> Talk<'a> {
             match asked {
                 Asked::Reply(reply) => return Ok(reply),
                 Asked::Stopped => return Err(Halt::Stopped),
-                Asked::Failed(error) => match again.next() {
-                    Some(seconds) if error.code == ErrorCode::Offline => {
-                        self.live
-                            .trouble(Some(&self.agent), &error, Some(seconds * 1000));
-                        self.live
-                            .sleep(&self.agent, Duration::from_secs(*seconds))?;
-                        self.live.breathe(&self.agent)?;
-                    }
-                    _ => return Err(error.into()),
-                },
+                Asked::Failed(error) => {
+                    paid += usize::from(count != floor_model::Count::default());
+                    let Some(seconds) = wait_before(&error, tries, paid) else {
+                        return Err(error.into());
+                    };
+                    tries += 1;
+                    self.live
+                        .trouble(Some(&self.agent), &error, Some(seconds * 1000));
+                    self.live.sleep(&self.agent, Duration::from_secs(seconds))?;
+                    self.live.breathe(&self.agent)?;
+                }
             }
         }
     }
@@ -615,6 +625,21 @@ impl<'a> Talk<'a> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_line_that_is_down_is_waited_for_and_a_wrong_key_is_not() {
+        let error = |code| ApiError::new(code, "No.");
+        let down = error(ErrorCode::Offline);
+        let waits: Vec<_> = (0..6).map(|tries| wait_before(&down, tries, 0)).collect();
+        assert_eq!(waits, [2, 6, 20, 60, 120, 120].map(Some));
+        assert_eq!(wait_before(&down, 5000, 0), Some(120));
+        // Answers that break off halfway cost money each time, so that ends.
+        assert_eq!(wait_before(&down, 9, 4), Some(120));
+        assert_eq!(wait_before(&down, 9, 5), None);
+        for code in [ErrorCode::BadKey, ErrorCode::Budget, ErrorCode::Internal] {
+            assert_eq!(wait_before(&error(code), 0, 0), None);
+        }
+    }
 
     #[test]
     fn the_guide_of_a_project_is_data_and_gives_no_permission() {

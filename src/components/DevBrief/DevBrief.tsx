@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FolderOpen, Play, Plug, Send, X } from "lucide-react";
-import { useDesk, useOnce } from "@/dev/desk";
+import { money, useDesk, useOnce } from "@/dev/desk";
+import { guessOf } from "@/dev/estimate";
 import { errorOf } from "@/dev/client";
 import { task } from "@/dev/demo/story";
 import { gapIn } from "@/content/dev-recipes";
@@ -18,7 +19,7 @@ import { DevWhip } from "../DevWhip";
 
 /** A job for the team, how much it may cost and what it may do by itself. */
 export function DevBrief({ again }: { again: boolean }) {
-  const { words, lang, link, project, book, tell, open, openFile, practise, wish, setWish, crew: { crew }, makers: { makers } } = useDesk();
+  const { words, lang, link, project, book, books, tell, open, openFile, practise, wish, setWish, crew: { crew }, makers: { makers } } = useDesk();
   const { brief: say } = words;
   const usual = useSettings();
   const coder = crew?.mates.find(({ role }) => role === "coder");
@@ -30,6 +31,7 @@ export function DevBrief({ again }: { again: boolean }) {
   // The demo plays one job, so it does not act as if it could do another.
   const wanted = link.demo ? task(lang) : wish.text;
   const most = Number(budget.replace(",", "."));
+  const guess = link.demo || !crew ? null : guessOf(books, crew.mates);
   const send = () => once(async () => {
     if (!wanted.trim()) return;
     try { await link.call("POST", "/jobs", { project: project.id, text: wanted.trim(), budget: budget.trim() && most > 0 ? most : null, trust, files: wish.files }); setWish({ text: "", files: [] }); } catch (error) { if (errorOf(error).code === "notAllowed") setLocked(true); else tell(error); }
@@ -100,6 +102,7 @@ export function DevBrief({ again }: { again: boolean }) {
       {wish.files.length ? <ul className="-mt-1 flex flex-wrap gap-1">{wish.files.map((path) => <li key={path} title={path} className="flex items-center gap-1 bg-[var(--t5)] pl-1.5 text-[12px]">{sign(path, 13)}{called(path)}<button type="button" onClick={() => setWish({ ...wish, files: wish.files.filter((one) => one !== path) })} aria-label={say.dropFile(called(path))} title={say.dropFile(called(path))} className="icon size-5!"><X size={11} /></button></li>)}</ul> : null}
       {!link.demo && project.guide ? <button type="button" onClick={() => openFile(project.guide!)} className="-mt-1 justify-self-start text-left text-[12px] text-[var(--blue)] hover:underline">{say.guide(project.guide)}</button> : null}
       {end}
+      {link.demo || !crew ? null : <p className="dev-brief-guess -mt-1 text-[12px] text-[var(--dim)]">{guess ? say.guess(money(guess.usual, lang), money(guess.low, lang), money(guess.high, lang), guess.jobs) : say.noGuess}{guess && budget.trim() && most > 0 && most < guess.usual ? <span className="block text-[#ffe3a1]">{say.tight}</span> : null}</p>}
       <DevTrust short name="dev-brief-trust" value={trust} words={words} onChange={setTrust} />
     </form>
   );

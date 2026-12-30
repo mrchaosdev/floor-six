@@ -21,6 +21,7 @@ import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
 import { fixOf, fixOfTrouble } from "../src/dev/fix.ts";
+import { guessOf } from "../src/dev/estimate.ts";
 import { GUIDE, guideOf } from "../src/dev/guide.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
@@ -562,6 +563,16 @@ const tests = {
     // A key in it goes no further than the name in front of it, which the server refuses.
     assert.equal(at("https://me:key@github.com/a/b"), "https://me@github.com/a/b b");
     assert.deepEqual(["C:\\work", "c:/", "/home", "\\\\pc\\a", "//pc/a", "work", "C:"].map(isWhole), [true, true, true, false, false, false, false]);
+  },
+  async "the guess of a price comes from jobs of the same team, or not at all"() {
+    const mates = [{ model: "a" }, { model: "b" }];
+    const job = (usd, state = "accepted", model = "a") => ({ job: { state, spend: { usd } }, agents: [{ model }] });
+    assert.equal(guessOf([job(1), job(2)], mates), null);
+    // Stopped, another model, no known price, and nobody at work: none of them says anything about the next one.
+    assert.equal(guessOf([job(1), job(2), job(9, "stopped"), job(9, "accepted", "c"), job(null), { ...job(9), agents: [] }], mates), null);
+    assert.deepEqual(guessOf([job(3), job(1), job(2, "ready", "b")], mates), { jobs: 3, low: 1, usual: 2, high: 3 });
+    assert.deepEqual(guessOf([job(4), job(1), job(2), job(3)], mates), { jobs: 4, low: 1, usual: 2.5, high: 4 });
+    assert.equal(guessOf([job(99), ...Array.from({ length: 10 }, () => job(1))], mates).high, 1);
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();

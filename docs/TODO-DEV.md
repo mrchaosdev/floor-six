@@ -292,9 +292,10 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: M3-1
   - Xong khi: qua bộ test chung.
 - [ ] **M3-5 Thử lại và đổi hãng.** Theo đúng cách bản hiện tại đang làm trong `src/team/director.ts`.
-  - Vùng: `floor-model/src/retry.rs`
+  - Vùng: `floor-team/src/agent.rs`
   - Chờ: M3-1
   - Xong khi: key sai thì báo ngay, quá tải thì chờ, mất mạng thì chạy tiếp khi có lại.
+  - Đã có (2026-12-31): key sai dừng ngay. Mất mạng hay quá tải thì chờ 2, 6, 20, 60 giây rồi cứ 2 phút thử lại, tới khi được hoặc bạn bấm dừng. Lần thử có tốn tiền thì chỉ thử thêm bốn lần. Còn: chưa thử với hãng thật, chưa tự đổi sang hãng khác.
 - [x] **M3-6 Tính tiền.** Dùng cùng bảng giá với `src/team/cost.ts`.
   - Vùng: `floor-core/src/cost.rs`, một file giá chung
   - Chờ: D0-3
@@ -403,12 +404,12 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/sandbox/`
   - Chờ: S5-1
   - Xong khi: có bảng ghi rõ từng hệ chặn được gì, chưa chặn được gì. Máy nào không có thì phải báo cho người dùng, không im lặng bỏ qua.
-  - Còn: khóa ghi đã làm và đã thử trên Windows. Phần macOS và Linux đã viết nhưng chưa chạy thử lần nào. Đọc file và mạng chưa chặn. Xem [dev-sandbox.md](dev-sandbox.md).
+  - Còn: khóa ghi đã làm và đã thử trên Windows. macOS và Linux cũng giấu thư mục nhà và chặn mạng, đã chạy thử trên máy của GitHub (2026-12-31). Windows chưa chặn đọc file và mạng. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-3 Cất key.** Dùng kho mật khẩu của Windows, macOS và Linux.
   - Vùng: `floor-server/src/secrets.rs`
   - Chờ: R1-9
   - Xong khi: trang web chỉ biết "đã có key", không đọc lại được. Có nút xóa hẳn.
-  - Đã có (2026-12-29): Windows và macOS, mặc định tắt vì lệnh agent trên Windows đọc được kho này. Còn: Linux, thử trên macOS thật.
+  - Đã có (2026-12-29): Windows và macOS, mặc định tắt vì lệnh agent trên Windows đọc được kho này. Linux dùng `secret-tool` (2026-12-31). Cả ba đã thử với key giả, macOS và Linux trên máy của GitHub. Còn: thử trên máy Mac của người dùng.
 - [x] **S5-4 Che bí mật trong dự án.** Không gửi `.env`, khóa riêng, token cho hãng AI.
   - Vùng: `floor-tools/src/redact.rs`
   - Chờ: M3-8
@@ -421,7 +422,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/net.rs`
   - Chờ: S5-1
   - Xong khi: ghi rõ lệnh con như `npm install` được kiểm soát tới đâu.
-  - Còn: Windows không khóa mạng, chỉ dặn công cụ. macOS và Linux đã viết khóa nhưng chưa chạy thử. Đã đồng ý thì lệnh đó gọi được mọi địa chỉ. Xem [dev-sandbox.md](dev-sandbox.md).
+  - Còn: Windows không khóa mạng, chỉ dặn công cụ. Đã thử AppContainer hai lần, cần chủ dự án chọn một trong bốn đường. Đã đồng ý thì lệnh đó gọi được mọi địa chỉ. Xem [dev-sandbox.md](dev-sandbox.md).
 - [ ] **S5-7 Soát an ninh toàn bộ.** Người soát chưa viết dòng nào của phần này.
   - Vùng: chỉ đọc, báo cáo ở `docs/dev-security.md`
   - Chờ: S5-1 tới S5-6
@@ -506,7 +507,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `server/benches/`
   - Chờ: T4-8
   - Xong khi: có số đo và mức không được tệ hơn ở các lần sau.
-  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Chưa có bài đo chạy tự động, chưa đo năm agent.
+  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, nhưng mở chậm hơn và nghỉ tốn CPU hơn. Chưa có bài đo chạy tự động, chưa đo năm agent, chưa đo Cursor và Antigravity.
 - [ ] **D8-4 Dùng nó để sửa chính Floor Six.** Mười việc thật trong `TODO.md`.
   - Chờ: S5-7
   - Xong khi: có danh sách chỗ vướng, và ba chỗ nặng nhất đã sửa.

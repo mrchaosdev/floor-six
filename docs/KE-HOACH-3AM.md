@@ -7,7 +7,7 @@
 | Lời hứa | Coi là đạt khi | Hiện nay (30-12-2026) |
 |---|---|---|
 | Dễ dùng | 4 trên 5 người mới tự làm xong việc đầu trong 5 phút, không ai chỉ | Chưa có người ngoài nào thử |
-| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | Đã đo 3AM ([số đo](dev-speed.md)), chưa đo ba cái kia. Chưa được nói là nhẹ hơn |
+| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | RAM bằng ba phần mười VS Code, nhưng mở chậm hơn 1,4 giây và nghỉ tốn CPU hơn ([số đo](dev-speed.md)). Chưa đo Cursor, Antigravity |
 | Vui | Người thử tự khoe ảnh hoặc clip mà không ai nhờ | Có ruộng, có roi, chưa có gì để khoe |
 
 Cả ba đều vô nghĩa nếu đội không làm được trên code thật. Hiện đội chỉ làm trên bản tập, nên chặng 2 là chặng quyết định.
@@ -24,16 +24,16 @@ Cả ba đều vô nghĩa nếu đội không làm được trên code thật. H
 - [x] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
 - [x] Bản diễn thử có thêm `Ctrl+I` và xem ảnh
 - [x] Mỗi lỗi hay gặp đều có nút sửa, không chỉ có câu báo
-- [ ] Đo VS Code, Cursor và Antigravity cùng điều kiện, ghi cả chỗ 3AM thua (D8-3)
+- [ ] Đo VS Code, Cursor và Antigravity cùng điều kiện, ghi cả chỗ 3AM thua (D8-3). Xong VS Code; Cursor và Antigravity chưa cài trên máy đo
 
 ## Chặng 2: làm được việc thật
 
 An toàn:
 
-- [ ] Chặn mạng trên Windows (S5-6)
-- [ ] Chặn agent đọc file ngoài dự án (S5-2)
-- [ ] Chạy thử phần khóa trên macOS và Linux (S5-2)
-- [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3)
+- [ ] Chặn mạng trên Windows (S5-6). Chưa tìm ra cách nào không cần quyền admin, [bốn đường để chọn](dev-sandbox.md)
+- [ ] Chặn agent đọc file ngoài dự án (S5-2). Thư mục nhà đã giấu trên macOS và Linux; Windows chung một lựa chọn với chặn mạng
+- [x] Chạy thử phần khóa trên macOS và Linux (S5-2), trên máy của GitHub
+- [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3). Đã chạy trên máy của GitHub, còn thử trên một máy Mac của người dùng
 - [ ] Soát an ninh, do người chưa viết phần này làm (S5-7)
 - [ ] Sửa hết lỗi nặng, rồi mới mở cho dự án thật
 
@@ -43,7 +43,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [ ] Key sai báo ngay, quá tải thì chờ, mất mạng thì làm tiếp khi có lại (M3-5)
 - [ ] Chỉnh lời dặn từng vai theo kết quả thật (M3-12)
 - [ ] So số tiền 3AM tính với hóa đơn bên bán
-- [ ] Báo trước giá ước tính trước khi giao việc
+- [x] Báo trước giá ước tính trước khi giao việc: lấy từ các việc cũ của đội, dưới ba việc thì chưa có số
 - [ ] Dùng 3AM sửa chính Floor Six, mười việc (D8-4)
 
 ## Chặng 3: nhẹ hơn, có số để chứng minh
@@ -116,6 +116,7 @@ Giới thiệu:
 
 ## Cần chủ dự án
 
+- Chọn cách chặn mạng trên Windows, [bốn đường](dev-sandbox.md)
 - Key API, tự dán vào Cài đặt, với mức tiền thấp
 - Một người soát an ninh
 - Năm người dùng thử
