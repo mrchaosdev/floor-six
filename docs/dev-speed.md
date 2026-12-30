@@ -69,6 +69,25 @@ Máy chủ 50 MB, trang 250 MB, cả 3AM 300 MB, mở trong 6 giây, nghỉ thì
 
 Trình soạn thảo, terminal và biểu tượng file tải sau, khi cần tới, nên không nằm trong hai dòng đầu.
 
+## Khi dùng nặng
+
+Đo ngày 31-12-2026 trên Windows 11, bản release. RAM là phần riêng của từng chương trình.
+
+**Năm agent cùng viết** (model giả, mỗi người 25 bước, có chạy `npm test`): máy chủ nhiều nhất 13 MB, trang không nặng thêm (146 MB lúc đầu, giảm dần). Lệnh test của cả năm cùng chạy có lúc tốn 93 MB và 22 chương trình.
+
+**Mở 30 phút**, cứ vài giây lại mở một file trong dự án 20.000 file:
+
+| Phút | Máy chủ | Trang |
+|---|---|---|
+| 5 | 7,5 MB | 100 MB |
+| 15 | 7,7 MB | 109 MB |
+| 25 | 8,4 MB | 113 MB |
+| 30 | 7,2 MB | 116 MB |
+
+Đã so bộ nhớ trước và sau khi mở rồi đóng 60 file: không file nào còn sót lại. Phần tăng là cây thư mục, vì mỗi file mở ra lại bung thêm một thư mục 100 file. Định đo một giờ nhưng dừng ở phút 30, vì PowerShell dùng để đo bị treo.
+
+**`npm install` 40.000 file** trong lúc 3AM đang mở: trang không nhận tin thừa nào, máy chủ giữ dưới 5 MB, câu trả lời chậm nhất 0,6 giây, và sửa một file ngay sau đó thì 0,1 giây là biết. CPU của máy chủ cho cả đợt: 8,9 giây, trước khi sửa là 16,9.
+
 ## Chưa đo
 
-Mở nhiều giờ liền, năm agent cùng viết (hiện tối đa ba), dự án thật có `node_modules` lớn, macOS và Linux, và so với Cursor, Antigravity.
+Mở nhiều giờ liền, macOS và Linux, và so với Cursor, Antigravity.

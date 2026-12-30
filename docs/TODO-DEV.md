@@ -508,7 +508,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `server/benches/`
   - Chờ: T4-8
   - Xong khi: có số đo và mức không được tệ hơn ở các lần sau.
-  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, mở nhanh và nghỉ tốn CPU ngang nhau, cả với 20.000 file. Chưa có bài đo chạy tự động, chưa đo năm agent, chưa đo Cursor và Antigravity.
+  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, mở nhanh và nghỉ tốn CPU ngang nhau, cả với 20.000 file. Đã đo năm agent. Dung lượng trang được kiểm tự động (`npm run weight`), RAM và CPU thì chưa. Chưa đo Cursor và Antigravity.
 - [ ] **D8-4 Dùng nó để sửa chính Floor Six.** Mười việc thật trong `TODO.md`.
   - Chờ: S5-7
   - Xong khi: có danh sách chỗ vướng, và ba chỗ nặng nhất đã sửa.
