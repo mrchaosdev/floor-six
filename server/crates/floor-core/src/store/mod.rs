@@ -27,7 +27,7 @@ use tables::broken;
 
 const FILE: &str = "jobs.db";
 /// How long to wait for another server to let go of the jobs.
-const PATIENCE: Duration = Duration::from_secs(2);
+const PATIENCE: Duration = Duration::from_secs(5);
 /// What the commands of one job may print into the database, in bytes. The page still gets all of it.
 const MOST_PRINTED: usize = 16 * 1024 * 1024;
 

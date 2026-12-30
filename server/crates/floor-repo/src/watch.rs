@@ -340,6 +340,13 @@ impl Eye {
         if last == ".gitignore" {
             self.ignored.forget();
         }
+        // First without asking the disk: an `npm install` is tens of thousands of these.
+        if path
+            .parent()
+            .is_some_and(|above| self.ignored.folder(above))
+        {
+            return;
+        }
         let about = path.symlink_metadata().ok();
         let is_dir = about.as_ref().is_some_and(std::fs::Metadata::is_dir);
         // What is gone may have been either.
