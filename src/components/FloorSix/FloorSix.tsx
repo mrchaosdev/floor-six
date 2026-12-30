@@ -32,7 +32,7 @@ const DevDesk = lazy(() => Promise.all([import("../DevDesk"), import("@/styles/d
 /** The Rust server opens the page with ?dev=1, which goes straight to the desk. */
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
 
-/** Six pages, one more for every ready-made job, and one team. The room is always there, also behind another page, so a job goes on while you look around. */
+/** Six pages, one more for every ready-made job, and one team. The room is always there, also behind another page, so a job goes on while you look around. Only the desk of the developer takes its place. */
 export function FloorSix() {
   const [server, setServer] = useState<Server | null | undefined>(undefined);
   const [director, view] = useDirector();
@@ -112,19 +112,20 @@ export function FloorSix() {
       <style>{CSS}</style>
       <div className="floor-six flex min-h-screen flex-col" lang={look.lang}>
       {desk ? <Suspense fallback={<div className="floor-six-desk-wait h-svh bg-[var(--t0)]" />}><DevDesk director={director} look={look} team={page === "team"} onWork={() => go("work")} /></Suspense> : null}
-      <div className="floor-six-page contents" hidden={desk}>
+      {/* Not only hidden: the room would go on drawing itself behind the desk. */}
+      {desk ? null : <div className="floor-six-page contents">
       <Header director={director} look={look} page={page} />
 
       <main className="floor-six-main flex-1">
         <div className="floor-six-work" hidden={page !== "work"}>
           <Intro director={director} look={look} />
-          <Workspace director={director} view={view} server={server} held={shared !== null || desk} shown={page === "work" && !desk} />
+          <Workspace director={director} view={view} server={server} held={shared !== null} shown={page === "work"} />
         </div>
         <Suspense fallback={<div className="floor-six-wait min-h-svh" />}>
         {typeof page === "string" ? null : <JobPage place={page} view={view} busy={view.phase !== "idle" && view.phase !== "done" && !director.auto} onRun={give} />}
         {page === "learn" ? <Lessons director={director} view={view} onRun={give} /> : null}
         {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
-        {page === "team" && !desk ? <Staff director={director} view={view} /> : null}
+        {page === "team" ? <Staff director={director} view={view} /> : null}
         {page === "connect" ? <Connect look={look} server={server} onChange={ask} /> : null}
         {page === "help" ? <Help look={look} /> : null}
         </Suspense>
@@ -132,7 +133,7 @@ export function FloorSix() {
 
       <Onward page={typeof page === "string" ? page : "work"} lang={look.lang} />
       <Footer look={look} />
-      </div>
+      </div>}
       {page !== "work" && view.phase !== "idle" && !director.auto ? <JobBar view={view} /> : null}
       <Suspense>{shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "work")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}</Suspense>
       </div>

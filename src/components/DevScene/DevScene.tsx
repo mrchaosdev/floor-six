@@ -13,8 +13,8 @@ import { drawField, paintField, shapeOf, type Hand, type Shape } from "./field";
 const CREW = ["hai", "ti", "teo", "tun", "bom"];
 /** Milliseconds somebody may wait before he comes over. */
 const LONG = 20_000;
-/** Milliseconds between two pictures: while something moves, and while everybody sleeps or nobody looks. A picture costs work even when nothing happens in it. */
-const LIVELY = 33, CALM = 200;
+/** Milliseconds between two pictures: while something moves, and while everybody sleeps. A picture costs work even when nothing happens in it, and one that nobody sees is not drawn at all. */
+const LIVELY = 33, CALM = 1000;
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = src; });
 
 /** Pixels of the screen for each pixel of the desk. */
@@ -33,10 +33,14 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
   const now = useRef({ book, words, still, sound, onPick });
   now.current = { book, words, still, sound, onPick };
 
+  const wake = useRef(() => {});
+  // Whatever changes on the desk is in the next picture, also when that one was far away.
+  useEffect(() => wake.current());
+
   useEffect(() => {
     const host = box.current, ink = canvas.current?.getContext("2d");
     if (!host || !ink) return;
-    let live = true, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, drawn = "";
+    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, drawn = "";
     let art: { night: typeof import("@/scene/night"); city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     let shape: Shape | null = null, ground: HTMLCanvasElement | null = null;
     const boss = { x: 4, y: 4, face: "right" as "up" | "down" | "left" | "right", step: 0 };
@@ -91,7 +95,8 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
       const { book, still, sound } = now.current;
       const resting = book?.job.state === "ready" || book?.job.state === "accepted" || !book;
       const calm = !seen || !art || document.hidden || still || (resting && !goal && !queue.length && !says.text && time - hit.at > 620);
-      rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, (calm ? CALM : LIVELY) - 8);
+      naps = calm;
+      if (seen && art && !document.hidden) rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, (calm ? CALM : LIVELY) - 8);
       const delta = Math.min(100, time - (last || time));
       if (!seen || !art || document.hidden) { last = time; return; }
       const hands = handsOf(book);
@@ -117,6 +122,9 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
       drawField(ink, art.city, art.dev, ground, { shape, hands: shown, boss, swing: still && swing < 1 ? 0.6 : swing, struck: hands.findIndex(({ id }) => id === hit.to && swing < 1), says: says.text, asleep: resting, time, still });
     };
 
+    wake.current = () => { if (!live || !naps) return; naps = false; clearTimeout(rest); cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
+    const up = () => wake.current();
+
     const click = (event: MouseEvent) => {
       if (!shape) return;
       const { left, top } = host.getBoundingClientRect();
@@ -125,15 +133,16 @@ export function DevScene({ book, words, onPick }: { book: Book | null; words: De
       const n = shape.spots.findIndex((spot) => Math.hypot(spot.x - x, spot.y - y) < 1.2);
       const hand = handsOf(now.current.book)[n];
       if (!hand) return;
-      if (!now.current.book?.files[hand.id]) queue.push({ to: hand.id, crack: true, text: pick(now.current.words.scene.slow) });
+      if (!now.current.book?.files[hand.id]) queue.push({ to: hand.id, crack: true, text: pick(now.current.words.scene.slow) }), up();
       else now.current.onPick?.(hand.id);
     };
     host.addEventListener("click", click);
-    const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; });
+    const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; up(); });
+    document.addEventListener("visibilitychange", up);
     watch.observe(host);
-    void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) art = { night, city, dev: night.dressDev(city) }; }, () => { /* No pictures, and the rest of the desk works all the same. */ });
+    void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) { art = { night, city, dev: night.dressDev(city) }; up(); } }, () => { /* No pictures, and the rest of the desk works all the same. */ });
     frame = requestAnimationFrame(draw);
-    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); host.removeEventListener("click", click); };
+    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener("visibilitychange", up); host.removeEventListener("click", click); };
   }, []);
 
   const { scene } = words;

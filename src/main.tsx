@@ -16,5 +16,5 @@ window.addEventListener("vite:preloadError", (event) => {
 const developer = firstLook().id === "night";
 void Promise.all([import("./start"), loadLook(firstLook()), developer ? import("./styles/dev.css") : null])
   .then(([{ start }]) => { start(); return painted(); })
-  .then(() => import("./ahead"))
-  .then(({ fetchRest }) => fetchRest());
+  // The desk of the developer needs none of the other pages, and memory is not there to be filled.
+  .then(() => (developer ? null : import("./ahead").then(({ fetchRest }) => fetchRest())));

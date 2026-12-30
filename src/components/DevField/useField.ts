@@ -11,8 +11,8 @@ import { drawPeople, paintGround, pathOf, type Hand, type Mood, type Shape } fro
 
 /** Milliseconds somebody may wait before he comes over. */
 const LONG = 20_000;
-/** Milliseconds between two pictures: while something moves, and while everybody rests. A picture costs work even when nothing happens in it. */
-const LIVELY = 33, CALM = 200;
+/** Milliseconds between two pictures: while something moves, and while everybody rests. A picture costs work even when nothing happens in it, and one that nobody sees is not drawn at all. */
+const LIVELY = 33, CALM = 1000;
 /** Without a job they stay up for as long as you are around. After this long without you they sleep. */
 const UP = 45_000;
 /** Now and then a buffalo comes by, and takes its time. */
@@ -34,6 +34,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
   const queue = useRef<Visit[]>([]);
   const cracks = useRef<number[]>([]);
   const turn = useRef(0);
+  const wake = useRef(() => {});
   const pick = (all: string[]) => all[turn.current++ % all.length];
 
   useEffect(() => { if (!said) return; const timer = setTimeout(() => setSaid(null), TALK); return () => clearTimeout(timer); }, [said]);
@@ -49,15 +50,19 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
     if (cracks.current.length >= PATIENCE) { cracks.current = []; queue.current = []; setSaid(null); setStrike(true); return; }
     if (queue.current.length > 2) return;
     queue.current.push({ to: id, crack: true, text: pick(scene.slow), answer: pick(hand.state === "idle" ? scene.asleep : hand.state === "done" ? scene.finished : scene.grumbles) });
+    wake.current();
   }, []);
   const treat = useCallback(() => setStrike(false), []);
   /** Somebody is glad about something, and says so. */
-  const cheer = useCallback((id: string, text: string) => { const mood = moods.current.get(id); if (mood) mood.happy = performance.now(); setSaid({ who: id, text }); }, []);
+  const cheer = useCallback((id: string, text: string) => { const mood = moods.current.get(id); if (mood) mood.happy = performance.now(); wake.current(); setSaid({ who: id, text }); }, []);
+
+  // Whatever changes on the desk is in the next picture, also when that one was far away.
+  useEffect(() => wake.current());
 
   useEffect(() => {
     const ink = people.current?.getContext("2d"), soil = ground.current?.getContext("2d");
     if (!ink || !soil) return;
-    let live = true, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, moved = performance.now(), chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, party = -1e5;
+    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, moved = performance.now(), chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, party = -1e5;
     let art: { night: typeof import("@/scene/night"); city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     const boss: Boss = { ...pathOf(now.current.shape, 0), face: "down", step: 0 };
     let hit = { to: "", at: -1e4 }, goal: { y: number; then?: () => void } | null = null, says = { text: "", until: 0 };
@@ -93,7 +98,8 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
       const free = !book || isOver(book) || book.job.state === "ready";
       const resting = free && time - moved > UP;
       const calm = !seen || !art || document.hidden || still || (resting && !goal && !queue.current.length && !says.text && !strike && time - hit.at > SWING);
-      if (live) { if (calm) rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, CALM); else frame = requestAnimationFrame(draw); }
+      naps = calm;
+      if (!calm) frame = requestAnimationFrame(draw); else if (seen && art && !document.hidden) rest = setTimeout(() => { frame = requestAnimationFrame(draw); }, CALM);
       if (!calm && time - last < LIVELY - 4) return;
       const delta = Math.min(100, time - (last || time));
       last = time;
@@ -134,14 +140,17 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
       drawPeople(ink, art.city, art.dev, { shape, hands, moods: moods.current, boss, buffalo: far < 1 && !resting && !still ? { far, row: Math.min(herd.row, hands.length - 1) } : null, party: time - party < PARTY, swing: still && swing < 1 ? 0.6 : swing, struck, says: says.text, asleep: resting && !goal && swing >= 1, strike, time, still, bang: scene.bang });
     };
 
-    const around = () => { moved = performance.now(); };
+    wake.current = () => { if (!live || !naps) return; naps = false; clearTimeout(rest); cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
+    const up = () => wake.current();
+    const around = () => { const slept = performance.now() - moved > UP; moved = performance.now(); if (slept) up(); };
+    document.addEventListener("visibilitychange", up);
     window.addEventListener("pointermove", around, { passive: true });
     window.addEventListener("keydown", around);
-    const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; });
+    const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; up(); });
     watch.observe(ink.canvas);
-    void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) art = { night, city, dev: night.dressDev(city) }; }, () => { /* No pictures, and the words work all the same. */ });
+    void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) { art = { night, city, dev: night.dressDev(city) }; up(); } }, () => { /* No pictures, and the words work all the same. */ });
     frame = requestAnimationFrame(draw);
-    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); window.removeEventListener("pointermove", around); window.removeEventListener("keydown", around); };
+    return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener("visibilitychange", up); window.removeEventListener("pointermove", around); window.removeEventListener("keydown", around); };
   }, []);
 
   return { said, strike, whip, treat, cheer };

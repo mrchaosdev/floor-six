@@ -1,7 +1,9 @@
 /**
  * Memory, idle work and the time to open of 3AM next to VS Code, with the same project and the same file. Windows only.
  *
- *   node build/measure.mjs --project <folder> --file <file in it> [--server <floor-server.exe>] [--page <built page>] [--code <Code.exe>] [--rounds 3]
+ *   node build/measure.mjs --project <folder> --file <file in it> [--server <floor-server.exe>] [--page <built page>] [--code <Code.exe>] [--rounds 3] [--only 3AM] [--check]
+ *
+ * With --check it fails when 3AM is above one of the LIMITS.
  *
  * Every round starts with empty settings in a temporary folder, so nothing of yours is read or changed, and only programs
  * that were started here are ended. Memory is the private working set, the number of the task manager, of every program below the first one.
@@ -17,11 +19,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values: given } = parseArgs({ options: {
   project: { type: "string" }, file: { type: "string" }, rounds: { type: "string", default: "3" }, settle: { type: "string", default: "30" },
   server: { type: "string", default: join(ROOT, "server/target/release/floor-server.exe") }, page: { type: "string", default: join(ROOT, "dist") },
+  only: { type: "string" }, check: { type: "boolean", default: false },
   code: { type: "string", default: join(process.env.LOCALAPPDATA ?? "", "Programs/Microsoft VS Code/Code.exe") },
   edge: { type: "string", default: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" },
 } });
 if (process.platform !== "win32" || !given.project || !given.file) { console.error("Windows only. Needs --project and --file."); process.exit(2); }
 const project = resolve(given.project), PORT = 47390, SIZE = "--window-size=1600,950";
+/** What 3AM may need at most: megabytes, seconds to open and percent of one core while nothing happens. docs/dev-speed.md says the same. */
+const LIMITS = { all: 300, server: 50, page: 250, opened: 6, work: 5 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Every program below `roots` or with the folder `home` in its command, because Edge hands over to another one and ends. With its private memory in bytes and the seconds of work it did so far. */
@@ -84,7 +89,7 @@ const kindOf = ({ name, line }) => {
 const sum = (all, of) => all.reduce((total, one) => total + of(one), 0);
 const middle = (all) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)];
 const results = {};
-for (let round = 0; round < Number(given.rounds); round++) for (const [name, open] of Object.entries(programs)) {
+for (let round = 0; round < Number(given.rounds); round++) for (const [name, open] of Object.entries(programs).filter(([name]) => !given.only || name === given.only)) {
   const home = mkdtempSync(join(tmpdir(), "3am-measure-"));
   let roots = [];
   try {
@@ -96,8 +101,8 @@ for (let round = 0; round < Number(given.rounds); round++) for (const [name, ope
     await sleep(20_000);
     const last = family(roots, home), seconds = (performance.now() - from) / 1000;
     const mb = (kind) => sum(last.filter((one) => !kind || kindOf(one) === kind), (one) => Number(one.mb ?? 0)) / 1048576;
-    const work = sum(last, (one) => one.cpu - (first.find(({ id }) => id === one.id)?.cpu ?? 0)) / seconds * 100;
-    const row = { opened, all: mb(), server: mb("server"), page: mb("page"), terminal: mb("terminal"), rest: mb("rest"), programs: last.length, work };
+    const busy = (kind) => sum(last.filter((one) => !kind || kindOf(one) === kind), (one) => one.cpu - (first.find(({ id }) => id === one.id)?.cpu ?? 0)) / seconds * 100;
+    const row = { opened, all: mb(), server: mb("server"), page: mb("page"), terminal: mb("terminal"), rest: mb("rest"), programs: last.length, work: busy(), pageWork: busy("page"), serverWork: busy("server"), restWork: busy("rest") };
     (results[name] ??= []).push(row);
     console.log(name, JSON.stringify(Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Math.round(value * 10) / 10]))));
   } finally {
@@ -114,4 +119,6 @@ for (let round = 0; round < Number(given.rounds); round++) for (const [name, ope
 }
 console.log("\nThe middle one of all rounds");
 for (const [name, rows] of Object.entries(results)) console.log(name, Object.fromEntries(Object.keys(rows[0]).map((key) => [key, Math.round(middle(rows.map((row) => row[key])) * 10) / 10])));
-process.exit(0);
+const over = !given.check ? [] : Object.entries(LIMITS).filter(([key, most]) => middle(results["3AM"].map((row) => row[key])) > most);
+for (const [key, most] of over) console.error(`3AM is above its limit: ${key} may be ${most} at most.`);
+process.exit(over.length ? 1 : 0);

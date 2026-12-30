@@ -149,7 +149,7 @@ export function drawPeople(ink: CanvasRenderingContext2D, city: CanvasImageSourc
     const { state } = hands[n], cx = (x + 0.5) * CELL, top = (y - 0.62) * CELL - 16;
     if (strike && !["asking", "failed", "stopped"].includes(state)) tag("429", cx, top, "#0b0f22", "#ff938b");
     else if (state === "asking") tag("?", cx, top, "#f5c93b", "#14182f");
-    else if ((asleep && !party) || state === "paused") tag("z", cx + 14, top + 6 - (still ? 0 : (time / 60 + n * 9) % 8), "transparent", "#cdd5f7");
+    else if ((asleep && !party) || state === "paused") tag("z", cx + 14, top + 6 - (still ? 0 : (Math.floor(time / 1000 + n * 0.4) % 3) * 3), "transparent", "#cdd5f7");
   }
   const [bx, by] = [(boss.x + 0.5) * CELL, (boss.y - 0.62) * CELL - 16];
   if (asleep && !says) tag("z z", bx, by, "transparent", "#ffe26b");
