@@ -1,1 +1,1 @@
-export { DevLog } from "./DevLog";
+export { DevLog, news, useTell } from "./DevLog";

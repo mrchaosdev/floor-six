@@ -1,6 +1,6 @@
 /**
  * `file:src/cart.js`, `compare:src/cart.js` for yours next to the one on disk, `git:src/cart.js` for what changed since the commit, `preview:README.md`,
- * and the ones there is only one of: `plan`, `diff`, `papers`, `board`, `search`, `web`, `settings`.
+ * and the ones there is only one of: `plan`, `diff`, `papers`, `film`, `board`, `search`, `web`, `settings`.
  */
 export type TabId = string;
 export type Group = { tabs: TabId[]; at: TabId | null };
@@ -64,7 +64,7 @@ export const renameTabs = (layout: Layout, from: string, to: string) => change(l
 export const dropTabs = (layout: Layout, gone: (id: TabId) => boolean) => change(layout, (id) => (gone(id) ? null : id));
 
 /** What may be open again the next time. */
-const KNOWN = /^(?:(?:file|git|preview):.+|plan|diff|papers|board|search|web|settings)$/;
+const KNOWN = /^(?:(?:file|git|preview):.+|plan|diff|papers|film|board|search|web|settings)$/;
 /** What was kept, when it still makes sense. */
 export function readLayout(kept: string | null): Layout | null {
   try {

@@ -37,7 +37,7 @@ Nối cả hai cũng được, rồi chọn model cho từng agent. **Thử** h�
 
 Ghi giá model của bạn, tính bằng đô la cho một triệu token, miễn phí thì ghi 0. Không có giá thì việc có đặt mức tiền sẽ không chạy với model đó.
 
-Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của agent không với tới được. Bạn có thể cho nhớ trong Credential Manager của Windows hoặc Keychain của macOS, Linux thì chưa. **Trên Windows, test hay script agent chạy có thể đọc được key ở đó** (đã thử), nên key đó hãy đặt mức tiền thấp ở bên bán. Key không bao giờ nằm trong file của 3AM. Những gì agent đọc được gửi tới địa chỉ bạn nối.
+Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của agent không với tới được. Bạn có thể cho nhớ trong Credential Manager của Windows, Keychain của macOS, hoặc kho mà `secret-tool` dùng trên Linux. **Máy Windows nào chỉ chạy được khóa yếu thì test hay script agent chạy có thể đọc được key ở đó** (đã thử; với khóa mạnh thì không đọc được), nên key đó hãy đặt mức tiền thấp ở bên bán. Key không bao giờ nằm trong file của 3AM. Những gì agent đọc được gửi tới địa chỉ bạn nối.
 
 ## Dùng hằng ngày
 
@@ -47,6 +47,8 @@ Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của
 - **Commit:** ở mục Git, đánh dấu cả file, hoặc mở file ra rồi chỉ thêm vài đoạn.
 - **Luật riêng của dự án:** viết vào `AGENTS.md` ở thư mục gốc. Đội đọc nó trước mỗi việc.
 - **Biên bản:** ở Giấy tờ của việc, chép tất cả thành Markdown để dán vào pull request.
+- **Xem lại cả việc:** việc đã xong chạy lại như phim, nhanh tới 16 lần. Bấm dấu đỏ để xem phần nào bị trả lại và vì sao.
+- **Chỉ làm việc:** nông trại, roi và mọi trò khác tắt bằng một nút, trong Cài đặt, mục Cho vui, hoặc bằng `Ctrl+K`.
 
 `Ctrl+K` tìm mọi lệnh và file. Hiện đội và `Ctrl+I` chỉ làm trên bản tập.
 

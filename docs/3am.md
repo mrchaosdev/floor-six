@@ -37,7 +37,7 @@ You can connect both and choose a model for each agent. **Try it** asks one shor
 
 Write the price of your models, in dollars for a million tokens, 0 when it is free. Without a price a job with a money limit does not start with that model.
 
-The key is only in memory, so you type it again after each start, and the commands of agents cannot reach it. You can let it be remembered in the Credential Manager of Windows or the keychain of macOS, not yet on Linux. **On Windows a test or script that an agent runs could read it there** (tried), so give such a key a low limit at its maker. It is never in a file of 3AM. What the agents read is sent to the address you connected.
+The key is only in memory, so you type it again after each start, and the commands of agents cannot reach it. You can let it be remembered in the Credential Manager of Windows, the keychain of macOS or, on Linux, the keyring that `secret-tool` writes to. **On a Windows where only the weaker lock works, a test or script that an agent runs could read it there** (tried; with the strong lock it could not), so give such a key a low limit at its maker. It is never in a file of 3AM. What the agents read is sent to the address you connected.
 
 ## Every day
 
@@ -47,6 +47,8 @@ The key is only in memory, so you type it again after each start, and the comman
 - **A commit:** under Git, tick whole files, or open one and add only some parts of it.
 - **The rules of your project:** write them into `AGENTS.md` in its top folder. The team reads it before every job.
 - **The record:** under Papers of the job, copy everything as Markdown for a pull request.
+- **Watch it again:** a finished job plays like a film, at up to 16 times the speed. Press a red mark to see what was sent back, and why.
+- **Only work:** the farm, the whip and all other play go away with one switch, under Settings, Fun, or with `Ctrl+K`.
 
 `Ctrl+K` finds every command and file. Agents and `Ctrl+I` only work on practice copies for now.
 

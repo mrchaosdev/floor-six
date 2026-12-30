@@ -45,6 +45,7 @@ export function useCommands(): Command[] {
     }
     for (const { id, name } of book.agents) if (book.files[id]) add(`diff ${id}`, people.changes(name), () => showDiff(id));
     add("papers", words.papers.title, () => open("papers"), { more: book.job.text });
+    add("film", words.film.open, () => open("film"), { more: book.job.text });
   }
   if (!book || isOver(book)) add("brief", words.brief.title, () => goTo("you"));
   for (const one of books) if (one !== book) add(`job ${one.job.id}`, say.job(one.job.text), () => desk.chooseJob(one.job.id), { more: you.states[one.job.state] });

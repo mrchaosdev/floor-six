@@ -22,6 +22,7 @@ import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
 import { fixOf, fixOfTrouble } from "../src/dev/fix.ts";
 import { bragOf, dayOf } from "../src/dev/brag.ts";
+import { filmOf, linesAt, until } from "../src/dev/film.ts";
 import { isLit, moonOf } from "../src/scene/moon.ts";
 import { guessOf } from "../src/dev/estimate.ts";
 import { GUIDE, guideOf } from "../src/dev/guide.ts";
@@ -600,6 +601,27 @@ const tests = {
       runs: [{ test: true, state: "failed", agent: "ti" }, { test: false, state: "failed", agent: "ti" }, { test: true, state: "failed", agent: null }],
     };
     assert.deepEqual(bragOf(book), { hands: 2, minutes: 3, files: 2, added: 5, removed: 3, back: 1, red: 1, usd: 0.5 });
+  },
+  "the film of a job cuts the long waits and shows what came back with who wrote it"() {
+    const agent = (id, state, doing = "") => ({ kind: "agent", agent: { id, name: id, state, doing } });
+    const log = [
+      [0, null, { kind: "job", job: { state: "planning" } }], [1000, null, { kind: "plan", plan: { parts: [{ id: "tax", title: "Tax", agent: "teo" }] } }],
+      [1000, "hai", { kind: "step", step: {} }],
+      // Somebody slept before they approved.
+      [9_000_000, "teo", agent("teo", "working", "tax.js")], [9_001_000, "teo", agent("teo", "working", "test.js")],
+      [9_001_500, "teo", { kind: "run", run: { test: true, state: "failed", command: "npm test" } }], [9_002_000, "bom", { kind: "review", review: { part: "tax", passed: false, notes: [] } }],
+      [9_001_000, "teo", agent("teo", "done")],
+    ].map(([at, who, body], seq) => ({ seq, at, agent: who, body }));
+    const film = filmOf({ log, agents: [{ id: "hai" }] });
+    const [hai, teo] = film.lanes;
+    assert.deepEqual(hai.spans.map(({ from, state }) => [from, state]), [[1000, "thinking"]]);
+    assert.deepEqual(film.times, [0, 1000, 1000, 3500, 4500, 5000, 5500, 5500]);
+    assert.equal(film.length, 5500);
+    assert.deepEqual(teo.spans, [{ from: 3500, to: 5500, state: "working" }, { from: 5500, to: 5500, state: "done" }]);
+    assert.deepEqual(film.marks.map(({ agent, kind, at }) => [agent, kind, at]), [["teo", "red", 5000], ["teo", "back", 5500]]);
+    assert.deepEqual([0, 999, 1000, 5000, 9999].map((time) => linesAt(film, time)), [1, 1, 3, 6, 8]);
+    assert.equal(until(teo.doings, 4400, ({ at }) => at).text, "tax.js");
+    assert.equal(until(teo.doings, 3000, ({ at }) => at), undefined);
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();

@@ -10,7 +10,7 @@ import type { GitLog } from "@/dev/wire";
 const SHOWN = 400;
 
 /** Leaves out what says nothing new: a job that only spent more, a step that is over, a list without files, a summary somebody just said. */
-function news(log: LogLine[]) {
+export function news(log: LogLine[]) {
   const steps = new Set<string>();
   let state = "", said = "";
   return log.filter(({ body, agent }) => {
@@ -25,15 +25,13 @@ function news(log: LogLine[]) {
   });
 }
 
-/** What happened, one line each. */
-export function DevLog({ head }: { head: ReactNode }) {
+/** One line of the log in words, or nothing when it has none. */
+export function useTell() {
   const { book, words, openFile } = useDesk();
   const { log: say } = words;
-  const box = useRef<HTMLDivElement>(null);
-  const down = useRef(true);
   const part = (id: string) => book?.plan?.parts.find((one) => one.id === id)?.title ?? id;
-  const file = (path: string) => <button type="button" title={path} onClick={() => openFile(path)} className="code min-h-0! text-[12px] text-[var(--blue)] hover:underline">{nameOf(path)}</button>;
-  const tell = ({ body, agent }: LogLine): ReactNode => {
+  const file = (path: string) => <Name path={path} onOpen={openFile} />;
+  return ({ body, agent }: LogLine): ReactNode => {
     switch (body.kind) {
       case "job": return body.job.state === "approval" ? null : words.you.states[body.job.state];
       case "plan": return `${say.plan}, ${words.plan.version(body.plan.version)}`;
@@ -50,6 +48,16 @@ export function DevLog({ head }: { head: ReactNode }) {
       default: return null;
     }
   };
+}
+const Name = ({ path, onOpen }: { path: string; onOpen: (path: string) => void }) => <button type="button" title={path} onClick={() => onOpen(path)} className="code min-h-0! text-[12px] text-[var(--blue)] hover:underline">{nameOf(path)}</button>;
+
+/** What happened, one line each. */
+export function DevLog({ head }: { head: ReactNode }) {
+  const { book, words, openFile } = useDesk();
+  const { log: say } = words;
+  const box = useRef<HTMLDivElement>(null);
+  const down = useRef(true);
+  const tell = useTell();
   // Where an agent stands is in the column of the team, so it is not said again here.
   const lines = useMemo(() => news(book?.log ?? []).slice(-SHOWN), [book?.log]);
   useEffect(() => { const host = box.current; if (host && down.current) host.scrollTop = host.scrollHeight; }, [lines]);
@@ -57,7 +65,7 @@ export function DevLog({ head }: { head: ReactNode }) {
     <section aria-label={say.title} className="dev-log flex h-full min-h-0 flex-col">
       <div className="dev-log-head head">{head}</div>
       <div ref={box} tabIndex={0} role="log" aria-live="off" aria-label={say.title} onScroll={(event) => { const host = event.currentTarget; down.current = host.scrollTop + host.clientHeight > host.scrollHeight - 24; }} className="dev-log-lines min-h-0 flex-1 overflow-auto px-3 pb-2">
-        {book ? null : <Before file={file} />}
+        {book ? null : <Before file={(path) => <Name path={path} onOpen={openFile} />} />}
         {lines.map((line) => {
           const text = tell(line);
           const agent = ["answered", "note"].includes(line.body.kind) ? null : book?.agents.find(({ id }) => id === line.agent);

@@ -67,7 +67,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Mỗi đứa một tính: câu nói riêng khi xong, khi bị trả lại, khi bị quất
 - [x] Bấm một nút ra ảnh của việc vừa xong. Không lộ code, tên dự án hay key
 - [ ] Clip ngắn của việc vừa xong
-- [ ] Xem lại cả việc như xem phim, tua nhanh được
+- [x] Xem lại cả việc như xem phim, tua nhanh được: mỗi người một hàng, chỗ bị trả lại bấm vào là tới
 - [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
 - [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật
 - [ ] Đổi quần áo, đặt tên cho từng đứa

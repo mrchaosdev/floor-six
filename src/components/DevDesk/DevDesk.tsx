@@ -51,7 +51,7 @@ const keep = (key: string, value: string) => { try { localStorage.setItem(key, v
 /** The tabs of last time. A plan is only there with a job. */
 function firstLayout(text: string | null, jobs: boolean) {
   const layout = readLayout(text);
-  const left = layout && !jobs ? dropTabs(layout, (id) => id === "plan" || id === "diff" || id === "papers") : layout;
+  const left = layout && !jobs ? dropTabs(layout, (id) => id === "plan" || id === "diff" || id === "papers" || id === "film") : layout;
   return left?.groups.some(({ tabs }) => tabs.length) ? left : null;
 }
 

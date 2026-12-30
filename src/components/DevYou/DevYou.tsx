@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Check, CheckCheck, ClipboardList, GitCommitHorizontal, GitCompare, GitMerge, LayoutDashboard, Settings, Plus, TriangleAlert, Undo2 } from "lucide-react";
+import { Camera, Check, CheckCheck, ClipboardList, Film, GitCommitHorizontal, GitCompare, GitMerge, LayoutDashboard, Settings, Plus, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { money, useDesk, useOnce, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
@@ -90,6 +90,7 @@ export function DevYou() {
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
                 {state === "ready" ? <button type="button" disabled={busy} onClick={() => void take()} className="key px-1"><Check size={14} aria-hidden />{left.size ? say.acceptBut(left.size) : say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
                 {state === "accepted" && project.git?.dirty && !committed ? <button type="button" disabled={busy} onClick={() => void commit()} className="key"><GitCommitHorizontal size={14} aria-hidden />{say.commit}</button> : null}
+                <button type="button" onClick={() => open("film")} className="soft"><Film size={13} aria-hidden />{words.film.open}</button>
                 {fun ? <button type="button" onClick={() => setPhoto(true)} className="soft"><Camera size={13} aria-hidden />{words.photo.open}</button> : null}
               </div>
               {photo ? <DevPhoto book={book} onClose={() => setPhoto(false)} /> : null}

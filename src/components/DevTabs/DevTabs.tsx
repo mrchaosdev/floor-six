@@ -1,5 +1,5 @@
 import { Suspense, lazy, useRef, useSyncExternalStore, type KeyboardEvent } from "react";
-import { ClipboardList, Columns2, Eye, FileCode2, Files, GitBranch, GitCompare, Globe, LayoutDashboard, Search, Settings, Square, X } from "lucide-react";
+import { ClipboardList, Columns2, Eye, FileCode2, Files, Film, GitBranch, GitCompare, Globe, LayoutDashboard, Search, Settings, Square, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useDesk } from "@/dev/desk";
 import { aboutOf, comparedOf, fileOf, kindOf, type Layout, type TabId } from "@/dev/tabs";
@@ -14,6 +14,7 @@ const DevCompare = lazy(() => import("../DevDiff/DevDiff").then((all) => ({ defa
 const DevChange = lazy(() => import("../DevGit/DevChange").then((all) => ({ default: all.DevChange })));
 const DevBoard = lazy(() => import("../DevBoard").then((all) => ({ default: all.DevBoard })));
 const DevPapers = lazy(() => import("../DevPapers").then((all) => ({ default: all.DevPapers })));
+const DevFilm = lazy(() => import("../DevFilm").then((all) => ({ default: all.DevFilm })));
 const DevSearch = lazy(() => import("../DevSearch").then((all) => ({ default: all.DevSearch })));
 const DevSettings = lazy(() => import("../DevSettings").then((all) => ({ default: all.DevSettings })));
 const DevPreview = lazy(() => import("../DevPreview").then((all) => ({ default: all.DevPreview })));
@@ -34,7 +35,7 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
     const file = fileOf(id), compared = comparedOf(id);
     if (file) { const twins = layout.groups.some(({ tabs }) => tabs.some((other) => other !== id && nameOf(fileOf(other) ?? "") === nameOf(file))); return [twins && parentOf(file) ? `${nameOf(parentOf(file))}/${nameOf(file)}` : nameOf(file), FileCode2]; }
     const name = nameOf(aboutOf(id) ?? "");
-    return compared ? [say.compare(name), GitCompare] : ({ plan: [say.plan, ClipboardList], diff: [say.diff, GitCompare], git: [say.change(name), GitBranch], preview: [words.preview.title(name), Eye], board: [words.board.title, LayoutDashboard], papers: [words.papers.title, Files], search: [words.search.title, Search], settings: [words.settings.title, Settings], web: [words.preview.web, Globe] } as Record<string, [string, typeof X]>)[kindOf(id)];
+    return compared ? [say.compare(name), GitCompare] : ({ plan: [say.plan, ClipboardList], diff: [say.diff, GitCompare], git: [say.change(name), GitBranch], preview: [words.preview.title(name), Eye], board: [words.board.title, LayoutDashboard], papers: [words.papers.title, Files], film: [words.film.title, Film], search: [words.search.title, Search], settings: [words.settings.title, Settings], web: [words.preview.web, Globe] } as Record<string, [string, typeof X]>)[kindOf(id)];
   };
   const key = (event: KeyboardEvent, group: number, id: TabId) => {
     const { tabs } = layout.groups[group];
@@ -54,6 +55,7 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
       case "diff": return <DevDiff />;
       case "board": return <DevBoard />;
       case "papers": return <DevPapers />;
+      case "film": return <DevFilm />;
       case "search": return <DevSearch />;
       case "settings": return <DevSettings />;
       case "web": return <DevWeb />;

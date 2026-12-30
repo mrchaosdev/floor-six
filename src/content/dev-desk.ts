@@ -91,6 +91,7 @@ export const DESK_EN = {
     how: "One question to the model of the first coder. The lines and what stands around them go along. Nothing is written before you take it.", look: "Red goes, green comes. Ctrl+Z brings it back later.", same: "It would change nothing.", nothing: "The model gave no lines. Say it in another way.",
     moved: "These lines are no longer the same. Close this and choose them again.", notHere: "This only works on a practice copy for now, and never with a key or a password in the text.", tooLong: "That is too much at once. Choose fewer lines, or give it to the team.",
   },
+  film: { title: "Replay", open: "Watch it again", play: "Play", pause: "Pause", again: "From the start", speed: "Speed", where: "Moment", short: "Long waits are cut short.", back: "Sent back, and why", none: "Nothing was sent back.", marks: { red: "Test failed", green: "Test passed", back: "Sent back", good: "Checked", merged: "Put together" } },
   papers: { title: "Papers of the job", count: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`, answers: "This version answers", older: "An older version. The files now hold a newer one." },
   search: {
     title: "Search", find: "Search in the whole project", case: "Match case", word: "Whole words", regex: "Regular expression", replaceWith: "Replace with", replace: "Replace", replaceAsk: (n: number, files: number) => `Replace ${n} in ${files} ${files === 1 ? "file" : "files"}?`, replaceText: "Files with changes you have not saved are left alone.", nothing: "(nothing)",
@@ -241,6 +242,7 @@ export const DESK_VI: Desk = {
     how: "Hỏi một câu, model của người viết code đầu tiên trả lời. Gửi kèm các dòng này và đoạn quanh nó. Bạn nhận thì mới ghi vào.", look: "Đỏ là bỏ, xanh là thêm. Nhận rồi vẫn bấm Ctrl+Z để trả lại được.", same: "Không có gì khác.", nothing: "Model không đưa ra dòng nào. Thử nói cách khác.",
     moved: "Mấy dòng này đã khác lúc hỏi. Đóng lại rồi chọn lại.", notHere: "Hiện chỉ dùng được trên bản tập, và không bao giờ gửi đoạn có key hay mật khẩu.", tooLong: "Nhiều quá. Chọn ít dòng hơn, hoặc giao cho đội.",
   },
+  film: { title: "Xem lại", open: "Xem lại cả việc", play: "Chạy", pause: "Dừng", again: "Từ đầu", speed: "Tốc độ", where: "Thời điểm", short: "Lúc chờ lâu được cắt ngắn.", back: "Bị trả lại, và vì sao", none: "Không phần nào bị trả lại.", marks: { red: "Test hỏng", green: "Test đạt", back: "Bị trả lại", good: "Soát đạt", merged: "Đã gộp" } },
   papers: { title: "Giấy tờ của việc", count: (n) => `${n} góp ý`, answers: "Bản này trả lời góp ý", older: "Bản cũ. File bây giờ đã là bản mới hơn." },
   search: {
     title: "Tìm", find: "Tìm trong cả dự án", case: "Phân biệt hoa thường", word: "Nguyên từ", regex: "Biểu thức", replaceWith: "Thay bằng", replace: "Thay", replaceAsk: (n, files) => `Thay ${n} chỗ trong ${files} file?`, replaceText: "File nào bạn đang sửa mà chưa lưu thì để yên.", nothing: "(không có gì)",
