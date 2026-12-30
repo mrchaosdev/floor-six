@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, Check, Download, FlaskConical, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Ban, Check, Download, FlaskConical, Trash2, FolderOpen, GitBranch, Hand, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DevWords } from "@/content/dev";
 import { projectAt } from "@/dev/address";
 import type { Link } from "@/dev/client";
 import { useMakers } from "@/dev/makers";
 import { paneStyle, usePanes } from "@/dev/panes";
-import type { CopyProject, GitStatus, Health, Project } from "@/dev/wire";
+import type { CopyProject, GitStatus, Health, OldCopies, Project } from "@/dev/wire";
 import type { Lang } from "@/team/jobs";
+import { DevAsk } from "../DevAsk";
 import { DevFolders } from "../DevFolders";
 import { DevMakers } from "../DevMakers";
 import { DevPanes } from "../DevPanes";
@@ -26,16 +27,33 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
   const [health, setHealth] = useState<Health | null>(null);
   /** Opened, and there is something to say about it first. */
   const [found, setFound] = useState<Project | null>(null);
+  /** Practice copies that nobody needs any more. `asked` while the question is there, `left` when some did not go. */
+  const [old, setOld] = useState<{ count: number; asked?: boolean; left?: boolean }>({ count: 0 });
+  /** Projects that went with them. The page still knows their names. */
+  const [gone, setGone] = useState<string[]>([]);
   const panes = usePanes();
   const makers = useMakers(link);
   const start = useRef<HTMLButtonElement>(null);
-  useEffect(() => { link.call<Project[]>("GET", "/projects").then(setLast, (error) => { setLast([]); onError(error); }); link.call<Health>("GET", "/health").then(setHealth, () => {}); }, [link, onError]);
+  useEffect(() => { link.call<Project[]>("GET", "/projects").then(setLast, (error) => { setLast([]); onError(error); }); link.call<Health>("GET", "/health").then(setHealth, () => {}); link.call<OldCopies>("GET", "/practice").then(setOld, () => {}); }, [link, onError]);
   useEffect(() => { start.current?.focus(); }, [found]);
   const address = projectAt(path);
   const copy = async () => {
     if (!address || !into) return;
     setBusy("copy");
     try { onOpen(await link.call<Project>("POST", "/projects/copy", { address: address.address, into } satisfies CopyProject)); } catch (error) { onError(error); }
+    setBusy(null);
+  };
+  const tidy = async (yes: boolean) => {
+    setOld(({ count }) => ({ count }));
+    if (!yes) return;
+    setBusy("open");
+    try {
+      const { count } = await link.call<OldCopies>("DELETE", "/practice");
+      setOld({ count, left: count > 0 });
+      const now = await link.call<Project[]>("GET", "/projects");
+      setGone(known.filter(({ id }) => !now.some((one) => one.id === id)).map(({ id }) => id));
+      setLast(now);
+    } catch (error) { onError(error); }
     setBusy(null);
   };
   const begin = async (project: Project) => {
@@ -52,7 +70,7 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
     setBusy(null);
   };
   // The newest word about a project wins, and one that was just opened belongs in the list as well.
-  const all = [...(last ?? []).map((one) => known.find(({ id }) => id === one.id) ?? one), ...known.filter(({ id }) => last && !last.some((one) => one.id === id))];
+  const all = [...(last ?? []).map((one) => known.find(({ id }) => id === one.id) ?? one), ...known.filter(({ id }) => last && !gone.includes(id) && !last.some((one) => one.id === id))];
   const git = (project: Project) => (project.git ? <span className="flex items-center gap-1 whitespace-nowrap text-[var(--dim)]"><GitBranch size={12} aria-hidden />{project.git.branch ?? words.top.noBranch}{project.git.dirty ? <b title={words.top.dirty(project.git.dirty)} className="font-semibold text-[var(--sun)]">±{project.git.dirty}</b> : null}</span> : <span className="text-[var(--dim)]">{words.top.noGit}</span>);
   const rule = (Icon: typeof Check, look: string, title: string, lines: string[]): ReactNode => <div className="dev-open-rule"><h3 className="flex items-center gap-1.5 font-semibold text-white"><Icon size={13} aria-hidden className={look} />{title}</h3><ul className="mt-1 grid gap-1">{lines.map((line) => <li key={line}>{line}</li>)}</ul></div>;
   const need = (what: string, where: string) => <p className="flex gap-2 text-[#ffe3a1]"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span>{what} <a href={where} target="_blank" rel="noreferrer" className="text-[var(--blue)] underline">{words.practice.get}</a></span></p>;
@@ -102,6 +120,9 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
             <h2 className="text-[15px] font-semibold text-white">{words.practice.title}</h2>
             <p>{words.practice.what}</p>
             <button type="button" onClick={onPractise} disabled={health?.git === false} className="key"><FlaskConical size={13} aria-hidden />{words.practice.go}</button>
+            {old.count ? <button type="button" disabled={Boolean(busy)} onClick={() => setOld({ count: old.count, asked: true })} className="soft"><Trash2 size={12} aria-hidden />{words.practice.old(old.count)}</button> : null}
+            {old.left ? <p role="status" className="text-[var(--dim)]">{words.practice.oldLeft(old.count)}</p> : null}
+            {old.asked ? <DevAsk question={{ title: words.practice.oldAsk(old.count), text: words.practice.oldText, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: words.practice.oldGo, look: "danger" }] }} onAnswer={(id) => void tidy(id === "yes")} /> : null}
             {health && !health.git ? need(words.practice.noGit, "https://git-scm.com/downloads") : null}
             {health && !health.node ? need(words.practice.noNode, "https://nodejs.org/en/download") : null}
           </section>

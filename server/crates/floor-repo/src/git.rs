@@ -10,7 +10,7 @@ use floor_core::{
     problem::Result,
     wire::{
         ApiError, Commit, Diff, DiffLine, ErrorCode, FileDiff, GitAskDiff, GitAskLog, GitFile,
-        GitHead, GitLog, GitMark, GitPart, GitStatus, GitSwitch, Hunk, LineKind,
+        GitHead, GitLog, GitMark, GitPart, GitStatus, GitSwitch, GitWho, Hunk, LineKind,
     },
 };
 use std::{
@@ -676,6 +676,47 @@ pub fn commit(root: &Root, message: &str) -> Result<GitStatus> {
     status(root)
 }
 
+/// Tells git whose commits these are, for this project or for all of them on this computer.
+pub fn who(root: &Root, wanted: &GitWho) -> Result<GitStatus> {
+    place(root)?;
+    let (name, email) = (wanted.name.trim(), wanted.email.trim());
+    let whole = |text: &str| {
+        text.len() <= 200
+            && text.contains(char::is_alphanumeric)
+            && !text.contains(|one: char| one.is_control() || matches!(one, '<' | '>'))
+    };
+    let (user, host) = email.split_once('@').unwrap_or_default();
+    if !whole(name)
+        || !whole(email)
+        || user.is_empty()
+        || host.is_empty()
+        || email.contains(char::is_whitespace)
+    {
+        return Err(ApiError::new(
+            ErrorCode::BadRequest,
+            "Git needs a name and an email address.",
+        ));
+    }
+    let scope = if wanted.everywhere {
+        "--global"
+    } else {
+        "--local"
+    };
+    for (key, value) in [("user.name", name), ("user.email", email)] {
+        // A name that starts with `-` is still a name.
+        let args = [
+            "config",
+            scope,
+            "--replace-all",
+            "--end-of-options",
+            key,
+            value,
+        ];
+        run(root.dir(), &args, "")?;
+    }
+    status(root)
+}
+
 pub fn switch(root: &Root, wanted: &GitSwitch) -> Result<GitStatus> {
     place(root)?;
     let branch = wanted.branch.as_str();
@@ -1252,6 +1293,37 @@ mod tests {
         let error = commit(&root, "New").unwrap_err();
         assert_eq!(error.message, "Git does not know who you are yet.");
         assert!(error.detail.unwrap().contains("user.email"));
+
+        let say = |name: &str, email: &str| {
+            let (name, email) = (name.into(), email.into());
+            let everywhere = false;
+            who(
+                &root,
+                &GitWho {
+                    name,
+                    email,
+                    everywhere,
+                },
+            )
+        };
+        for (name, email) in [
+            ("", "an@home.vn"),
+            ("An", ""),
+            ("An", "home.vn"),
+            ("An", "an@"),
+            ("An\nBình", "an@home.vn"),
+            ("An <x>", "an@home.vn"),
+        ] {
+            let error = say(name, email).unwrap_err();
+            assert_eq!(error.code, ErrorCode::BadRequest, "{name} {email}");
+        }
+        say(" Nguyễn An ", "an@home.vn").unwrap();
+        commit(&root, "New").unwrap();
+        let ask = GitAskLog {
+            path: None,
+            limit: 1,
+        };
+        assert_eq!(log(&root, &ask).unwrap().commits[0].author, "Nguyễn An");
     }
 
     #[test]

@@ -274,7 +274,11 @@ impl Team {
             return Err(wrong("The limit has to be more than nothing."));
         }
         for file in &mut wanted.files {
+            let folder = file.ends_with('/');
             *file = clean(file)?;
+            if folder && !file.is_empty() {
+                file.push('/');
+            }
         }
         let _turn = self.turn();
         self.may_begin(&project)?;

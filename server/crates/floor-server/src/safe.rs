@@ -100,12 +100,12 @@ mod system {
         }
     }
 
-    #[cfg(test)]
+    /// Not on a Mac: there a test may not open the keychain.
+    #[cfg(all(test, windows))]
     mod tests {
         use super::*;
 
-        /// With an entry of its own, which is gone afterwards. Not on a Mac: there a test may not open the keychain.
-        #[cfg(windows)]
+        /// With an entry of its own, which is gone afterwards.
         #[test]
         fn a_key_is_kept_and_forgotten() {
             let safe = System::open().unwrap();

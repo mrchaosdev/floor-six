@@ -14,13 +14,13 @@ Cả ba đều vô nghĩa nếu đội không làm được trên code thật. H
 
 ## Chặng 1: nền chắc, dễ dùng thấy ngay
 
-- [ ] Chạy lại 3 bài test cần PowerShell sau khi khởi động lại máy
-- [ ] Chạy kiểm tra trên GitHub cho macOS và Linux
-- [ ] Cây thư mục cao hơn, giờ chỉ thấy vài file
-- [ ] Khai tên cho git ngay trong trang, khỏi gõ lệnh
-- [ ] Gõ `@` thêm được cả thư mục (U2-25)
+- [x] Chạy lại 3 bài test cần PowerShell sau khi khởi động lại máy
+- [ ] Chạy kiểm tra trên GitHub cho macOS và Linux. Linux đã qua (30-12-2026). macOS hỏng vì một dòng import thừa, đã sửa, chờ đẩy lên để chạy lại
+- [x] Cây thư mục cao hơn, trước chỉ thấy vài file
+- [x] Khai tên cho git ngay trong trang, khỏi gõ lệnh
+- [x] Gõ `@` thêm được cả thư mục (U2-25)
 - [ ] Tìm trong dự án: kết quả hiện dần, dừng được (U2-16)
-- [ ] Nút dọn các bản tập cũ
+- [x] Nút dọn các bản tập cũ
 - [ ] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
 - [ ] Bản diễn thử có thêm `Ctrl+I` và xem ảnh
 - [ ] Mỗi lỗi hay gặp đều có nút sửa, không chỉ có câu báo
@@ -116,7 +116,6 @@ Giới thiệu:
 
 ## Cần chủ dự án
 
-- Khởi động lại máy
 - Key API, tự dán vào Cài đặt, với mức tiền thấp
 - Một người soát an ninh
 - Năm người dùng thử

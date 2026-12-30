@@ -234,7 +234,12 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/projects", get(projects::list).post(projects::open))
         .route("/projects/copy", post(projects::copy))
         .route("/folders", get(projects::folders))
-        .route("/practice", post(projects::practise))
+        .route(
+            "/practice",
+            get(projects::old_copies)
+                .post(projects::practise)
+                .delete(projects::tidy_copies),
+        )
         .nest("/projects/{id}", project)
         .route("/terminals", get(terminals::list).post(terminals::open))
         .route("/terminals/{id}", delete(terminals::close))

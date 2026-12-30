@@ -109,6 +109,9 @@ wire! {
     /// `into` is the folder in which the new one is made.
     pub struct CopyProject { pub address: String, pub into: String }
 
+    /// Practice copies that nobody needs any more.
+    pub struct OldCopies { pub count: u32 }
+
     pub struct Project {
         pub id: String,
         pub name: String,
@@ -164,7 +167,12 @@ wire! {
     }
 
     /// Paths for opening a file by name, best first.
-    pub struct Found { pub paths: Vec<String>, pub cut: bool }
+    pub struct Found {
+        pub paths: Vec<String>,
+        /// Folders whose path fits. The top of the project is none of them.
+        pub folders: Vec<String>,
+        pub cut: bool,
+    }
 
     pub enum FileState { Text, Binary, TooLarge }
     pub enum Eol { Lf, Crlf, Mixed }
@@ -234,6 +242,8 @@ wire! {
 
     pub struct GitPaths { pub paths: Vec<String> }
     pub struct GitCommit { pub message: String }
+    /// What git writes on every commit. `everywhere`: for all projects on this computer, not only for this one.
+    pub struct GitWho { pub name: String, pub email: String, pub everywhere: bool }
     pub struct GitSwitch { pub branch: String, pub create: bool }
     pub struct GitAskLog { pub path: Option<String>, pub limit: u32 }
     pub struct GitAskDiff { pub path: String, pub staged: bool }
@@ -323,7 +333,7 @@ wire! {
         /// In dollars. Nothing means no limit was set.
         pub budget: Option<f64>,
         pub trust: Trust,
-        /// Files the person pointed at.
+        /// Files the person pointed at, and folders, which end in `/`.
         pub files: Vec<String>,
     }
 

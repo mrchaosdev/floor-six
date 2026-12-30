@@ -247,11 +247,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevBoard/`
   - Chờ: U2-3
   - Xong khi: việc cần mình luôn ở trên cùng. Đổi qua lại với trình soạn thảo bằng một phím.
-- [ ] **U2-25 Khung trò chuyện.** Gõ `@` để đính kèm file, thư mục, đoạn đang chọn, lỗi.
+- [x] **U2-25 Khung trò chuyện.** Gõ `@` để đính kèm file, thư mục, đoạn đang chọn, lỗi.
   - Vùng: `src/components/DevChat/`
   - Chờ: U2-14
   - Xong khi: thấy rõ agent được đọc những gì trước khi gửi.
-  - Đã có: file và dòng đang chọn. Còn thiếu: thư mục.
+  - Thư mục (2026-12-30): gõ `@src/`, đội được dặn xem những gì trong đó.
 - [x] **U2-26 Sửa ngay tại chỗ.** Chọn vài dòng, nói cần đổi gì, nhận hoặc bỏ.
   - Vùng: `src/components/DevInline/`
   - Chờ: U2-14

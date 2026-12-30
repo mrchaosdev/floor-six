@@ -213,7 +213,7 @@ export class DemoServer {
     if (at === "GET find") {
       const wanted = (query.get("q") ?? "").toLowerCase();
       const paths = Object.keys(this.disk).filter((path) => { let n = 0; for (const letter of path.toLowerCase()) if (letter === wanted[n]) n++; return n >= wanted.length; });
-      return { paths: paths.sort((a, b) => Number(b.toLowerCase().includes(wanted)) - Number(a.toLowerCase().includes(wanted)) || a.length - b.length).slice(0, 100), cut: paths.length > 100 };
+      return { paths: paths.sort((a, b) => Number(b.toLowerCase().includes(wanted)) - Number(a.toLowerCase().includes(wanted)) || a.length - b.length).slice(0, 100), folders: [...new Set(Object.keys(this.disk).flatMap((path) => path.split("/").slice(0, -1).map((_, n, all) => all.slice(0, n + 1).join("/"))))].filter((path) => path.toLowerCase().includes(wanted)), cut: paths.length > 100 };
     }
     if (at === "GET file") return this.read(this.safe(query.get("path") ?? ""));
     if (at === "PUT file") {

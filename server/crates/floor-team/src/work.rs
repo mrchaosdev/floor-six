@@ -139,6 +139,9 @@ pub fn think(live: &Live, files: &[String], notes: &[Note]) -> Going<()> {
     );
     if !files.is_empty() {
         words.push_str(&format!("\nThe person pointed at: {}\n", files.join(", ")));
+        if files.iter().any(|file| file.ends_with('/')) {
+            words.push_str("A path that ends in / is a folder: look at what is in it.\n");
+        }
     }
     if let Some(test) = &live.test {
         words.push_str(&format!("\nThe tests run with: {test}\n"));

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { FileCode2, FolderOpen, Play, Plug, Send, X } from "lucide-react";
+import { FileCode2, Folder, FolderOpen, Play, Plug, Send, X } from "lucide-react";
 import { useDesk, useOnce } from "@/dev/desk";
 import { errorOf } from "@/dev/client";
 import { task } from "@/dev/demo/story";
 import { gapIn } from "@/content/dev-recipes";
 import { cn } from "@/lib/cn";
-import { mentionAt } from "@/dev/mention";
+import { bare, isFolder, mentionAt, offered } from "@/dev/mention";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Found } from "@/dev/wire";
 import { isConnected } from "@/dev/makers";
@@ -40,7 +40,7 @@ export function DevBrief({ again }: { again: boolean }) {
     const gap = gapIn(text);
     requestAnimationFrame(() => { box.current?.focus(); if (gap) box.current?.setSelectionRange(...gap); });
   };
-  /** The name behind an `@`, while it is being typed, and the files that fit. */
+  /** The name behind an `@`, while it is being typed, and the files and folders that fit. */
   const [naming, setNaming] = useState<{ from: number; name: string } | null>(null);
   const [paths, setPaths] = useState<string[]>([]);
   const [at, setAt] = useState(0);
@@ -49,15 +49,17 @@ export function DevBrief({ again }: { again: boolean }) {
     setAt(0);
     if (!naming) return setPaths([]);
     const stop = new AbortController();
-    const timer = setTimeout(() => { link.call<Found>("GET", `/projects/${project.id}/find?q=${encodeURIComponent(naming.name)}`, undefined, stop.signal).then(({ paths }) => { if (!stop.signal.aborted) setPaths(paths.slice(0, 20)); }, () => {}); }, 100);
+    const timer = setTimeout(() => { link.call<Found>("GET", `/projects/${project.id}/find?q=${encodeURIComponent(naming.name)}`, undefined, stop.signal).then((all) => { if (!stop.signal.aborted) setPaths(offered(naming.name, all)); }, () => {}); }, 100);
     return () => { clearTimeout(timer); stop.abort(); };
   }, [naming, link, project.id]);
   const found = naming ? paths.filter((path) => !wish.files.includes(path)) : [];
   useEffect(() => { document.getElementById(`dev-brief-found-${at}`)?.scrollIntoView({ block: "nearest" }); }, [at]);
+  const called = (path: string) => nameOf(bare(path)) + (isFolder(path) ? "/" : "");
+  const sign = (path: string, size: number) => { const Icon = isFolder(path) ? Folder : FileCode2; return <Icon size={size} aria-hidden className="flex-none" />; };
   /** The words keep the name of the file, so that the sentence still reads well. */
   const add = (path: string) => {
     if (!naming) return;
-    const name = `${nameOf(path)} `, end = naming.from + 1 + naming.name.length;
+    const name = `${called(path)} `, end = naming.from + 1 + naming.name.length;
     setWish({ text: wish.text.slice(0, naming.from) + name + wish.text.slice(end).replace(/^ /, ""), files: [...wish.files, path] });
     setNaming(null);
     requestAnimationFrame(() => box.current?.setSelectionRange(naming.from + name.length, naming.from + name.length));
@@ -90,11 +92,11 @@ export function DevBrief({ again }: { again: boolean }) {
       <textarea ref={box} data-part="brief" value={wanted} readOnly={link.demo} onChange={(event) => { setWish({ ...wish, text: event.target.value }); look(event.target); }} onSelect={(event) => look(event.currentTarget)} onBlur={() => setNaming(null)} onKeyDown={key} aria-label={say.text} placeholder={say.text} role={link.demo ? undefined : "combobox"} aria-expanded={link.demo ? undefined : found.length > 0} aria-controls="dev-brief-found" aria-activedescendant={found.length ? `dev-brief-found-${at}` : undefined} className={cn("field w-full flex-1 resize-none py-2 text-[14px]", link.demo ? "min-h-[4.5rem]" : "min-h-[6.5rem] [@media(max-height:760px)]:min-h-[4.5rem]")} />
       {found.length ? (
         <ul id="dev-brief-found" role="listbox" aria-label={say.files} className="absolute inset-x-0 bottom-0 z-20 max-h-52 overflow-auto border border-[var(--t3)] bg-[var(--t0)] py-1 shadow-xl">
-          {found.map((path, n) => <li key={path} id={`dev-brief-found-${n}`} role="option" aria-selected={n === at} onPointerDown={(event) => { event.preventDefault(); add(path); }} className={cn("flex min-h-6 cursor-pointer items-center gap-2 px-2 pointer-coarse:min-h-11", n === at ? "bg-[var(--t5)] text-white" : "hover:bg-[var(--t5)]")}><FileCode2 size={12} aria-hidden className="flex-none" />{nameOf(path)}<span className="min-w-0 truncate text-[12px] text-[var(--dim)]">{parentOf(path)}</span></li>)}
+          {found.map((path, n) => <li key={path} id={`dev-brief-found-${n}`} role="option" aria-selected={n === at} onPointerDown={(event) => { event.preventDefault(); add(path); }} className={cn("flex min-h-6 cursor-pointer items-center gap-2 px-2 pointer-coarse:min-h-11", n === at ? "bg-[var(--t5)] text-white" : "hover:bg-[var(--t5)]")}>{sign(path, 12)}{called(path)}<span className="min-w-0 truncate text-[12px] text-[var(--dim)]">{parentOf(bare(path))}</span></li>)}
         </ul>
       ) : null}
       </div>
-      {wish.files.length ? <ul className="-mt-1 flex flex-wrap gap-1">{wish.files.map((path) => <li key={path} title={path} className="flex items-center gap-1 bg-[var(--t5)] pl-1.5 text-[12px]"><FileCode2 size={11} aria-hidden />{nameOf(path)}<button type="button" onClick={() => setWish({ ...wish, files: wish.files.filter((one) => one !== path) })} aria-label={say.dropFile(nameOf(path))} title={say.dropFile(nameOf(path))} className="icon size-5!"><X size={11} /></button></li>)}</ul> : null}
+      {wish.files.length ? <ul className="-mt-1 flex flex-wrap gap-1">{wish.files.map((path) => <li key={path} title={path} className="flex items-center gap-1 bg-[var(--t5)] pl-1.5 text-[12px]">{sign(path, 11)}{called(path)}<button type="button" onClick={() => setWish({ ...wish, files: wish.files.filter((one) => one !== path) })} aria-label={say.dropFile(called(path))} title={say.dropFile(called(path))} className="icon size-5!"><X size={11} /></button></li>)}</ul> : null}
       {!link.demo && project.guide ? <button type="button" onClick={() => openFile(project.guide!)} className="-mt-1 justify-self-start text-left text-[12px] text-[var(--blue)] hover:underline">{say.guide(project.guide)}</button> : null}
       {end}
       <DevTrust short name="dev-brief-trust" value={trust} words={words} onChange={setTrust} />

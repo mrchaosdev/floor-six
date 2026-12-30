@@ -7,7 +7,11 @@ import { errorOf, type DevError } from "@/dev/client";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Agent, GitFile, GitLog, GitStatus } from "@/dev/wire";
 import { DevHint } from "../DevHint";
+import { DevWho } from "./DevWho";
 import { MARK } from "../DevDiff/mark";
+
+/** What the server says then. */
+const NAMELESS = "Git does not know who you are yet.";
 
 type Whose = { file: GitFile; agent: Agent | null; me: boolean };
 
@@ -20,6 +24,8 @@ export function DevGit({ head }: { head: ReactNode }) {
   const [none, setNone] = useState(!project.git);
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
+  /** A commit was refused because git has no name to write on it. */
+  const [nameless, setNameless] = useState(false);
   const git = useCallback(<T,>(what: string, body?: unknown) => link.call<T>("POST", `/projects/${project.id}/git/${what}`, body), [link, project.id]);
 
   const turn = useRef(0);
@@ -42,7 +48,7 @@ export function DevGit({ head }: { head: ReactNode }) {
 
   const run = async (what: string, body: unknown) => {
     setBusy(true);
-    try { setStatus(await git<GitStatus>(what, body)); if (what === "commit" || what === "switch") { void read(); tree.again(); } return true; } catch (error) { tell(error); return false; } finally { setBusy(false); }
+    try { setStatus(await git<GitStatus>(what, body)); if (what === "commit" || what === "switch") { void read(); tree.again(); } return true; } catch (error) { if (errorOf(error).message === NAMELESS) setNameless(true); else tell(error); return false; } finally { setBusy(false); }
   };
 
   /** Who changed what since the last commit. A file you saved after an agent brought it in is from both. */
@@ -96,6 +102,7 @@ export function DevGit({ head }: { head: ReactNode }) {
               <button type="submit" disabled={busy || !text.trim() || !staged.length} title={say.howCommit} className="key">{say.commit}{staged.length ? ` ${staged.length}` : ""}</button>
             </form>
           ) : null}
+          {nameless ? <DevWho words={words} busy={busy} onCancel={() => setNameless(false)} onDone={(who) => void run("who", who).then((done) => { if (done) { setNameless(false); void commit(); } })} /> : null}
           <div ref={list} className="dev-git-lists min-h-0 flex-1 overflow-auto pb-2">
             {groups.map(([name, all], n) => { const [a, b] = seen(all, n ? groups[0][1].length + 1 : 0); return all.length ? (
               <div key={name} className="dev-git-group">

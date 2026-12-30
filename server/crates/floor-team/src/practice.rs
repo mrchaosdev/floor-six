@@ -56,6 +56,29 @@ pub fn make(data: &Path) -> Result<PathBuf> {
     ))
 }
 
+/// The copies in our data folder, without the ones in `keep`.
+pub fn old(data: &Path, keep: &[PathBuf]) -> Vec<PathBuf> {
+    let keep: Vec<_> = keep.iter().filter_map(|one| Root::new(one).ok()).collect();
+    let Ok(all) = fs::read_dir(data.join("practice")) else {
+        return Vec::new();
+    };
+    all.flatten()
+        // A link to somewhere else is no folder here.
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter(|entry| {
+            let name = entry.file_name();
+            let n = name
+                .to_str()
+                .and_then(|name| name.strip_prefix(NAME)?.strip_prefix('-'));
+            n.is_some_and(|n| n.parse::<u32>().is_ok())
+        })
+        .map(|entry| entry.path())
+        .filter(|path| {
+            Root::new(path).is_ok_and(|root| keep.iter().all(|one| one.dir() != root.dir()))
+        })
+        .collect()
+}
+
 /// Whether agents may work here. All of these have to be true:
 /// - the folder is really inside the temporary folder of this computer or the `practice` folder of our data folder,
 /// - it is the top of a repository of its own, so nothing around it is shared,
@@ -120,6 +143,19 @@ mod tests {
         there.sort();
         ours.sort();
         assert_eq!(ours, there);
+    }
+
+    #[test]
+    fn only_our_own_copies_are_old() {
+        let all = tempfile::tempdir().unwrap();
+        let data = all.path();
+        assert!(old(data, &[]).is_empty());
+        let (first, second) = (make(data).unwrap(), make(data).unwrap());
+        for other in ["mine", "corner-shop-mine", "corner-shop"] {
+            fs::create_dir(data.join("practice").join(other)).unwrap();
+        }
+        assert_eq!(old(data, &[]).len(), 2);
+        assert_eq!(old(data, &[second]), [first]);
     }
 
     #[test]

@@ -156,34 +156,58 @@ pub fn tree(root: &Root, path: &str) -> Result<Tree> {
     Ok(Tree { path, entries, cut })
 }
 
-/// Files whose path has the letters of `wanted` in that order. The ones that have them in one piece come first.
+/// How well a path fits: the smaller the better, and nothing when it does not. `wanted` is in small letters.
+fn rank(path: &str, wanted: &str) -> Option<u8> {
+    let lower = path.to_lowercase();
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    if name.contains(wanted) {
+        return Some(0);
+    }
+    if lower.contains(wanted) {
+        return Some(1);
+    }
+    let mut letters = lower.chars();
+    let fits = wanted.chars().all(|one| letters.any(|other| other == one));
+    fits.then_some(2)
+}
+
+/// Files and folders whose path has the letters of `wanted` in that order. The ones that have them in one piece come first.
+/// A folder counts when there is a file in it.
 pub fn find(root: &Root, wanted: &str) -> Found {
     let wanted = wanted.trim().replace('\\', "/").to_lowercase();
-    let found = Mutex::new(Vec::new());
+    let seen = Mutex::new((Vec::new(), HashSet::new()));
     let late = each_file(root, PATIENCE, |path, _| {
-        let lower = path.to_lowercase();
-        let name = lower.rsplit('/').next().unwrap_or(&lower);
-        let rank = if name.contains(&wanted) {
-            0
-        } else if lower.contains(&wanted) {
-            1
-        } else {
-            let mut letters = lower.chars();
-            if !wanted.chars().all(|one| letters.any(|other| other == one)) {
-                return WalkState::Continue;
+        let rank = rank(path, &wanted);
+        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let (files, folders) = &mut *seen;
+        if let Some(rank) = rank {
+            files.push((rank, path.len(), path.to_owned()));
+        }
+        // Whoever knows a folder knows the ones above it as well.
+        let mut path = path;
+        while let Some((folder, _)) = path.rsplit_once('/') {
+            if folders.contains(folder) {
+                break;
             }
-            2
-        };
-        let mut found = found.lock().unwrap_or_else(PoisonError::into_inner);
-        found.push((rank, path.len(), path.to_owned()));
+            folders.insert(folder.to_owned());
+            path = folder;
+        }
         WalkState::Continue
     });
-    let mut found = found.into_inner().unwrap_or_else(PoisonError::into_inner);
-    found.sort();
-    let cut = late || found.len() > MOST_NAMES;
-    found.truncate(MOST_NAMES);
+    let (files, folders) = seen.into_inner().unwrap_or_else(PoisonError::into_inner);
+    let folders: Vec<_> = folders
+        .into_iter()
+        .filter_map(|path| Some((rank(&path, &wanted)?, path.len(), path)))
+        .collect();
+    let cut = late || files.len() > MOST_NAMES;
+    let best = |mut all: Vec<(u8, usize, String)>| {
+        all.sort();
+        all.truncate(MOST_NAMES);
+        all.into_iter().map(|(_, _, path)| path).collect()
+    };
     Found {
-        paths: found.into_iter().map(|(_, _, path)| path).collect(),
+        paths: best(files),
+        folders: best(folders),
         cut,
     }
 }
@@ -574,6 +598,8 @@ mod tests {
         assert!(!found.cut);
         assert_eq!(find(&root, "stxjs").paths[0], "src/tax.js");
         assert!(find(&root, "left-pad").paths.is_empty());
+        assert_eq!(find(&root, "src").folders[0], "src");
+        assert!(find(&root, "left-pad").folders.is_empty());
     }
 
     #[test]

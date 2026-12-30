@@ -49,7 +49,7 @@ const FIRST_EN = {
   },
   notes: { title: "Notes", to: "To", text: "What should change?", send: "Send", waiting: "No answer yet", done: "Changed", kept: "Not changed" },
   brief: {
-    title: "Hand out a job", demoTitle: "Watch a team work", demo: "This is a recording: no real AI, no cost, nothing on your computer is touched.", demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Give to the team", next: "Next job", other: "Leave it, do another job", text: "What should be done? Type @ to add a file.", files: "Files", guide: (name: string) => `The team reads ${name} first`,
+    title: "Hand out a job", demoTitle: "Watch a team work", demo: "This is a recording: no real AI, no cost, nothing on your computer is touched.", demoGo: "Watch the team", demoAgain: "Play it again", budget: "At most", go: "Give to the team", next: "Next job", other: "Leave it, do another job", text: "What should be done? Type @ to add a file or a folder.", files: "Files", guide: (name: string) => `The team reads ${name} first`,
     recipes: { title: "Ready-made jobs", keep: "Keep as ready-made", keepWhat: "What stands in the box becomes a button here", drop: (name: string) => `Throw away ${name}`, over: "Replace what you wrote?", overWhat: "The words in the box are not kept anywhere.", yes: "Replace", no: "Cancel" },
   },
   plan: {
@@ -105,7 +105,6 @@ const FIRST_EN = {
     "Nobody knows the price of this model, so the limit cannot be kept. Write its price in the settings, 0 when it is free, or take the limit away.": ["Nobody knows what this model costs, so the money limit cannot be kept.", "Write its price in the settings, 0 when it is free. Or take the limit away."],
     "The agent finished without an answer.": ["It stopped without an answer.", "Hand the job out again."],
     "No part of the job was finished.": ["No part was finished, so there is nothing to look at.", "Your files are as they were. See above why it stopped."],
-    "Git does not know who you are yet.": ["Git does not know who you are yet.", "Type these two lines in the terminal, with your own name and address. Everybody who gets the project can see them. Then commit again."],
     "The project could not be fetched.": ["The code could not be fetched.", "Check the address. A private project needs the sign-in of git on this computer."],
     "A folder with this name is there already.": ["There is a folder with this name already.", "Open that one, or choose another place below."],
     "There is a name or a key in the address.": ["There is a name or a key in this address.", "Take the part before the @ out. Git would write it into the project."],
@@ -162,7 +161,7 @@ const FIRST_VI: typeof FIRST_EN = {
   },
   notes: { title: "Góp ý", to: "Gửi", text: "Cần sửa gì?", send: "Gửi", waiting: "Chưa trả lời", done: "Đã sửa", kept: "Không sửa" },
   brief: {
-    title: "Giao việc", demoTitle: "Xem một đội làm việc", demo: "Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Giao cho đội", next: "Việc tiếp theo", other: "Để đó, giao việc khác", text: "Cần làm gì? Gõ @ để thêm file.", files: "File", guide: (name) => `Đội đọc ${name} trước khi làm`,
+    title: "Giao việc", demoTitle: "Xem một đội làm việc", demo: "Đây là bản ghi sẵn: không có AI thật, không tốn tiền, không đụng tới máy bạn.", demoGo: "Xem đội làm", demoAgain: "Xem lại từ đầu", budget: "Tối đa", go: "Giao cho đội", next: "Việc tiếp theo", other: "Để đó, giao việc khác", text: "Cần làm gì? Gõ @ để thêm file hoặc thư mục.", files: "File", guide: (name) => `Đội đọc ${name} trước khi làm`,
     recipes: { title: "Mẫu việc", keep: "Lưu thành mẫu", keepWhat: "Chữ trong khung thành một nút ở đây", drop: (name) => `Bỏ mẫu ${name}`, over: "Thay chữ bạn đã viết?", overWhat: "Chữ đang có trong khung không được lưu ở đâu cả.", yes: "Thay", no: "Thôi" },
   },
   plan: {
@@ -216,7 +215,6 @@ const FIRST_VI: typeof FIRST_EN = {
     "Nobody knows the price of this model, so the limit cannot be kept. Write its price in the settings, 0 when it is free, or take the limit away.": ["Chưa biết giá model này nên không giữ được mức tiền.", "Ghi giá trong Cài đặt, miễn phí thì ghi 0. Hoặc bỏ mức tiền đi."],
     "The agent finished without an answer.": ["Nó dừng mà không trả lời.", "Giao lại việc này."],
     "No part of the job was finished.": ["Chưa phần nào xong nên không có gì để xem.", "File của bạn vẫn như cũ. Xem lý do dừng ở trên."],
-    "Git does not know who you are yet.": ["Git chưa biết bạn là ai.", "Gõ hai dòng này vào terminal, thay bằng tên và email của bạn. Ai có dự án cũng thấy được. Rồi commit lại."],
     "The project could not be fetched.": ["Không tải được code về.", "Xem lại địa chỉ. Dự án riêng tư thì git trên máy này phải đăng nhập rồi."],
     "A folder with this name is there already.": ["Ở đó đã có thư mục tên này.", "Mở thư mục đó, hoặc chọn chỗ khác ở dưới."],
     "There is a name or a key in the address.": ["Địa chỉ này có kèm tên hoặc key.", "Bỏ phần trước dấu @ đi, không thì git sẽ ghi nó vào dự án."],

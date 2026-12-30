@@ -25,7 +25,9 @@ export const DESK_EN = {
   },
   problems: { title: "Problems", none: "No problems found.", wait: "Nobody is here to fix it yet.", fix: "Let an agent fix it", fixAll: (n: number) => `Hand out ${n}`, fixThis: "Fix these:", levels: { error: "error", warning: "warning" } },
   git: {
-    none: "This folder has no git, so nothing keeps its history and agents cannot work on it.", init: "Set up git here", title: "Git", mine: "Changed by you", agents: "Brought in by agents", andYou: "+ you", branch: "Branch", newBranch: "New branch", make: "Make the branch", apart: (ahead: number, behind: number) => `${ahead} ahead, ${behind} behind`, again: "Look again",
+    none: "This folder has no git, so nothing keeps its history and agents cannot work on it.", init: "Set up git here",
+    who: { title: "Whose commit is this?", what: "Git writes a name and an address on every commit. Everybody who gets the project can see them.", name: "Name", email: "Email", everywhere: "Use it for all my projects on this computer", go: "Save and commit" },
+    title: "Git", mine: "Changed by you", agents: "Brought in by agents", andYou: "+ you", branch: "Branch", newBranch: "New branch", make: "Make the branch", apart: (ahead: number, behind: number) => `${ahead} ahead, ${behind} behind`, again: "Look again",
     message: "What changed?", pickFirst: "Tick files first", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Tick all", pick: (name: string) => `${name} goes into the commit`, before: "Earlier commits", clean: "Everything is committed", same: "Nothing changed here any more.", staged: "In the next commit", unstaged: "Not in the commit", partIn: "Add this part", partOut: "Take this part out",
   },
   trust: {
@@ -90,7 +92,8 @@ export const DESK_EN = {
     errors: { badKey: "The key was not accepted, or it is missing.", offline: "There is no answer from there.", notFound: "It has no list of models. Type the names yourself.", badRequest: "That does not work this way.", budget: "There is no money left for it." } as Partial<Record<ErrorCode, string>>,
   },
   away: { title: "The team cannot work here yet", what: "Files, editor, terminal, tests and git work as usual.", why: "Agents only work on practice copies for now, because the tests they run could still read your own files." },
-  practice: { title: "Try it on a practice project", what: "A small shop that adds up wrong. 3AM makes a new copy, so nothing of yours is touched.", go: "Open a practice copy", only: "For now the team only works on practice copies, not on this folder.", noGit: "Git is not on this computer, and agents cannot work without it.", noNode: "Node.js is not on this computer. The practice project needs it for its tests.", get: "Get it" },
+  practice: { title: "Try it on a practice project", what: "A small shop that adds up wrong. 3AM makes a new copy, so nothing of yours is touched.", go: "Open a practice copy", only: "For now the team only works on practice copies, not on this folder.", noGit: "Git is not on this computer, and agents cannot work without it.", noNode: "Node.js is not on this computer. The practice project needs it for its tests.", get: "Get it",
+    old: (n: number) => `Clean up ${n} old ${n === 1 ? "copy" : "copies"}`, oldAsk: (n: number) => `Clean up ${n} old practice ${n === 1 ? "copy" : "copies"}?`, oldText: "They go to the bin of this computer, together with what was changed in them. The copy you opened last stays, and so does every copy with a job that is not over.", oldGo: "To the bin", oldLeft: (n: number) => `${n} could not go: another program still has ${n === 1 ? "it" : "them"} open.` },
   folders: { title: "Folders on this computer", up: "One folder up", open: (name: string) => `Open ${name}`, none: "No folders in here.", more: "There are more. Type the path above." },
   open: {
     title: "Open a project", path: "A folder, or an address from GitHub", go: "Open", last: "Opened before", first: "Nothing yet.", how: "Click your folder below. Or paste its path here, or an address from GitHub to get the code.",
@@ -140,7 +143,9 @@ export const DESK_VI: Desk = {
   },
   problems: { title: "Lỗi", none: "Chưa thấy lỗi nào.", wait: "Chưa có ai để giao sửa.", fix: "Giao cho agent sửa", fixAll: (n) => `Giao ${n} lỗi`, fixThis: "Sửa các lỗi này:", levels: { error: "lỗi", warning: "cảnh báo" } },
   git: {
-    none: "Thư mục này chưa có git, nên không có lịch sử để quay lại và agent chưa làm được.", init: "Tạo git ở đây", title: "Git", mine: "Bạn sửa", agents: "Agent sửa, bạn đã nhận", andYou: "+ bạn", branch: "Nhánh", newBranch: "Nhánh mới", make: "Tạo nhánh", apart: (ahead, behind) => `hơn ${ahead} commit, kém ${behind} commit`, again: "Xem lại",
+    none: "Thư mục này chưa có git, nên không có lịch sử để quay lại và agent chưa làm được.", init: "Tạo git ở đây",
+    who: { title: "Commit này của ai?", what: "Git ghi tên và email vào mỗi commit. Ai có dự án cũng thấy được.", name: "Tên", email: "Email", everywhere: "Dùng cho mọi dự án của tôi trên máy này", go: "Lưu rồi commit" },
+    title: "Git", mine: "Bạn sửa", agents: "Agent sửa, bạn đã nhận", andYou: "+ bạn", branch: "Nhánh", newBranch: "Nhánh mới", make: "Tạo nhánh", apart: (ahead, behind) => `hơn ${ahead} commit, kém ${behind} commit`, again: "Xem lại",
     message: "Đã sửa gì?", pickFirst: "Đánh dấu file trước", commit: "Commit", howCommit: "Ctrl+Enter", pickAll: "Chọn hết", pick: (name) => `Đưa ${name} vào commit`, before: "Các commit trước", clean: "Đã commit hết", same: "Chỗ này không còn gì khác.", staged: "Sẽ vào commit", unstaged: "Chưa vào commit", partIn: "Thêm đoạn này", partOut: "Bỏ đoạn này ra",
   },
   trust: {
@@ -205,7 +210,8 @@ export const DESK_VI: Desk = {
     errors: { badKey: "Key không được nhận, hoặc chưa có key.", offline: "Không thấy bên đó trả lời.", notFound: "Bên đó không có danh sách model. Tự gõ tên nhé.", badRequest: "Như vậy chưa được.", budget: "Hết tiền cho việc này rồi." },
   },
   away: { title: "Đội chưa làm được ở dự án này", what: "Xem file, viết code, terminal, test và git vẫn dùng như thường.", why: "Hiện agent chỉ làm trên bản tập, vì test chúng chạy vẫn đọc được file của bạn." },
-  practice: { title: "Thử trên dự án tập", what: "Một cửa hàng nhỏ tính sai tiền. 3AM chép ra bản mới, không đụng gì của bạn.", go: "Mở một bản tập", only: "Hiện đội chỉ làm trên bản tập, chưa làm trên thư mục này.", noGit: "Máy này chưa có Git, thiếu nó agent không làm việc được.", noNode: "Máy này chưa có Node.js. Dự án tập cần nó để chạy test.", get: "Tải về" },
+  practice: { title: "Thử trên dự án tập", what: "Một cửa hàng nhỏ tính sai tiền. 3AM chép ra bản mới, không đụng gì của bạn.", go: "Mở một bản tập", only: "Hiện đội chỉ làm trên bản tập, chưa làm trên thư mục này.", noGit: "Máy này chưa có Git, thiếu nó agent không làm việc được.", noNode: "Máy này chưa có Node.js. Dự án tập cần nó để chạy test.", get: "Tải về",
+    old: (n) => `Dọn ${n} bản tập cũ`, oldAsk: (n) => `Dọn ${n} bản tập cũ?`, oldText: "Các bản này vào thùng rác của máy, cùng những gì đã sửa trong đó. Bản mở gần nhất và bản còn việc dở thì ở lại.", oldGo: "Bỏ vào thùng rác", oldLeft: (n) => `Còn ${n} bản chưa dọn được, vì chương trình khác đang mở.` },
   folders: { title: "Thư mục trên máy này", up: "Lên một cấp", open: (name) => `Mở ${name}`, none: "Trong này không có thư mục nào.", more: "Còn nữa. Gõ đường dẫn ở trên." },
   open: {
     title: "Mở dự án", path: "Thư mục trên máy, hoặc địa chỉ GitHub", go: "Mở", last: "Đã mở trước đây", first: "Chưa có dự án nào.", how: "Bấm vào thư mục của bạn ở dưới. Hoặc dán đường dẫn, hay địa chỉ GitHub để tải code về.",

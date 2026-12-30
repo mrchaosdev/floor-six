@@ -16,8 +16,8 @@ use floor_core::{
     problem::Result,
     wire::{
         ApiError, CopyProject, ErrorCode, EventBody, FileText, Folders, Found, GitCommit, GitPaths,
-        Hits, MakeEntry, MoveEntry, OpenProject, Picture, Project, ProjectRules, PutRules,
-        SaveFile, Saved, TrashEntry, Tree,
+        Hits, JobState, MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project,
+        ProjectRules, PutRules, SaveFile, Saved, TrashEntry, Tree,
     },
 };
 use floor_repo::{
@@ -29,7 +29,10 @@ use floor_repo::{
 use floor_team::practice;
 use floor_tools::policy::{Rules, rules_file};
 use serde::Deserialize;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
 
 type Here = State<Arc<App>>;
 
@@ -72,6 +75,59 @@ pub async fn practise(State(app): Here) -> Answer<Project> {
         begin(&app, &folder.to_string_lossy())
     });
     Ok(Json(project.await?))
+}
+
+/// The copies that can go. The one that was open last stays, and so does one with a job that is not over or with a terminal.
+fn old(app: &App) -> Result<Vec<PathBuf>> {
+    let copies = app.data.join("practice");
+    let copies = Root::new(&copies).ok();
+    let known = app.projects.list();
+    let is_copy = |path: &str| {
+        let root = Root::new(Path::new(path)).ok();
+        root.zip(copies.as_ref())
+            .is_some_and(|(root, copies)| root.dir().starts_with(copies.dir()))
+    };
+    let last = known.iter().find(|one| is_copy(&one.path));
+    let mut busy: Vec<String> = last.map(|one| one.id.clone()).into_iter().collect();
+    busy.extend(app.terminals.list().into_iter().map(|one| one.project));
+    if let Some(store) = &app.store {
+        let over = [JobState::Accepted, JobState::Stopped, JobState::Failed];
+        let jobs = store.jobs()?.into_iter();
+        busy.extend(
+            jobs.filter(|job| !over.contains(&job.state))
+                .map(|job| job.project),
+        );
+    }
+    let keep: Vec<_> = known
+        .iter()
+        .filter(|one| busy.contains(&one.id))
+        .map(|one| PathBuf::from(&one.path))
+        .collect();
+    Ok(practice::old(&app.data, &keep))
+}
+
+fn count(copies: &[PathBuf]) -> OldCopies {
+    OldCopies {
+        count: u32::try_from(copies.len()).unwrap_or(u32::MAX),
+    }
+}
+
+pub async fn old_copies(State(app): Here) -> Answer<OldCopies> {
+    Ok(Json(work(move || Ok(count(&old(&app)?))).await?))
+}
+
+/// Into the bin of the computer, never for good. Tells how many did not go, because a program still holds them.
+pub async fn tidy_copies(State(app): Here) -> Answer<OldCopies> {
+    let left = work(move || {
+        let _turn = alone(&app.files);
+        for copy in old(&app)? {
+            if let Err(error) = app.bin.throw(&copy) {
+                app.log.error("practice", error);
+            }
+        }
+        Ok(count(&old(&app)?))
+    });
+    Ok(Json(left.await?))
 }
 
 pub async fn list(State(app): Here) -> Answer<Vec<Project>> {
@@ -286,6 +342,7 @@ pub async fn git(
             "unstage" => git::unstage(&root, &parse::<GitPaths>(&body)?.paths)?,
             "part" => git::part(&root, &parse(&body)?)?,
             "commit" => git::commit(&root, &parse::<GitCommit>(&body)?.message)?,
+            "who" => git::who(&root, &parse(&body)?)?,
             "switch" => {
                 let _files = alone(&app.files);
                 let status = git::switch(&root, &parse(&body)?)?;

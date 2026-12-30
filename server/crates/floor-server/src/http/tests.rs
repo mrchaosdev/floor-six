@@ -11,10 +11,13 @@ use std::{fs, path::Path};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
-/// Nothing is thrown away here, only noted as refused.
+/// Takes whole practice copies and refuses the rest.
 struct NoBin;
 impl Bin for NoBin {
-    fn throw(&self, _: &Path) -> Result<(), String> {
+    fn throw(&self, path: &Path) -> Result<(), String> {
+        if path.parent().is_some_and(|up| up.ends_with("practice")) {
+            return fs::remove_dir_all(path).map_err(|error| error.to_string());
+        }
         Err("no bin in tests".into())
     }
 }
@@ -624,6 +627,24 @@ async fn a_practice_copy_can_be_opened_from_the_page() {
     assert!(project["git"].is_object());
     let (_, all) = server.call(Method::GET, "/projects", Value::Null).await;
     assert_eq!(all[0]["id"], project["id"]);
+
+    let copies = |method| server.call(method, "/practice", Value::Null);
+    let none = json!({"count": 0});
+    // The one that was open last is not an old one.
+    assert_eq!(copies(Method::GET).await, (200, none.clone()));
+    let (_, second) = copies(Method::POST).await;
+    let (_, third) = copies(Method::POST).await;
+    assert_eq!(copies(Method::GET).await.1, json!({"count": 2}));
+    // Somebody waits for the plan of a job in the second.
+    let store = server.app.store.as_ref().unwrap();
+    let job = json!({"project": second["id"], "text": "Fix the tax", "budget": null, "trust": "askAll", "files": []});
+    store
+        .new_job(&serde_json::from_value(job).unwrap(), 1)
+        .unwrap();
+    assert_eq!(copies(Method::GET).await.1, json!({"count": 1}));
+    assert_eq!(copies(Method::DELETE).await, (200, none));
+    let there = |project: &Value| std::path::Path::new(project["path"].as_str().unwrap()).exists();
+    assert_eq!([&project, &second, &third].map(there), [false, true, true]);
 }
 
 /// The whole way over the wire, with a script in the place of a model.

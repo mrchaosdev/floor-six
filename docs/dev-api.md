@@ -54,9 +54,11 @@ A call that fails answers with a status and an `ApiError`:
 | `GET /api/dev/folders?path=` | | `Folders`, the folders in one folder of this computer. Without a path: the home of the person, and `places` to begin at |
 | `POST /api/dev/projects/copy` | `CopyProject` | `Project`, fetched with git and open. Only `https://`, and no name or key in the address. Gives `exists` when there is such a folder already |
 | `POST /api/dev/practice` | | `Project`, a new copy of a small shop with mistakes in it. Agents only work on such copies for now |
+| `GET /api/dev/practice` | | `OldCopies`: how many copies can go. The one that was open last does not count, nor one with a job that is not over or with a terminal |
+| `DELETE /api/dev/practice` | | `OldCopies`, the ones that did not go. The others are in the bin of the computer, never gone for good |
 | `GET /api/dev/projects` | | `Project[]`, last opened first |
 | `GET /api/dev/projects/{id}/tree?path=` | | `Tree`, one folder. Follows `.gitignore`, and never shows `.git` |
-| `GET /api/dev/projects/{id}/find?q=` | | `Found`, files by name |
+| `GET /api/dev/projects/{id}/find?q=` | | `Found`, files and folders by name |
 | `GET /api/dev/projects/{id}/file?path=` | | `FileText` |
 | `GET /api/dev/projects/{id}/picture?path=` | | `Picture`, or `notText` when it is none that a page can show. PNG, JPEG, GIF, WebP, AVIF, BMP and ICO, by what is in the file |
 | `PUT /api/dev/projects/{id}/file` | `SaveFile` | `Saved`, or `changed` when the stamp is no longer right |
@@ -77,6 +79,10 @@ A call that fails answers with a status and an `ApiError`:
 {"address":"https://github.com/mrchaosdev/floor-six","into":"C:/work"}
 ```
 
+```json OldCopies
+{"count":3}
+```
+
 ```json OpenProject
 {"path":"C:\\Users\\an\\Dự án của tôi"}
 ```
@@ -90,7 +96,7 @@ A call that fails answers with a status and an `ApiError`:
 ```
 
 ```json Found
-{"paths":["src/tax.js","test/tax.test.js"],"cut":false}
+{"paths":["src/tax.js","test/tax.test.js"],"folders":["src/tax"],"cut":false}
 ```
 
 A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its content. Lines end in `\n` on the wire; a save puts back what the file had. A file with mixed endings keeps the ending of each line that did not change. A save that would make a file larger than 5 MB gets `tooLarge`. Folders that are missing on the way to a new file are made.
@@ -140,6 +146,7 @@ All are `POST /api/dev/projects/{id}/git/{what}`, and only run when the person p
 | `stage`, `unstage` | `GitPaths` | `GitStatus` |
 | `part` | `GitPart` | `GitStatus` |
 | `commit` | `GitCommit` | `GitStatus` |
+| `who` | `GitWho` | `GitStatus`. Writes the name and the address into the settings of git, of this project or of the person |
 | `switch` | `GitSwitch` | `GitStatus` |
 | `log` | `GitAskLog` | `GitLog` |
 | `diff` | `GitAskDiff` | `Diff` |
@@ -162,6 +169,10 @@ A folder without git answers `noGit`. When git itself refuses, its words are in 
 
 ```json GitCommit
 {"message":"Round the tax once"}
+```
+
+```json GitWho
+{"name":"Nguyễn An","email":"an@example.com","everywhere":true}
 ```
 
 ```json GitSwitch

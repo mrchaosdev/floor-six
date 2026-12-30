@@ -20,7 +20,7 @@ import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
-import { mentionAt } from "../src/dev/mention.ts";
+import { mentionAt, offered } from "../src/dev/mention.ts";
 import { RECIPES, gapIn } from "../src/content/dev-recipes.ts";
 import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
@@ -337,6 +337,10 @@ const tests = {
     assert.deepEqual(mentionAt("@", 1), { from: 0, name: "" });
     assert.deepEqual(mentionAt("Fix @src/cart.js now", 9), { from: 4, name: "src/" });
     for (const [text, at] of [["an@home.vn", 10], ["Fix @cart now", 13], ["Fix it", 6], ["@a", 0]]) assert.equal(mentionAt(text, at), null, text);
+    const found = { paths: ["src/cart.js", "test/cart.test.js"], folders: ["src", "test"] };
+    assert.deepEqual(offered("cart", found), ["src/cart.js", "test/cart.test.js", "src/", "test/"], "files first");
+    assert.deepEqual(offered("src/", found).slice(0, 2), ["src/", "src/cart.js"], "a folder that was typed in full comes first");
+    assert.equal(offered("", { paths: Array(100).fill("a.js"), folders: ["src"] }).at(-1), "src/", "folders are never crowded out");
   },
   async "every ready-made job has a part for the person, in both languages"() {
     assert.equal(RECIPES.vi.length, RECIPES.en.length);

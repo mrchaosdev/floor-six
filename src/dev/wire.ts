@@ -52,6 +52,8 @@ export type Folder = { name: string, path: string, git: boolean, };
 
 export type CopyProject = { address: string, into: string, };
 
+export type OldCopies = { count: number, };
+
 export type Project = { id: string, name: string, path: string, languages: Array<string>, 
 /**
  * The command that runs its tests, when one was found.
@@ -110,7 +112,11 @@ export type Tree = { path: string, entries: Array<Entry>,
  */
 cut: boolean, };
 
-export type Found = { paths: Array<string>, cut: boolean, };
+export type Found = { paths: Array<string>, 
+/**
+ * Folders whose path fits. The top of the project is none of them.
+ */
+folders: Array<string>, cut: boolean, };
 
 export type FileState = "text" | "binary" | "tooLarge";
 
@@ -170,6 +176,8 @@ export type GitPaths = { paths: Array<string>, };
 
 export type GitCommit = { message: string, };
 
+export type GitWho = { name: string, email: string, everywhere: boolean, };
+
 export type GitSwitch = { branch: string, create: boolean, };
 
 export type GitAskLog = { path: string | null, limit: number, };
@@ -216,7 +224,7 @@ export type NewJob = { project: string, text: string,
  */
 budget: number | null, trust: Trust, 
 /**
- * Files the person pointed at.
+ * Files the person pointed at, and folders, which end in `/`.
  */
 files: Array<string>, };
 
