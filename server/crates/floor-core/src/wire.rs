@@ -220,6 +220,15 @@ wire! {
 
     pub struct Hits { pub hits: Vec<Hit>, pub files: u32, pub cut: bool }
 
+    /// One line of a search that is still going on. The hits of one file are never in two of them.
+    pub struct HitsPart {
+        pub hits: Vec<Hit>,
+        /// Nothing comes after this one.
+        pub done: bool,
+        /// There is more than was looked for. Only known at the end.
+        pub cut: bool,
+    }
+
     // ---- git, for the person at the keyboard ----
 
     pub struct GitFile {

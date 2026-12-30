@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { useDesk } from "@/dev/desk";
 import { aboutOf, comparedOf, fileOf, kindOf, type Layout, type TabId } from "@/dev/tabs";
 import { nameOf, parentOf } from "@/dev/tree";
+import { DevIcon } from "../DevIcon";
 import { DevPlan } from "../DevPlan";
 
 const DevEditor = lazy(() => import("../DevEditor/DevEditor"));
@@ -75,7 +76,7 @@ export function DevTabs({ layout, onChoose, onClose, onSplit, onEnter }: Props) 
                   return (
                     <div key={id} role="presentation" onAuxClick={(event) => { if (event.button === 1) { event.preventDefault(); onClose(n, id); } }} ref={(node) => { if (id === at) node?.scrollIntoView({ block: "nearest", inline: "nearest" }); }} className={cn("dev-tabs-one group flex shrink-0 items-center border-r border-b-2 pr-1", id === at ? "bg-[var(--t0)] text-white" : "hover:bg-[var(--t5)]", id === at && (layout.on === n || !two) ? "border-b-[var(--sun)]" : "border-b-transparent")}>
                       <button type="button" role="tab" aria-selected={id === at} tabIndex={id === at ? 0 : -1} title={path ?? undefined} onClick={() => onChoose(n, id)} onKeyDown={(event) => key(event, n, id)} className="flex h-full min-h-0! items-center gap-1.5 pr-1.5 pl-3">
-                        <Icon size={13} aria-hidden className={cn("shrink-0", id === waiting ? "text-[var(--sun)]" : "text-[var(--dim)]")} /><span className={cn("max-w-56 truncate", dirty && "italic")}>{label}</span>{dirty ? <span className="sr-only">, {say.unsaved}</span> : null}
+                        {path ? <DevIcon path={path} size={15} /> : <Icon size={13} aria-hidden className={cn("shrink-0", id === waiting ? "text-[var(--sun)]" : "text-[var(--dim)]")} />}<span className={cn("max-w-56 truncate", dirty && "italic")}>{label}</span>{dirty ? <span className="sr-only">, {say.unsaved}</span> : null}
                       </button>
                       <button type="button" tabIndex={-1} onClick={() => onClose(n, id)} title={dirty ? `${label}: ${say.unsaved}` : say.close(label)} aria-label={say.close(label)} className="icon size-5! min-h-0! pointer-coarse:size-9!">
                         {dirty ? <i aria-hidden className="size-2.5 rounded-full bg-[var(--sun)] group-hover:hidden" /> : null}<X size={13} aria-hidden className={cn(dirty ? "hidden group-hover:block" : id !== at && "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100")} />

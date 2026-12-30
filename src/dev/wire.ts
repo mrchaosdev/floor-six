@@ -156,6 +156,16 @@ column: number, length: number, text: string, };
 
 export type Hits = { hits: Array<Hit>, files: number, cut: boolean, };
 
+export type HitsPart = { hits: Array<Hit>, 
+/**
+ * Nothing comes after this one.
+ */
+done: boolean, 
+/**
+ * There is more than was looked for. Only known at the end.
+ */
+cut: boolean, };
+
 export type GitFile = { path: string, 
 /**
  * What it was called before.

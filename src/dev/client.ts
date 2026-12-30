@@ -17,6 +17,8 @@ export type Link = {
   demo: boolean;
   /** `path` comes without `/api/dev`. */
   call<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T>;
+  /** Hands over an answer that comes line by line. Comes back after the last one, and throws a `DevError` when it breaks off. */
+  lines<T>(path: string, hear: (one: T) => void, signal: AbortSignal): Promise<void>;
   /** Hands over every event after `after`. Comes back when the line breaks, and throws a `DevError` when the server says no. */
   events(after: number, hear: (event: Event) => void, signal: AbortSignal): Promise<void>;
   /** Connects to a terminal that is open already. */
@@ -56,6 +58,19 @@ export function httpLink(base: string, token: string): Link {
     async call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) {
       const answer = await ask(method, path, body, signal);
       return (answer.status === 204 ? undefined : await answer.json()) as T;
+    },
+    async lines<T>(path: string, hear: (one: T) => void, signal: AbortSignal) {
+      const answer = await ask("GET", path, undefined, signal);
+      const reader = answer.body!.pipeThrough(new TextDecoderStream()).getReader();
+      let text = "";
+      while (true) {
+        let piece;
+        try { piece = await reader.read(); } catch (error) { throw offline(error); }
+        if (piece.done) return;
+        const lines = (text + piece.value).split("\n");
+        text = lines.pop()!;
+        for (const line of lines) if (line) hear(JSON.parse(line) as T);
+      }
     },
     async events(after, hear, signal) {
       const quiet = new AbortController();
@@ -141,6 +156,7 @@ export function demoLink(server: DemoServer): Link {
       if (status >= 400) throw new DevError(answer as ApiError);
       return (answer === undefined ? undefined : structuredClone(answer)) as T;
     },
+    async lines<T>(path: string, hear: (one: T) => void) { for (const one of await this.call<T[]>("GET", path)) hear(one); },
     events: (after, hear, signal) => new Promise((done) => {
       if (signal.aborted) return done();
       const stop = server.listen(after, hear);

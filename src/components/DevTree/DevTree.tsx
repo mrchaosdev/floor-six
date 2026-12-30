@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { Braces, ChevronRight, File, FileCode2, FileText, Folder, FolderOpen, FolderPlus, FilePlus2, Image, Link2, ListCollapse, Pencil, Search, Trash2, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, FolderPlus, FilePlus2, Link2, ListCollapse, Pencil, Search, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { rowTall, useDesk, useRows } from "@/dev/desk";
 import { nameOf, parentOf, type Row } from "@/dev/tree";
 import type { Entry, EntryKind, Found, GitMark } from "@/dev/wire";
+import { DevIcon } from "../DevIcon";
 
 const LETTER: Record<GitMark, [string, string]> = { added: ["A", "text-[var(--green)]"], changed: ["M", "text-[var(--sun)]"], deleted: ["D", "text-[var(--red)]"], renamed: ["R", "text-[var(--blue)]"], untracked: ["U", "text-[var(--green)]"], conflict: ["!", "text-[var(--red)]"] };
-const KINDS: [RegExp, LucideIcon, string][] = [
-  [/\.(json|ya?ml|toml|lock|env|ini)$|^\.[a-z]+(ignore|rc)$/i, Braces, "text-[#d9b36c]"], [/\.(md|txt|rst|adoc)$/i, FileText, "text-[var(--blue)]"], [/\.(png|jpe?g|gif|svg|webp|ico|avif)$/i, Image, "text-[#d79bff]"],
-  [/\.(test|spec)\.[a-z]+$/i, FileCode2, "text-[var(--green)]"], [/\.[a-z0-9]+$/i, FileCode2, "text-[var(--dim)]"],
-];
-const iconOf = (name: string): [LucideIcon, string] => { const [, icon, color] = KINDS.find(([like]) => like.test(name)) ?? [null, File, "text-[var(--dim)]"]; return [icon, color]; };
 
 /** A name being typed: a new one in a folder, or another one for something that is there. */
 type Typing = { kind: EntryKind; folder: string; old: Entry | null };
@@ -140,7 +136,6 @@ export function DevTree({ at, head }: { at: string | null; head: ReactNode }) {
             if (!line.row) return <div key="typing" role="presentation" className="dev-tree-typing absolute inset-x-0 flex items-center pr-2" style={style}><NameField first={line.typing.old?.name ?? ""} label={line.typing.old ? say.rename : line.typing.kind === "folder" ? say.folder : say.file} onDone={(name) => void finish(name)} /></div>;
             const { row } = line;
             const { entry, open } = row;
-            const [Icon, color] = entry.kind === "folder" ? [open ? FolderOpen : Folder, "text-[var(--t4)]"] as const : entry.kind === "link" ? [Link2, "text-[var(--dim)]"] as const : iconOf(entry.name);
             const mark = entry.git ? LETTER[entry.git] : null;
             const folder = found ? parentOf(entry.path) : "";
             return (
@@ -150,7 +145,7 @@ export function DevTree({ at, head }: { at: string | null; head: ReactNode }) {
                 className={cn("dev-tree-row group absolute inset-x-0 flex cursor-pointer items-center gap-1.5 pr-3 whitespace-nowrap hover:bg-[var(--t5)]", chosen === entry.path && "bg-[var(--t5)] text-white group-focus-visible/tree:shadow-[inset_0_0_0_1px_var(--sun)]")} style={style}
               >
                 {found ? null : <ChevronRight size={12} aria-hidden className={cn("shrink-0 text-[var(--dim)]", open && "rotate-90", entry.kind !== "folder" && "invisible")} />}
-                <Icon size={14} aria-hidden className={cn("shrink-0", color)} />
+                {entry.kind === "link" ? <Link2 size={14} aria-hidden className="shrink-0 text-[var(--dim)]" /> : <DevIcon path={entry.path} kind={entry.kind} open={open} />}
                 <span className={cn("truncate", mark && mark[1], entry.git === "deleted" && "line-through")}>{entry.name}</span>
                 {folder ? <span className="truncate text-[12px] text-[var(--dim)]">{folder}</span> : null}
                 <span className="ml-auto flex shrink-0 items-center">

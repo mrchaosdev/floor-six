@@ -66,6 +66,7 @@ A call that fails answers with a status and an `ApiError`:
 | `POST /api/dev/projects/{id}/entries/move` | `MoveEntry` | `204` |
 | `POST /api/dev/projects/{id}/entries/trash` | `TrashEntry` | `204`. It goes to the bin of the computer, never for good |
 | `GET /api/dev/projects/{id}/search?q=&regex=0&case=0&word=0` | | `Hits` |
+| `GET /api/dev/projects/{id}/search/live?q=` | | The same search, told while it goes on: one `HitsPart` in every line (`application/x-ndjson`). Close the line to stop it. When it breaks off without `done`, something is missing |
 
 ```json Picture
 {"kind":"image/gif","data":"R0lGODlhAQABAAAAACw="}
@@ -100,6 +101,10 @@ A call that fails answers with a status and an `ApiError`:
 ```
 
 A file is `text`, `binary` or `tooLarge` (over 5 MB). Only text comes with its content. Lines end in `\n` on the wire; a save puts back what the file had. A file with mixed endings keeps the ending of each line that did not change. A save that would make a file larger than 5 MB gets `tooLarge`. Folders that are missing on the way to a new file are made.
+
+```json HitsPart
+{"hits":[{"path":"src/tax.js","line":1,"column":14,"length":4,"text":"export const RATE = 0.1;"}],"done":false,"cut":false}
+```
 
 ```json FileText
 {"path":"src/tax.js","state":"text","text":"export const RATE = 0.1;\n","stamp":"b1946ac9","size":26,"eol":"crlf","encoding":"utf8"}

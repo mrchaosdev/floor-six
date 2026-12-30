@@ -206,11 +206,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/components/DevTabs/`
   - Chờ: U2-14
   - Xong khi: chưa lưu có dấu riêng, đóng tab thì hỏi, mở lại chương trình vẫn còn các tab cũ.
-- [ ] **U2-16 Tìm trong cả dự án.** Chữ thường, biểu thức, thay hàng loạt có xem trước.
+- [x] **U2-16 Tìm trong cả dự án.** Chữ thường, biểu thức, thay hàng loạt có xem trước.
   - Vùng: `src/components/DevSearch/`
   - Chờ: U2-14
   - Xong khi: kết quả hiện dần, dừng giữa chừng được.
-  - Đã làm phần lớn, còn thiếu: kết quả hiện một lần, chưa hiện dần.
+  - Kết quả hiện dần, bấm Dừng thì giữ phần đã thấy (2026-12-30).
 - [x] **U2-17 Bảng git.** File đã đổi, thêm từng đoạn, commit, đổi nhánh.
   - Vùng: `src/components/DevGit/`
   - Chờ: U2-5

@@ -15,11 +15,11 @@ Cả ba đều vô nghĩa nếu đội không làm được trên code thật. H
 ## Chặng 1: nền chắc, dễ dùng thấy ngay
 
 - [x] Chạy lại 3 bài test cần PowerShell sau khi khởi động lại máy
-- [ ] Chạy kiểm tra trên GitHub cho macOS và Linux. Linux đã qua (30-12-2026). macOS hỏng vì một dòng import thừa, đã sửa, chờ đẩy lên để chạy lại
+- [x] Chạy kiểm tra trên GitHub cho macOS và Linux: cả hai đã qua (30-12-2026)
 - [x] Cây thư mục cao hơn, trước chỉ thấy vài file
 - [x] Khai tên cho git ngay trong trang, khỏi gõ lệnh
 - [x] Gõ `@` thêm được cả thư mục (U2-25)
-- [ ] Tìm trong dự án: kết quả hiện dần, dừng được (U2-16)
+- [x] Tìm trong dự án: kết quả hiện dần, dừng được (U2-16)
 - [x] Nút dọn các bản tập cũ
 - [ ] Lần mở đầu tiên có người dẫn từng bước, bỏ qua được, không có key vẫn đi hết (L6-5)
 - [ ] Bản diễn thử có thêm `Ctrl+I` và xem ảnh

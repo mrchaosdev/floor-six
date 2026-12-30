@@ -101,6 +101,7 @@ export async function devFake({ port = 0, page = null, cut = 0, big = 0, many = 
     const answer = demo.handle(request.method, path, given);
     if (request.method === "DELETE" && path.startsWith("/terminals/")) sockets.get(path.split("/")[2])?.end(frame(Buffer.from([3, 232]), 8));
     if (answer.body === undefined) response.writeHead(answer.status).end();
+    else if (answer.status === 200 && url.pathname.endsWith("/search/live")) response.writeHead(200, { "content-type": "application/x-ndjson" }).end(answer.body.map((one) => `${JSON.stringify(one)}\n`).join(""));
     else response.writeHead(answer.status, { "content-type": "application/json" }).end(JSON.stringify(answer.body));
   });
 

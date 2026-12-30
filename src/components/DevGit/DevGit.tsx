@@ -7,6 +7,7 @@ import { errorOf, type DevError } from "@/dev/client";
 import { nameOf, parentOf } from "@/dev/tree";
 import type { Agent, GitFile, GitLog, GitStatus } from "@/dev/wire";
 import { DevHint } from "../DevHint";
+import { DevIcon } from "../DevIcon";
 import { DevWho } from "./DevWho";
 import { MARK } from "../DevDiff/mark";
 
@@ -115,7 +116,7 @@ export function DevGit({ head }: { head: ReactNode }) {
                       <li key={path} aria-setsize={all.length} aria-posinset={a + i + 1} style={{ height: tall }} className="flex items-center gap-2 pr-3 pl-3 hover:bg-[var(--t5)]">
                         <Tick files={[one]} busy={busy} label={say.pick(nameOf(path))} onPick={(on) => void run(on ? "stage" : "unstage", { paths: from ? [path, from] : [path] })} />
                         <button type="button" onClick={() => open(`git:${path}`)} title={from ? `${from} → ${path}` : path} className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left hover:text-white">
-                          <span className="truncate">{nameOf(path)}</span><span className="min-w-0 flex-1 truncate text-[11px] text-[var(--dim)]">{parentOf(path)}</span>
+                          <DevIcon path={path} size={15} /><span className="truncate">{nameOf(path)}</span><span className="min-w-0 flex-1 truncate text-[11px] text-[var(--dim)]">{parentOf(path)}</span>
                           {agent ? <span className="shrink-0 text-[12px]"><b className="font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b>{me ? ` ${say.andYou}` : ""}</span> : null}
                           <span title={words.tree.marks[unstaged ?? staged ?? "changed"]} className={cn("w-3 shrink-0 text-center text-[12px] font-bold", color)}>{letter}</span>
                         </button>

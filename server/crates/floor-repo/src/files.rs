@@ -23,6 +23,7 @@ use std::{
     sync::{
         Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc::{self, RecvTimeoutError},
     },
     thread,
     time::{Duration, Instant},
@@ -33,10 +34,14 @@ pub const LARGEST: u64 = 5 * 1024 * 1024;
 const MOST_ENTRIES: usize = 10_000;
 const MOST_NAMES: usize = 100;
 const MOST_HITS: usize = 2000;
+/// How often somebody who waits for a search hears of it.
+const OFTEN: Duration = Duration::from_millis(100);
 /// How much of a line goes along with a hit.
 pub const LONGEST_LINE: usize = 400;
 /// Somebody may open a whole drive. What was found by then is given, marked as cut.
 const PATIENCE: Duration = Duration::from_secs(15);
+/// Whoever sees what is found so far can stop it, so that search may take longer.
+const LIVE_PATIENCE: Duration = Duration::from_secs(120);
 /// The virus scanner of Windows looks at every file that is opened for the first time, about 250 in a second however many wait.
 /// So after a clone a walk through a large project takes minutes. When it is not done after this, git is asked for what it has:
 /// all of that is in one file, which was scanned long ago.
@@ -310,13 +315,46 @@ pub fn search(root: &Root, wanted: &Search) -> Result<Hits> {
 
 /// What was found when time runs out is an answer too, marked as cut.
 fn search_for(root: &Root, wanted: &Search, patience: Duration) -> Result<Hits> {
-    let mut answer = Hits {
-        hits: Vec::new(),
-        files: 0,
-        cut: false,
-    };
+    let mut hits = Vec::new();
+    let cut = live_for(root, wanted, patience, |mut part| {
+        hits.append(&mut part);
+        true
+    })?;
+    hits.sort_by(in_order);
+    Ok(Hits {
+        files: hits.chunk_by(|a, b| a.path == b.path).count() as u32,
+        hits,
+        cut,
+    })
+}
+
+fn in_order(a: &Hit, b: &Hit) -> std::cmp::Ordering {
+    (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column))
+}
+
+/// Tells what it finds while it goes on, all hits of a file at once. `tell` is also asked when there is nothing new, and
+/// the search ends when it says no. Gives back whether there is more.
+pub fn search_live(
+    root: &Root,
+    wanted: &Search,
+    tell: impl FnMut(Vec<Hit>) -> bool,
+) -> Result<bool> {
+    live_for(root, wanted, LIVE_PATIENCE, tell)
+}
+
+/// Whether these words can be looked for at all.
+pub fn can_search(wanted: &Search) -> Result<()> {
+    pattern(wanted).map(drop)
+}
+
+fn live_for(
+    root: &Root,
+    wanted: &Search,
+    patience: Duration,
+    mut tell: impl FnMut(Vec<Hit>) -> bool,
+) -> Result<bool> {
     if wanted.words.is_empty() {
-        return Ok(answer);
+        return Ok(false);
     }
     let look = Look {
         pattern: pattern(wanted)?,
@@ -324,23 +362,35 @@ fn search_for(root: &Root, wanted: &Search, patience: Duration) -> Result<Hits> 
         hits: Mutex::default(),
         count: AtomicUsize::new(0),
         seen: Mutex::default(),
+        left: AtomicBool::new(false),
     };
-    let until = Instant::now() + patience;
-    let mut late = look.walk(root, patience.min(SLOW));
-    if late && Instant::now() < until {
-        look.ask_git(root, until);
-        late = look.walk(root, until.saturating_duration_since(Instant::now()));
-    }
-    let mut hits = look
-        .hits
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner);
-    hits.sort_by(|a, b| (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column)));
-    answer.cut = late || hits.len() > MOST_HITS;
-    hits.truncate(MOST_HITS);
-    answer.files = hits.chunk_by(|a, b| a.path == b.path).count() as u32;
-    answer.hits = hits;
-    Ok(answer)
+    let mut room = MOST_HITS;
+    let mut more = false;
+    let mut hand_over = || {
+        let mut part = std::mem::take(&mut *look.hits());
+        part.sort_by(in_order);
+        more |= part.len() > room;
+        part.truncate(room);
+        room -= part.len();
+        if !tell(part) {
+            look.left.store(true, Ordering::Relaxed);
+        }
+    };
+    let late = thread::scope(|scope| {
+        let (over, ended) = mpsc::channel::<()>();
+        let walk = scope.spawn(|| {
+            // Dropped at the end, also when something in here breaks.
+            let _over = over;
+            look.everywhere(root, patience)
+        });
+        while ended.recv_timeout(OFTEN) == Err(RecvTimeoutError::Timeout) {
+            hand_over();
+        }
+        walk.join()
+            .unwrap_or_else(|broken| std::panic::resume_unwind(broken))
+    });
+    hand_over();
+    Ok(late || more)
 }
 
 /// One search, by several threads.
@@ -352,11 +402,28 @@ struct Look {
     count: AtomicUsize,
     /// Files that were looked at, from the disk or from git.
     seen: Mutex<HashSet<String>>,
+    /// Nobody waits for the answer any more.
+    left: AtomicBool,
 }
 
 impl Look {
     fn enough(&self) -> bool {
-        self.count.load(Ordering::Relaxed) > MOST_HITS
+        self.left.load(Ordering::Relaxed) || self.count.load(Ordering::Relaxed) > MOST_HITS
+    }
+
+    fn hits(&self) -> MutexGuard<'_, Vec<Hit>> {
+        self.hits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Gives back whether time ran out.
+    fn everywhere(&self, root: &Root, patience: Duration) -> bool {
+        let until = Instant::now() + patience;
+        let late = self.walk(root, patience.min(SLOW));
+        if !late || Instant::now() >= until {
+            return late;
+        }
+        self.ask_git(root, until);
+        self.walk(root, until.saturating_duration_since(Instant::now()))
     }
 
     fn seen(&self) -> MutexGuard<'_, HashSet<String>> {
@@ -446,10 +513,7 @@ impl Look {
             }
         }
         self.count.fetch_add(hits.len(), Ordering::Relaxed);
-        self.hits
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .append(&mut hits);
+        self.hits().append(&mut hits);
     }
 }
 
@@ -574,6 +638,7 @@ mod tests {
             hits: Mutex::default(),
             count: AtomicUsize::new(0),
             seen: Mutex::default(),
+            left: AtomicBool::new(false),
         };
         let until = Instant::now() + PATIENCE;
         look.ask_git(&root, until);
@@ -690,5 +755,25 @@ mod tests {
             .unwrap();
         assert!(part.cut == (part.hits.len() < 1500));
         assert!(search_for(&root, &wanted, Duration::ZERO).unwrap().cut);
+        // Told piece by piece it is the same, and no file is in two pieces.
+        let (mut all, mut ended) = (Vec::new(), HashSet::new());
+        let cut = search_live(&root, &wanted, |part| {
+            for file in part.chunk_by(|a, b| a.path == b.path) {
+                assert!(ended.insert(file[0].path.clone()));
+            }
+            all.extend(part);
+            true
+        });
+        assert!(!cut.unwrap());
+        all.sort_by(in_order);
+        assert_eq!(all, whole.hits);
+        // Whoever goes away is not looked for any longer.
+        let mut asked = 0;
+        search_live(&root, &wanted, |_| {
+            asked += 1;
+            false
+        })
+        .unwrap();
+        assert!(asked < 5);
     }
 }

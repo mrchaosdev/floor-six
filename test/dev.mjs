@@ -18,6 +18,7 @@ import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
 import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
+import { iconOf } from "../src/dev/icons.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
 import { plain, recordOf, tick } from "../src/dev/record.ts";
 import { mentionAt, offered } from "../src/dev/mention.ts";
@@ -500,7 +501,21 @@ const tests = {
     assert.equal((await call("POST", "/projects/p1/git/stage", { paths: ["src/tax.js"] })).body.files[0].staged, "changed");
     assert.equal((await call("POST", "/projects/p1/git/commit", { message: "Try" })).body.files.length, 0);
     assert.equal((await call("GET", "/projects/p1/search?q=RATE&case=1")).body.hits.length, 2);
+    for (const link of [httpLink(server.base, server.token), demoLink(server.demo)]) {
+      const parts = [];
+      await link.lines("/projects/p1/search/live?q=RATE&case=1", (part) => parts.push(part), new AbortController().signal);
+      assert.equal(parts.flatMap(({ hits }) => hits).length, 2);
+      assert.equal(parts.at(-1).done, true);
+    }
     await server.close();
+  },
+  async "files and folders get their sign by name"() {
+    const icons = JSON.parse(await readFile(new URL("../src/dev/icons.json", import.meta.url), "utf8"));
+    const of = (name, kind = "file", open = false) => iconOf(icons, name, kind, open);
+    assert.deepEqual(["a.ts", "App.TSX", "page.html", "vite.config.ts", "package.json", "README.md", "AGENTS.md", "main.rs", "what.is.this", "constructor"].map((name) => of(name)), ["typescript", "typescript_react", "html", "vite", "package_json", "readme", "robots", "rust", "file", "file"]);
+    assert.deepEqual([of("src", "folder"), of("src", "folder", true), of(".claude", "folder"), of("zzz", "folder", true), of("constructor", "folder")], ["folder_src", "folder_src__open", "folder_robot", "folder__open", "folder"]);
+    for (const kind of ["files", "ends", "folders"]) for (const [name, icon] of Object.entries(icons[kind])) assert.ok(icons.icons[icon], `${name}: ${icon}`);
+    assert.match(icons.licence, /MIT License/);
   },
   "the box for a project knows a folder from an address"() {
     const at = (text) => { const found = projectAt(text); return found && `${found.address} ${found.name}`; };

@@ -1,4 +1,4 @@
-import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, Hunk, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
+import type { Agent, ApiError, Approve, Control, Crew, DayLimit, Diff, Entry, ErrorCode, Event, EventBody, FileText, GitFile, GitMark, GitStatus, HitsPart, Hunk, Job, Makers, Model, NewJob, NewNotes, Note, Project, Home, Pace, ProjectRules, PutCrew, PutLimit, PutRules, Terminal } from "../wire.ts";
 import { diffOf, eolOf, withPart } from "../diff.ts";
 import { recordedTests } from "./tests.ts";
 import { cast, story, type Beat, type Lang } from "./story.ts";
@@ -253,6 +253,7 @@ export class DemoServer {
       return undefined;
     }
     if (at === "GET picture") throw new Refused("notText", "The sample has no pictures.");
+    if (at === "GET search/live") { const { hits, cut } = this.search(query); return [{ hits, done: true, cut }] satisfies HitsPart[]; }
     if (at === "GET search") return this.search(query);
     if (method === "POST" && sub === "git") return this.git(more ?? "", (body ?? {}) as Record<string, never>);
     throw new Refused("notFound", "There is nothing at this address.");

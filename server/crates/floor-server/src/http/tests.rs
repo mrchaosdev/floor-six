@@ -288,6 +288,26 @@ async fn a_file_is_opened_saved_and_searched() {
         .call(Method::GET, "/projects/p1/search?q=HAI", Value::Null)
         .await;
     assert_eq!(hits["hits"][0]["line"], 1);
+    let live = "/api/dev/projects/p1/search/live?regex=1&q=";
+    let answer = server
+        .raw(Method::GET, &format!("{live}ha."), Body::empty())
+        .await;
+    assert_eq!(
+        answer.headers()[header::CONTENT_TYPE],
+        "application/x-ndjson"
+    );
+    let lines = to_bytes(answer.into_body(), 1 << 24).await.unwrap();
+    let parts: Vec<Value> = lines
+        .split(|one| *one == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(|line| serde_json::from_slice(line).unwrap())
+        .collect();
+    assert_eq!(parts[0]["hits"], hits["hits"]);
+    let last = json!({"hits": [], "done": true, "cut": false});
+    assert_eq!(parts.last(), Some(&last));
+    let wrong = format!("{live}(");
+    let wrong = server.raw(Method::GET, &wrong, Body::empty()).await;
+    assert_eq!(wrong.status(), 400);
     let (status, error) = server
         .call(Method::POST, "/projects/p1/git/status", Value::Null)
         .await;

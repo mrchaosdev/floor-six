@@ -9,14 +9,14 @@ use axum::{
     Json,
     body::Bytes,
     extract::{State, rejection::BytesRejection},
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
 use floor_core::{
     problem::Result,
     wire::{
         ApiError, CopyProject, ErrorCode, EventBody, FileText, Folders, Found, GitCommit, GitPaths,
-        Hits, JobState, MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project,
+        Hits, HitsPart, JobState, MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project,
         ProjectRules, PutRules, SaveFile, Saved, TrashEntry, Tree,
     },
 };
@@ -28,13 +28,16 @@ use floor_repo::{
 };
 use floor_team::practice;
 use floor_tools::policy::{Rules, rules_file};
+use futures_util::stream;
 use serde::Deserialize;
 use std::{
+    convert::Infallible,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
 };
+use tokio::sync::mpsc;
 
 type Here = State<Arc<App>>;
 
@@ -155,6 +158,17 @@ pub struct Words {
     word: String,
 }
 
+impl Words {
+    fn search(self) -> Search {
+        Search {
+            words: self.q,
+            regex: self.regex == "1",
+            case: self.case == "1",
+            word: self.word == "1",
+        }
+    }
+}
+
 /// What the person decided for a project.
 pub async fn rules(State(app): Here, Named(id): Named<String>) -> Answer<ProjectRules> {
     let found = work(move || {
@@ -257,14 +271,49 @@ pub async fn search(
     Named(id): Named<String>,
     Asked(asked): Asked<Words>,
 ) -> Answer<Hits> {
-    let wanted = Search {
-        words: asked.q,
-        regex: asked.regex == "1",
-        case: asked.case == "1",
-        word: asked.word == "1",
-    };
+    let wanted = asked.search();
     let hits = work(move || files::search(&app.projects.root(&id)?, &wanted));
     Ok(Json(hits.await?))
+}
+
+/// The same, told while it goes on: one `HitsPart` in every line. It ends when nobody listens any more.
+pub async fn search_live(
+    State(app): Here,
+    Named(id): Named<String>,
+    Asked(asked): Asked<Words>,
+) -> std::result::Result<Response, Failure> {
+    let wanted = asked.search();
+    // What is wrong with the question is said before the answer begins.
+    let (root, wanted) = work(move || {
+        files::can_search(&wanted)?;
+        Ok((app.projects.root(&id)?, wanted))
+    })
+    .await?;
+    let (say, heard) = mpsc::channel::<Bytes>(8);
+    let tell = move |part: HitsPart| {
+        let line = serde_json::to_vec(&part).map(|mut line| {
+            line.push(b'\n');
+            line
+        });
+        line.is_ok_and(|line| say.blocking_send(line.into()).is_ok())
+    };
+    tokio::task::spawn_blocking(move || {
+        let found = files::search_live(&root, &wanted, |hits| {
+            let (done, cut) = (false, false);
+            // Also with nothing new: it is how one learns that the page is gone.
+            tell(HitsPart { hits, done, cut })
+        });
+        let (hits, done) = (Vec::new(), true);
+        if let Ok(cut) = found {
+            tell(HitsPart { hits, done, cut });
+        }
+    });
+    let lines = stream::unfold(heard, |mut heard| async move {
+        let line = heard.recv().await?;
+        Some((Ok::<_, Infallible>(line), heard))
+    });
+    let kind = [(header::CONTENT_TYPE, "application/x-ndjson")];
+    Ok((kind, axum::body::Body::from_stream(lines)).into_response())
 }
 
 /// Does one change to the files of a project and tells every page which ones.
