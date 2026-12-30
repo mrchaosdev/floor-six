@@ -274,7 +274,7 @@ fn door(to: &Path, at: &Path) {
 #[cfg(windows)]
 #[test]
 fn what_locks_cannot_be_changed_from_inside() {
-    let sandbox = locks()[1];
+    let sandbox = *locks().last().unwrap();
     let home = std::env::current_exe()
         .unwrap()
         .with_file_name("weak-sandbox-for-tests");
