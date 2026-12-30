@@ -93,6 +93,9 @@ impl System {
         if made.map_err(failed)? {
             tidy(home, "shell-", &shell);
         }
+        if !has_null(&sid, &shell).map_err(failed)? {
+            return Err(super::super::NO_NULL.into());
+        }
         let node = match node_folder() {
             Some(from) => Some(copy_node(home, &from, who).map_err(failed)?),
             None => None,
@@ -203,9 +206,7 @@ impl System {
             ("APPDATA", settings_of_apps.clone().into()),
             ("LOCALAPPDATA", settings_of_apps.into()),
         ];
-        // Windows refuses an empty list of rights from this crate. This one is a name that nothing asks for.
-        let mut security =
-            SecurityCapabilitiesBuilder::new(&self.sid).with_named(&["floorSixNothing"]);
+        let mut security = nothing(&self.sid);
         if network {
             security = security.with_known(&[
                 KnownCapability::InternetClient,
@@ -217,6 +218,36 @@ impl System {
             shell: self.shell.join("sh.exe"),
         };
         Ok((Way::Container(start), settings))
+    }
+}
+
+/// A container that may do nothing. Windows refuses an empty list of rights from this crate, so there is one in it with a
+/// name that nothing asks for.
+fn nothing(sid: &AppContainerSid) -> SecurityCapabilitiesBuilder {
+    SecurityCapabilitiesBuilder::new(sid).with_named(&["floorSixNothing"])
+}
+
+/// Git, node and most scripts throw things away into this device. Only newer versions of Windows 11 let a container do
+/// that.
+fn has_null(sid: &AppContainerSid, shell: &Path) -> io::Result<bool> {
+    let start = Start {
+        security: nothing(sid).build().map_err(io::Error::other)?,
+        shell: shell.join("sh.exe"),
+    };
+    let settings = [
+        ("FLOOR_LINE", Some("true > /dev/null || exit 7".into())),
+        ("SystemRoot", std::env::var_os("SystemRoot")),
+    ];
+    let settings = settings.into_iter();
+    let settings = settings.filter_map(|(name, value)| Some((name.into(), value?)));
+    let (running, out, errors) = start.start(shell, settings.collect())?;
+    for print in [out, errors].into_iter().flatten() {
+        let _ = io::copy(&mut &print, &mut io::sink());
+    }
+    match running.code.join() {
+        Ok(Some(0)) => Ok(true),
+        Ok(Some(7)) => Ok(false),
+        other => Err(io::Error::other(format!("the shell ended with {other:?}"))),
     }
 }
 

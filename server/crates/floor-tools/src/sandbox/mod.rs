@@ -55,6 +55,11 @@ pub struct Sandbox {
     how: String,
 }
 
+/// Why the container is of no use on some computers.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[doc(hidden)]
+pub const NO_NULL: &str = "This version of Windows does not let a container use the device NUL, which git and node need. Newer versions of Windows 11 do.";
+
 impl Sandbox {
     /// Gets everything ready in `home` and tries it out. The error says why there is no sandbox here.
     pub fn prepare(home: &Path) -> Result<Self, String> {

@@ -5,7 +5,7 @@
 
 use floor_tools::{
     run::{self, Order, Ran},
-    sandbox::{Holder, Sandbox},
+    sandbox::{Holder, NO_NULL, Sandbox},
 };
 use std::{path::Path, sync::LazyLock, time::Duration};
 
@@ -55,6 +55,9 @@ fn closed_programs_fail_at_once() {
 fn a_plain_socket_does_not_get_out_either() {
     let folder = tempfile::tempdir().unwrap();
     for sandbox in both().into_iter().flatten() {
+        if sandbox.how().contains(NO_NULL) {
+            return;
+        }
         assert!(sandbox.blocks_network(), "{}", sandbox.how());
         let line = "node -e \"const s = require('net').connect(9, '192.0.2.1'); s.setTimeout(8000, () => { console.log('waits'); process.exit(3) }); s.on('error', (e) => { console.log(e.code); process.exit(1) })\"";
         let ran = go(Some(sandbox), folder.path(), line, false);
