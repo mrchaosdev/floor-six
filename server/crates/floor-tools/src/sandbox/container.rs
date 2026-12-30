@@ -177,9 +177,14 @@ impl System {
         let mut open: Vec<PathBuf> = vec![folder.into(), temporary.into(), self.shell.clone()];
         self.open_once(folder, "M")?;
         self.open_once(temporary, "M")?;
-        if let Some(git) = home::common_git(folder) {
-            self.open_once(&git, "RX")?;
-            open.push(git);
+        for one in home::around(folder) {
+            self.open_once(&one, "RX")?;
+            open.push(one);
+        }
+        // Beside every copy that an agent gets lies a file that ends the search of node.
+        let last = folder.parent().map(|up| up.join("package.json"));
+        if let Some(last) = last.filter(|last| fs::read(last).is_ok_and(|text| text == LAST)) {
+            self.open_once(&last, "RX")?;
         }
         open.extend(self.node.clone());
         open.extend(self.tools(folder));
@@ -422,6 +427,10 @@ fn node_options() -> &'static str {
         all
     })
 }
+
+/// Node reads the nearest `package.json` of every program, and gives up when that one is somewhere it may not read, such
+/// as in the home folder of the person.
+const LAST: &[u8] = floor_repo::worktree::LAST_PACKAGE.as_bytes();
 
 /// What is needed to start one command.
 pub(crate) struct Start {

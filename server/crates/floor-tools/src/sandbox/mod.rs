@@ -156,6 +156,7 @@ impl Sandbox {
         if hides {
             fs::write(all.join("secret.txt"), "only-for-me").map_err(|error| error.to_string())?;
             for (name, text) in [
+                ("package.json", "{}"),
                 ("trial.cjs", "require('./heard.cjs')"),
                 ("heard.cjs", TRIAL),
             ] {

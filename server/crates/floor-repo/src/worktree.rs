@@ -202,6 +202,10 @@ impl Start {
     }
 }
 
+/// Lies beside the floors. Node looks for a `package.json` all the way up, and what the person has up there must not
+/// change what the project does.
+pub const LAST_PACKAGE: &str = "{}\n";
+
 impl Floors {
     /// In the folder `floors` of `data`, which is made with the first one.
     pub fn new(data: &Path) -> Self {
@@ -254,6 +258,10 @@ impl Floors {
         if self.dir().starts_with(&start.top) {
             // Every floor would hold a copy of all the others.
             return Err(not_ours("The data folder is inside the project."));
+        }
+        let last = self.dir.join("package.json");
+        if !last.exists() {
+            fs::write(last, LAST_PACKAGE)?;
         }
         let floor = self.claim(start, job, agent)?;
         match self.fill(floor.clone()) {
@@ -607,7 +615,8 @@ mod tests {
             floors.remove(&tun).unwrap();
             assert!(everything(root.dir()) == before);
             assert!(floors.list().is_empty());
-            assert_eq!(fs::read_dir(&floors.dir).unwrap().count(), 0);
+            // Only the last `package.json`.
+            assert_eq!(fs::read_dir(&floors.dir).unwrap().count(), 1);
             assert_eq!(git(root.dir(), &["for-each-ref", OURS]), "");
             let list = git(root.dir(), &["worktree", "list", "--porcelain"]);
             assert_eq!(list.matches("worktree ").count(), 1);

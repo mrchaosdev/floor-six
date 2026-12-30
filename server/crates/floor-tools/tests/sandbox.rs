@@ -407,6 +407,49 @@ fn the_tests_of_the_sample_run_inside() {
     }
 }
 
+/// The home folder of many people has a `package.json` that somebody made there by mistake.
+#[test]
+fn a_package_further_up_changes_nothing() {
+    for sandbox in locks() {
+        let all = tempfile::tempdir().unwrap();
+        fs::write(all.path().join("package.json"), r#"{"type":"module"}"#).unwrap();
+        let floors = all.path().join("floors");
+        let folder = floors.join("one");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            floors.join("package.json"),
+            floor_repo::worktree::LAST_PACKAGE,
+        )
+        .unwrap();
+        fs::write(folder.join("a.js"), "console.log(typeof require)").unwrap();
+        let ran = go(Some(sandbox), &folder, "node a.js");
+        assert_eq!(ran.text.trim(), "function");
+    }
+}
+
+/// A project can be one folder of a large repository.
+#[test]
+fn git_works_in_a_part_of_a_copy() {
+    for sandbox in locks() {
+        let all = tempfile::tempdir().unwrap();
+        let (project, floor) = (all.path().join("project"), all.path().join("floor"));
+        fs::create_dir_all(project.join("packages/one")).unwrap();
+        fs::write(project.join("packages/one/a.txt"), "a").unwrap();
+        git(&project, &["init", "-q"]);
+        git(&project, &["add", "."]);
+        git(&project, &["commit", "-qm", "a"]);
+        git(
+            &project,
+            &["worktree", "add", "-q", floor.to_str().unwrap()],
+        );
+        fs::write(floor.join("packages/one/a.txt"), "b").unwrap();
+        let line = "git status --short; echo x > ../../out.txt";
+        let ran = go(Some(sandbox), &floor.join("packages/one"), line);
+        assert!(ran.text.contains(" M a.txt"), "{}", ran.text);
+        assert!(!floor.join("out.txt").exists());
+    }
+}
+
 /// Only on GitHub: on Windows this opens all of cargo and rustup for the container, which can take minutes.
 #[test]
 fn rust_is_built_and_tested_inside() {

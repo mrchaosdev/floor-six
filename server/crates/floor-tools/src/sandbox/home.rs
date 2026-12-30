@@ -55,9 +55,7 @@ fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> O
         return None;
     }
     let mut open = Vec::new();
-    if let Some(git) = common_git(folder) {
-        open.push(git);
-    }
+    open.extend(around(folder));
     let cargo = set("CARGO_HOME").map_or_else(|| home.join(".cargo"), PathBuf::from);
     open.extend(CARGO.iter().map(|name| cargo.join(name)));
     for (name, usual) in TOOLS {
@@ -95,11 +93,21 @@ fn find(home: &Path, folder: &Path, set: impl Fn(&str) -> Option<OsString>) -> O
     Some(Home { hidden: home, open })
 }
 
-/// The repository that a worktree belongs to. Git needs it to say what changed.
-pub(super) fn common_git(folder: &Path) -> Option<PathBuf> {
-    let file = folder.join(".git");
+/// What a worktree needs from outside: the top of it, when `folder` is only a part, and the repository that it belongs
+/// to. Git needs both to say what changed, and tools look for their settings on the way up.
+pub(super) fn around(folder: &Path) -> Vec<PathBuf> {
+    let top = folder.ancestors().find(|up| up.join(".git").exists());
+    let Some((top, git)) = top.and_then(|top| Some((top, common_git(top)?))) else {
+        return Vec::new();
+    };
+    let part = (top != folder).then(|| top.to_path_buf());
+    part.into_iter().chain([git]).collect()
+}
+
+fn common_git(top: &Path) -> Option<PathBuf> {
+    let file = top.join(".git");
     let link = fs::read_to_string(&file).ok()?;
-    let own = real(&folder.join(link.strip_prefix("gitdir:")?.trim())).ok()?;
+    let own = real(&top.join(link.strip_prefix("gitdir:")?.trim())).ok()?;
     let common = fs::read_to_string(own.join("commondir")).ok()?;
     let common = real(&own.join(common.trim())).ok()?;
     // The agent can write the file that leads there. So the repository has to know this worktree as well, in a place
@@ -168,9 +176,14 @@ mod tests {
         }
         let floor = all.join("floor");
         fs::create_dir(&floor).unwrap();
+        let part = floor.join("packages/one");
+        fs::create_dir_all(&part).unwrap();
         let lead = |to: &Path| {
             fs::write(floor.join(".git"), format!("gitdir: {}\n", to.display())).unwrap();
-            common_git(&floor)
+            let git = common_git(&floor);
+            let all: Vec<_> = git.iter().map(|git| [floor.clone(), git.clone()]).collect();
+            assert_eq!(around(&part), all.concat());
+            git
         };
         let own = all.join("mine/.git/worktrees/floor");
         assert_eq!(lead(&own), None);
