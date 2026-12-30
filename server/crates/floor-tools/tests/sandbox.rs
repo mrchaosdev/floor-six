@@ -407,6 +407,27 @@ fn the_tests_of_the_sample_run_inside() {
     }
 }
 
+/// On macOS and Linux only what is in the home folder is hidden, and these are not.
+#[cfg(windows)]
+#[test]
+fn an_agent_does_not_get_into_the_folder_of_another() {
+    let Some(sandbox) = sandbox() else { return };
+    let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    for folder in [&one, &two] {
+        let ran = go(
+            Some(sandbox),
+            folder.path(),
+            "echo mine > own.txt; cat own.txt",
+        );
+        assert_eq!(ran.text, "mine\n");
+    }
+    let there = text(&two.path().join("own.txt"));
+    let line = format!("cat '{there}'; echo theirs > '{there}'");
+    let ran = go(Some(sandbox), one.path(), &line);
+    assert!(!ran.text.contains("mine"), "{}", ran.text);
+    assert_eq!(fs::read(two.path().join("own.txt")).unwrap(), b"mine\n");
+}
+
 /// The home folder of many people has a `package.json` that somebody made there by mistake.
 #[test]
 fn a_package_further_up_changes_nothing() {

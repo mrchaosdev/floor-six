@@ -4,7 +4,7 @@ Lệnh agent chạy (kể cả `npm test`) chỉ được **ghi** vào worktree 
 
 | Hệ | Cách làm | Chặn được | Chưa chặn được | Đã thử chưa |
 |---|---|---|---|---|
-| Windows, khóa mạnh | AppContainer, không cần quyền admin | Ghi ngoài hai thư mục trên; đọc thư mục nhà và dự án của bạn, trừ chỗ để công cụ; mạng; gọi vào `127.0.0.1`, tức cả máy chủ 3AM; sửa chính bộ khóa | Đọc chỗ Windows mở cho mọi ứng dụng (`C:\Windows`, phần lớn `Program Files`); đọc và ghi bản tập của agent khác, vì các agent chung một container | Rồi, trên Windows 11 |
+| Windows, khóa mạnh | AppContainer, không cần quyền admin | Ghi ngoài hai thư mục trên; đọc thư mục nhà và dự án của bạn, trừ chỗ để công cụ; mạng; gọi vào `127.0.0.1`, tức cả máy chủ 3AM; sửa chính bộ khóa | Đọc chỗ Windows mở cho mọi ứng dụng (`C:\Windows`, phần lớn `Program Files`); vài thứ chung của container (tên ống `LOCAL\\`, thư mục riêng mà Windows cấp cho nó), vì các agent chung một container. Bản tập của agent khác thì không đọc, không ghi được | Rồi, trên Windows 11 |
 | Windows, khóa yếu (khi khóa mạnh không chạy; cần Git for Windows) | Chạy ở mức toàn vẹn thấp (Low) | Ghi, xóa, đổi tên ngoài hai thư mục trên, gồm thư mục của bạn và `.git` của dự án; đi vòng qua hard link, junction, `icacls`; sửa chính bộ khóa | Đọc mọi file của bạn; mạng (chỉ dặn, không khóa); ghi vào chỗ khác cũng nhãn Low (`AppData\LocalLow`, thư mục của các agent khác) | Rồi, trên Windows 11 |
 | macOS | `sandbox-exec` | Ghi ngoài hai thư mục trên (trừ vài file trong `/dev`); đọc file trong thư mục nhà, trừ chỗ để công cụ | Đọc file ngoài thư mục nhà; thấy tên file trong thư mục nhà; nhờ chương trình khác đang chạy làm hộ | Rồi, trên máy Mac (Intel) của GitHub, chưa trên máy người dùng |
 | Linux | `bwrap` (phải cài sẵn) | Cả máy chỉ đọc, trừ hai thư mục trên; thư mục nhà bị giấu, chỉ còn chỗ để công cụ | Đọc file ngoài thư mục nhà | Rồi, trên máy Ubuntu của GitHub, chưa trên máy người dùng |
@@ -52,7 +52,7 @@ Các biến kiểm soát từng công cụ tới đâu (với khóa yếu của 
 
 ## Windows: khóa mạnh làm thế nào
 
-**Máy nào có khóa mạnh:** đã chạy được trên Windows 11 bản 26200 và 26300. Windows Server 2022 và 2025 thì không, vì ở đó Windows không cho container dùng thiết bị `NUL` mà git và node cần. Các bản Windows khác chưa thử. Máy không có thì tự dùng khóa yếu, và trang ghi lý do.
+**Máy nào có khóa mạnh:** đã chạy được trên Windows 11 bản 26200 và 26300. Windows Server 2022 và 2025 thì không, vì ở đó Windows không cho container dùng thiết bị `NUL` mà git và node cần. Windows 11 trên chip ARM cũng chưa được: node không chạy trong container ở đó. Các bản Windows khác chưa thử. Vì máy chủ thử của GitHub không có khóa mạnh, các test cho nó chỉ chạy trên máy của người viết. Máy không có thì tự dùng khóa yếu, và trang ghi lý do.
 
 Lúc mở, máy chủ thử khóa mạnh thật: ghi ra ngoài, đọc một file bị giấu, chạy node. Hỏng một bước là chuyển sang khóa yếu, và trang nói rõ đang dùng khóa nào. Code ở `server/crates/floor-tools/src/sandbox/container.rs`.
 
@@ -67,6 +67,7 @@ AppContainer chặn quá tay với công cụ lập trình, nên 3AM mang theo b
 **Những gì 3AM đổi trên máy Windows của bạn**, ngoài thư mục dữ liệu:
 
 - Đăng ký một container tên `floor-six.agents`.
+- Cho container đó quyền **đọc** thư mục `.git` của dự án mà đội đang làm (hiện chỉ là bản tập).
 - Cho container đó quyền **đọc** các thư mục công cụ có trong `PATH`: `.cargo\bin`, thư mục npm toàn cục... Dự án Rust và Go thì thêm `.rustup`, kho gói của cargo, `go`. Danh sách nằm ở `%LOCALAPPDATA%\Packages\floor-six.agents\opened.txt`. Chuyển sang khóa yếu thì các quyền này được rút lại.
 
 Còn vướng:

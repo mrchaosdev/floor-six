@@ -32,7 +32,7 @@ An toàn:
 
 - [x] Chặn mạng trên Windows (S5-6), bằng AppContainer, [không cần quyền admin](dev-sandbox.md)
 - [x] Chặn agent đọc thư mục nhà (S5-2), trừ chỗ để công cụ, trên cả ba hệ. Trên macOS và Linux file ngoài thư mục nhà vẫn đọc được
-- [ ] Mỗi agent một container riêng trên Windows, để không đọc được bản tập của nhau
+- [x] Agent trên Windows không đọc, không ghi được bản tập của nhau
 - [ ] Đường tải mã nguồn BusyBox kèm bản phát hành cho Windows (giấy phép GPL bắt buộc)
 - [x] Chạy thử phần khóa trên macOS và Linux (S5-2), trên máy của GitHub
 - [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3). Đã chạy trên máy của GitHub, còn thử trên một máy Mac của người dùng

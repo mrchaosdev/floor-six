@@ -24,6 +24,7 @@ use std::{
     collections::HashMap,
     ffi::OsString,
     fs::{self, File},
+    hash::{DefaultHasher, Hash, Hasher},
     io::{self, Write},
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock, PoisonError},
@@ -117,11 +118,11 @@ impl System {
     }
 
     /// Opens a folder of a job and all that is in it. Once: what is made in it later is open by itself.
-    fn open_once(&self, folder: &Path, rights: &str) -> io::Result<()> {
+    fn open_once(&self, folder: &Path, to: &str, rights: &str) -> io::Result<()> {
         let made = fs::metadata(folder)?.created()?;
         let mut opened = self.opened.lock().unwrap_or_else(PoisonError::into_inner);
         if opened.get(folder) != Some(&made) {
-            open(self.sid.as_string(), folder, rights)?;
+            open(to, folder, rights)?;
             opened.insert(folder.into(), made);
         }
         Ok(())
@@ -179,16 +180,30 @@ impl System {
             return Err(io::Error::other("A network folder cannot be locked."));
         }
         let mut open: Vec<PathBuf> = vec![folder.into(), temporary.into(), self.shell.clone()];
-        self.open_once(folder, "M")?;
-        self.open_once(temporary, "M")?;
+        // All agents are in the same container, and each of them has a badge for the own folder. Without it they could
+        // read and change what the others do.
+        let mut security = badge(&self.sid, folder);
+        let built = security.clone().build().map_err(io::Error::other)?;
+        let own = &built
+            .caps
+            .first()
+            .ok_or_else(|| io::Error::other("no badge"))?;
+        let (own, everybody) = (own.sid_sddl.as_str(), self.sid.as_string());
+        self.open_once(folder, own, "M")?;
+        self.open_once(temporary, own, "M")?;
         for one in home::around(folder) {
-            self.open_once(&one, "RX")?;
+            let to = if folder.starts_with(&one) {
+                own
+            } else {
+                everybody
+            };
+            self.open_once(&one, to, "RX")?;
             open.push(one);
         }
         // Beside every copy that an agent gets lies a file that ends the search of node.
         let last = folder.parent().map(|up| up.join("package.json"));
         if let Some(last) = last.filter(|last| fs::read(last).is_ok_and(|text| text == LAST)) {
-            self.open_once(&last, "RX")?;
+            self.open_once(&last, everybody, "RX")?;
         }
         open.extend(self.node.clone());
         open.extend(self.tools(folder));
@@ -207,7 +222,6 @@ impl System {
             ("APPDATA", settings_of_apps.clone().into()),
             ("LOCALAPPDATA", settings_of_apps.into()),
         ];
-        let mut security = nothing(&self.sid);
         if network {
             security = security.with_known(&[
                 KnownCapability::InternetClient,
@@ -222,17 +236,20 @@ impl System {
     }
 }
 
-/// A container that may do nothing. Windows refuses an empty list of rights from this crate, so there is one in it with a
-/// name that nothing asks for.
-fn nothing(sid: &AppContainerSid) -> SecurityCapabilitiesBuilder {
-    SecurityCapabilitiesBuilder::new(sid).with_named(&["floorSixNothing"])
+/// A container with only one right, which nothing in Windows asks for. It has a name that belongs to this folder, so a
+/// file can be opened for whoever has it.
+fn badge(sid: &AppContainerSid, folder: &Path) -> SecurityCapabilitiesBuilder {
+    let mut hasher = DefaultHasher::new();
+    plain_name(folder).hash(&mut hasher);
+    let name = format!("floorSix{:016x}", hasher.finish());
+    SecurityCapabilitiesBuilder::new(sid).with_named(&[&name])
 }
 
 /// Git, node and most scripts throw things away into this device. Only newer versions of Windows 11 let a container do
 /// that.
 fn has_null(sid: &AppContainerSid, shell: &Path) -> io::Result<bool> {
     let start = Start {
-        security: nothing(sid).build().map_err(io::Error::other)?,
+        security: badge(sid, shell).build().map_err(io::Error::other)?,
         shell: shell.join("sh.exe"),
     };
     // Without the usual ones, such as LOCALAPPDATA, Windows starts nothing in a container.
