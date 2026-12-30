@@ -355,10 +355,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-core/src/control.rs`
   - Chờ: T4-2
   - Xong khi: tắt chương trình giữa chừng rồi mở lại, chạy tiếp mà không làm lại phần đã xong.
-- [ ] **T4-8 Nhiều việc cùng lúc.** Danh sách việc, mỗi việc một nhóm worktree.
+- [x] **T4-8 Nhiều việc cùng lúc.** Danh sách việc, mỗi việc một nhóm worktree.
   - Vùng: `floor-core/src/jobs.rs`, `src/components/DevJobs/`
   - Chờ: T4-7
   - Xong khi: hai việc trên cùng dự án không lẫn vào nhau.
+  - Xong (2026-12-31): tối đa ba việc, đổi được trong Cài đặt. Test `two_jobs_at_once_in_one_project_stay_apart`: hai việc sửa cùng một dòng thì việc nhận sau bị báo và không file nào của nó vào nửa chừng; nhận riêng file khác vẫn được, trả lại việc này không đụng việc kia.
 - [x] **T4-9 Hồ sơ của mỗi việc.** Đề bài, kế hoạch, bản sửa, test, tiền, ai trả lại vì sao.
   - Vùng: `src/dev/record.ts`, `src/components/DevRecord/`
   - Chờ: T4-5
@@ -507,7 +508,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `server/benches/`
   - Chờ: T4-8
   - Xong khi: có số đo và mức không được tệ hơn ở các lần sau.
-  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, nhưng mở chậm hơn và nghỉ tốn CPU hơn. Chưa có bài đo chạy tự động, chưa đo năm agent, chưa đo Cursor và Antigravity.
+  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, mở nhanh và nghỉ tốn CPU ngang nhau, cả với 20.000 file. Chưa có bài đo chạy tự động, chưa đo năm agent, chưa đo Cursor và Antigravity.
 - [ ] **D8-4 Dùng nó để sửa chính Floor Six.** Mười việc thật trong `TODO.md`.
   - Chờ: S5-7
   - Xong khi: có danh sách chỗ vướng, và ba chỗ nặng nhất đã sửa.

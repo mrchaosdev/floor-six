@@ -79,8 +79,10 @@ impl Fake {
         let name = thread.split_once('/').map_or(thread, |(_, name)| name);
         let role = name.split(':').next().unwrap_or(name);
         let turns = &self.script.turns;
+        // `j2/lead` is only for the second job.
         let turn = turns
-            .get(name)
+            .get(thread)
+            .or_else(|| turns.get(name))
             .or_else(|| turns.get(role))
             .and_then(|turns| turns.get(*at))
             .cloned();

@@ -51,7 +51,7 @@ impl Paces {
         let mut now = lock(&self.now);
         let new = self.file.with_extension("new");
         fs::write(&new, serde_json::to_vec(&wanted).map_err(io::Error::other)?)?;
-        fs::rename(new, &self.file)?;
+        floor_repo::write::rename(&new, &self.file)?;
         *now = wanted;
         Ok(())
     }

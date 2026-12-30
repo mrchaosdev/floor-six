@@ -116,7 +116,7 @@ impl Rules {
             &new,
             serde_json::to_vec_pretty(self).map_err(io::Error::other)?,
         )?;
-        fs::rename(new, file)?;
+        floor_repo::write::rename(&new, file)?;
         Ok(())
     }
 

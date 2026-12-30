@@ -440,6 +440,68 @@ fn two_that_meet_in_a_file_are_told_and_the_second_does_it_again() {
 }
 
 #[test]
+fn two_jobs_at_once_in_one_project_stay_apart() {
+    let round = "Math.round";
+    let script = json!({"turns": {
+        "j1/lead": [planned(&[("one", "a", &[])], false)],
+        "j2/lead": [planned(&[("two", "b", &[])], false)],
+        "coder:one": [edit("src/tax.js", "Math.floor", round), {"say": "Done.", "wait": 3000}],
+        // The same line as the other job, and something of its own.
+        "coder:two": [edit("src/tax.js", "Math.floor", "Math.trunc"), money(), {"say": "Done.", "wait": 3000}],
+    }});
+    let desk = Desk::new(&script);
+    let state = |id: &str| desk.team().store.job(id).unwrap().state;
+    let wait = |what: &dyn Fn() -> bool| {
+        let start = Instant::now();
+        while !what() {
+            assert!(
+                start.elapsed() < Duration::from_secs(180),
+                "{}",
+                desk.troubles()
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let jobs = ["j1", "j2"];
+    for id in jobs {
+        assert_eq!(desk.job(|_| ()).unwrap().id, id);
+        wait(&|| state(id) == JobState::Approval);
+    }
+    let plans = desk.all(|one| match &one.body {
+        EventBody::Plan { plan } => Some(plan.clone()),
+        _ => None,
+    });
+    for (id, plan) in jobs.iter().zip(plans) {
+        desk.team().approve(id, plan).unwrap();
+    }
+    wait(&|| jobs.iter().all(|id| state(id) == JobState::Working));
+    wait(&|| jobs.iter().all(|id| state(id) == JobState::Ready));
+    let changed = |id| {
+        let files = desk.team().diff(id, None).unwrap().files;
+        files.into_iter().map(|file| file.path).collect::<Vec<_>>()
+    };
+    assert_eq!(changed("j1"), ["src/tax.js"]);
+    assert_eq!(changed("j2"), ["src/money.js", "src/tax.js"]);
+
+    desk.team().accept("j1", None).unwrap();
+    // The first one is in the way, and then nothing at all of the second goes in.
+    let error = desk.team().accept("j2", None).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Changed);
+    assert_eq!(desk.git(&["status", "--porcelain"]).trim(), "M src/tax.js");
+    let own = ["src/money.js".to_owned()];
+    desk.team().accept("j2", Some(&own)).unwrap();
+    assert!(desk.file("src/tax.js").contains(round) && tests_pass(&desk.dir));
+    // Taking the first one back leaves the second alone.
+    desk.team().undo("j1").unwrap();
+    assert_eq!(
+        desk.git(&["status", "--porcelain"]).trim(),
+        "M src/money.js"
+    );
+    desk.team().undo("j2").unwrap();
+    assert_eq!(desk.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
 fn a_part_that_breaks_the_tests_of_the_others_goes_back() {
     let script = json!({"turns": {
         "lead": [planned(&[("tax", "src/tax.js", &[]), ("money", "src/money.js", &["tax"])], false)],

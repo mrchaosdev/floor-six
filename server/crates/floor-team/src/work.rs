@@ -93,7 +93,7 @@ impl Record {
         // Never half a record, whenever the program ends.
         let new = folder.join("record.new");
         fs::write(&new, text)?;
-        fs::rename(new, folder.join("record.json"))?;
+        floor_repo::write::rename(&new, &folder.join("record.json"))?;
         Ok(())
     }
 

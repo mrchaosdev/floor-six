@@ -25,7 +25,17 @@ Dự án 50.000 file: mở mất 0,2 tới 0,3 giây, cây file hiện sau 0,4 t
 
 3AM tốn khoảng ba phần mười RAM của VS Code và mở nhanh ngang nhau. Lúc nghỉ 3AM còn tốn CPU hơn một chút. Con số CPU nhảy nhiều theo việc khác của máy: ba lượt đo riêng 3AM lúc máy yên hơn ra 2,6 tới 4,0%.
 
-Sáng cùng ngày, trước khi sửa: 217 MB, 3,9 giây, 11,9%. Với dự án 20.000 file khi đó: 3AM 211 MB, 4,0 giây, 9,1%; VS Code 713 MB, 2,6 giây, 3,0%. Chưa đo lại dự án lớn sau khi sửa.
+Sáng cùng ngày, trước khi sửa: 217 MB, 3,9 giây, 11,9%. Với dự án 20.000 file khi đó: 3AM 211 MB, 4,0 giây, 9,1%; VS Code 713 MB, 2,6 giây, 3,0%.
+
+Dự án 20.000 file, đo lại sau khi sửa (31-12-2026, ba lượt xen kẽ, để yên 60 giây, lấy lượt ở giữa, cùng mở `package.json`):
+
+| | 3AM | VS Code |
+|---|---|---|
+| RAM tổng | **201 MB** | 679 MB |
+| Mở tới lúc dùng được | **2,4 giây** | 2,7 giây |
+| CPU lúc nghỉ, so với một nhân | 2,9% (2,8 tới 4,8) | 2,6% (2,0 tới 4,4) |
+
+Lượt này máy yên hơn lượt ở bảng trên, và người chơi roi trong 3AM đã biết nghỉ khi không ai ngồi máy. CPU hai bên coi như bằng nhau.
 
 - 3AM tính cả một Edge mới mở riêng cho nó (khoảng 97 MB ngoài trang) và PowerShell trong bảng Terminal (22 MB).
 - VS Code 1.151.1, hồ sơ mới, không tiện ích cài thêm, không mở terminal. Có tiện ích thì thường nặng hơn, chưa đo.

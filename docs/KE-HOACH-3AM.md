@@ -70,14 +70,14 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Xem lại cả việc như xem phim, tua nhanh được: mỗi người một hàng, chỗ bị trả lại bấm vào là tới
 - [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
 - [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật
-- [ ] Đổi quần áo, đặt tên cho từng đứa
+- [ ] Đổi quần áo cho từng đứa. Đặt tên thì có rồi: bấm vào người đó, sửa ngay trên tên
 - [x] Tắt hết được bằng một nút, cho người chỉ muốn làm việc (Cài đặt, mục Cho vui, hoặc Ctrl+K)
 
 Luật của phần này: không che việc đang làm, không làm chậm, không giả vờ là roi làm agent nhanh hơn.
 
 ## Chặng 5: đội giỏi hơn
 
-- [ ] Nhiều việc cùng lúc, không lẫn nhau (T4-8)
+- [x] Nhiều việc cùng lúc, không lẫn nhau (T4-8)
 - [ ] Agent mở trang vừa làm, bấm thử, chụp ảnh nộp kèm (T4-14, U2-27)
 - [ ] Tới chỗ định nghĩa, tìm nơi dùng, báo lỗi khi đang gõ (T4-15)
 - [ ] Lập chỉ mục dự án, không giúp gì thì bỏ (T4-16)

@@ -150,7 +150,7 @@ impl Log {
         let _writing = lock(&self.writing);
         let file = self.file();
         if fs::metadata(&file).is_ok_and(|about| about.len() + line.len() as u64 > LARGEST) {
-            fs::rename(&file, self.folder.join("floor-six.old.log"))?;
+            floor_repo::write::rename(&file, &self.folder.join("floor-six.old.log"))?;
         }
         fs::create_dir_all(&self.folder)?;
         // Opened for each line. There are few, and another server may be writing here as well.

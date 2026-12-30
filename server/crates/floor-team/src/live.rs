@@ -574,7 +574,7 @@ impl Live {
         let written = serde_json::to_vec(&marks.all).is_ok_and(|text| {
             let new = folder.join("checkpoints.new");
             fs::write(&new, text)
-                .and_then(|()| fs::rename(new, folder.join(MARKS)))
+                .and_then(|()| floor_repo::write::rename(&new, &folder.join(MARKS)))
                 .is_ok()
         });
         if !written {
