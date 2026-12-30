@@ -17,6 +17,8 @@ const LIVELY = 33, CALM = 1000;
 const UP = 45_000;
 /** Now and then a buffalo comes by, and takes its time. */
 const BUFFALO = 40_000, CROSSING = 11_000, PARTY = 4500;
+/** And now and then a shower. */
+const RAIN = 95_000, SHOWER = 14_000;
 /** This many cracks of yours within this time, and they have had enough. It ends by itself. */
 const PATIENCE = 5, SOON = 12_000, STRIKE = 15_000;
 const SWING = 620, TALK = 2600;
@@ -49,7 +51,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
     cracks.current = [...cracks.current.filter((at) => time - at < SOON), time];
     if (cracks.current.length >= PATIENCE) { cracks.current = []; queue.current = []; setSaid(null); setStrike(true); return; }
     if (queue.current.length > 2) return;
-    queue.current.push({ to: id, crack: true, text: pick(scene.slow), answer: pick(hand.state === "idle" ? scene.asleep : hand.state === "done" ? scene.finished : scene.grumbles) });
+    queue.current.push({ to: id, crack: true, text: pick(scene.slow), answer: pick(hand.state === "idle" ? scene.asleep : hand.state === "done" ? scene.finished : scene.each[id]?.hit ?? scene.grumbles) });
     wake.current();
   }, []);
   const treat = useCallback(() => setStrike(false), []);
@@ -62,7 +64,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
   useEffect(() => {
     const ink = people.current?.getContext("2d"), soil = ground.current?.getContext("2d");
     if (!ink || !soil) return;
-    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, moved = performance.now(), chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, party = -1e5;
+    let live = true, naps = false, frame = 0, rest: ReturnType<typeof setTimeout> | undefined, last = 0, seen = false, sized = "", sown = "", stroll = 2000, moved = performance.now(), chat = 6000, herd = { at: performance.now() + 14_000 - BUFFALO, row: 0 }, rain = performance.now() + 40_000 - RAIN, party = -1e5;
     let art: { night: typeof import("@/scene/night"); city: HTMLImageElement; dev: HTMLCanvasElement } | null = null;
     const boss: Boss = { ...pathOf(now.current.shape, 0), face: "down", step: 0 };
     let hit = { to: "", at: -1e4 }, goal: { y: number; then?: () => void } | null = null, says = { text: "", until: 0 };
@@ -78,7 +80,8 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
         if (seq <= heard) continue;
         heard = seq;
         if (body.kind === "run" && body.run.state === "failed" && body.run.test && agent) queue.current.push({ to: agent, crack: true, text: pick(scene.red), answer: pick(scene.excuses) });
-        if (body.kind === "review" && !body.review.passed) { const to = book!.plan?.parts.find(({ id }) => id === body.review.part)?.agent; if (to) queue.current.push({ to, crack: true, text: pick(scene.back), answer: body.review.round > 1 ? scene.grumbles[0] : scene.sorry }); }
+        if (body.kind === "review" && !body.review.passed) { const to = book!.plan?.parts.find(({ id }) => id === body.review.part)?.agent; if (to) queue.current.push({ to, crack: true, text: pick(scene.back), answer: scene.each[to] ? pick(scene.each[to].back) : body.review.round > 1 ? scene.grumbles[0] : scene.sorry }); }
+        if (body.kind === "review" && body.review.passed) { const by = book!.plan?.parts.find(({ id }) => id === body.review.part)?.agent, mood = by && moods.current.get(by); if (mood) { mood.happy = time; if (scene.each[by]) setSaid({ who: by, text: pick(scene.each[by].done) }); } }
         if (body.kind === "job" && ["ready", "accepted"].includes(body.job.state)) { queue.current = []; says = { text: scene.merged, until: time + 5000 }; party = time; }
       }
       if (!book || isOver(book) || book.job.state === "ready") return;
@@ -133,11 +136,12 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
       if (resting && !goal && swing >= 1) boss.face = "down";
       if (free && !resting && !still && !strike && (chat -= delta) < 0 && hands.length) { chat = 9000 + (turn.current % 4) * 2500; setSaid({ who: hands[Math.floor(Math.random() * hands.length)].id, text: pick(say.bored) }); }
       if (!resting && !still && !strike && time - herd.at > BUFFALO) { herd = { at: time, row: Math.floor(Math.random() * hands.length) }; setTimeout(() => { const near = now.current.hands[herd.row]; if (live && near) setSaid({ who: near.id, text: now.current.words.crew.buffalo }); }, CROSSING * 0.4); }
-      const far = (time - herd.at) / CROSSING;
+      if (!resting && !still && time - rain > RAIN) rain = time;
+      const far = (time - herd.at) / CROSSING, wet = resting || still ? 0 : Math.max(0, Math.min(1, (time - rain) / 1500, (rain + SHOWER - time) / 1500));
       // A window that got smaller does not leave him standing outside.
       boss.y = Math.min(boss.y, pathOf(shape, Math.max(0, hands.length - 1)).y);
       const struck = swing < 1 ? hands.findIndex(({ id }) => id === hit.to) : -1;
-      drawPeople(ink, art.city, art.dev, { shape, hands, moods: moods.current, boss, buffalo: far < 1 && !resting && !still ? { far, row: Math.min(herd.row, hands.length - 1) } : null, party: time - party < PARTY, swing: still && swing < 1 ? 0.6 : swing, struck, says: says.text, asleep: resting && !goal && swing >= 1, strike, time, still, bang: scene.bang });
+      drawPeople(ink, art.city, art.dev, { shape, hands, moods: moods.current, boss, buffalo: far < 1 && !resting && !still ? { far, row: Math.min(herd.row, hands.length - 1) } : null, party: time - party < PARTY, wet, swing: still && swing < 1 ? 0.6 : swing, struck, says: says.text, asleep: resting && !goal && swing >= 1, strike, time, still, bang: scene.bang });
     };
 
     wake.current = () => { if (!live || !naps) return; naps = false; clearTimeout(rest); cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };

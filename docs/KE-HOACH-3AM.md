@@ -7,7 +7,7 @@
 | Lời hứa | Coi là đạt khi | Hiện nay (30-12-2026) |
 |---|---|---|
 | Dễ dùng | 4 trên 5 người mới tự làm xong việc đầu trong 5 phút, không ai chỉ | Chưa có người ngoài nào thử |
-| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | RAM bằng ba phần mười VS Code, nhưng mở chậm hơn 1,4 giây và nghỉ tốn CPU hơn ([số đo](dev-speed.md)). Chưa đo Cursor, Antigravity |
+| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | RAM bằng ba phần mười VS Code, mở nhanh ngang, lúc nghỉ còn tốn CPU hơn một chút ([số đo](dev-speed.md)). Chưa đo Cursor, Antigravity |
 | Vui | Người thử tự khoe ảnh hoặc clip mà không ai nhờ | Có ruộng, có roi, chưa có gì để khoe |
 
 Cả ba đều vô nghĩa nếu đội không làm được trên code thật. Hiện đội chỉ làm trên bản tập, nên chặng 2 là chặng quyết định.
@@ -63,13 +63,13 @@ AI thật, khi chủ dự án có key và muốn thử:
 ## Chặng 4: vui, và có thứ để khoe
 
 - [x] Bắp lớn dần theo tiến độ
-- [ ] Nhận việc xong thì thu hoạch
-- [ ] Mỗi đứa một tính: phản ứng riêng khi xong, khi bị trả lại, khi bị quất
+- [x] Nhận việc xong thì thu hoạch: gốc rạ và một giỏ bắp mỗi hàng
+- [x] Mỗi đứa một tính: câu nói riêng khi xong, khi bị trả lại, khi bị quất
 - [x] Bấm một nút ra ảnh của việc vừa xong. Không lộ code, tên dự án hay key
 - [ ] Clip ngắn của việc vừa xong
 - [ ] Xem lại cả việc như xem phim, tua nhanh được
-- [ ] Bảng cuối ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều
-- [ ] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng tròn
+- [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
+- [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật
 - [ ] Đổi quần áo, đặt tên cho từng đứa
 - [ ] Tắt hết được bằng một nút, cho người chỉ muốn làm việc
 

@@ -23,7 +23,14 @@ export const DESK_EN = {
     label: "A cornfield at night. A developer with a whip keeps an eye on the team.", quiet: "Sound off", loud: "Sound on",
     red: ["Red again?", "Did you run it?"], back: ["Sent back!", "Who approved this?"], slow: ["Hurry up!", "Done yet?", "Just standing there?"], you: ["Boss, your turn!", "Boss? Hello?"], merged: "Merged. Go to sleep.",
     grumbles: ["You're absolutely right!", "Thinking...", "3% context left", "Fixed it (not yet)", "Working on it!"], excuses: ["Works on my machine!", "It was green a minute ago..."], sorry: "Sorry for the confusion", asleep: ["It is 3 am, boss...", "Five more minutes"], finished: ["But I am done!", "It is all green, boss!"],
-    whip: "Crack the whip", play: "Only for fun. Nobody works faster.", tell: (name: string) => `A word to ${name}`, sleeps: "asleep", bang: "CRACK!", strike: "Strike!", strikeText: "The whole field ran into a rate limit. Only for show: the real work goes on.", treat: "Hand out pretend tokens",
+    whip: "Crack the whip", play: "Only for fun. Nobody works faster.",
+    each: {
+      hai: { hit: ["I am the lead here!", "Not in front of the team..."], back: ["I will talk to them.", "My plan was fine!"], done: ["As planned."] },
+      ti: { hit: ["Ow! Faster, I know!", "Already typing!"], back: ["Oops. One second!", "I was too quick again."], done: ["Done! What is next?"] },
+      teo: { hit: ["It was Tủn!", "Works on my machine!"], back: ["The test is wrong, not me.", "Who even reads that file?"], done: ["Good enough. Nap time."] },
+      tun: { hit: ["I am checking it twice...", "Please, not the whip!"], back: ["I knew it... sorry!", "I will write another test."], done: ["Green. I looked three times."] },
+      bom: { hit: ["I only read the code!", "This whip has no tests."], back: ["Told you so."], done: ["Hm. I found nothing. Suspicious."] },
+    } as Record<string, { hit: string[]; back: string[]; done: string[] }>, tell: (name: string) => `A word to ${name}`, sleeps: "asleep", bang: "CRACK!", strike: "Strike!", strikeText: "The whole field ran into a rate limit. Only for show: the real work goes on.", treat: "Hand out pretend tokens",
   },
   problems: { title: "Problems", none: "No problems found.", wait: "Nobody is here to fix it yet.", fix: "Let an agent fix it", fixAll: (n: number) => `Hand out ${n}`, fixThis: "Fix these:", levels: { error: "error", warning: "warning" } },
   git: {
@@ -41,7 +48,7 @@ export const DESK_EN = {
     } as Record<Trust, { name: string; alone: string; asks: string }>,
   },
   status: { git: "To Git", problems: "To the problems", agents: "To the team", working: (n: number) => `${n} at work`, you: "To what waits for you", waiting: (n: number) => `${n} waiting for you`, money: "All jobs of today", today: "Today", board: "All jobs", side: (name: string, hidden: boolean) => `${hidden ? "Show" : "Hide"} the ${name}` },
-  board: { title: "Jobs", none: "No jobs yet.", asks: "Asks you", groups: { mine: "Waiting for you", going: "Running", done: "Done", failed: "Stopped or failed" } },
+  board: { day: "Today in the field", parts: "passed", whipped: (n: number) => (n === 1 ? "1 lash" : `${n} lashes`), most: "Most whipped", dayNote: "The whip comes down when the checker sends something back or a test fails.", title: "Jobs", none: "No jobs yet.", asks: "Asks you", groups: { mine: "Waiting for you", going: "Running", done: "Done", failed: "Stopped or failed" } },
   photo: {
     title: "Picture of the job", what: "Only numbers and the names of the team: no code, no files, not what you asked for.", label: "The team in their field, and what they did in numbers", open: "Picture to share",
     copy: "Copy", copied: "Copied", save: "Save the picture", close: "Close", noCopy: "This browser does not allow copying a picture. Save it instead.", failed: "The picture could not be drawn.", demo: "a recording",
@@ -166,7 +173,14 @@ export const DESK_VI: Desk = {
     label: "Ruộng ngô ban đêm. Một anh dev cầm roi canh cả đội làm việc.", quiet: "Tắt tiếng", loud: "Bật tiếng",
     red: ["Lại đỏ à?", "Chạy thử chưa đấy?"], back: ["Bị trả về kìa!", "Ai duyệt cái này?"], slow: ["Nhanh lên!", "Xong chưa?", "Đứng đó làm gì?"], you: ["Sếp ơi, tới lượt sếp!", "Sếp ơi?"], merged: "Gộp xong. Ngủ thôi.",
     grumbles: ["Bạn hoàn toàn đúng!", "Đang suy nghĩ...", "Context còn 3%", "Sửa xong rồi (chưa)", "Em đang làm mà!"], excuses: ["Trên máy em chạy mà!", "Lúc nãy còn xanh..."], sorry: "Xin lỗi vì nhầm lẫn", asleep: ["3 giờ sáng mà sếp...", "Cho em năm phút"], finished: ["Em xong rồi mà!", "Xanh hết rồi sếp!"],
-    whip: "Quất", play: "Quất cho vui thôi, không ai làm nhanh hơn đâu.", tell: (name) => `Nhắn ${name}`, sleeps: "đang ngủ", bang: "CHÁT!", strike: "Đình công!", strikeText: "Cả ruộng dính rate limit. Diễn thôi, việc thật vẫn chạy.", treat: "Nạp token giả",
+    whip: "Quất", play: "Quất cho vui thôi, không ai làm nhanh hơn đâu.",
+    each: {
+      hai: { hit: ["Anh là trưởng nhóm đấy!", "Đừng quất trước mặt tụi nhỏ..."], back: ["Để anh nói chuyện với nó.", "Kế hoạch anh chuẩn mà!"], done: ["Đúng kế hoạch."] },
+      ti: { hit: ["Ui da! Nhanh ngay đây!", "Em đang gõ mà!"], back: ["Chết, một giây thôi!", "Lại nhanh ẩu rồi."], done: ["Xong! Việc gì nữa?"] },
+      teo: { hit: ["Tại thằng Tủn!", "Trên máy em chạy mà!"], back: ["Test sai chứ em đâu sai.", "Ai đi đọc file đó làm gì?"], done: ["Tạm được rồi. Ngủ thôi."] },
+      tun: { hit: ["Em đang soát lần hai...", "Đừng quất em mà!"], back: ["Biết ngay mà... em xin lỗi!", "Để em viết thêm test."], done: ["Xanh rồi. Em xem ba lần."] },
+      bom: { hit: ["Em chỉ đọc code thôi mà!", "Cây roi này chưa có test."], back: ["Đã bảo rồi mà."], done: ["Hừm. Không thấy lỗi. Đáng ngờ."] },
+    }, tell: (name) => `Nhắn ${name}`, sleeps: "đang ngủ", bang: "CHÁT!", strike: "Đình công!", strikeText: "Cả ruộng dính rate limit. Diễn thôi, việc thật vẫn chạy.", treat: "Nạp token giả",
   },
   problems: { title: "Lỗi", none: "Chưa thấy lỗi nào.", wait: "Chưa có ai để giao sửa.", fix: "Giao cho agent sửa", fixAll: (n) => `Giao ${n} lỗi`, fixThis: "Sửa các lỗi này:", levels: { error: "lỗi", warning: "cảnh báo" } },
   git: {
@@ -184,7 +198,7 @@ export const DESK_VI: Desk = {
     },
   },
   status: { git: "Tới Git", problems: "Tới bảng lỗi", agents: "Tới đội", working: (n) => `${n} đang làm`, you: "Tới chỗ chờ bạn", waiting: (n) => `${n} việc chờ bạn`, money: "Mọi việc hôm nay", today: "Hôm nay", board: "Mọi việc", side: (name, hidden) => `${hidden ? "Hiện" : "Ẩn"} ${name}` },
-  board: { title: "Các việc", none: "Chưa có việc nào.", asks: "Đang hỏi bạn", groups: { mine: "Chờ bạn", going: "Đang chạy", done: "Xong", failed: "Đã dừng hoặc hỏng" } },
+  board: { day: "Hôm nay trên ruộng", parts: "phần đạt", whipped: (n) => `${n} roi`, most: "Trùm ăn roi", dayNote: "Bị người soát trả lại hoặc làm test đỏ thì ăn roi.", title: "Các việc", none: "Chưa có việc nào.", asks: "Đang hỏi bạn", groups: { mine: "Chờ bạn", going: "Đang chạy", done: "Xong", failed: "Đã dừng hoặc hỏng" } },
   photo: {
     title: "Ảnh của việc này", what: "Chỉ có con số và tên của đội: không có code, tên file hay nội dung việc.", label: "Cả đội đứng ở ruộng, và những gì đã làm bằng con số", open: "Ảnh để khoe",
     copy: "Chép ảnh", copied: "Đã chép", save: "Lưu ảnh", close: "Đóng", noCopy: "Trình duyệt không cho chép ảnh. Hãy lưu ảnh.", failed: "Không vẽ được ảnh.", demo: "bản ghi mẫu",

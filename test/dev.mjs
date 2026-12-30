@@ -21,7 +21,8 @@ import { withLines } from "../src/dev/inline.ts";
 import { isWhole, projectAt } from "../src/dev/address.ts";
 import { iconOf } from "../src/dev/icons.ts";
 import { fixOf, fixOfTrouble } from "../src/dev/fix.ts";
-import { bragOf } from "../src/dev/brag.ts";
+import { bragOf, dayOf } from "../src/dev/brag.ts";
+import { isLit, moonOf } from "../src/scene/moon.ts";
 import { guessOf } from "../src/dev/estimate.ts";
 import { GUIDE, guideOf } from "../src/dev/guide.ts";
 import { lineFor, stageOf } from "../src/dev/stage.ts";
@@ -574,6 +575,20 @@ const tests = {
     assert.deepEqual(guessOf([job(3), job(1), job(2, "ready", "b")], mates), { jobs: 3, low: 1, usual: 2, high: 3 });
     assert.deepEqual(guessOf([job(4), job(1), job(2), job(3)], mates), { jobs: 4, low: 1, usual: 2.5, high: 4 });
     assert.equal(guessOf([job(99), ...Array.from({ length: 10 }, () => job(1))], mates).high, 1);
+  },
+  "the day of the team is counted from midnight on, and the moon is the real one"() {
+    const book = (created) => ({
+      job: { created }, plan: { parts: [{ id: "tax", agent: "teo" }] }, files: { teo: { files: [{ added: 4, removed: 1 }] } },
+      reviews: [{ part: "tax", passed: false }, { part: "tax", passed: true }], runs: [{ agent: "ti", test: true, state: "failed" }, { agent: "ti", test: true, state: "passed" }],
+    });
+    const teo = { id: "teo", passed: 1, added: 4, removed: 1, whipped: 1 }, ti = { id: "ti", passed: 0, added: 0, removed: 0, whipped: 1 };
+    assert.deepEqual(dayOf([book(5), book(20)], 10), [teo, ti]);
+    assert.deepEqual(dayOf([book(5)], 10), []);
+    // Full on the 24th of December 2026, new on the 9th.
+    assert.ok(Math.abs(moonOf(Date.UTC(2026, 11, 24, 1, 28)) - 0.5) < 0.03);
+    const near = moonOf(Date.UTC(2026, 11, 9, 0, 52));
+    assert.ok(Math.min(near, 1 - near) < 0.03);
+    assert.deepEqual([isLit(0, 0, 0.5), isLit(0, 0, 0), isLit(0.8, 0, 0.2), isLit(-0.8, 0, 0.2), isLit(-0.8, 0, 0.8)], [true, false, true, false, true]);
   },
   "the picture of a job counts what happened"() {
     const job = (state) => ({ kind: "job", job: { state } });

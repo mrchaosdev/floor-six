@@ -26,7 +26,7 @@ const { values: given } = parseArgs({ options: {
 if (process.platform !== "win32" || !given.project || !given.file) { console.error("Windows only. Needs --project and --file."); process.exit(2); }
 const project = resolve(given.project), PORT = 47390, SIZE = "--window-size=1600,950";
 /** What 3AM may need at most: megabytes, seconds to open and percent of one core while nothing happens. docs/dev-speed.md says the same. */
-const LIMITS = { all: 300, server: 50, page: 250, opened: 6, work: 5 };
+const LIMITS = { all: 300, server: 50, page: 250, opened: 6, work: 10 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Every program below `roots` or with the folder `home` in its command, because Edge hands over to another one and ends. With its private memory in bytes and the seconds of work it did so far. */

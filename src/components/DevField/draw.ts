@@ -1,4 +1,5 @@
 import { COLUMN, chance, corn, drawBang, drawDev, drawHead, drawWhip, type Boss } from "@/scene/night";
+import { isLit, moonOf } from "@/scene/moon";
 import { T } from "@/scene/world";
 import { person, type Role } from "@/team/staff";
 import type { AgentState } from "@/dev/wire";
@@ -9,7 +10,7 @@ export const SKY = 24;
 /** In tiles: where they stand, how far they may walk to the right, and the path that he walks along. */
 const STAND = 0.3, WALK = 0.75, PATH = 1.95;
 
-/** Somebody in the field. `ripe` goes from 0, only just sown, to 4, in the project. `idle` has no job at all. */
+/** Somebody in the field. `ripe` goes from 0, only just sown, over 4, part of the result, to 5, harvested because the person took it. `idle` has no job at all. */
 export type Hand = { id: string; face: Role; ink: string; state: AgentState | "idle"; ripe: number; red: boolean; items: string[] };
 /** What an agent does besides their work: since when they are there, jump, or run for it. */
 export type Mood = { born: number; happy: number; scared: number };
@@ -34,6 +35,7 @@ function plant(ink: CanvasRenderingContext2D, x: number, foot: number, ripe: num
     if (ripe) { fill("#66b04a", -2, -tall + 2, 2, 1); fill("#66b04a", 1, -tall + 3, 2, 1); }
     return;
   }
+  if (ripe > 4) { fill("#8a6a45", 0, -4, 2, 4); fill("#c9a35f", 0, -4, 2, 1); return; }
   const tall = Math.min(most, [0, 0, 11, 16, 20][ripe]);
   corn(ink, Math.round(x), Math.round(foot), tall, false);
   // Green cobs until it is in the project.
@@ -55,8 +57,9 @@ export function paintGround(ink: CanvasRenderingContext2D, shape: Shape, hands: 
   for (let i = 0; i < high / 2; i++) fill(chance(i, 8) > 0.5 ? "#8d6b5e" : "#6b4d46", (PATH + chance(i, 4) * 0.9) * T, sky + chance(i, 6) * high, 2, 1);
   fill("#0d1230", 0, 0, wide + 1, sky);
   for (let i = 0; i < 40; i++) fill(chance(i, 3) > 0.7 ? "#ffffff" : "#8b96d6", chance(i, 1) * wide, chance(i, 2) * sky * 0.7, 1, 1);
-  const moon = wide * 0.5;
-  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 12 && (x - 2) ** 2 + (y + 1) ** 2 > 6) fill("#fff3c4", moon + x, 4 + y, 1, 1);
+  // The same moon as outside.
+  const middle = wide * 0.5, phase = moonOf(Date.now());
+  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y < 12) fill(isLit(x / 3.4, y / 3.4, phase) ? "#fff3c4" : "#262f5c", middle + x, 4 + y, 1, 1);
   for (let x = 0; x < wide / 5; x++) corn(ink, x * 5 + Math.floor(chance(x, 9) * 3), Math.round(sky + 1), 3 + Math.floor(chance(x, 5) * 3), true);
   const words = wordsAt(scale) / scale;
   hands.forEach(({ ripe, red, state }, n) => {
@@ -65,6 +68,8 @@ export function paintGround(ink: CanvasRenderingContext2D, shape: Shape, hands: 
     const shown = state === "stopped" ? -1 : ripe;
     // Behind whoever looks after it.
     for (let i = 0; i < 5; i++) if (shown < 0) fill("#8a6a45", 3 + i * 6.4, top + tall * 0.5, 2, 2); else plant(ink, 3 + i * 6.4, top + tall * 0.56 + (i % 2), shown, tall * 0.56 - 4);
+    // What came off the field, in a basket.
+    if (shown > 4) { const [x, y] = [3, top + tall * 0.56 + 6]; for (let i = 0; i < 6; i++) { fill("#f5c93b", x + 1 + i * 2, y - 8 + (i % 3), 2, 5); fill("#66b04a", x + 1 + i * 2, y - 5 + (i % 3), 1, 2); } fill("#a8683a", x, y - 4, 14, 5); fill("#7d5231", x, y - 2, 14, 1); }
     // A board to read from, on two posts.
     const end = foot - under(shape.row) / scale;
     fill("#7d5231", words + 4, end, 2, foot - end); fill("#7d5231", wide - 9, end, 2, foot - end);
@@ -86,10 +91,11 @@ type Scene = {
   shape: Shape; hands: Hand[]; moods: Map<string, Mood>; boss: Boss; swing: number; struck: number; says: string; asleep: boolean; strike: boolean; time: number; still: boolean; bang: string;
   /** How far the buffalo is across the field, from 0 to 1, and in which row. */
   buffalo: { far: number; row: number } | null; /** Everybody dances. */ party: boolean;
+  /** How hard it rains, from 0 to 1. */ wet: number;
 };
 
 /** Everybody who moves. This lies over the words, so the whip can fly in front of them. */
-export function drawPeople(ink: CanvasRenderingContext2D, city: CanvasImageSource, dev: HTMLCanvasElement, { shape, hands, moods, boss, swing, struck, says, asleep, strike, time, still, bang, buffalo, party }: Scene) {
+export function drawPeople(ink: CanvasRenderingContext2D, city: CanvasImageSource, dev: HTMLCanvasElement, { shape, hands, moods, boss, swing, struck, says, asleep, strike, time, still, bang, buffalo, party, wet }: Scene) {
   const { scale } = shape, CELL = T * scale;
   ink.clearRect(0, 0, shape.width, shape.height);
   ink.save();
@@ -131,6 +137,11 @@ export function drawPeople(ink: CanvasRenderingContext2D, city: CanvasImageSourc
   }
   things.sort((a, b) => a.y - b.y).forEach(({ draw }) => draw());
   if (struck >= 0) drawWhip(ink, boss, spotOf(shape, struck), swing);
+  if (wet) {
+    const [wide, high] = [shape.width / scale, shape.height / scale];
+    ink.fillStyle = "rgba(150,190,255,.45)";
+    for (let i = 0; i < wet * 70; i++) { const y = (chance(i, 1) * high + time * (0.13 + chance(i, 2) * 0.06)) % high; ink.fillRect(Math.round((chance(i, 3) * wide + wide - y * 0.18) % wide), Math.round(y), 1, 4); }
+  }
   ink.restore();
 
   // Letters keep their size, and his stay left of the words where they can.
