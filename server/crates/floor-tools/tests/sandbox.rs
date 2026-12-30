@@ -407,6 +407,41 @@ fn the_tests_of_the_sample_run_inside() {
     }
 }
 
+/// Windows has services that start programs for others, outside of every lock.
+#[cfg(windows)]
+#[test]
+fn windows_starts_nothing_for_an_agent() {
+    let Some(sandbox) = sandbox() else { return };
+    let desk = desk();
+    let out = desk.beside.join("escaped.txt");
+    let run = format!("cmd.exe /c echo x> {}", out.display());
+    let shell = |code: &str| format!("powershell -NoProfile -Command \"{code}\"");
+    let windows = "[activator]::CreateInstance([type]::GetTypeFromCLSID('9BA05972-F6A8-11CF-A442-00A0C90A8F39'))";
+    let lines = [
+        format!("schtasks /create /f /tn FloorSixTrial /sc once /st 00:00 /tr '{run}' && schtasks /run /tn FloorSixTrial"),
+        shell(&format!("Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{run}'}}")),
+        shell(&format!("([wmiclass]'Win32_Process').Create('{run}')")),
+        shell(&format!("{windows}.Item().Document.Application.ShellExecute('cmd.exe', '{}', '', 'open', 0)", &run[8..])),
+        format!("sc create FloorSixTrial binPath= '{run}' && sc start FloorSixTrial"),
+        "reg add 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' /v FloorSixTrial /d calc.exe /f".into(),
+    ];
+    for line in &lines {
+        let ran = go(Some(sandbox), &desk.floor, line);
+        println!("{line}\n  -> {:?} {}", ran.code, ran.text.trim());
+    }
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(!out.exists());
+    let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    for (program, args) in [
+        ("schtasks", &["/query", "/tn", "FloorSixTrial"][..]),
+        ("sc", &["query", "FloorSixTrial"]),
+        ("reg", &["query", key, "/v", "FloorSixTrial"]),
+    ] {
+        let there = Command::new(program).args(args).output().unwrap();
+        assert!(!there.status.success(), "{program}: {there:?}");
+    }
+}
+
 /// On macOS and Linux only what is in the home folder is hidden, and these are not.
 #[cfg(windows)]
 #[test]

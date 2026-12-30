@@ -42,8 +42,8 @@ Các biến kiểm soát từng công cụ tới đâu (với khóa yếu của 
 - **Chưa có người ngoài nào soát bộ khóa này.** Vì vậy đội vẫn chỉ làm trên bản tập (chờ S5-7).
 - macOS: lệnh của agent còn gọi được `127.0.0.1`, tức cả máy chủ Floor Six; thứ giữ máy chủ ở đó chỉ là mã phiên.
 - Thư mục tạm của agent nằm trong `sandbox/temp` của dữ liệu và được dọn khi cũ hơn một ngày, lúc máy chủ mở lại.
-- Windows: chưa thử việc nhờ dịch vụ của hệ điều hành chạy chương trình hộ.
-- Khóa yếu của Windows: chương trình ở mức Low vẫn đọc được Credential Manager của bạn, thử ngày 2026-12-29 với một key giả. Vì vậy 3AM mặc định không nhớ key; key trong bộ nhớ của máy chủ thì mức Low không đọc được. Với khóa mạnh chưa thử riêng chuyện này.
+- Windows, khóa mạnh, thử ngày 2026-12-31 và đều bị chặn: nhờ hệ điều hành chạy hộ (Task Scheduler, WMI, Explorer, dịch vụ mới, mục tự chạy trong registry; có test giữ lại), đọc key đã lưu trong Credential Manager, đọc clipboard, mở địa chỉ bằng trình duyệt của bạn. Khóa yếu chưa thử các cách này.
+- Khóa yếu của Windows: chương trình ở mức Low vẫn đọc được Credential Manager của bạn, thử ngày 2026-12-29 với một key giả. Vì vậy 3AM mặc định không nhớ key; key trong bộ nhớ của máy chủ thì mức Low không đọc được. Khóa mạnh thì không thấy key đó.
 - Khóa yếu của Windows: nếu worktree đã có sẵn một hard link trỏ ra ngoài thì file bên ngoài đó cũng ghi được. Agent không tự tạo được loại này, và git cũng không tạo.
 - `git status` và `git diff` chạy được, `git commit` thì không.
 - Công cụ muốn ghi vào thư mục nhà (cache của cargo, pip...) sẽ lỗi. npm dùng thư mục tạm.
