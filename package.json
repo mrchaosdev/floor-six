@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "weight": "node build/weight.mjs",
     "test": "node test/run.mjs && node test/dev.mjs",
     "3am": "node build/3am.mjs run",
     "3am:try": "node build/3am.mjs try",

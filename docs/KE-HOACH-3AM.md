@@ -50,7 +50,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 
 ## Chặng 3: nhẹ hơn, có số để chứng minh
 
-- [ ] Bài đo chạy tự động, bản nào nặng hơn mức đã đặt thì báo hỏng (D8-3)
+- [ ] Bài đo chạy tự động, bản nào nặng hơn mức đã đặt thì báo hỏng (D8-3). Đã tự động cho dung lượng trang; RAM và CPU còn phải chạy tay `build/measure.mjs --check`
 - [ ] Đo khi mở nhiều giờ liền, và với dự án có `node_modules` lớn
 - [ ] Đo năm agent cùng viết, hiện tối đa ba
 - [x] CPU lúc nghỉ xuống dưới 5% một nhân, trước là 10 tới 17%. Thủ phạm là trang văn phòng cũ vẫn vẽ ngầm phía sau, nay bỏ hẳn khi mở 3AM; cảnh ruộng cũng ngủ khi không ai làm gì

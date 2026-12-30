@@ -57,6 +57,18 @@ Tự đo lại: `node build/measure.mjs --project <thư mục> --file <file>`
 
 Máy chủ 50 MB, trang 250 MB, cả 3AM 300 MB, mở trong 6 giây, nghỉ thì CPU dưới 10% một nhân. Thêm `--check` vào lệnh đo ở trên thì vượt mức sẽ báo hỏng.
 
+## Trang nặng bao nhiêu khi tải về
+
+`npm run weight` đếm sau mỗi lần build, và chạy tự động mỗi khi đẩy lên `main`. Vượt mức là báo hỏng, trang mới không được đưa lên.
+
+| | Đã nén, 31-12-2026 | Mức |
+|---|---|---|
+| Trang đầu | 135 kB | 155 kB |
+| Bàn làm việc 3AM (kể cả phần chung) | 282 kB | 320 kB |
+| Tất cả file, chưa nén | 7,2 MB | 8,3 MB |
+
+Trình soạn thảo, terminal và biểu tượng file tải sau, khi cần tới, nên không nằm trong hai dòng đầu.
+
 ## Chưa đo
 
 Mở nhiều giờ liền, năm agent cùng viết (hiện tối đa ba), dự án thật có `node_modules` lớn, macOS và Linux, và so với Cursor, Antigravity.
