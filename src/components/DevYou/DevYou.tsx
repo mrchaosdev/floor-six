@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { money, useDesk, useOnce, whyOf } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import { fixOfTrouble } from "@/dev/fix";
+import { useSettings } from "@/dev/settings";
 import { lineFor } from "@/dev/stage";
 import { isOver, openAsks } from "@/dev/store";
 import type { Diff, GitStatus } from "@/dev/wire";
@@ -49,6 +50,7 @@ export function DevYou() {
   /** With a result that waits, the box for another job only comes when somebody wants it. */
   const [other, setOther] = useState(false);
   const [photo, setPhoto] = useState(false);
+  const { fun } = useSettings();
   useEffect(() => setOther(false), [book?.job.id, book?.job.state]);
   // A part that came back is news until its writer has handed in something newer.
   const back = over ? [] : book.reviews.filter(({ part, passed, round }) => !passed && !book.reviews.some((one) => one.part === part && one.round > round));
@@ -88,7 +90,7 @@ export function DevYou() {
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
                 {state === "ready" ? <button type="button" disabled={busy} onClick={() => void take()} className="key px-1"><Check size={14} aria-hidden />{left.size ? say.acceptBut(left.size) : say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}
                 {state === "accepted" && project.git?.dirty && !committed ? <button type="button" disabled={busy} onClick={() => void commit()} className="key"><GitCommitHorizontal size={14} aria-hidden />{say.commit}</button> : null}
-                <button type="button" onClick={() => setPhoto(true)} className="soft"><Camera size={13} aria-hidden />{words.photo.open}</button>
+                {fun ? <button type="button" onClick={() => setPhoto(true)} className="soft"><Camera size={13} aria-hidden />{words.photo.open}</button> : null}
               </div>
               {photo ? <DevPhoto book={book} onClose={() => setPhoto(false)} /> : null}
             </div>

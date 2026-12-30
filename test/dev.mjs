@@ -316,7 +316,7 @@ const tests = {
     assert.deepEqual(clean({}), USUAL);
     assert.deepEqual(clean(null), USUAL);
     assert.deepEqual(clean({ tone: "pink", trust: "all", text: 900, code: "13", budget: -1, whip: 1, tab: 4, sound: "yes", shell: 5, news: "all", keys: { palette: "Ctrl+T", nobody: "F4" }, more: 1 }), USUAL);
-    const mine = { ...USUAL, tone: "black", text: 15, budget: null, whip: 0, tab: "4", saves: "soon", shell: "Git Bash", news: ["ask"], people: false, keys: { palette: "F9" } };
+    const mine = { ...USUAL, tone: "black", text: 15, budget: null, whip: 0, tab: "4", saves: "soon", shell: "Git Bash", news: ["ask"], fun: false, people: false, keys: { palette: "F9" } };
     assert.deepEqual(fromFile(fileOf(mine)), mine);
     for (const other of ["", "[]", "null", "{}", JSON.stringify(mine)]) assert.equal(fromFile(other), null, other);
   },

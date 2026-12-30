@@ -1,6 +1,7 @@
 import { useDesk } from "@/dev/desk";
 import type { KeyId } from "@/dev/keys";
 import { hideSide, usePanes, usualPanes } from "@/dev/panes";
+import { setSettings, useSettings } from "@/dev/settings";
 import { isOver, openAsks } from "@/dev/store";
 import type { AskAnswer, ControlAction } from "@/dev/wire";
 import { approvePlan } from "../DevPlan/approve";
@@ -15,6 +16,7 @@ export function useCommands(): Command[] {
   const { book, books, words, link, tell, ask, open, goTo, showDiff, pinned, problems, openNamed, docs } = desk;
   const { keys: say, agents: people, you } = words;
   const { hidden } = usePanes();
+  const { fun } = useSettings();
   const { send } = useSendNotes();
   const all: Command[] = [];
   const add = (id: string, label: string, run: () => void, more: Partial<Command> = {}) => all.push({ id, label, run, ...more });
@@ -60,5 +62,6 @@ export function useCommands(): Command[] {
   if (docs.dirty().length) add("save", say.saveAll(docs.dirty().length), () => { for (const path of docs.dirty()) void docs.save(path).catch(tell); });
   for (const id of ["left", "below", "right"] as const) add(`side ${id}`, words.status.side(words.panes.names[id], hidden.includes(id)), () => hideSide(id));
   add("usual", words.panes.reset, usualPanes);
+  add("fun", fun ? say.plain : say.play, () => setSettings({ fun: !fun }), { also: words.settings.names.fun });
   return all;
 }

@@ -71,7 +71,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
 - [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật
 - [ ] Đổi quần áo, đặt tên cho từng đứa
-- [ ] Tắt hết được bằng một nút, cho người chỉ muốn làm việc
+- [x] Tắt hết được bằng một nút, cho người chỉ muốn làm việc (Cài đặt, mục Cho vui, hoặc Ctrl+K)
 
 Luật của phần này: không che việc đang làm, không làm chậm, không giả vờ là roi làm agent nhanh hơn.
 

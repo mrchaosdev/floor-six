@@ -6,6 +6,7 @@ import { projectAt } from "@/dev/address";
 import type { Link } from "@/dev/client";
 import { isConnected, useMakers } from "@/dev/makers";
 import { paneStyle, usePanes } from "@/dev/panes";
+import { useSettings } from "@/dev/settings";
 import type { CopyProject, GitStatus, Health, OldCopies, Project } from "@/dev/wire";
 import type { Lang } from "@/team/jobs";
 import { DevAsk } from "../DevAsk";
@@ -20,6 +21,7 @@ type Props = { words: DevWords; lang: Lang; link: Link; known: Project[]; onOpen
 /** Which folder to work in, in the same desk as everything after it. Only a real server asks for this: the demo has one project. */
 export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError }: Props) {
   const { open: say } = words;
+  const { fun } = useSettings();
   const [path, setPath] = useState("");
   /** The folder in the list, where a project from the internet goes. */
   const [into, setInto] = useState("");
@@ -139,7 +141,7 @@ export function DevOpen({ words, lang, link, known, onOpen, onPractise, onError 
             {rule(Ban, "text-[var(--red)]", say.never, say.neverList)}
           </div>
         </div>
-        <div className="dev-open-field relative min-h-52 flex-1 border-t"><DevScene book={null} words={words} /></div>
+        {fun ? <div className="dev-open-field relative min-h-52 flex-1 border-t"><DevScene book={null} words={words} /></div> : null}
       </section>
     </main>
   );

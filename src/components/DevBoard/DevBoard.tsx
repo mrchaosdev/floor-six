@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { dayOf } from "@/dev/brag";
 import { ago, money, useDesk } from "@/dev/desk";
 import { callOf, faceOf, inkOf } from "@/dev/faces";
+import { useSettings } from "@/dev/settings";
 import { spentOn, waitsFor, type Book } from "@/dev/store";
 import { Portrait } from "../Portrait";
 import { DevPapers } from "../DevPapers";
@@ -16,6 +17,7 @@ const groupOf = (book: Book): Group => (waitsFor(book) ? "mine" : book.job.state
 export function DevBoard() {
   const { store, book: here, words, lang, chooseJob, goTo } = useDesk();
   const { board: say } = words;
+  const { fun } = useSettings();
   const { data } = useSyncExternalStore(store.subscribe, store.get);
   const all = [...data.jobs].reverse();
   if (!all.length) return <div className="dev-board-none grid h-full place-content-center justify-items-center gap-3 p-4"><p>{say.none}</p><button type="button" onClick={() => goTo("you")} className="key">{words.brief.title}</button></div>;
@@ -39,12 +41,12 @@ export function DevBoard() {
 
   /** Who did what since midnight. Only there when somebody did something. */
   function today() {
-    const days = dayOf(data.jobs, new Date().setHours(0, 0, 0, 0)), agents = data.jobs.flatMap(({ agents }) => agents);
+    const days = dayOf(data.jobs, new Date().setHours(0, 0, 0, 0)).filter(({ passed, added, removed }) => fun || passed + added + removed), agents = data.jobs.flatMap(({ agents }) => agents);
     if (!days.length) return null;
-    const most = Math.max(...days.map(({ whipped }) => whipped));
+    const most = !fun ? 0 : Math.max(...days.map(({ whipped }) => whipped));
     return (
       <section aria-label={say.day} className="dev-board-day mb-2 border-b px-3 pt-1 pb-3">
-        <h3 title={say.dayNote} className="py-1 text-[12px] font-semibold">{say.day}</h3>
+        <h3 title={fun ? say.dayNote : undefined} className="py-1 text-[12px] font-semibold">{say.day}</h3>
         <ul className="grid gap-1">
           {days.map(({ id, passed, added, removed, whipped }) => {
             const who = agents.findLast((agent) => agent.id === id) ?? { id, role: "coder" as const };
@@ -54,7 +56,7 @@ export function DevBoard() {
                 <b className="truncate font-semibold" style={{ color: inkOf(who) }}>{callOf(id, agents)}</b>
                 <span>{passed} {say.parts}</span>
                 <span className="code text-[11px]"><span className="text-[var(--green)]">+{added}</span> <span className="text-[var(--red)]">−{removed}</span></span>
-                <span title={say.dayNote} className={cn("text-right", most > 0 && whipped === most && "bg-[var(--sun)] px-1 font-semibold text-[#14182f]")}>{say.whipped(whipped)}</span>
+                {fun ? <span title={say.dayNote} className={cn("text-right", most > 0 && whipped === most && "bg-[var(--sun)] px-1 font-semibold text-[#14182f]")}>{say.whipped(whipped)}</span> : null}
               </li>
             );
           })}

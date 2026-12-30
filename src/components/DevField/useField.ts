@@ -25,7 +25,7 @@ const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { co
 type Visit = { to: string; crack: boolean; text: string; answer?: string };
 
 /** The life of the field: he walks, cracks the whip and shouts, they talk back. All of it is play, and nothing here reaches the job. */
-export function useField({ ground, people, book, hands, shape, words }: { ground: RefObject<HTMLCanvasElement | null>; people: RefObject<HTMLCanvasElement | null>; book: Book | null; hands: Hand[]; shape: Shape; words: DevWords }) {
+export function useField({ fun, ground, people, book, hands, shape, words }: { fun: boolean; ground: RefObject<HTMLCanvasElement | null>; people: RefObject<HTMLCanvasElement | null>; book: Book | null; hands: Hand[]; shape: Shape; words: DevWords }) {
   const still = useCalm();
   const [said, setSaid] = useState<{ who: string; text: string } | null>(null);
   const [strike, setStrike] = useState(false);
@@ -55,7 +55,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
   }, []);
   const treat = useCallback(() => setStrike(false), []);
   /** Somebody is glad about something, and says so. */
-  const cheer = useCallback((id: string, text: string) => { const mood = moods.current.get(id); if (mood) mood.happy = performance.now(); wake.current(); setSaid({ who: id, text }); }, []);
+  const cheer = useCallback((id: string, text: string) => { if (!settings().fun) return; const mood = moods.current.get(id); if (mood) mood.happy = performance.now(); wake.current(); setSaid({ who: id, text }); }, []);
 
   // Whatever changes on the desk is in the next picture, also when that one was far away.
   useEffect(() => wake.current());
@@ -153,7 +153,7 @@ export function useField({ ground, people, book, hands, shape, words }: { ground
     void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { if (live) { art = { night, city, dev: night.dressDev(city) }; up(); } }, () => { /* No pictures, and the words work all the same. */ });
     frame = requestAnimationFrame(draw);
     return () => { live = false; clearTimeout(rest); cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener("visibilitychange", up); deaf(); };
-  }, []);
+  }, [fun]);
 
   return { said, strike, whip, treat, cheer };
 }

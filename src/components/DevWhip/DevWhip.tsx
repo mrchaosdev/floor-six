@@ -19,7 +19,7 @@ const often = () => (settings().whip || Infinity) * 1000;
 const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = src; });
 
 /** Two people on the edge of the box you write in: `who` works at one end, you stand at the other with the whip. It cracks every few seconds, and when you press it or send something (`sent` counts that). Who wants a plain box has them go. */
-export function DevWhip(all: Strip) { return useSettings().people ? <Two {...all} /> : null; }
+export function DevWhip(all: Strip) { const { fun, people } = useSettings(); return fun && people ? <Two {...all} /> : null; }
 
 type Strip = { who: Pick<Agent, "id" | "role" | "name">; sent?: number };
 function Two({ who, sent = 0 }: Strip) {

@@ -3,10 +3,11 @@ import { Check, CirclePause, Hand as Raised, Hourglass, Lightbulb, LoaderCircle,
 import { cn } from "@/lib/cn";
 import { toggle } from "@/dev/crew";
 import { useDesk } from "@/dev/desk";
-import { callOf, inkOf } from "@/dev/faces";
+import { callOf, faceOf, inkOf } from "@/dev/faces";
 import { setSettings, useSettings } from "@/dev/settings";
 import type { Agent, AgentState, ControlAction, Mate, Skill } from "@/dev/wire";
 import { shortName } from "@/team/cost";
+import { Portrait } from "../Portrait";
 import { DevHand } from "./DevHand";
 import { DevItem } from "./DevItem";
 import { CARRIED, DevShed } from "./DevShed";
@@ -29,13 +30,16 @@ const USUAL = ROLES.map(([id, role]): Mate => ({ id, name: callOf(id), role, mod
 const free = ({ id, name, role, model }: Mate): Agent => ({ id, name, role, model, state: "waiting", part: null, doing: "", waitsFor: [], spend: { input: 0, cached: 0, output: 0, usd: 0 }, skills: [] });
 /** A row is never so low that heads touch, nor so high that the field falls apart. */
 const LOW = 76, HIGH = 124;
+/** The same for the plain list. */
+const FLAT = 62, FULL = 84;
 
-/** The team, in their field. Everybody has a row that grows with their work; press the words for more about them, or the person for the whip. Tools from the shed can be dropped on them. */
+/** The team, in their field. Everybody has a row that grows with their work; press the words for more about them, or the person for the whip. Without the fun it is a plain list. Tools from the shed can be dropped on them. */
 export function DevField() {
   const { book, words, link, tell, ask, crew: { crew, change } } = useDesk();
   const { agents: say, scene, crew: own } = words;
   const { skills, stays, fire } = useTeam();
-  const { sound } = useSettings();
+  const { sound, fun } = useSettings();
+  const sky = fun ? SKY : 0;
   const [ground, people, host] = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null), useRef<HTMLDivElement>(null)];
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const [open, setOpen] = useState<{ id: string; top: number } | null>(null);
@@ -59,10 +63,10 @@ export function DevField() {
     return [...new Set(order)].map((id) => there.find((one) => one.id === id) ?? free(mates.find((one) => one.id === id)!));
   }, [book, mates]);
   const hands = useMemo(() => handsOf(book, agents, (id) => mates.find((mate) => mate.id === id)?.skills ?? []), [book, agents, mates]);
-  const row = Math.max(LOW, Math.min(HIGH, Math.floor((room.height - SKY) / agents.length)));
+  const row = Math.max(fun ? LOW : FLAT, Math.min(fun ? HIGH : FULL, Math.floor((room.height - sky) / agents.length)));
   const scale = scaleFor(room.width, row);
-  const shape: Shape = { width: room.width, height: Math.max(room.height, SKY + row * agents.length), row, scale };
-  const { said, strike, whip, treat, cheer } = useField({ ground, people, book, hands, shape, words });
+  const shape: Shape = { width: room.width, height: Math.max(room.height, sky + row * agents.length), row, scale };
+  const { said, strike, whip, treat, cheer } = useField({ fun, ground, people, book, hands, shape, words });
 
   const over = !isGoing(book);
   const paused = book?.job.state === "paused";
@@ -89,14 +93,14 @@ export function DevField() {
     <section aria-label={say.title} className="dev-field relative flex min-h-0 flex-1 flex-col bg-[#0d1230]">
       <div className="dev-field-head head">
         <h2 className="mr-auto">{say.title}</h2>
-        <button type="button" aria-pressed={sound} onClick={() => setSettings({ sound: !sound })} title={sound ? scene.quiet : scene.loud} aria-label={sound ? scene.quiet : scene.loud} className="icon">{sound ? <Volume2 size={13} /> : <VolumeX size={13} />}</button>
+        {fun ? <button type="button" aria-pressed={sound} onClick={() => setSettings({ sound: !sound })} title={sound ? scene.quiet : scene.loud} aria-label={sound ? scene.quiet : scene.loud} className="icon">{sound ? <Volume2 size={13} /> : <VolumeX size={13} />}</button> : null}
         {over || book.job.state === "approval" ? null : <button type="button" onClick={() => void control(paused ? "resume" : "pause", null)} className="icon" title={paused ? say.resumeAll : say.pauseAll} aria-label={paused ? say.resumeAll : say.pauseAll}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>}
         {over ? null : <button type="button" onClick={() => void stop(null)} className="icon hover:text-[var(--red)]" title={say.stopAllAsk} aria-label={say.stopAllAsk}><Square size={12} fill="currentColor" /></button>}
       </div>
       <div ref={host} onScroll={() => setOpen(null)} className="dev-field-rows min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div style={{ height: shape.height }} className="dev-field-land relative overflow-hidden">
-          <canvas ref={ground} aria-hidden style={layer} className="absolute top-0 left-0" />
-          <ul style={{ paddingTop: SKY }} className="relative">
+          {fun ? <canvas ref={ground} aria-hidden style={layer} className="absolute top-0 left-0" /> : null}
+          <ul style={{ paddingTop: sky }} className="relative">
             {agents.map((agent, n) => {
               const here = works(agent.id), mate = mates.find(({ id }) => id === agent.id);
               const [Sign, look] = SIGNS[agent.state];
@@ -111,24 +115,24 @@ export function DevField() {
               const words = (
                 <>
                   <span className="flex w-full items-center gap-1.5"><b className="shrink-0 text-[14px] font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b>{files.length ? <span className="code ml-auto shrink-0 text-[11px]"><span className="text-[var(--green)]">+{files.reduce((sum, file) => sum + file.added, 0)}</span> <span className="text-[var(--red)]">−{files.reduce((sum, file) => sum + file.removed, 0)}</span></span> : null}</span>
-                  <span className="flex w-full items-center gap-1.5"><span title={full} className={cn("flex min-w-0 items-center gap-1 text-[12px] font-medium", here ? look : "text-[#d8b98f]")}>{here ? <Sign size={12} aria-hidden className="shrink-0" /> : null}<span className="truncate">{state}</span></span>{mate?.skills.length ? <span role="img" aria-label={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} title={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} className="ml-auto flex shrink-0 gap-0.5">{mate.skills.slice(0, 4).map((id) => <DevItem key={id} id={id} />)}</span> : null}</span>
-                  {talks ? <span className="max-w-full truncate text-[12px] font-medium text-white">“{said.text}”</span> : red && agent.state !== "asking" ? <span className="max-w-full truncate text-[12px] text-[#ffb3ad]">{own.red}</span> : <span title={agent.doing} className="max-w-full truncate text-[12px] text-[#c9b3a4]">{agent.doing || (here ? say.roles[agent.role] : `${say.roles[agent.role]}, ${shortName(agent.model)}`)}</span>}
+                  <span className="flex w-full items-center gap-1.5"><span title={full} className={cn("flex min-w-0 items-center gap-1 text-[12px] font-medium", here ? look : fun ? "text-[#d8b98f]" : "text-[var(--dim)]")}>{here ? <Sign size={12} aria-hidden className="shrink-0" /> : null}<span className="truncate">{state}</span></span>{mate?.skills.length ? <span role="img" aria-label={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} title={mate.skills.map((id) => skills.find((one) => one.id === id)?.name ?? id).join(", ")} className="ml-auto flex shrink-0 gap-0.5">{mate.skills.slice(0, 4).map((id) => <DevItem key={id} id={id} />)}</span> : null}</span>
+                  {talks ? <span className="max-w-full truncate text-[12px] font-medium text-white">“{said.text}”</span> : red && agent.state !== "asking" ? <span className="max-w-full truncate text-[12px] text-[#ffb3ad]">{own.red}</span> : <span title={agent.doing} className={cn("max-w-full truncate text-[12px]", fun ? "text-[#c9b3a4]" : "text-[var(--dim)]")}>{agent.doing || (here ? say.roles[agent.role] : `${say.roles[agent.role]}, ${shortName(agent.model)}`)}</span>}
                 </>
               );
               const inside = "flex min-w-0 flex-1 flex-col items-start justify-center gap-px pr-4 pl-1.5 text-left leading-[1.35]";
               return (
-                <li key={agent.id} style={{ height: row }} onDragOver={(event) => { if (mate && event.dataTransfer.types.includes(CARRIED)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(agent.id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver((old) => (old === agent.id ? null : old)); }} onDrop={(event) => drop(event, agent.id)} className={cn("flex hover:bg-[#ffffff0d]", open?.id === agent.id && "bg-[#ffffff17]", aimed === agent.id && "bg-[#ffd84d33] outline-2 -outline-offset-2 outline-[var(--sun)]")}>
-                  <button type="button" onClick={() => whip(agent.id)} style={{ width: wordsAt(scale) }} title={`${scene.whip}. ${scene.play}`} aria-label={`${scene.whip}: ${agent.name}`} className="shrink-0 cursor-crosshair" />
-                  <button type="button" data-hand={agent.id} aria-expanded={open?.id === agent.id} onClick={() => setOpen((old) => (old?.id === agent.id ? null : { id: agent.id, top: Math.max(4, Math.min(30 + SKY + row * n - host.current!.scrollTop, room.height * 0.35)) }))} style={{ paddingBottom: under(row) }} className={inside}>{words}</button>
+                <li key={agent.id} style={{ height: row }} onDragOver={(event) => { if (mate && event.dataTransfer.types.includes(CARRIED)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(agent.id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver((old) => (old === agent.id ? null : old)); }} onDrop={(event) => drop(event, agent.id)} className={cn("flex hover:bg-[#ffffff0d]", !fun && "border-b", open?.id === agent.id && "bg-[#ffffff17]", aimed === agent.id && "bg-[#ffd84d33] outline-2 -outline-offset-2 outline-[var(--sun)]")}>
+                  {fun ? <button type="button" onClick={() => whip(agent.id)} style={{ width: wordsAt(scale) }} title={`${scene.whip}. ${scene.play}`} aria-label={`${scene.whip}: ${agent.name}`} className="shrink-0 cursor-crosshair" /> : <span className="grid w-14 shrink-0 place-items-center"><Portrait id={faceOf(agent)} size={2} off={!here || agent.state === "stopped"} /></span>}
+                  <button type="button" data-hand={agent.id} aria-expanded={open?.id === agent.id} onClick={() => setOpen((old) => (old?.id === agent.id ? null : { id: agent.id, top: Math.max(4, Math.min(30 + sky + row * n - host.current!.scrollTop, room.height * 0.35)) }))} style={{ paddingBottom: fun ? under(row) : 0 }} className={inside}>{words}</button>
                 </li>
               );
             })}
           </ul>
-          <canvas ref={people} role="img" aria-label={scene.label} style={layer} className="pointer-events-none absolute top-0 left-0" />
+          {fun ? <canvas ref={people} role="img" aria-label={scene.label} style={layer} className="pointer-events-none absolute top-0 left-0" /> : null}
         </div>
       </div>
       <DevShed skills={skills} onOpen={setSkill} />
-      {strike ? <div role="status" className="dev-field-strike absolute inset-x-2 bottom-14 z-10 grid gap-2 border border-[var(--sun)] bg-[var(--t0)] p-2.5"><p><b className="font-semibold text-white">{scene.strike}</b> {scene.strikeText}</p><button type="button" onClick={treat} className="key">{scene.treat}</button></div> : null}
+      {strike && fun ? <div role="status" className="dev-field-strike absolute inset-x-2 bottom-14 z-10 grid gap-2 border border-[var(--sun)] bg-[var(--t0)] p-2.5"><p><b className="font-semibold text-white">{scene.strike}</b> {scene.strikeText}</p><button type="button" onClick={treat} className="key">{scene.treat}</button></div> : null}
       {shown && open ? <DevHand key={shown.id} agent={shown} mate={crew?.mates.find(({ id }) => id === shown.id)} skills={skills} top={open.top} working={works(shown.id)} going={!over && works(shown.id) && !["done", "stopped", "failed"].includes(shown.state)} onWhip={() => whip(shown.id)} onStop={() => void stop(shown)} stays={stays(shown.id)} onFire={() => void fire(shown.id, shown.name).then((gone) => { if (gone) setOpen(null); })} onTold={() => setTold(mates.find(({ id }) => id === shown.id) ?? null)} onCheer={(text) => cheer(shown.id, text)} onClose={(back) => { setOpen(null); if (back) host.current?.querySelector<HTMLElement>(`[data-hand="${shown.id}"]`)?.focus(); }} /> : null}
       {skill ? <DevSkill key={skill.id} skill={skill} onOpen={setSkill} onClose={() => setSkill(null)} /> : null}
       {told ? <DevTold mate={told} skills={told.skills.flatMap((id) => skills.find((one) => one.id === id) ?? [])} onClose={() => setTold(null)} /> : null}

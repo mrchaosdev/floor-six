@@ -19,7 +19,7 @@ import { DevTrust } from "../DevTrust";
 const flat = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 type Item = { id: string; name: string; what?: string; /** Other words somebody may look for. */ also?: string; control: ReactNode; changed?: boolean; back?: () => void; /** Needs the whole width. */ whole?: boolean };
 type GroupId = "ai" | "rules" | "look" | "fun" | "editor" | "terminal" | "news" | "keys" | "about";
-type Yes = "sound" | "people" | "guide" | "calm" | "lines" | "blink";
+type Yes = "fun" | "sound" | "people" | "guide" | "calm" | "lines" | "blink";
 
 /** Everything that can be set, by what it is about, each with a way back. */
 export function DevSettings() {
@@ -78,7 +78,7 @@ export function DevSettings() {
       { id: "panes", name: say.names.panes, what: words.panes.how, control: <span className="text-[var(--dim)]">{moved ? say.moved : words.panes.usual}</span>, changed: moved, back: usualPanes },
       yes("calm", say.calmWhat), yes("guide"),
     ] },
-    { id: "fun", sign: Users, items: [yes("people"), pick("whip", (seconds) => (seconds ? say.every(seconds) : say.never), say.whipWhat), yes("sound")] },
+    { id: "fun", sign: Users, items: [yes("fun", say.funWhat), ...(now.fun ? [yes("people"), pick("whip", (seconds) => (seconds ? say.every(seconds) : say.never), say.whipWhat), yes("sound")] : [])] },
     { id: "editor", sign: SquarePen, items: [size("code"), pick("saves", (how) => say.saves[how], say.savesWhat), pick("wrap", (how) => say.wraps[how]), pick("tab", (how) => say.tabs[how] ?? how), yes("lines")] },
     { id: "terminal", sign: SquareTerminal, items: [
       ...(shells.length ? [{ id: "shell", name: say.names.shell, what: say.shellWhat, also: shells.join(" "), control: choice(say.names.shell, [["", say.shellAuto], ...shells.map((one) => [one, one] as const)], now.shell ?? "", (shell) => setSettings({ shell: shell || null })), ...usual("shell") }] : []),
