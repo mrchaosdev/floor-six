@@ -52,6 +52,35 @@ A call that fails answers with a status and an `ApiError`:
 {"latest":"0.2.0","newer":true,"page":"https://github.com/mrchaosdev/floor-six/releases"}
 ```
 
+## Understanding code
+
+Language servers that are already on the computer, for TypeScript and JavaScript, Rust, and Python. Such a program reads the whole project and may run parts of it, so everything but the first two calls gives `notAllowed` until the person said yes for this project. One is started when it is first asked, and ends after ten minutes without a question.
+
+| Call | Sends | Gives |
+|---|---|---|
+| `GET /api/dev/projects/{id}/code` | | `CodeHelp` |
+| `PUT /api/dev/projects/{id}/code` | `PutCodeHelp` | `204`. No also ends what runs |
+| `POST /api/dev/projects/{id}/code/places` | `AskCode` | `CodePlaces`. The first answer may take a minute |
+| `POST /api/dev/projects/{id}/code/check` | `CheckCode` | `CodeProblems`. Gives `notNow` when a newer text came in the meantime |
+
+`notFound` means that there is no language server for the file, or that it ended by itself; its last words are in `detail`.
+
+```json CodeHelp
+{"on":true,"languages":[{"name":"Rust","files":["rs"],"program":null,"install":"rustup component add rust-analyzer"}]}
+```
+
+```json AskCode
+{"path":"src/cart.ts","text":"import { tax } from \"./tax\";\n","line":1,"column":10,"wish":"definition"}
+```
+
+```json CodePlaces
+{"places":[{"path":"src/tax.ts","line":2,"column":17,"text":"export function tax(net: number) {"}],"outside":0}
+```
+
+```json CodeProblems
+{"ready":true,"problems":[{"line":2,"column":45,"text":"Argument of type 'string' is not assignable to parameter of type 'number'.","error":true}]}
+```
+
 ## Projects
 
 | Call | Sends | Gives |

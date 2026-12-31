@@ -15,9 +15,10 @@ use axum::{
 use floor_core::{
     problem::Result,
     wire::{
-        ApiError, CopyProject, ErrorCode, EventBody, FileText, Folders, Found, GitCommit, GitPaths,
-        Hits, HitsPart, JobState, MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project,
-        ProjectRules, PutRules, SaveFile, Saved, TrashEntry, Tree,
+        ApiError, AskCode, CheckCode, CodeHelp, CodePlaces, CodeProblems, CopyProject, ErrorCode,
+        EventBody, FileText, Folders, Found, GitCommit, GitPaths, Hits, HitsPart, JobState,
+        MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project, ProjectRules, PutCodeHelp,
+        PutRules, SaveFile, Saved, TrashEntry, Tree,
     },
 };
 use floor_repo::{
@@ -245,6 +246,46 @@ pub async fn find(
     Asked(asked): Asked<Words>,
 ) -> Answer<Found> {
     let found = work(move || Ok(files::find(&app.projects.root(&id)?, &asked.q)));
+    Ok(Json(found.await?))
+}
+
+pub async fn code(State(app): Here, Named(id): Named<String>) -> Answer<CodeHelp> {
+    let help = work(move || app.code.help(&app.projects.root(&id)?));
+    Ok(Json(help.await?))
+}
+
+pub async fn put_code(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(PutCodeHelp { on }): Body<PutCodeHelp>,
+) -> Done {
+    work(move || app.code.allow(&app.projects.root(&id)?, on)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn code_places(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(asked): Body<AskCode>,
+) -> Answer<CodePlaces> {
+    let found = work(move || {
+        let root = app.projects.root(&id)?;
+        let at = (asked.line, asked.column);
+        app.code
+            .places(&root, &asked.path, &asked.text, at, &asked.wish)
+    });
+    Ok(Json(found.await?))
+}
+
+pub async fn code_check(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(asked): Body<CheckCode>,
+) -> Answer<CodeProblems> {
+    let found = work(move || {
+        let root = app.projects.root(&id)?;
+        app.code.check(&root, &asked.path, &asked.text)
+    });
     Ok(Json(found.await?))
 }
 

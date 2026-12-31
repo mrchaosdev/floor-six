@@ -46,6 +46,46 @@ export type ApiError = { code: ErrorCode,
  */
 message: string, detail: string | null, };
 
+export type CodeHelp = { on: boolean, languages: Array<CodeLanguage>, };
+
+export type CodeLanguage = { name: string, 
+/**
+ * The ends of the names of its files, such as `ts`.
+ */
+files: Array<string>, 
+/**
+ * Nothing when there is none. `install` is the command that gets one.
+ */
+program: string | null, install: string, };
+
+export type PutCodeHelp = { on: boolean, };
+
+export type CodeWish = "definition" | "uses";
+
+export type AskCode = { path: string, text: string, line: number, column: number, wish: CodeWish, };
+
+export type CodePlaces = { places: Array<CodePlace>, 
+/**
+ * How many more are not in the project, such as in the library of the language.
+ */
+outside: number, };
+
+export type CodePlace = { path: string, line: number, column: number, text: string, };
+
+export type CheckCode = { path: string, text: string, };
+
+export type CodeProblems = { 
+/**
+ * It is still reading the project. Ask again later.
+ */
+ready: boolean, problems: Array<CodeProblem>, };
+
+export type CodeProblem = { line: number, column: number, text: string, 
+/**
+ * Otherwise a warning. 
+ */
+error: boolean, };
+
 export type OpenProject = { path: string, };
 
 export type Folders = { path: string, 

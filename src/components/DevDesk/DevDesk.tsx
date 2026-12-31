@@ -12,6 +12,7 @@ import { fixOf, type FixId } from "@/dev/fix";
 import { KEYS, keyName, type KeyId } from "@/dev/keys";
 import { hideSide, paneStyle, usePanes } from "@/dev/panes";
 import { settings, useSettings } from "@/dev/settings";
+import { CodeDesk, wordAt } from "@/dev/code";
 import { goDemo } from "@/dev/door";
 import { openSession } from "@/dev/session";
 import { waitsFor } from "@/dev/store";
@@ -19,7 +20,8 @@ import { EMPTY, closeTab, aboutOf, comparedOf, dropTabs, fileOf, openBeside, ope
 import { nameOf } from "@/dev/tree";
 import { testsIn, type Tested } from "@/dev/tests";
 import { useZoom } from "@/dev/zoom";
-import type { Found, NewNote, Plan, Project } from "@/dev/wire";
+import type { Problem } from "@/dev/problems";
+import type { CodeWish, Found, NewNote, Plan, Project } from "@/dev/wire";
 import type { Director } from "@/team/director";
 import type { Lang } from "@/team/jobs";
 import { DevAlert } from "../DevAlert";
@@ -32,6 +34,7 @@ import { DevOpen } from "../DevOpen";
 import { DevOutput } from "../DevOutput";
 import { DevPanes } from "../DevPanes";
 import { DevProblems } from "../DevProblems";
+import { DevPlaces } from "../DevPlaces";
 import { DevStatus } from "../DevStatus";
 import { DevTabs } from "../DevTabs";
 import { DevTeam } from "../DevTeam";
@@ -129,7 +132,7 @@ export function DevDesk({ director, look, team, onWork }: { director: Director; 
 }
 
 type Work = { mend: RefObject<((id: FixId) => void) | null> } & Pick<Desk, "speakIn" | "lang" | "words" | "project" | "book" | "books" | "tell" | "say" | "chooseJob" | "practise"> & { session: ReturnType<typeof openSession>; jobs: Desk["books"]; keys: boolean; setKeys: (open: boolean) => void; team: boolean; onWork: () => void };
-type Below = "runs" | "problems" | "log";
+type Below = "runs" | "problems" | "places" | "log";
 /** The two pages under the field: the files, and what changed in them. */
 type Shelf = "files" | "git";
 /** Where the keyboard goes for each part. */
@@ -166,7 +169,11 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
   const panes = usePanes();
   const crew = useCrew(session.link, tell);
   const makers = useMakers(session.link, crew.again);
-  const problems = useProblems(book, heard, (agent) => callOf(agent ?? "", book?.agents));
+  const [code] = useState(() => new CodeDesk(session.link, project.id));
+  const known = useSyncExternalStore(code.subscribe, code.get);
+  useEffect(() => { void code.load(); }, [code]);
+  const told = useProblems(book, heard, (agent) => callOf(agent ?? "", book?.agents));
+  const problems = useMemo(() => [...told, ...Object.entries(known.found).flatMap(([path, all]) => all.map(({ line, column, text, error }): Problem => ({ path, line, column, text, level: error ? "error" : "warning", from: code.languageOf(path)?.name ?? "" })))].sort((a, b) => Number(b.level === "error") - Number(a.level === "error")), [told, known.found, code]);
   const addresses = useMemo(() => addressesIn([...Object.values(heard), ...(book?.runs ?? []).map(({ text }) => text)]), [heard, book?.runs]);
   // Notes that were not sent survive a reload. The server may have been started again since, with other jobs under the same names.
   const pins = book && `floor-six-dev-notes:${session.store.get().data.run}:${book.job.id}`;
@@ -193,6 +200,37 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
   }, []);
   const openFile = useCallback<Desk["openFile"]>((path, place) => { if (place) setTarget((old) => ({ path, place, turn: (old?.turn ?? 0) + 1 })); show(`file:${path}`); }, [show]);
 
+  const where = async (wish: CodeWish) => {
+    const about = words.code, at = code.spot?.();
+    if (session.server) return say(words.brief.demo);
+    if (!at) return;
+    await code.load();
+    const language = code.languageOf(at.path);
+    if (!language) return say(about.unknown(nameOf(at.path)));
+    if (!language.program) {
+      if (await ask({ title: about.missing(language.name), text: about.missingText, code: language.install, answers: [{ id: "no", label: about.close }, { id: "copy", label: about.copy, look: "main" }] }) === "copy") void navigator.clipboard.writeText(language.install).then(() => say(about.copied), () => {});
+      // It may be there the next time.
+      return void code.load(true);
+    }
+    try {
+      if (!code.get().help?.on) {
+        if (await ask({ title: about.askTitle(project.name), text: about.what, answers: [{ id: "no", label: words.middle.cancel }, { id: "yes", label: about.yes, look: "main" }] }) !== "yes") return;
+        await code.allow(true);
+      }
+      const name = wordAt(at.text.split("\n")[at.line - 1] ?? "", at.column);
+      let { places, outside } = await code.where(at, wish);
+      const [one] = places, itself = places.length === 1 && one.path === at.path && one.line === at.line;
+      if (wish === "definition" && places.length === 1 && !itself) return openFile(one.path, { line: one.line, column: one.column });
+      // It is defined right here, so what somebody wants to know is who uses it.
+      if (wish === "definition" && itself) ({ places, outside } = await code.where(at, "uses"));
+      if (!places.length) return say(outside ? about.onlyOutside(name) : about.nothing(name));
+      code.show(name, places, outside);
+      setBelow("places");
+      setPanel("terminal");
+      hideSide("below", false);
+    } catch (error) { tell(error); }
+  };
+
   const fix = (id: FixId) => {
     switch (id) {
       case "again": if (book && !wish.text.trim()) setWish({ text: book.job.text, files: [] }); goTo("you"); break;
@@ -208,7 +246,7 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
   useEffect(() => { mend.current = fix; return () => { mend.current = null; }; });
 
   const desk: Desk = {
-    demo: Boolean(session.server), fix, speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
+    demo: Boolean(session.server), fix, speakIn, lang, words, link: session.link, store: session.store, project, docs, tree, book, target, draft, setDraft, whose, diffAt, tell, say, ask, goTo, books, chooseJob, left, setLeft, message, setMessage, committed, onCommit: () => setCommitted(book?.job.state === "accepted"), wish, setWish, problems, code, where: (wish) => void where(wish), addresses, pinned, tested, typed, runTests, open: show, openFile, crew, makers, practise,
     setPinned(change) { if (!pins) return; const next = change(pinnedNow.current); pinnedNow.current = next; setAllPinned((old) => ({ ...old, [pins]: next })); try { if (next.length) localStorage.setItem(pins, JSON.stringify(next)); else localStorage.removeItem(pins); } catch { /* private window */ } },
     heard(terminal, text) {
       const tests = text === null || heard[terminal] === text ? [] : testsIn(text.slice(-400_000));
@@ -294,6 +332,8 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
     mine() { const other = waitsFor(book) ? null : jobs.find((one) => waitsFor(one)); if (other) chooseJob(other.job.id); goTo("you"); },
     search() { show("search"); setTimeout(() => document.querySelector<HTMLInputElement>("[data-part=search]")?.select(), 30); },
     settings: () => show("settings"),
+    definition: () => void where("definition"),
+    uses: () => void where("uses"),
     terminal: () => (document.activeElement?.closest(".dev-terminal") ? goTo("code") : goTo("terminal")),
   };
   useEffect(() => {
@@ -316,10 +356,10 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
 
   const waiting = waitsFor(book);
   const only = (...names: Panel[]) => (names.includes(panel) ? "" : "max-lg:hidden");
-  const names: Record<Below, string> = { runs: words.output.title, problems: words.problems.title, log: words.log.title };
+  const names: Record<Below, string> = { runs: words.output.title, problems: words.problems.title, places: words.code.title, log: words.log.title };
   /** On a wide screen the log has a place of its own, and the other two share one. */
   const heads = (now: Below) => (
-    <span role="group" aria-label={Object.values(names).join(", ")} className="mr-auto flex gap-3">{(["runs", "problems", "log"] as const).map((id) => <button key={id} type="button" aria-pressed={now === id} onClick={() => setBelow(id)} className={cn("flex h-[30px] items-center gap-1 border-b-2 pointer-coarse:h-11", now === id ? "border-[var(--sun)]" : "border-transparent font-normal text-[var(--dim)] hover:text-white", (id === "log") !== (now === "log") && "min-[106.25rem]:hidden", now === "log" && "min-[106.25rem]:border-transparent")}>{names[id]}{id === "problems" && problems.length ? <span className="text-[12px] font-medium text-[var(--red)]">{problems.length}</span> : null}</button>)}</span>
+    <span role="group" aria-label={Object.values(names).join(", ")} className="mr-auto flex gap-3">{(["runs", "problems", ...(known.list ? ["places"] as const : []), "log"] as const).map((id) => <button key={id} type="button" aria-pressed={now === id} onClick={() => setBelow(id)} className={cn("flex h-[30px] items-center gap-1 border-b-2 pointer-coarse:h-11", now === id ? "border-[var(--sun)]" : "border-transparent font-normal text-[var(--dim)] hover:text-white", (id === "log") !== (now === "log") && "min-[106.25rem]:hidden", now === "log" && "min-[106.25rem]:border-transparent")}>{names[id]}{id === "problems" && problems.length ? <span className="text-[12px] font-medium text-[var(--red)]">{problems.length}</span> : null}</button>)}</span>
   );
   /** Both pages stay as you left them, with the line you were typing for a commit. The number is there on either one. */
   const shelves = (
@@ -349,7 +389,7 @@ function Work({ mend, speakIn, lang, words, session, project, book, books, jobs,
         <div className={cn("dev-desk-below relative grid min-h-0 min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:grid-cols-[var(--pane-terminal)_minmax(0,1fr)] lg:border-t min-[106.25rem]:grid-cols-[var(--pane-terminal)_minmax(0,1.1fr)_var(--pane-log)] lg:grid-rows-[minmax(0,1fr)] max-lg:grid-rows-2", only("terminal"), gone("below"))}>
           <DevPanes id="below" words={words} />
           <div className="dev-desk-terminal relative min-h-0 min-w-0"><Suspense fallback={<div className="dev-desk-wait h-full bg-[var(--t1)]" />}><DevTerminal shown /></Suspense><DevPanes id="terminal" words={words} /></div>
-          <div className={cn("dev-desk-runs", cell, below === "log" && "max-[106.25rem]:hidden")}>{below === "problems" ? <DevProblems head={heads("problems")} /> : <DevOutput head={heads("runs")} />}</div>
+          <div className={cn("dev-desk-runs", cell, below === "log" && "max-[106.25rem]:hidden")}>{below === "places" && known.list ? <DevPlaces head={heads("places")} list={known.list} /> : below === "problems" ? <DevProblems head={heads("problems")} /> : <DevOutput head={heads("runs")} />}</div>
           <div className={cn("dev-desk-log relative", cell, below !== "log" && "max-[106.25rem]:hidden")}><DevPanes id="log" words={words} className="max-[106.25rem]:hidden" /><DevLog head={heads("log")} /></div>
         </div>
       </main>

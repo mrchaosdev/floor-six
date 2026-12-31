@@ -51,6 +51,7 @@ export function useCommands(): Command[] {
   for (const one of books) if (one !== book) add(`job ${one.job.id}`, say.job(one.job.text), () => desk.chooseJob(one.job.id), { more: you.states[one.job.state] });
   add("board", words.board.title, () => open("board"), { key: "board" });
   add("search", words.search.title, () => open("search"), { key: "search" });
+  if (!desk.demo && desk.code.spot) { add("definition", words.code.definition, () => desk.where("definition"), { key: "definition" }); add("uses", words.code.uses, () => desk.where("uses"), { key: "uses" }); }
   add("git", "Git", () => goTo("git"), { also: "commit branch" });
   add("terminal", words.terminal.title, () => goTo("terminal"), { key: "terminal" });
   add("files", words.tree.title, () => goTo("files"));

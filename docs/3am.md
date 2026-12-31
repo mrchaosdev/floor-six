@@ -54,6 +54,7 @@ The key is only in memory, so you type it again after each start, and the comman
 - **Open a project:** click its folder in the list, or paste an address from GitHub to get the code into the folder you chose. A folder without git has a button for that.
 - **A job for the team:** write it on the right, with `@` for a file, or take a ready-made one. You approve the plan and take the result. The five steps at the top say where the job is and whether it waits for you.
 - **A few lines:** choose them in a file and press `Ctrl+I`, say what should change, and take it or not. `Ctrl+Z` brings the old ones back.
+- **Where a name comes from:** `Ctrl+B`, or `Ctrl` and a click. `Alt+F7` lists where it is used, and errors show while you type. For TypeScript, JavaScript, Rust and Python, with a language server that is on your computer; 3AM tells you how to get one. It asks before the first use in a project, because such a program may run parts of the code it reads.
 - **A commit:** under Git, tick whole files, or open one and add only some parts of it.
 - **The rules of your project:** write them into `AGENTS.md` in its top folder. The team reads it before every job.
 - **The record:** under Papers of the job, copy everything as Markdown for a pull request.

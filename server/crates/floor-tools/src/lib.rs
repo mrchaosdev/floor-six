@@ -1,6 +1,7 @@
 //! What an agent may use, and the terminal of the person at the keyboard.
 
 pub mod edit;
+pub mod lsp;
 pub mod policy;
 pub mod pty;
 pub mod read;

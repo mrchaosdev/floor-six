@@ -54,6 +54,7 @@ Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của
 - **Mở dự án:** bấm vào thư mục trong danh sách, hoặc dán địa chỉ GitHub để tải code về đúng chỗ đang chọn. Thư mục chưa có git thì có nút tạo.
 - **Giao việc cho đội:** viết ở khung bên phải, gõ `@` để thêm file, hoặc bấm một mẫu có sẵn. Bạn duyệt kế hoạch rồi nhận kết quả. Năm bước ở trên cùng cho biết việc đang tới đâu và có đang chờ bạn không.
 - **Sửa vài dòng:** chọn dòng trong file, bấm `Ctrl+I`, nói cần đổi gì, rồi nhận hoặc bỏ. `Ctrl+Z` trả lại như cũ.
+- **Tên này ở đâu ra:** bấm `Ctrl+B`, hoặc giữ `Ctrl` rồi bấm chuột. `Alt+F7` liệt kê nơi dùng, và lỗi hiện ngay khi đang gõ. Dùng được với TypeScript, JavaScript, Rust và Python, qua language server có sẵn trên máy; thiếu thì 3AM chỉ cách cài. Mỗi dự án nó hỏi bạn một lần, vì chương trình đó có thể chạy vài phần của code nó đọc.
 - **Commit:** ở mục Git, đánh dấu cả file, hoặc mở file ra rồi chỉ thêm vài đoạn.
 - **Luật riêng của dự án:** viết vào `AGENTS.md` ở thư mục gốc. Đội đọc nó trước mỗi việc.
 - **Biên bản:** ở Giấy tờ của việc, chép tất cả thành Markdown để dán vào pull request.

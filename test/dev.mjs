@@ -37,6 +37,7 @@ import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs,
 import { isTest, testsIn } from "../src/dev/tests.ts";
 import { TreeModel } from "../src/dev/tree.ts";
 import { between, report } from "../eval/report.mjs";
+import { CodeDesk, wordAt } from "../src/dev/code.ts";
 import { whichSource } from "../build/busybox.mjs";
 import { icon, taken } from "../build/windows.mjs";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
@@ -675,6 +676,42 @@ const tests = {
   },
   "the source that is published belongs to the BusyBox in the program"() {
     assert.match(whichSource().commit, /^[0-9a-f]{40}$/);
+  },
+  async "errors while typing belong to the last text, and only to files that are open"() {
+    assert.deepEqual([wordAt("const tổng = $a(b);", 8), wordAt("const tổng = $a(b);", 16), wordAt("a  b", 3), wordAt("", 1)], ["tổng", "$a", "", ""]);
+    const asked = [], waiting = [], sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+    let help = { on: false, languages: [{ name: "TypeScript", files: ["ts"], program: "tsc", install: "" }, { name: "Python", files: ["py"], program: null, install: "" }] };
+    const desk = new CodeDesk({ demo: false, call: async (method, path, body) => {
+      asked.push(`${method} ${path}`);
+      if (method === "GET") return help;
+      if (method === "PUT") return undefined;
+      return new Promise((done, fail) => waiting.push({ text: body.text, done, fail }));
+    } }, "p1");
+    const wrong = (text) => ({ ready: true, problems: [{ line: 1, column: 1, text, error: true }] });
+    await desk.load(); await desk.load();
+    assert.deepEqual(asked, ["GET /projects/p1/code"]);
+    desk.check("a.ts", () => "x", 0);
+    await sleep(5);
+    assert.equal(waiting.length, 0, "it asked without a yes");
+    await desk.allow(true);
+    assert.deepEqual([desk.speaks("src/A.TS"), desk.speaks("a.py"), desk.speaks("ts")], [true, false, false]);
+    desk.check("a.ts", () => "old", 0); await sleep(5);
+    desk.check("a.ts", () => "new", 0); await sleep(5);
+    waiting[1].done(wrong("new")); await sleep(1);
+    waiting[0].done(wrong("old")); await sleep(1);
+    assert.deepEqual(desk.get().found["a.ts"].map(({ text }) => text), ["new"]);
+    desk.check("a.ts", () => "late", 0); await sleep(5);
+    desk.forget("a.ts");
+    waiting[2].done(wrong("late")); await sleep(1);
+    assert.deepEqual(desk.get().found, {});
+    desk.check("a.ts", () => "gone", 0); await sleep(5);
+    waiting[3].fail({ code: "notFound", message: "It ended.", detail: null }); await sleep(1);
+    assert.deepEqual([desk.get().broken, desk.speaks("a.ts")], ["It ended.", false]);
+    await desk.allow(true);
+    assert.ok(desk.speaks("a.ts"));
+    const demo = new CodeDesk({ demo: true, call: () => assert.fail("the demo has nobody to ask") }, "p1");
+    await demo.load();
+    assert.equal(demo.speaks("a.ts"), false);
   },
   async "the installers take away what they brought, and nothing else"() {
     const root = new URL("../", import.meta.url), read = (path) => readFile(new URL(path, root), "utf8");

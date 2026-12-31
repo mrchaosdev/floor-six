@@ -882,6 +882,33 @@ async fn a_folder_is_chosen_and_gets_its_git() {
     assert_eq!(status, 400);
 }
 
+#[tokio::test]
+async fn a_language_server_waits_for_a_yes() {
+    let server = server();
+    let (_, project) = server.call(Method::POST, "/practice", Value::Null).await;
+    let at = format!("/projects/{}/code", project["id"].as_str().unwrap());
+    let (status, help) = server.call(Method::GET, &at, Value::Null).await;
+    assert_eq!((status, &help["on"]), (200, &json!(false)));
+    let check = format!("{at}/check");
+    let asked = || {
+        server.call(
+            Method::POST,
+            &check,
+            json!({"path": "README.md", "text": ""}),
+        )
+    };
+    assert_eq!(asked().await.0, 403);
+    let places = json!({"path": "src/tax.js", "text": "", "line": 1, "column": 1, "wish": "uses"});
+    let (status, _) = server
+        .call(Method::POST, &format!("{at}/places"), places)
+        .await;
+    assert_eq!(status, 403);
+    let turned = server.call(Method::PUT, &at, json!({"on": true})).await.0;
+    assert_eq!(turned, 204);
+    // Allowed, but nobody speaks the language of this one.
+    assert_eq!(asked().await.0, 404);
+}
+
 /// Throws everything away for good, and refuses what is named here.
 struct Bucket(&'static str);
 impl Bin for Bucket {
@@ -910,12 +937,14 @@ async fn nothing_stays_behind_when_a_person_leaves() {
     let (_, project) = server.call(Method::POST, "/practice", Value::Null).await;
     let id = project["id"].as_str().unwrap();
     let rules = format!("/projects/{id}/rules");
+    let helped = format!("/projects/{id}/code");
     let (_, crew) = server.call(Method::GET, "/crew", Value::Null).await;
     let mates = json!({"mates": crew["mates"], "skills": crew["skills"]});
     for (path, body) in [
         ("/makers/claude", json!({"key": "k2", "keep": true})),
         ("/makers/own", own),
         ("/pace", json!({"agents": 2, "jobs": 1})),
+        (helped.as_str(), json!({"on": true})),
         ("/limit", json!({"usd": 1.0})),
         ("/crew", mates),
         (

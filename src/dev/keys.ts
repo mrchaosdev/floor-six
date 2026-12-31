@@ -1,5 +1,5 @@
 /** What can be done with one key, and the key it has until you give it another one. */
-export const KEYS = { palette: "Ctrl+K", board: "F4", problem: "F8", mine: "F9", search: "Ctrl+Shift+F", terminal: "Ctrl+`", settings: "Ctrl+," } as const;
+export const KEYS = { palette: "Ctrl+K", board: "F4", problem: "F8", mine: "F9", search: "Ctrl+Shift+F", terminal: "Ctrl+`", settings: "Ctrl+,", definition: "Ctrl+B", uses: "Alt+F7" } as const;
 export type KeyId = keyof typeof KEYS;
 
 type Pressed = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;

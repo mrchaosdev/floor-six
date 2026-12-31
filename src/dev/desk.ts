@@ -12,6 +12,8 @@ import type { Tested } from "./tests";
 import type { CrewDesk } from "./crew";
 import type { FixId } from "./fix";
 import type { MakersDesk } from "./makers";
+import type { CodeDesk } from "./code";
+import type { CodeWish } from "./wire";
 
 export type Question = { title: string; text: string; /** Shown whole, in the font of code. */ code?: string; answers: { id: string; label: string; look?: "main" | "danger" }[] };
 export type Place = { line: number; column?: number };
@@ -79,6 +81,10 @@ export type Desk = {
   wish: { text: string; files: string[] };
   setWish(wish: { text: string; files: string[] }): void;
   problems: Problem[];
+  /** What the language servers know, when the person let them. */
+  code: CodeDesk;
+  /** Goes to where the name at the cursor comes from, or shows everywhere it is used. */
+  where(wish: CodeWish): void;
   /** Websites on this computer that some program said it is serving. */
   addresses: string[];
   /** What a terminal of the person printed since the last command. */

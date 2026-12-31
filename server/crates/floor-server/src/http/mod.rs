@@ -31,7 +31,7 @@ use floor_core::{
 use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, worktree::Floors, write::Bin};
 use floor_team::{DRAFT, Models, Team};
-use floor_tools::{pty::Terminals, sandbox::Holder};
+use floor_tools::{lsp::Speakers, pty::Terminals, sandbox::Holder};
 pub use makers::forget_keys;
 pub use page::Page;
 use reply::{Asked, Failure};
@@ -70,6 +70,8 @@ pub struct App {
     pub events: Arc<Events>,
     pub projects: Arc<Projects>,
     pub terminals: Terminals,
+    /// The language servers.
+    pub code: Speakers,
     pub bin: Box<dyn Bin>,
     pub log: Arc<Log>,
     pub watches: Watches,
@@ -145,6 +147,7 @@ impl App {
             guard,
             page,
             projects,
+            code: Speakers::new(data),
             terminals: Terminals::new(move |id| {
                 told.say(EventBody::TerminalClosed { id: id.into() });
             }),
@@ -229,6 +232,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/entries/move", post(projects::shift))
         .route("/entries/trash", post(projects::trash))
         .route("/search", get(projects::search))
+        .route("/code", get(projects::code).put(projects::put_code))
+        .route("/code/places", post(projects::code_places))
+        .route("/code/check", post(projects::code_check))
         .route("/search/live", get(projects::search_live))
         .route("/change", post(jobs::change))
         .route("/rules", get(projects::rules).put(projects::put_rules))

@@ -98,6 +98,46 @@ wire! {
         pub detail: Option<String>,
     }
 
+    // ---- understanding code ----
+
+    /// Whether a language server may run in this project, and which ones are on this computer.
+    pub struct CodeHelp { pub on: bool, pub languages: Vec<CodeLanguage> }
+
+    pub struct CodeLanguage {
+        pub name: String,
+        /// The ends of the names of its files, such as `ts`.
+        pub files: Vec<String>,
+        /// Nothing when there is none. `install` is the command that gets one.
+        pub program: Option<String>,
+        pub install: String,
+    }
+
+    pub struct PutCodeHelp { pub on: bool }
+
+    pub enum CodeWish { Definition, Uses }
+
+    /// `text` is the file as it is on the screen. Lines and columns begin with 1, and a column counts like a string of the page.
+    pub struct AskCode { pub path: String, pub text: String, pub line: u32, pub column: u32, pub wish: CodeWish }
+
+    pub struct CodePlaces {
+        pub places: Vec<CodePlace>,
+        /// How many more are not in the project, such as in the library of the language.
+        pub outside: u32,
+    }
+
+    /// `text` is the line there.
+    pub struct CodePlace { pub path: String, pub line: u32, pub column: u32, pub text: String }
+
+    pub struct CheckCode { pub path: String, pub text: String }
+
+    pub struct CodeProblems {
+        /// It is still reading the project. Ask again later.
+        pub ready: bool,
+        pub problems: Vec<CodeProblem>,
+    }
+
+    pub struct CodeProblem { pub line: u32, pub column: u32, pub text: String, /** Otherwise a warning. */ pub error: bool }
+
     // ---- the project ----
 
     pub struct OpenProject { pub path: String }

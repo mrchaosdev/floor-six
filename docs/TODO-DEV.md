@@ -385,10 +385,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-tools/src/browser.rs`
   - Chờ: M3-11
   - Xong khi: chỉ mở địa chỉ trên máy, dùng hồ sơ trình duyệt trắng, không đụng tài khoản của người dùng.
-- [ ] **T4-15 Hiểu code.** Tới chỗ định nghĩa, tìm nơi dùng, lỗi khi đang gõ, qua language server có sẵn trên máy.
+- [x] **T4-15 Hiểu code.** Tới chỗ định nghĩa, tìm nơi dùng, lỗi khi đang gõ, qua language server có sẵn trên máy.
   - Vùng: `floor-tools/src/lsp.rs`, `src/components/DevEditor/`
   - Chờ: U2-14
   - Xong khi: chạy với TypeScript, Rust và Python. Máy không có thì trình soạn thảo vẫn dùng bình thường.
+  - Đã có (2026-12-31), thử với TypeScript 7 và 5, rust-analyzer, pyright trên Windows. Mặc định tắt, hỏi riêng từng dự án vì language server có thể chạy code của dự án. Mười phút không ai hỏi thì tự tắt: rust-analyzer đo được khoảng 240 tới 560 MB với một dự án hai file.
 - [ ] **T4-16 Lập chỉ mục dự án.** Để agent tìm đúng file nhanh, lưu trên máy.
   - Vùng: `floor-repo/src/index.rs`
   - Chờ: R1-11

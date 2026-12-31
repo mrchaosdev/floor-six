@@ -10,6 +10,7 @@ import { SHELLS } from "@/dev/shells";
 import type { Health } from "@/dev/wire";
 import { DevAbout } from "../DevAbout";
 import { DevCarry } from "../DevCarry";
+import { DevCode } from "../DevCode";
 import { DevLimit } from "../DevLimit";
 import { DevMakers } from "../DevMakers";
 import { DevPace } from "../DevPace";
@@ -79,7 +80,7 @@ export function DevSettings() {
       yes("calm", say.calmWhat), yes("guide"),
     ] },
     { id: "fun", sign: Users, items: [yes("fun", say.funWhat), ...(now.fun ? [yes("people"), pick("whip", (seconds) => (seconds ? say.every(seconds) : say.never), say.whipWhat), yes("sound")] : [])] },
-    { id: "editor", sign: SquarePen, items: [size("code"), pick("saves", (how) => say.saves[how], say.savesWhat), pick("wrap", (how) => say.wraps[how]), pick("tab", (how) => say.tabs[how] ?? how), yes("lines")] },
+    { id: "editor", sign: SquarePen, items: [size("code"), pick("saves", (how) => say.saves[how], say.savesWhat), pick("wrap", (how) => say.wraps[how]), pick("tab", (how) => say.tabs[how] ?? how), yes("lines"), ...real({ id: "code", name: words.code.name(project.name), also: "language server TypeScript Rust Python rust-analyzer pyright", control: <DevCode />, whole: true })] },
     { id: "terminal", sign: SquareTerminal, items: [
       ...(shells.length ? [{ id: "shell", name: say.names.shell, what: say.shellWhat, also: shells.join(" "), control: choice(say.names.shell, [["", say.shellAuto], ...shells.map((one) => [one, one] as const)], now.shell ?? "", (shell) => setSettings({ shell: shell || null })), ...usual("shell") }] : []),
       pick("history", (lines) => new Intl.NumberFormat(lang).format(lines), say.historyWhat), yes("blink"),

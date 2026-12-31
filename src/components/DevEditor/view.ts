@@ -2,7 +2,7 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } 
 import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Annotation, Compartment, EditorState, StateEffect, StateField, Text, Transaction, type Extension } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField, Text, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, showTooltip, lineNumbers, rectangularSelection, type DecorationSet } from "@codemirror/view";
 import type { Docs } from "@/dev/docs";
 import { COLORS } from "@/dev/paint";
@@ -126,7 +126,7 @@ const barOf = (picks: Pick[]) => () => {
   return { dom };
 };
 
-type Hooks = { docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void; /** They want these lines changed. */ onInline: () => boolean; /** What can be done with the words that are chosen, on a small bar next to them. */ picks: Pick[] };
+type Hooks = { /** Ctrl and a click goes to where a name comes from. Nothing leaves Ctrl to the editor, which puts one more cursor there. */ onFollow: (() => void) | null; docs: Docs; path: string; label: string; phrases: Record<string, string>; looks: Looks; onSpot: (spot: Spot) => void; /** The person changed something, in this half of the screen. */ onWrite: () => void; /** They want these lines changed. */ onInline: () => boolean; /** What can be done with the words that are chosen, on a small bar next to them. */ picks: Pick[] };
 
 const spotOf = (state: EditorState): Spot => {
   const { main, ranges } = state.selection;
@@ -135,12 +135,23 @@ const spotOf = (state: EditorState): Spot => {
 };
 
 /** Puts a file on the screen, the way it was left. */
-export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite, onInline, picks }: Hooks) {
+export function showFile(parent: HTMLElement, { docs, path, label, phrases, looks: look, onSpot, onWrite, onInline, onFollow, picks }: Hooks) {
   const doc = docs.get(path)!;
   const create = barOf(picks);
   const mine: Extension = [
     picks.length ? showTooltip.compute(["selection"], ({ selection: { main, ranges } }) => (main.empty || ranges.length > 1 ? null : { pos: main.head, above: main.head < main.anchor, create })) : [],
     keymap.of([{ key: "Mod-i", run: onInline }]),
+    onFollow ? Prec.high(EditorView.domEventHandlers({
+      mousedown(event, view) {
+        const at = event.button === 0 && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey ? view.posAtCoords({ x: event.clientX, y: event.clientY }) : null;
+        if (at === null) return false;
+        event.preventDefault();
+        view.dispatch({ selection: { anchor: at } });
+        view.focus();
+        onFollow();
+        return true;
+      },
+    })) : [],
     EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
@@ -200,6 +211,7 @@ export function showFile(parent: HTMLElement, { docs, path, label, phrases, look
       view.focus();
       return true;
     },
+    spot() { const { line, column } = spotOf(view.state); return { line, column }; },
     mark(all: Wrong[]) { view.dispatch({ effects: setWrong.of(all) }); },
     go(line: number, column = 1) {
       const row = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)));

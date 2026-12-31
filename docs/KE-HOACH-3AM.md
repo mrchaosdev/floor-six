@@ -80,7 +80,7 @@ Luật của phần này: không che việc đang làm, không làm chậm, khô
 
 - [x] Nhiều việc cùng lúc, không lẫn nhau (T4-8)
 - [ ] Agent mở trang vừa làm, bấm thử, chụp ảnh nộp kèm (T4-14, U2-27)
-- [ ] Tới chỗ định nghĩa, tìm nơi dùng, báo lỗi khi đang gõ (T4-15)
+- [x] Tới chỗ định nghĩa, tìm nơi dùng, báo lỗi khi đang gõ (T4-15)
 - [ ] Lập chỉ mục dự án, không giúp gì thì bỏ (T4-16)
 - [ ] Nối công cụ ngoài qua MCP, mặc định tắt (T4-13)
 - [x] Bộ chấm 20 việc code thật (D8-1): [cách dùng](../eval/README.md). Mới chạy với câu trả lời soạn sẵn, chưa chạy với AI thật

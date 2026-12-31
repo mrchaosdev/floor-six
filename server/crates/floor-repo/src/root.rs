@@ -147,6 +147,13 @@ impl Root {
         self.inside(place).map(drop)
     }
 
+    /// What the page calls this file, when it is one of the project.
+    pub fn name(&self, file: &Path) -> Option<String> {
+        let real = self.inside(file).ok()?;
+        let name = real.strip_prefix(&self.dir).ok()?;
+        Some(name.to_string_lossy().replace('\\', "/"))
+    }
+
     /// Something that is there, for reading it. Links are followed as long as they stay in the project.
     pub fn real(&self, path: &str) -> Result<PathBuf> {
         let clean = clean(path)?;

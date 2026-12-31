@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { openSearchPanel } from "@codemirror/search";
 import { Eye, Save, Search, WandSparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -8,6 +8,8 @@ import { isOver } from "@/dev/store";
 import { nameOf } from "@/dev/tree";
 import { settings, useSettings } from "@/dev/settings";
 import type { Lines } from "@/dev/inline";
+import { KEYS } from "@/dev/keys";
+import type { CodeWish } from "@/dev/wire";
 import { DevInline } from "../DevInline";
 import { DevPicture } from "../DevPicture";
 import { canPreview } from "../DevPreview";
@@ -19,7 +21,7 @@ const SOON = 1000;
 
 /** One file to write in. */
 export default function DevEditor({ path, active }: { path: string; active: boolean }) {
-  const { docs, words, target, tell, open, ask, problems, tested, book, link, project, wish, setWish, goTo } = useDesk();
+  const { docs, words, target, tell, open, ask, problems, tested, book, link, project, wish, setWish, goTo, code: helper, where } = useDesk();
   const { editor: say } = words;
   const doc = useDoc(docs, path);
   const host = useRef<HTMLDivElement>(null);
@@ -42,8 +44,26 @@ export default function DevEditor({ path, active }: { path: string; active: bool
     if (settings().saves !== "soon") return;
     timer.current = setTimeout(() => { const now = docs.get(path); if (now?.saving) soon(); else if (now?.dirty && !now.clash) void docs.save(path).catch(tell); }, SOON);
   };
+  const { help, busy, broken } = useSyncExternalStore(helper.subscribe, helper.get);
+  const speaks = helper.speaks(path);
+  const look = (wait?: number) => helper.check(path, () => shown.current?.view.state.doc.toString() ?? docs.now(path), wait);
   const written = useRef(soon);
-  written.current = soon;
+  written.current = () => { soon(); look(); };
+  // What is wrong is only known of files that are open.
+  useEffect(() => { if (!ready || !speaks) return; look(0); return () => helper.forget(path); }, [helper, path, ready, speaks, help, broken]);
+  useEffect(() => { if (ready && doc?.turn) look(); }, [doc?.turn]);
+  /** Asked for with a key or with Ctrl and the mouse, from the half of the screen that was used last. */
+  const going = useRef(where);
+  going.current = where;
+  useEffect(() => {
+    const box = host.current;
+    if (!ready || !box) return;
+    const spot = () => ({ path, text: shown.current?.view.state.doc.toString() ?? "", ...(shown.current?.spot() ?? { line: 1, column: 1 }) });
+    const take = () => { helper.spot = spot; };
+    if (active || !helper.spot) take();
+    box.addEventListener("focusin", take);
+    return () => { box.removeEventListener("focusin", take); if (helper.spot === spot) helper.spot = null; };
+  }, [helper, path, ready, active]);
   useEffect(() => { shown.current?.look(looks); }, [wrap, lines, tab]);
   // What was written before it was turned on goes along.
   useEffect(() => { if (saves === "soon") written.current(); }, [saves]);
@@ -54,15 +74,16 @@ export default function DevEditor({ path, active }: { path: string; active: bool
   useEffect(() => {
     if (!ready || !host.current) return;
     let live = true;
-    const one = showFile(host.current, { docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: !project.team ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, ...(link.demo ? [] : [{ id: "hand", label: say.hand, run: () => hands.current() }])] });
+    const asked = link.demo || !helper.languageOf(path) ? null : (wish: CodeWish) => going.current(wish);
+    const one = showFile(host.current, { onFollow: asked && (() => asked("definition")), docs, path, label: say.label(nameOf(path)), phrases: say.phrases, looks, onSpot: setSpot, onWrite: () => written.current(), onInline: () => inlined.current(), picks: [...(asked ? [{ id: "definition", label: words.code.definition, key: settings().keys.definition ?? KEYS.definition, run: () => asked("definition") }, { id: "uses", label: words.code.uses, key: settings().keys.uses ?? KEYS.uses, run: () => asked("uses") }] : []), ...(!project.team ? [] : [{ id: "inline", label: say.inline, key: "Ctrl+I", run: () => inlined.current() }, ...(link.demo ? [] : [{ id: "hand", label: say.hand, run: () => hands.current() }])])] });
     shown.current = one;
     void languageOf(path).then((found) => { if (live) { setName(found?.name ?? ""); one.speak(found?.support ?? []); } });
     return () => { live = false; one.close(); shown.current = null; };
-  }, [docs, path, ready, say]);
+  }, [docs, path, ready, say, Boolean(help)]);
 
   useEffect(() => { shown.current?.follow(); }, [doc?.turn]);
   // Only what the terminal of the person said: the team works on copies, where the lines may be others.
-  const wrong = JSON.stringify(problems.filter((one) => one.from === "terminal" && (one.path === path || one.path.endsWith(`/${path}`))).map(({ line, text }) => { const got = tested?.tests.find(({ name }) => name === text)?.got; return { line, text: got ? words.output.got(...got) : text }; }));
+  const wrong = JSON.stringify(problems.filter((one) => (one.from === "terminal" && (one.path === path || one.path.endsWith(`/${path}`))) || (one.path === path && one.from === helper.languageOf(path)?.name)).map(({ line, text }) => { const got = tested?.tests.find(({ name }) => name === text)?.got; return { line, text: got ? words.output.got(...got) : text }; }));
   useEffect(() => { if (ready) shown.current?.mark(JSON.parse(wrong)); }, [wrong, ready, say]);
   // Only where the person asked to go, and only once.
   const went = useRef(0);
@@ -112,6 +133,7 @@ export default function DevEditor({ path, active }: { path: string; active: bool
         {spot?.cursors === 1 ? <button type="button" onClick={startInline} title={say.inlineWhat} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><WandSparkles size={12} aria-hidden />{say.inline}</button> : null}
         <button type="button" onClick={() => { const view = shown.current?.view; if (view) openSearchPanel(view); }} className="flex items-center gap-1 hover:text-white"><Search size={12} aria-hidden />{say.find}</button>
         {doc.dirty ? <button type="button" disabled={doc.saving} onClick={() => void docs.save(path).catch(tell)} className="flex items-center gap-1 text-[var(--sun)] hover:text-white"><Save size={12} aria-hidden />{doc.saving ? say.saving : say.save}</button> : null}
+        {busy ? <span role="status">{words.code.busy}</span> : null}
         {spot ? <span className="tabular-nums max-sm:hidden">{spot.cursors > 1 ? say.cursors(spot.cursors) : spot.chosen ? say.chosen(spot.chosen) : say.place(spot.line, spot.column)}</span> : null}
         <span className="uppercase max-sm:hidden">{doc.eol}</span>
         {name ? <span className="max-sm:hidden">{name}</span> : null}

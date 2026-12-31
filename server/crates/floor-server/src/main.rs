@@ -262,6 +262,7 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
                 team.leave(PATIENCE);
             }
             app.terminals.close_all();
+            app.code.close_all();
         })
         .await;
         let _ = timeout(PATIENCE, server).await;

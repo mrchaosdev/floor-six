@@ -472,6 +472,7 @@ version = "0.1.0"
 dependencies = [
  "floor-core",
  "floor-repo",
+ "percent-encoding",
  "portable-pty",
  "rappct",
  "regex",

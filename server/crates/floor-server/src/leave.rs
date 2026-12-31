@@ -12,6 +12,7 @@ use std::{fs, path::Path};
 /// All that is ever in our folder, apart from `sandbox`. Only these go: somebody may have named a folder with other
 /// things in it.
 const OURS: &[&str] = &[
+    "code.json",
     "crew.json",
     "floors",
     "jobs.db",
