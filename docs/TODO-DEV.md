@@ -457,15 +457,16 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 7: thay máy chủ cũ và đóng gói
 
-- [ ] **P7-1 Rust trả lời `/api/floor-six`.** Đúng như `src/server/server.ts` đang làm.
+- [x] **P7-1 Rust trả lời `/api/floor-six`.** Đúng như `src/server/server.ts` đang làm.
   - Vùng: `floor-server/src/classic/`
   - Chờ: M3-2 tới M3-5
   - Xong khi: bộ test API hiện có trong `test/run.mjs` chạy qua cả hai máy chủ, kết quả như nhau.
+  - Đã có (2027-01-01): `test/run.mjs` qua hết với cả hai. `test/office-both.mjs` so thêm 313 câu hỏi cho sáu hãng: thứ gửi tới hãng và thứ trả về trang giống nhau từng chữ. Đã làm trọn một việc trong Edge với hãng giả. Chưa gọi API thật. Mức tiền mỗi ngày của 3AM chưa tính phần văn phòng.
 - [ ] **P7-2 Một file duy nhất.** Gói trang web vào trong chương trình.
   - Vùng: `floor-server/build.rs`, `package.json`
   - Chờ: P7-1
   - Xong khi: chép một file sang máy trắng là chạy, có kèm giấy phép các thư viện.
-  - Đã có (2026-12-29): `npm run 3am:pack` ra một file kèm giấy phép, tự chạy thử trong thư mục trống. Còn: thử trên máy trắng, trang văn phòng chưa nối được AI thật trong bản này (P7-1).
+  - Đã có (2026-12-29): `npm run 3am:pack` ra một file kèm giấy phép, tự chạy thử trong thư mục trống. Còn: thử trên máy trắng.
 - [ ] **P7-3 Cửa sổ riêng.** So mở bằng trình duyệt với làm app riêng, rồi chọn.
   - Vùng: `docs/dev-window.md`
   - Chờ: P7-2

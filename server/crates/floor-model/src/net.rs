@@ -89,13 +89,14 @@ pub(crate) async fn events(
 
 /// Cuts a stream of server-sent events into the data of each.
 #[derive(Default)]
-struct Lines {
+pub struct Lines {
     rest: Vec<u8>,
     data: String,
 }
 
 impl Lines {
-    fn add(&mut self, bytes: &[u8]) -> Vec<String> {
+    /// The data of every event that ended in these bytes.
+    pub fn add(&mut self, bytes: &[u8]) -> Vec<String> {
         self.rest.extend_from_slice(bytes);
         let mut events = Vec::new();
         let mut from = 0;

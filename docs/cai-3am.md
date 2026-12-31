@@ -49,6 +49,14 @@ Ghi giá model của bạn, tính bằng đô la cho một triệu token, miễn
 
 Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của agent không với tới được. Bạn có thể cho nhớ trong Credential Manager của Windows, Keychain của macOS, hoặc kho mà `secret-tool` dùng trên Linux. **Máy Windows nào chỉ chạy được khóa yếu thì test hay script agent chạy có thể đọc được key ở đó** (đã thử; với khóa mạnh thì không đọc được), nên key đó hãy đặt mức tiền thấp ở bên bán. Key không bao giờ nằm trong file của 3AM. Những gì agent đọc được gửi tới địa chỉ bạn nối.
 
+## Trang văn phòng, với AI thật
+
+Văn phòng và sân nhà Phú Ông, bấm ở góc trên bên phải, dành cho thư từ, bảng tính, kế hoạch chứ không phải code. Cùng một chương trình đó, giờ hai trang này cũng làm việc với AI thật được: bấm **Nối API** ở đó rồi dán key của Claude, GPT, Gemini, DeepSeek hoặc GLM, hay địa chỉ riêng. Ba điều nên biết:
+
+- Key này tách khỏi key của 3AM. Nó chỉ nằm trong tab, đóng tab là mất.
+- Mức tiền mỗi ngày bạn đặt trong 3AM không tính phần văn phòng. Văn phòng tự hiện tiền của nó, và bạn duyệt kế hoạch rồi đội mới làm.
+- Máy bạn đã đặt sẵn biến `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` hoặc `ZAI_API_KEY` thì văn phòng dùng luôn key đó. Muốn bản không tốn tiền thì bấm nút bản diễn thử ở cạnh ô giao việc.
+
 ## Dùng hằng ngày
 
 - **Mở dự án:** bấm vào thư mục trong danh sách, hoặc dán địa chỉ GitHub để tải code về đúng chỗ đang chọn. Thư mục chưa có git thì có nút tạo.

@@ -1,7 +1,7 @@
 import { MODELS, type Meter, type Use } from "./cost";
 import type { Crew, Verdict } from "./crew";
 import type { Final, Job, Lang } from "./jobs";
-import { at, connection } from "./live";
+import { at, connection, signed } from "./live";
 import { names, type Maker } from "./staff";
 import { isColor, readPartial, type Draft, type Output } from "./outputs";
 import { Trouble, type Hint } from "./trouble";
@@ -20,7 +20,7 @@ async function ask<T>(lang: Lang, body: Record<string, unknown>, signal: AbortSi
   const heard = () => { clearTimeout(timer); timer = setTimeout(() => silent.abort(), SILENCE); };
   try {
     heard();
-    const response = await fetch(at(lang), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, other: body.maker === "other" ? connection.other : undefined, sources: connection.sources, names: names() }), signal: AbortSignal.any([signal, silent.signal]) });
+    const response = await fetch(at(lang), { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, other: body.maker === "other" ? connection.other : undefined, sources: connection.sources, names: names() }), signal: AbortSignal.any([signal, silent.signal]) });
     if (!response.ok || !response.body) {
       const said = (await response.json().catch(() => null)) as Event<T> | null;
       const { status } = response;

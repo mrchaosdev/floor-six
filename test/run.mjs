@@ -4,6 +4,7 @@ import { createServer as createHttp } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { counts, fakeApi, message } from "./fake.mjs";
+import { passOn, startOffice } from "./office-rust.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
@@ -24,11 +25,13 @@ const use = (model, input, output, more) => ({ model, input, output, write: 0, w
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
 let sites = 0;
+/** With FLOOR_OFFICE the same tests go through the office in the program of 3AM. */
+const rust = process.env.FLOOR_OFFICE ? await startOffice(process.env.FLOOR_OFFICE) : null;
 async function pretend(options) {
   const { api, asked, seen } = fakeApi(options);
   // Each pretend site looks like another caller, so the tests together do not hit the server's limit.
   const caller = `127.0.${++sites}.1`;
-  const site = createHttp((request, response) => { Object.defineProperty(request.socket, "remoteAddress", { value: caller, configurable: true }); void handle(request, response); });
+  const site = createHttp((request, response) => { Object.defineProperty(request.socket, "remoteAddress", { value: caller, configurable: true }); void (rust ? passOn(rust, caller, request, response) : handle(request, response)); });
   for (const server of [api, site]) await new Promise((go) => server.listen(0, "127.0.0.1", go));
   const address = `http://127.0.0.1:${api.address().port}`;
   const fake = { ANTHROPIC_BASE_URL: address, OPENAI_BASE_URL: `${address}/v1`, GOOGLE_GEMINI_BASE_URL: address, DEEPSEEK_BASE_URL: `${address}/deepseek`, ZAI_BASE_URL: `${address}/glm` };

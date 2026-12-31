@@ -8,6 +8,8 @@ pub mod fake;
 mod net;
 pub mod openai;
 
+pub use net::Lines;
+
 use floor_core::{
     cost::{Use, price_of},
     problem::Result,

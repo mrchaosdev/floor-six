@@ -29,5 +29,6 @@ cargo test --workspace
 - Shapes that go between page and server are in `server/crates/floor-core/src/wire.rs`, and `docs/dev-api.md` explains them. `FLOOR_WRITE=1 cargo test -p floor-core wire` writes `src/dev/wire.ts` from it.
 - Every text on the page is there in English and in Vietnamese.
 - Every box on the page has a class of its own, named after its file. `npm test` checks it.
+- The office has two servers, `src/server/` and `server/crates/floor-server/src/classic/`. Change both, then `cargo build -p floor-server --example office` and `node test/office-both.mjs <the program it made>`.
 - No test asks a real model. `test/fake.mjs` and `--fake-model` stand in for them.
 - Never put a key into a file, a test or an issue.

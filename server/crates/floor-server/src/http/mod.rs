@@ -8,6 +8,7 @@ pub mod reply;
 mod terminals;
 
 use crate::{
+    classic::{self, Office},
     events::{Events, now},
     guard::{self, Guard},
     log::Log,
@@ -21,8 +22,8 @@ use axum::{
     extract::{DefaultBodyLimit, Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
-    response::Response,
-    routing::{delete, get, post, put},
+    response::{IntoResponse, Response},
+    routing::{any, delete, get, post, put},
 };
 use floor_core::{
     store::{Store, Told},
@@ -83,6 +84,8 @@ pub struct App {
     pub team: Option<Team>,
     pub makers: makers::Desk,
     pub news: update::News,
+    /// Nothing when this computer cannot make any connection.
+    pub office: Option<Office>,
     /// It plays a script, and no real model is ever asked.
     pub fake: bool,
     /// Whoever changes files waits here for their turn.
@@ -143,6 +146,8 @@ impl App {
             team
         });
         let told = events.clone();
+        let office = Office::new().map_err(|error| log.error("office", error));
+        let office = office.ok();
         Self {
             guard,
             page,
@@ -161,6 +166,7 @@ impl App {
             team,
             makers: makers::Desk::new(data, Box::new(NoSafe)),
             news: update::News::default(),
+            office,
             data: data.into(),
             fake: is_fake,
             files: Mutex::new(()),
@@ -279,6 +285,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/makers/try", post(makers::attempt));
     Router::new()
         .nest("/api/dev", dev)
+        .route("/api/floor-six", any(office))
         .fallback(page::page)
         .method_not_allowed_fallback(async || {
             Failure(ApiError::new(
@@ -364,6 +371,19 @@ async fn home(State(app): State<Arc<App>>) -> Json<Home> {
     Json(Home {
         path: app.data.to_string_lossy().into_owned(),
     })
+}
+
+/// The office, for whoever has the token: it spends money as well.
+async fn office(State(app): State<Arc<App>>, request: Request) -> Response {
+    let Some(office) = app.office.as_ref().filter(|_| !app.fake) else {
+        return Failure(ApiError::new(
+            ErrorCode::NotAllowed,
+            "This server asks no real model.",
+        ))
+        .into_response();
+    };
+    // Nobody else can reach it: it only listens on this computer, and the guard has looked at the rest.
+    classic::handle(office.clone(), "127.0.0.1", app.stop.subscribe(), request).await
 }
 
 /// The only call that leaves this computer without a model or a project in it. The page makes it when the person asks for it.

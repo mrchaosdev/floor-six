@@ -909,6 +909,25 @@ async fn a_language_server_waits_for_a_yes() {
     assert_eq!(asked().await.0, 404);
 }
 
+/// It spends money, so it stands behind the same door as everything else.
+#[tokio::test]
+async fn the_office_answers_only_our_own_page_and_no_script_asks_a_model() {
+    let ask = async |server: &Server, token: &str| {
+        let asked = Request::post("/api/floor-six")
+            .header("host", "127.0.0.1:4777")
+            .header("content-type", "application/json")
+            .header(guard::TOKEN, token);
+        let asked = asked.body(Body::from(r#"{"step":"models"}"#)).unwrap();
+        let answer = server.router.clone().oneshot(asked).await.unwrap();
+        answer.status().as_u16()
+    };
+    let real = server();
+    assert_eq!(ask(&real, "wrong").await, 401);
+    assert_eq!(ask(&real, "key").await, 200);
+    let script = Fake::read(r#"{"turns":{}}"#).unwrap();
+    assert_eq!(ask(&playing(Some(script)), "key").await, 403);
+}
+
 /// Throws everything away for good, and refuses what is named here.
 struct Bucket(&'static str);
 impl Bin for Bucket {

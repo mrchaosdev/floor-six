@@ -91,7 +91,7 @@ Luật của phần này: không che việc đang làm, không làm chậm, khô
 Cài đặt:
 
 - [ ] Chạy file đóng gói trên máy trắng (P7-2)
-- [ ] Trang văn phòng nối được AI thật trong bản đóng gói (P7-1)
+- [x] Trang văn phòng nối được AI thật trong bản đóng gói (P7-1). Đã thử với hãng giả, chưa gọi API thật
 - [ ] Bộ cài Windows, macOS, Linux, gỡ ra sạch (P7-4 tới P7-6). Windows và Linux xong. macOS đã chạy bản thật trên máy của GitHub, cả hai loại chip, còn thử trên máy Mac của người dùng
 - [ ] Ký bộ cài, để máy không cảnh báo người tải
 - [ ] Tự động phát hành, báo có bản mới nhưng không tự cài (P7-7, P7-8). Báo bản mới đã xong; tự động phát hành đã viết, chưa chạy lần nào

@@ -431,6 +431,14 @@ Who thinks for the agents. Two can be connected at the same time: Claude with a 
 {"tools":true,"spend":{"input":180,"cached":0,"output":20,"usd":0.0}}
 ```
 
+## The office
+
+`/api/floor-six` is the server half of the other two looks, and not a part of the developer mode: it answers as `src/server/server.ts` does, and `src/team/live.ts` is the page side. In 3AM it needs the token like every other address. With prepared answers it says `notAllowed`.
+
+Two programs do the same here, so whoever changes one changes the other. `test/office-both.mjs` sends more than 300 questions to both and compares what leaves for the makers and what comes back.
+
+Not the same: the sign-in of `ant auth login`, a file `.env.local`, and a date in `retry-after` are only understood by the one for Node.
+
 ## Events
 
 `GET /api/dev/events?after=0` is a stream of server-sent events. Read it with `fetch`, because `EventSource` cannot send the token. Each message has the `seq` as its `id` and an `Event` as its `data`; a line with only `:` comes every 15 seconds to show that the line is open. `after` is the last `seq` you have. The state of the page is what you get by playing the events in order, so a page that comes back asks for what it missed and is right again.

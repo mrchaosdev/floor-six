@@ -1,10 +1,17 @@
 import { onCall } from "./crew";
+import { takeToken } from "@/dev/door";
 import type { Lang } from "./jobs";
 import { MAKERS, type Maker, type Tier } from "./staff";
 
 const URL = "/api/floor-six";
 /** The server puts its problems in the language you are reading. */
 export const at = (lang: Lang) => (lang === "vi" ? `${URL}?lang=vi` : URL);
+
+/** The server of 3AM answers only the page that it opened itself, and that one has a token. */
+export function signed(headers: Record<string, string>): Record<string, string> {
+  const token = typeof globalThis.location?.hash === "string" ? takeToken() : null;
+  return token ? { ...headers, "x-floor-six-token": token } : headers;
+}
 
 /** One of your own APIs, for Tí and the others to read. */
 export type Source = { name: string; url: string; about: string; header?: string; secret?: string };
@@ -24,10 +31,12 @@ const isStatic = () => /\.github\.io$/.test(globalThis.location?.hostname ?? "")
 export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
   if (isStatic()) return null;
   try {
-    const response = await fetch(at(lang), Object.keys(connection.keys).length || connection.other ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "ready", keys: connection.keys, other: connection.other }) } : { headers: { accept: "application/json" } });
+    const response = await fetch(at(lang), Object.keys(connection.keys).length || connection.other ? { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ step: "ready", keys: connection.keys, other: connection.other }) } : { headers: signed({ accept: "application/json" }) });
     // On a static host this address answers with the page itself.
     if (!response.headers.get("content-type")?.includes("application/json")) return null;
     const answer = (await response.json()) as Server & { error?: string };
+    // 3AM without a token, or with prepared answers, says no in its own words.
+    if (!answer.error && typeof answer.live !== "boolean") return null;
     return answer.error ? { live: false, reason: answer.error, local: false, sources: [] } : answer;
   } catch {
     return null;
@@ -38,7 +47,7 @@ export async function liveReady(lang: Lang = "en"): Promise<Server | null> {
 export async function listModels(other: Other, key?: string): Promise<string[]> {
   if (isStatic()) return [];
   try {
-    const response = await fetch(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "models", other, keys: { other: key || undefined } }) });
+    const response = await fetch(URL, { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ step: "models", other, keys: { other: key || undefined } }) });
     return ((await response.json()) as { models?: string[] }).models ?? [];
   } catch {
     return [];
@@ -50,7 +59,7 @@ export async function trySource(source: Source, lang: Lang = "en"): Promise<{ sa
   const nobody = { error: lang === "vi" ? "Trang này không có máy chủ phía sau." : "There is no server behind this page." };
   if (isStatic()) return nobody;
   try {
-    const response = await fetch(at(lang), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "source", sources: [source] }) });
+    const response = await fetch(at(lang), { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ step: "source", sources: [source] }) });
     if (!response.headers.get("content-type")?.includes("application/json")) return nobody;
     return (await response.json()) as { sample?: string; error?: string };
   } catch {

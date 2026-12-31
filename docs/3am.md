@@ -49,6 +49,14 @@ Write the price of your models, in dollars for a million tokens, 0 when it is fr
 
 The key is only in memory, so you type it again after each start, and the commands of agents cannot reach it. You can let it be remembered in the Credential Manager of Windows, the keychain of macOS or, on Linux, the keyring that `secret-tool` writes to. **On a Windows where only the weaker lock works, a test or script that an agent runs could read it there** (tried; with the strong lock it could not), so give such a key a low limit at its maker. It is never in a file of 3AM. What the agents read is sent to the address you connected.
 
+## The office, with a real AI
+
+The office and the yard of Phú Ông, at the top right, are for letters, tables and plans instead of code. They work with a real AI from the same program: press **Your API** there and paste a key of Claude, GPT, Gemini, DeepSeek or GLM, or your own address. Three things to know:
+
+- This key is apart from the one of 3AM. It stays in the tab and is gone when you close it.
+- The limit for a day that you set in 3AM does not count the office. The office shows its own cost, and you approve the plan before the team starts.
+- When your computer already has `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` or `ZAI_API_KEY` in its settings, the office uses it. Press **Free demo** next to the job for the version without cost.
+
 ## Every day
 
 - **Open a project:** click its folder in the list, or paste an address from GitHub to get the code into the folder you chose. A folder without git has a button for that.

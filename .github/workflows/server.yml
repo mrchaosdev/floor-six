@@ -3,9 +3,9 @@ name: Check the server
 on:
   push:
     branches: [main]
-    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "src/team/cost.ts", "test/attack/**", "test/sample-repo/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "src/team/cost.ts", "src/server/**", "test/*office*", "test/attack/**", "test/sample-repo/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "src/team/cost.ts", "test/attack/**", "test/sample-repo/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "docs/dev-api.md", "src/dev/wire.ts", "src/team/cost.ts", "src/server/**", "test/*office*", "test/attack/**", "test/sample-repo/**", ".github/workflows/server.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -78,6 +78,14 @@ jobs:
       - run: cargo test --workspace --locked --no-fail-fast
         env:
           FLOOR_NEEDS_LOCK: "1"
+      # The office has two servers. The tests of the first go through the second one as well, and what both send is compared.
+      - if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          npm ci
+          cargo build --manifest-path server/Cargo.toml -p floor-server --example office --locked
+          node test/office-both.mjs server/target/debug/examples/office
+          FLOOR_OFFICE=server/target/debug/examples/office node test/run.mjs
       # In a keyring that is made for this and thrown away with the computer.
       - if: runner.os == 'Linux'
         run: dbus-run-session -- bash -c 'echo -n trial | gnome-keyring-daemon --unlock --components=secrets && cargo test -p floor-server --lib --locked a_key_is_kept'
