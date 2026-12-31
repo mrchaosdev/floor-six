@@ -40,6 +40,8 @@ For a version without the development tools, about 2.4 MB in all and with nothin
 
 ## 3AM, for people who write code
 
+![3AM plays its demo job: a plan with prices, three agents each on a copy, a check, five changed files read and committed](docs/images/3am.gif)
+
 [Three in the morning](https://mrchaosdev.github.io/floor-six/?look=night) is a desk for a small code project: files, editor, terminal, tests, git and the team, all on one screen. On the web it plays a recording. No AI works there, and nothing on your computer is touched.
 
 On your own computer the same desk does real work on a practice copy of the small shop in `test/sample-repo`. With git, Node.js 22 and [Rust](https://rustup.rs) 1.96:

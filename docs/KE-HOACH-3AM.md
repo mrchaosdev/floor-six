@@ -104,7 +104,7 @@ Người dùng thật:
 
 Giới thiệu:
 
-- [ ] README mở đầu bằng một clip ngắn và một nút tải
+- [ ] README mở đầu bằng một clip ngắn và một nút tải. Đã có clip, cả của 3AM; nút tải thêm khi có bản phát hành đầu tiên
 - [ ] Trang diễn thử chạy ngay trên web, không cần cài, có nút tải ở cuối
 - [ ] Tài liệu và video cài đặt, nói rõ cả giới hạn (D8-7)
 - [ ] Bài kể: khi nào một AI là đủ, khi nào cần cả đội, dùng số từ D8-2
