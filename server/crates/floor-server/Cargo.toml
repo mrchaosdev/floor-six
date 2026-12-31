@@ -23,6 +23,7 @@ futures-util = "0.3.34"
 getrandom = { version = "0.4.4", features = ["std"] }
 percent-encoding = "2.3.2"
 regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "stream"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs"] }
@@ -39,5 +40,5 @@ apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 [dev-dependencies]
 portable-pty = "0.9.0"
 tempfile = "3.27.0"
-tokio = { version = "1.55.0", features = ["test-util"] }
+tokio = { version = "1.55.0", features = ["test-util", "io-util"] }
 tower = { version = "0.5.3", features = ["util"] }

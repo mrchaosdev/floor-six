@@ -94,7 +94,7 @@ Cài đặt:
 - [ ] Trang văn phòng nối được AI thật trong bản đóng gói (P7-1)
 - [ ] Bộ cài Windows, macOS, Linux, gỡ ra sạch (P7-4 tới P7-6)
 - [ ] Ký bộ cài, để máy không cảnh báo người tải
-- [ ] Tự động phát hành, báo có bản mới nhưng không tự cài (P7-7, P7-8)
+- [ ] Tự động phát hành, báo có bản mới nhưng không tự cài (P7-7, P7-8). Báo bản mới đã xong; tự động phát hành đã viết, chưa chạy lần nào
 
 Người dùng thật:
 

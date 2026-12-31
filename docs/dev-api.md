@@ -46,6 +46,12 @@ A call that fails answers with a status and an `ApiError`:
 {"path":"C:\\Users\\an\\AppData\\Local\\Floor Six"}
 ```
 
+`GET /api/dev/update` gives `Update`: whether a newer 3AM is published. The server asks GitHub for it, at most once a day, or at once with `?again=true`. The page only calls this when the person presses the button or has turned the daily look on. GitHub sees the address of the computer, as with every visit, and nothing else about the person or the version. Nothing is installed.
+
+```json Update
+{"latest":"0.2.0","newer":true,"page":"https://github.com/mrchaosdev/floor-six/releases"}
+```
+
 ## Projects
 
 | Call | Sends | Gives |

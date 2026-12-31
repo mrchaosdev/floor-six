@@ -33,12 +33,14 @@ export type Settings = {
   shell: string | null; history: (typeof CHOICES.history)[number]; blink: boolean;
   /** Jobs of your own that you hand out again and again. */
   recipes: Recipe[];
+  /** Look once a day whether there is a newer 3AM. Off until the person wants it, because it asks somebody on the network. */
+  updates: boolean;
   /** What everybody wears. */
   clothes: Wardrobe;
 };
 export const USUAL: Settings = {
   text: null, code: 13, tone: "night", trust: "askSome", budget: 0.5, sound: false, notify: false, news: [...NEWS], keys: {},
-  fun: true, people: true, guide: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true, recipes: [], clothes: {},
+  fun: true, people: true, guide: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true, recipes: [], updates: false, clothes: {},
 };
 export const SIZES = { text: [12, 17], code: [11, 20] } as const;
 
@@ -47,7 +49,7 @@ export function clean(given: unknown): Settings {
   const kept = (given && typeof given === "object" ? given : {}) as Partial<Record<keyof Settings, unknown>>;
   const good: Record<string, unknown> = { ...USUAL };
   for (const [name, all] of Object.entries(CHOICES)) if ((all as readonly unknown[]).includes(kept[name as keyof Settings])) good[name] = kept[name as keyof Settings];
-  for (const name of ["sound", "notify", "fun", "people", "calm", "guide", "lines", "blink"] as const) if (typeof kept[name] === "boolean") good[name] = kept[name];
+  for (const name of ["sound", "notify", "fun", "people", "calm", "guide", "lines", "blink", "updates"] as const) if (typeof kept[name] === "boolean") good[name] = kept[name];
   for (const name of ["text", "code"] as const) { const size = kept[name], [least, most] = SIZES[name]; if (typeof size === "number" && size >= least && size <= most) good[name] = size; }
   good.clothes = cleanClothes(kept.clothes);
   if (kept.budget === null || (typeof kept.budget === "number" && Number.isFinite(kept.budget) && kept.budget > 0)) good.budget = kept.budget;

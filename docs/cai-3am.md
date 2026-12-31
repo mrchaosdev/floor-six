@@ -50,6 +50,8 @@ Key chỉ nằm trong bộ nhớ: mở lại phải dán lại, và lệnh của
 - **Xem lại cả việc:** việc đã xong chạy lại như phim, nhanh tới 16 lần. Bấm dấu đỏ để xem phần nào bị trả lại và vì sao.
 - **Chỉ làm việc:** nông trại, roi và mọi trò khác tắt bằng một nút, trong Cài đặt, mục Cho vui, hoặc bằng `Ctrl+K`.
 
+- **Bản mới:** Cài đặt, mục 3AM, bấm **Xem ngay**. Muốn tự xem mỗi ngày thì bật ở đó, mặc định là tắt. 3AM chỉ hỏi GitHub số của bản mới nhất, GitHub thấy địa chỉ mạng của máy bạn như mọi lần vào web. Không có gì tự cài.
+
 `Ctrl+K` tìm mọi lệnh và file. Hiện đội và `Ctrl+I` chỉ làm trên bản tập.
 
 ## Dữ liệu nằm đâu

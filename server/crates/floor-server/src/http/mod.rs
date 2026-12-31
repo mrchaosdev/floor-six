@@ -12,6 +12,7 @@ use crate::{
     guard::{self, Guard},
     log::Log,
     safe::{NoSafe, Safe},
+    update,
     watches::Watches,
 };
 use axum::{
@@ -25,7 +26,7 @@ use axum::{
 };
 use floor_core::{
     store::{Store, Told},
-    wire::{ApiError, ErrorCode, EventBody, Health, Home, JobState, Sandbox},
+    wire::{ApiError, ErrorCode, EventBody, Health, Home, JobState, Sandbox, Update},
 };
 use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, worktree::Floors, write::Bin};
@@ -78,6 +79,7 @@ pub struct App {
     /// Nothing without the store.
     pub team: Option<Team>,
     pub makers: makers::Desk,
+    pub news: update::News,
     /// It plays a script, and no real model is ever asked.
     pub fake: bool,
     /// Whoever changes files waits here for their turn.
@@ -154,6 +156,7 @@ impl App {
             sandbox,
             team,
             makers: makers::Desk::new(data, Box::new(NoSafe)),
+            news: update::News::default(),
             data: data.into(),
             fake: is_fake,
             files: Mutex::new(()),
@@ -258,6 +261,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/limit", get(jobs::limit).put(jobs::put_limit))
         .route("/pace", get(jobs::pace).put(jobs::put_pace))
         .route("/home", get(home))
+        .route("/update", get(newer))
         .route("/makers", get(makers::list))
         .route(
             "/makers/claude",
@@ -353,6 +357,20 @@ async fn home(State(app): State<Arc<App>>) -> Json<Home> {
     Json(Home {
         path: app.data.to_string_lossy().into_owned(),
     })
+}
+
+/// The only call that leaves this computer without a model or a project in it. The page makes it when the person asks for it.
+async fn newer(
+    State(app): State<Arc<App>>,
+    Asked(Again { again }): Asked<Again>,
+) -> reply::Answer<Update> {
+    Ok(Json(app.news.get(update::ASK, again).await?))
+}
+
+#[derive(Deserialize)]
+struct Again {
+    #[serde(default)]
+    again: bool,
 }
 
 #[derive(Deserialize)]

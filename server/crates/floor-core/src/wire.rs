@@ -66,6 +66,16 @@ wire! {
         pub network: bool,
     }
 
+    /// What the page of releases said. Nothing is installed.
+    pub struct Update {
+        /// The newest published version. Nothing when none is published.
+        pub latest: Option<String>,
+        /// Whether that is newer than this one.
+        pub newer: bool,
+        /// Where it can be had.
+        pub page: String,
+    }
+
     pub enum ErrorCode {
         BadRequest, NoToken, BadToken, ForeignHost, ForeignOrigin, NotFound,
         /// The path leads out of the project.

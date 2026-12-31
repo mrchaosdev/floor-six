@@ -485,10 +485,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: P7-4 tới P7-6
   - Xong khi: chạy thử với bản nháp. Chủ dự án bấm mới công khai.
   - Đã viết (2026-12-29), chưa chạy lần nào: gắn thẻ là có bản nháp. Chưa công khai trước khi qua S5-7.
-- [ ] **P7-8 Báo bản mới.** Hỏi trước khi kiểm tra, không tự cài.
+- [x] **P7-8 Báo bản mới.** Hỏi trước khi kiểm tra, không tự cài.
   - Vùng: `floor-server/src/update.rs`
   - Chờ: P7-7
   - Xong khi: tắt được, không gửi gì về người dùng.
+  - Đã có (2026-12-31): nút **Xem ngay**, và tự xem mỗi ngày nếu người dùng bật (mặc định tắt). Có bản mới thì hiện ở thanh dưới cùng, bấm vào là tới trang tải.
 - [ ] **P7-9 Bỏ máy chủ TypeScript.** Hoặc giữ lại cho người tự đưa lên mạng.
   - Vùng: `src/server/`, `README.md`
   - Chờ: P7-1, chủ dự án quyết

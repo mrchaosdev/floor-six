@@ -24,6 +24,20 @@ how: string,
  */
 network: boolean, };
 
+export type Update = { 
+/**
+ * The newest published version. Nothing when none is published.
+ */
+latest: string | null, 
+/**
+ * Whether that is newer than this one.
+ */
+newer: boolean, 
+/**
+ * Where it can be had.
+ */
+page: string, };
+
 export type ErrorCode = "badRequest" | "noToken" | "badToken" | "foreignHost" | "foreignOrigin" | "notFound" | "outside" | "notText" | "tooLarge" | "changed" | "exists" | "noGit" | "gitRefused" | "notNow" | "badKey" | "offline" | "budget" | "notAllowed" | "internal";
 
 export type ApiError = { code: ErrorCode, 

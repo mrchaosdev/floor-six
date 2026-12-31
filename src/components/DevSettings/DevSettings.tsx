@@ -19,7 +19,7 @@ import { DevTrust } from "../DevTrust";
 const flat = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 type Item = { id: string; name: string; what?: string; /** Other words somebody may look for. */ also?: string; control: ReactNode; changed?: boolean; back?: () => void; /** Needs the whole width. */ whole?: boolean };
 type GroupId = "ai" | "rules" | "look" | "fun" | "editor" | "terminal" | "news" | "keys" | "about";
-type Yes = "fun" | "sound" | "people" | "guide" | "calm" | "lines" | "blink";
+type Yes = "fun" | "sound" | "people" | "guide" | "calm" | "lines" | "blink" | "updates";
 
 /** Everything that can be set, by what it is about, each with a way back. */
 export function DevSettings() {
@@ -94,7 +94,7 @@ export function DevSettings() {
     })) },
     { id: "about", sign: Info, items: [
       { id: "carry", name: say.names.carry, what: say.carryWhat, also: `${say.about.save} ${say.about.load} ${say.about.reset}`, control: <DevCarry /> },
-      ...real({ id: "about", name: say.names.about, also: "Git Node.js version", control: <DevAbout />, whole: true }),
+      ...real(yes("updates", say.updatesWhat), { id: "about", name: say.names.about, also: "Git Node.js version", control: <DevAbout />, whole: true }),
     ] },
   ];
   const wanted = flat(find).split(/\s+/).filter(Boolean);
