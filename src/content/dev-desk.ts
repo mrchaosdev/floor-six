@@ -50,8 +50,9 @@ export const DESK_EN = {
   status: { git: "To Git", problems: "To the problems", agents: "To the team", working: (n: number) => `${n} at work`, you: "To what waits for you", waiting: (n: number) => `${n} waiting for you`, money: "All jobs of today", today: "Today", board: "All jobs", side: (name: string, hidden: boolean) => `${hidden ? "Show" : "Hide"} the ${name}` },
   board: { day: "Today in the field", parts: "passed", whipped: (n: number) => (n === 1 ? "1 lash" : `${n} lashes`), most: "Most whipped", dayNote: "The whip comes down when the checker sends something back or a test fails.", title: "Jobs", none: "No jobs yet.", asks: "Asks you", groups: { mine: "Waiting for you", going: "Running", done: "Done", failed: "Stopped or failed" } },
   photo: {
-    title: "Picture of the job", what: "Only numbers and the names of the team: no code, no files, not what you asked for.", label: "The team in their field, and what they did in numbers", open: "Picture to share",
+    title: "Picture or clip of the job", what: "Only numbers and the names of the team: no code, no files, not what you asked for.", label: "The team in their field, and what they did in numbers", open: "Picture or clip to share",
     copy: "Copy", copied: "Copied", save: "Save the picture", close: "Close", noCopy: "This browser does not allow copying a picture. Save it instead.", failed: "The picture could not be drawn.", demo: "a recording",
+    clip: "Save a clip", films: "Filming, about ten seconds. Leave this page open until it is done.", noClip: "The clip could not be made. Save the picture instead.",
     head: (minutes: number) => (minutes === 1 ? "Done in a minute." : `Done in ${minutes} minutes.`), under: (hands: number) => `${hands === 1 ? "One agent" : `${hands} agents`}, one field of corn and somebody with a whip.`,
     files: "files changed", lines: "lines", back: "sent back", red: "red tests", price: "for the AI",
   },
@@ -201,8 +202,9 @@ export const DESK_VI: Desk = {
   status: { git: "Tới Git", problems: "Tới bảng lỗi", agents: "Tới đội", working: (n) => `${n} đang làm`, you: "Tới chỗ chờ bạn", waiting: (n) => `${n} việc chờ bạn`, money: "Mọi việc hôm nay", today: "Hôm nay", board: "Mọi việc", side: (name, hidden) => `${hidden ? "Hiện" : "Ẩn"} ${name}` },
   board: { day: "Hôm nay trên ruộng", parts: "phần đạt", whipped: (n) => `${n} roi`, most: "Trùm ăn roi", dayNote: "Bị người soát trả lại hoặc làm test đỏ thì ăn roi.", title: "Các việc", none: "Chưa có việc nào.", asks: "Đang hỏi bạn", groups: { mine: "Chờ bạn", going: "Đang chạy", done: "Xong", failed: "Đã dừng hoặc hỏng" } },
   photo: {
-    title: "Ảnh của việc này", what: "Chỉ có con số và tên của đội: không có code, tên file hay nội dung việc.", label: "Cả đội đứng ở ruộng, và những gì đã làm bằng con số", open: "Ảnh để khoe",
+    title: "Ảnh hoặc clip của việc này", what: "Chỉ có con số và tên của đội: không có code, tên file hay nội dung việc.", label: "Cả đội đứng ở ruộng, và những gì đã làm bằng con số", open: "Ảnh, clip để khoe",
     copy: "Chép ảnh", copied: "Đã chép", save: "Lưu ảnh", close: "Đóng", noCopy: "Trình duyệt không cho chép ảnh. Hãy lưu ảnh.", failed: "Không vẽ được ảnh.", demo: "bản ghi mẫu",
+    clip: "Lưu clip", films: "Đang quay, chừng mười giây. Cứ để trang mở tới khi xong.", noClip: "Không quay được clip. Hãy lưu ảnh.",
     head: (minutes) => `Xong trong ${minutes} phút.`, under: (hands) => `${hands} đứa, một ruộng bắp và một người cầm roi.`,
     files: "file đã sửa", lines: "dòng", back: "lần bị trả lại", red: "lần test đỏ", price: "tiền AI",
   },

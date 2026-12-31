@@ -4,11 +4,11 @@
 
 ## Ba lời hứa, và cách biết là đã giữ
 
-| Lời hứa | Coi là đạt khi | Hiện nay (30-12-2026) |
+| Lời hứa | Coi là đạt khi | Hiện nay (31-12-2026) |
 |---|---|---|
 | Dễ dùng | 4 trên 5 người mới tự làm xong việc đầu trong 5 phút, không ai chỉ | Chưa có người ngoài nào thử |
-| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | RAM bằng ba phần mười VS Code, mở nhanh ngang, lúc nghỉ còn tốn CPU hơn một chút ([số đo](dev-speed.md)). Chưa đo Cursor, Antigravity |
-| Vui | Người thử tự khoe ảnh hoặc clip mà không ai nhờ | Có ruộng, có roi, chưa có gì để khoe |
+| Nhẹ hơn | Đo cùng máy, cùng dự án, tốn ít RAM và mở nhanh hơn VS Code, Cursor, Antigravity | RAM bằng ba phần mười VS Code, mở nhanh ngang, lúc nghỉ tốn CPU ngang ([số đo](dev-speed.md)). Chưa đo Cursor, Antigravity |
+| Vui | Người thử tự khoe ảnh hoặc clip mà không ai nhờ | Có ruộng, có roi, có ảnh và clip để khoe. Chưa có người ngoài nào thử |
 
 Cả ba đều vô nghĩa nếu đội không làm được trên code thật. Hiện đội chỉ làm trên bản tập, nên chặng 2 là chặng quyết định.
 
@@ -67,7 +67,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Nhận việc xong thì thu hoạch: gốc rạ và một giỏ bắp mỗi hàng
 - [x] Mỗi đứa một tính: câu nói riêng khi xong, khi bị trả lại, khi bị quất
 - [x] Bấm một nút ra ảnh của việc vừa xong. Không lộ code, tên dự án hay key
-- [ ] Clip ngắn của việc vừa xong
+- [x] Clip ngắn của việc vừa xong: mười giây, MP4, quay ngay trong trình duyệt. Chỉ diễn lại điều có trong nhật ký, không lộ code hay tên file
 - [x] Xem lại cả việc như xem phim, tua nhanh được: mỗi người một hàng, chỗ bị trả lại bấm vào là tới
 - [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
 - [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật

@@ -15,6 +15,7 @@ import { placeOf } from "../src/dev/notes.ts";
 import { problemsIn } from "../src/dev/problems.ts";
 import { inText, replaced } from "../src/dev/replace.ts";
 import { HATS, HAT_ART, PLAIN, SHIRTS, cleanClothes, dressed, dye, hatBits, outfitOf } from "../src/dev/clothes.ts";
+import { CLIP, PLAYS, momentOf } from "../src/dev/clip.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
@@ -624,6 +625,21 @@ const tests = {
     assert.deepEqual([0, 999, 1000, 5000, 9999].map((time) => linesAt(film, time)), [1, 1, 3, 6, 8]);
     assert.equal(until(teo.doings, 4400, ({ at }) => at).text, "tax.js");
     assert.equal(until(teo.doings, 3000, ({ at }) => at), undefined);
+  },
+  "a clip shows the whip, the signs and the corn at the moment they came"() {
+    const lane = (id, from, to) => ({ agent: { id }, doings: [], spans: [{ from: 0, to: from, state: "waiting" }, { from, to, state: "working" }, { from: to, to, state: "done" }] });
+    const film = { length: PLAYS, times: [], lanes: [lane("hai", 0, 0), lane("teo", 1000, 3000)], marks: [{ at: 2000, n: 1, agent: "teo", kind: "red" }, { at: 4000, n: 2, agent: "teo", kind: "back" }, { at: 5000, n: 3, agent: "teo", kind: "good" }, { at: 6000, n: 4, agent: "teo", kind: "merged" }] };
+    const at = (ms) => { const { actors: [hai, teo], ...rest } = momentOf(film, ms); return { hai, teo, ...rest }; };
+    assert.deepEqual([at(0).teo.state, at(0).teo.grown, at(0).struck, at(0).back, at(0).red], ["waiting", 0, null, 0, 0]);
+    assert.deepEqual([at(2310).struck, at(2310).teo.sign, at(2310).red, at(2310).back], [{ id: "teo", swing: 0.5 }, "bad", 1, 0]);
+    assert.deepEqual([at(3500).struck, at(3500).teo.sign], [null, null]);
+    assert.deepEqual([at(4100).back, at(5100).teo.sign, at(5100).teo.grown, at(6100).teo.grown], [1, "good", 0.8, 1]);
+    // Who leads has no part, and grows with the others.
+    assert.equal(at(5100).hai.grown, 0.8);
+    assert.equal(at(CLIP).part, 1);
+    for (let ms = 0, old = 0; ms <= CLIP; ms += 100) { const { grown } = at(ms).teo; assert.ok(grown >= old, `the corn shrinks at ${ms}`); old = grown; }
+    // Nothing happened in it, and nothing breaks.
+    assert.deepEqual(momentOf({ length: 1, times: [], lanes: [], marks: [] }, 100).actors, []);
   },
   "clothes stay with who wears them, and only clothes that there are"() {
     const all = dressed({}, "teo", { hat: "leaf" });
