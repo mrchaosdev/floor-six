@@ -41,7 +41,7 @@ An toàn:
 
 AI thật, khi chủ dự án có key và muốn thử:
 
-- [ ] Claude (M3-2), địa chỉ kiểu OpenAI (M3-3), Gemini (M3-4)
+- [ ] Claude (M3-2), địa chỉ kiểu OpenAI (M3-3), Gemini (M3-4). Mã đã có cho cả ba, qua test với máy chủ giả, chưa gọi API thật
 - [ ] Key sai báo ngay, quá tải thì chờ, mất mạng thì làm tiếp khi có lại (M3-5)
 - [ ] Chỉnh lời dặn từng vai theo kết quả thật (M3-12)
 - [ ] So số tiền 3AM tính với hóa đơn bên bán
@@ -59,7 +59,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Rà file tải về, bỏ phần không dùng: bỏ 3,2 MB ảnh xem trước cho mạng xã hội, file zip Windows còn 8,6 MB, trước là 10 MB
 - [x] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau: 3AM không còn tải trang văn phòng, có máy chủ thật thì không tải cả bản diễn thử
 - [ ] So mở bằng trình duyệt với cửa sổ riêng, chọn theo số đo (P7-3)
-- [ ] Bảng so sánh công khai, kèm cách đo để ai cũng tự đo lại được
+- [x] Bảng so sánh công khai, kèm cách đo để ai cũng tự đo lại được: [compare.md](compare.md)
 
 ## Chặng 4: vui, và có thứ để khoe
 
@@ -105,11 +105,11 @@ Người dùng thật:
 Giới thiệu:
 
 - [ ] README mở đầu bằng một clip ngắn và một nút tải. Đã có clip, cả của 3AM; nút tải thêm khi có bản phát hành đầu tiên
-- [ ] Trang diễn thử chạy ngay trên web, không cần cài, có nút tải ở cuối
+- [x] Trang diễn thử chạy ngay trên web, không cần cài, có nút cài đặt ở cuối
 - [ ] Tài liệu và video cài đặt, nói rõ cả giới hạn (D8-7)
 - [ ] Bài kể: khi nào một AI là đủ, khi nào cần cả đội, dùng số từ D8-2
 - [ ] Giới thiệu trong nhóm lập trình tiếng Việt trước, sửa theo góp ý, rồi mới lên Show HN và Product Hunt
-- [ ] Việc nhỏ dán nhãn sẵn cho người muốn góp code
+- [ ] Việc nhỏ dán nhãn sẵn cho người muốn góp code. Danh sách đã có, chỗ thiếu nào cũng đã thử: [small-tasks.md](small-tasks.md). Còn mở thành issue trên GitHub, dán nhãn `good first issue`
 
 ## Thứ tự
 

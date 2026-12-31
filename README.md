@@ -55,6 +55,8 @@ npm run 3am       # the real thing
 
 Connect Claude, or **any address that speaks the Chat Completions of OpenAI**, with your own models and prices, and choose one for each agent. `npm run 3am:pack` makes a single program with everything in it. Every step, also for people who only want to use it: [docs/3am.md](docs/3am.md), [in Vietnamese](docs/cai-3am.md).
 
+It needs about a third of the memory of VS Code on the one computer where it was measured. The numbers, where VS Code is ahead and how to measure it yourself: [docs/compare.md](docs/compare.md).
+
 **It is not ready for your own code.** Tests and scripts that an agent writes can only write in the agent's own folder, cannot read your home folder, and reach no network unless you say yes to a command that needs it. That holds on Windows, macOS and Linux, but nobody from outside has checked it yet, and where Windows does not allow the stronger lock, a weaker one only stops writing. Where no sandbox is available they run with your rights, and the page says so. That is why jobs only run on practice copies for now. What is blocked is listed in [docs/dev-sandbox.md](docs/dev-sandbox.md). The state of every part is in [docs/TODO-DEV.md](docs/TODO-DEV.md), the API in [docs/dev-api.md](docs/dev-api.md).
 
 ## Live AI

@@ -2,6 +2,8 @@
 
 English or Vietnamese, both are fine.
 
+Looking for something to begin with? [Small tasks](docs/small-tasks.md) that are really open.
+
 ## Start
 
 | You want to change | You need | Command |
