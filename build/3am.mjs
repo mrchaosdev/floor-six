@@ -10,6 +10,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { putSource } from "./busybox.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), ".."), DIST = join(ROOT, "dist"), SERVER = join(ROOT, "server");
 const windows = process.platform === "win32";
@@ -91,7 +92,10 @@ async function pack() {
   cpSync(join(ROOT, "LICENSE"), join(folder, "LICENSE.txt"));
   cpSync(join(DIST, "licenses.md"), join(folder, "LICENSES-PAGE.md"));
   writeFileSync(join(folder, "LICENSES-SERVER.txt"), licences(target));
-  if (windows) cpSync(join(SERVER, "crates/floor-tools/box/NOTICE.md"), join(folder, "LICENSE-BUSYBOX.md"));
+  if (windows) {
+    cpSync(join(SERVER, "crates/floor-tools/box/NOTICE.md"), join(folder, "LICENSE-BUSYBOX.md"));
+    cpSync(join(SERVER, "crates/floor-tools/box/LICENSE-GPL-2.txt"), join(folder, "LICENSE-GPL-2.txt"));
+  }
   cpSync(join(ROOT, "docs/3am.md"), join(folder, "README.md"));
   cpSync(join(ROOT, "docs/cai-3am.md"), join(folder, "DOC-TRUOC.md"));
   const tried = await tryOut(program);
@@ -101,6 +105,8 @@ async function pack() {
   run(windows ? join(process.env.SystemRoot, "System32", "tar.exe") : "tar", [windows ? "-acf" : "-czf", file, name], { cwd: out });
   const bytes = readFileSync(join(out, file));
   writeFileSync(join(out, `${file}.sha256`), `${createHash("sha256").update(bytes).digest("hex")}  ${file}\n`);
+  // Whoever publishes the program publishes this next to it.
+  if (windows) console.log(`\n${putSource(out)}: the source of BusyBox, for the same page.`);
   console.log(`\n${join(out, file)}: ${(bytes.length / 1e6).toFixed(1)} MB, tried and works.`);
 }
 

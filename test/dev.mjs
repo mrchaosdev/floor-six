@@ -34,6 +34,7 @@ import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { isTest, testsIn } from "../src/dev/tests.ts";
 import { TreeModel } from "../src/dev/tree.ts";
+import { whichSource } from "../build/busybox.mjs";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
 
@@ -622,6 +623,9 @@ const tests = {
     assert.deepEqual([0, 999, 1000, 5000, 9999].map((time) => linesAt(film, time)), [1, 1, 3, 6, 8]);
     assert.equal(until(teo.doings, 4400, ({ at }) => at).text, "tax.js");
     assert.equal(until(teo.doings, 3000, ({ at }) => at), undefined);
+  },
+  "the source that is published belongs to the BusyBox in the program"() {
+    assert.match(whichSource().commit, /^[0-9a-f]{40}$/);
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();

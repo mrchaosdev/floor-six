@@ -30,6 +30,11 @@ fn main() -> io::Result<()> {
             ));
         }
         files(&page, &mut all)?;
+        // For links that people send each other and for search engines. Nobody sends a link to a program at home.
+        all.retain(|file| {
+            !file.starts_with(page.join("images/previews"))
+                && file.file_name().is_none_or(|name| name != "sitemap.xml")
+        });
     }
     let out = env::var_os("OUT_DIR").ok_or(io::Error::other("no OUT_DIR"))?;
     let mut code = io::BufWriter::new(fs::File::create(Path::new(&out).join("inside.rs"))?);

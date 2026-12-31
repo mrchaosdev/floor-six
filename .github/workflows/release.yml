@@ -47,6 +47,8 @@ jobs:
         with:
           path: files
           merge-multiple: true
+      # The licence of the BusyBox in the Windows program asks for its source on the same page.
+      - run: ls files/busybox-w32-*-source.tar.gz
       - run: gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "3AM ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

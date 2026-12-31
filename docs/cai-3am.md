@@ -10,7 +10,7 @@ English: [3am.md](3am.md)
 
 1. Tải file cho máy bạn ở [Releases](https://github.com/mrchaosdev/floor-six/releases) rồi giải nén. Chưa có bản nào ở đó thì dùng cách 2.
 2. Mở `3am`. Một cửa sổ chữ hiện ra, rồi trang mở trong trình duyệt. Còn mở cửa sổ đó thì 3AM còn chạy.
-3. File chưa có chữ ký số. Windows sẽ báo lạ: bấm **More info**, rồi **Run anyway**. macOS chặn lần đầu: vào **System Settings**, **Privacy & Security**, bấm **Open Anyway**. Chỉ làm vậy với file tải từ trang trên. File `.sha256` bên cạnh để kiểm tra tải về có nguyên vẹn không.
+3. File chưa có chữ ký số. Windows sẽ báo lạ: bấm **More info**, rồi **Run anyway**. macOS chặn lần đầu: vào **System Settings**, **Privacy & Security**, bấm **Open Anyway**. Chỉ làm vậy với file tải từ trang trên. File `.sha256` bên cạnh để kiểm tra tải về có nguyên vẹn không. File `busybox-w32-...-source` là mã nguồn của một công cụ nằm trong bản Windows, không cần tải để dùng 3AM.
 
 Cần có [git](https://git-scm.com/downloads), và [Node.js](https://nodejs.org) để chạy test của dự án tập. 3AM không cài gì vào máy: muốn bỏ thì ngắt AI trong đó, xóa chương trình và thư mục dữ liệu ghi bên dưới.
 

@@ -10,7 +10,7 @@ Tiếng Việt: [cai-3am.md](cai-3am.md)
 
 1. Download the file for your system from [Releases](https://github.com/mrchaosdev/floor-six/releases) and unpack it. When there is no release yet, take the way with the code below.
 2. Start `3am`. A window with text opens, and then the page in your browser. 3AM runs as long as that window is open.
-3. The program is not signed yet. Windows says that it does not know it: **More info**, then **Run anyway**. macOS refuses the first time: **System Settings**, **Privacy & Security**, **Open Anyway**. Only do this with a file from the page above. The `.sha256` next to it shows whether it arrived whole.
+3. The program is not signed yet. Windows says that it does not know it: **More info**, then **Run anyway**. macOS refuses the first time: **System Settings**, **Privacy & Security**, **Open Anyway**. Only do this with a file from the page above. The `.sha256` next to it shows whether it arrived whole. `busybox-w32-...-source` is the source of a tool inside the Windows version, and 3AM does not need it.
 
 You need [git](https://git-scm.com/downloads), and [Node.js](https://nodejs.org) for the tests of the practice project. Nothing is installed: to remove 3AM, disconnect the AI in it, delete the program and the data folder below.
 
