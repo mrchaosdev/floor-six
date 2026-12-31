@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Unpacks `file`, installs what is in it, starts it with `start`, and removes it: once without and once with all that it keeps. */
+/**
+ * Unpacks `file`, installs what is in it, starts it with `start`, and removes it. On a computer that is thrown away
+ * afterwards it also removes all that 3AM keeps. Never on yours: the place for passwords belongs to your account and not
+ * to a home folder, so the keys that your own 3AM remembers would be gone.
+ */
 export async function tryUnix(file, name, version, start) {
   const base = mkdtempSync(join(tmpdir(), "3am-")), home = join(base, "home"), data = join(base, "kept");
   const env = { ...process.env, HOME: home, FLOOR_SIX_DATA: data };
@@ -23,6 +27,16 @@ export async function tryUnix(file, name, version, start) {
     run(join(put, "install.sh"), "--remove");
     gone();
     if (!existsSync(data)) throw new Error("It took the jobs along without being asked.");
+    if (!process.env.CI) return;
+    if (process.platform === "darwin") {
+      // Every account has one, but this home is new.
+      mkdirSync(join(home, "Library/Keychains"), { recursive: true });
+      mkdirSync(join(home, "Library/Preferences"), { recursive: true });
+      const keys = join(home, "Library/Keychains/login.keychain-db");
+      run("security", "create-keychain", "-p", "trial", keys);
+      run("security", "default-keychain", "-s", keys);
+      run("security", "unlock-keychain", "-p", "trial", keys);
+    }
     run(setup);
     run(join(put, "install.sh"), "--remove", "--all");
     gone();
