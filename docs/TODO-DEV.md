@@ -478,13 +478,13 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 - [ ] **P7-5 Bộ cài macOS.** Cả Intel và Apple Silicon.
   - Vùng: `packaging/macos/`
   - Chờ: P7-2
-  - Đã có (2026-12-31): dùng chung `install.sh` với Linux, chưa chạy trên máy Mac nào.
+  - Đã có (2026-12-31): dùng chung `install.sh` với Linux. Bản thật đã cài, chạy và gỡ sạch trên máy Mac của GitHub, cả Intel lẫn Apple Silicon (2027-01-01). Còn: thử trên máy Mac của người dùng, nơi macOS có thể cảnh báo vì chưa ký.
   - Xong khi: cài, mở và gỡ được trên máy thật. Có danh sách việc cần chủ dự án làm để ký.
-- [ ] **P7-6 Bản Linux.**
+- [x] **P7-6 Bản Linux.**
   - Vùng: `packaging/linux/`
   - Chờ: P7-2
   - Xong khi: chạy trên hai bản phân phối phổ biến.
-  - Đã có (2026-12-31): `install.sh` nằm trong file nén, cài và gỡ không cần quyền quản trị, thử trên Ubuntu với một chương trình giả. Còn: chạy bản thật trên hai bản phân phối.
+  - Đã có (2026-12-31): `install.sh` nằm trong file nén, cài và gỡ không cần quyền quản trị, mỗi lần đóng gói đều tự cài thử rồi gỡ. Bản thật dựng trên Ubuntu 22.04, đã cài, gọi `--version` và gỡ sạch trên Debian 12 và Fedora (2027-01-01, trong Docker, máy của GitHub); trên Ubuntu thì mở cả trang.
 - [ ] **P7-7 Tự động phát hành.** Gắn thẻ phiên bản là có file tải về kèm mã kiểm tra.
   - Vùng: `.github/workflows/release.yml`
   - Chờ: P7-4 tới P7-6
