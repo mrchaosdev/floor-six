@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { putSource } from "./busybox.mjs";
+import { tryUnix } from "./unix.mjs";
 import { makeInstaller, tryInstaller } from "./windows.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), ".."), DIST = join(ROOT, "dist"), SERVER = join(ROOT, "server");
@@ -54,10 +55,10 @@ function licences(target) {
   }).join("\n");
 }
 
-/** Starts the finished program in an empty folder, the way somebody does who has nothing else of this. */
-async function tryOut(program) {
+/** Starts the finished program in an empty folder, the way somebody does who has nothing else of this. What it keeps goes to `data`, or away with the folder. */
+async function tryOut(program, data) {
   const home = mkdtempSync(join(tmpdir(), "3am-"));
-  const child = spawn(program, ["--no-open", "--port", "47300"], { cwd: home, env: { ...process.env, FLOOR_SIX_DATA: join(home, "data") }, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(program, ["--no-open", "--port", "47300"], { cwd: home, env: { ...process.env, FLOOR_SIX_DATA: data ?? join(home, "data") }, stdio: ["ignore", "pipe", "inherit"] });
   try {
     const address = await new Promise((done, fail) => {
       let text = "";
@@ -110,6 +111,10 @@ async function pack() {
   // The one of Windows can write zip files. The one that comes with git cannot.
   run(windows ? join(process.env.SystemRoot, "System32", "tar.exe") : "tar", [windows ? "-acf" : "-czf", file, name], { cwd: out });
   const files = [file];
+  if (!windows) {
+    await tryUnix(join(out, file), name, version, tryOut);
+    console.log("\nThe installer installs, and takes away what it installed.");
+  }
   if (windows) {
     files.push(`${name}-setup.exe`);
     await makeInstaller({ folder, version, to: join(out, files[1]) });

@@ -13,6 +13,38 @@ concurrency:
   group: server-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Started by hand only, because it builds everything once more. It packs the program, installs it, starts it and takes
+  # it away again. Nothing of it is kept or put anywhere.
+  pack:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, macos-15-intel, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: rustup toolchain install 1.96.0 --profile minimal && rustup default 1.96.0
+        shell: bash
+      - run: npm ci
+      - run: npm test
+      - run: npm run 3am:pack
+      # The same file on systems that it was not built on.
+      - if: runner.os == 'Linux'
+        run: |
+          for system in debian:12 fedora:latest; do
+            echo "== $system"
+            docker run --rm -v "$PWD/release:/release:ro" "$system" sh -euc '
+              mkdir /tmp/new && tar -xzf /release/3am-*.tar.gz -C /tmp/new
+              /tmp/new/*/install.sh
+              ~/.local/bin/3am --version
+              ~/.local/share/3am/install.sh --remove --all
+              test ! -e ~/.local/share/3am && test ! -e ~/.local/bin/3am'
+          done
   check:
     strategy:
       fail-fast: false
