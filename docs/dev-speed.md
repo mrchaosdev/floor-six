@@ -63,8 +63,9 @@ Máy chủ 50 MB, trang 250 MB, cả 3AM 300 MB, mở trong 6 giây, nghỉ thì
 
 | | Đã nén, 31-12-2026 | Mức |
 |---|---|---|
-| Trang đầu | 135 kB | 155 kB |
-| Bàn làm việc 3AM (kể cả phần chung) | 282 kB | 320 kB |
+| Trang đầu | 139 kB | 155 kB |
+| Bàn làm việc 3AM (kể cả phần chung) | 250 kB, trước khi tách là 267 kB | 280 kB |
+| Bản diễn thử 3AM, không có máy chủ | 265 kB | 310 kB |
 | Tất cả file, chưa nén | 7,2 MB | 8,3 MB |
 
 Trình soạn thảo, terminal và biểu tượng file tải sau, khi cần tới, nên không nằm trong hai dòng đầu.

@@ -33,7 +33,7 @@ An toàn:
 - [x] Chặn mạng trên Windows (S5-6), bằng AppContainer, [không cần quyền admin](dev-sandbox.md)
 - [x] Chặn agent đọc thư mục nhà (S5-2), trừ chỗ để công cụ, trên cả ba hệ. Trên macOS và Linux file ngoài thư mục nhà vẫn đọc được
 - [x] Agent trên Windows không đọc, không ghi được bản tập của nhau
-- [ ] Đường tải mã nguồn BusyBox kèm bản phát hành cho Windows (giấy phép GPL bắt buộc)
+- [x] Đường tải mã nguồn BusyBox kèm bản phát hành cho Windows (giấy phép GPL bắt buộc): lệnh đóng gói tự lấy về, git đối chiếu đúng commit, thiếu file đó thì không ra bản nháp
 - [x] Chạy thử phần khóa trên macOS và Linux (S5-2), trên máy của GitHub
 - [ ] Cất key trên Linux, thử Keychain trên máy Mac thật (S5-3). Đã chạy trên máy của GitHub, còn thử trên một máy Mac của người dùng
 - [ ] Soát an ninh, do người chưa viết phần này làm (S5-7)
@@ -56,8 +56,8 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Đo năm agent cùng viết: máy chủ 13 MB. Mặc định vẫn là ba, chỉnh được tới sáu
 - [x] CPU lúc nghỉ xuống dưới 5% một nhân, trước là 10 tới 17%. Thủ phạm là trang văn phòng cũ vẫn vẽ ngầm phía sau, nay bỏ hẳn khi mở 3AM; cảnh ruộng cũng ngủ khi không ai làm gì
 - [x] Mở nhanh hơn: phông chữ nằm sẵn trong trang, không còn chờ Google Fonts
-- [ ] Rà file tải về, bỏ phần không dùng
-- [ ] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau. Các trang khác đã thôi tải ngầm khi mở 3AM; còn phần mã của trang văn phòng nằm chung file
+- [x] Rà file tải về, bỏ phần không dùng: bỏ 3,2 MB ảnh xem trước cho mạng xã hội, file zip Windows còn 8,6 MB, trước là 10 MB
+- [x] Trang mở lên chỉ tải thứ đang thấy, phần khác tải sau: 3AM không còn tải trang văn phòng, có máy chủ thật thì không tải cả bản diễn thử
 - [ ] So mở bằng trình duyệt với cửa sổ riêng, chọn theo số đo (P7-3)
 - [ ] Bảng so sánh công khai, kèm cách đo để ai cũng tự đo lại được
 

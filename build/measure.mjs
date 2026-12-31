@@ -8,7 +8,7 @@
  * Every round starts with empty settings in a temporary folder, so nothing of yours is read or changed, and only programs
  * that were started here are ended. Memory is the private working set, the number of the task manager, of every program below the first one.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -33,7 +33,10 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 function family(roots, home) {
   const mark = basename(home);
   const ask = "$m=@{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | % { $m[[int]$_.IDProcess]=$_.WorkingSetPrivate }; Get-CimInstance Win32_Process | % { [pscustomobject]@{ id=$_.ProcessId; up=$_.ParentProcessId; name=$_.Name; line=$_.CommandLine; born=$_.CreationDate.Ticks; mb=$m[[int]$_.ProcessId]; cpu=($_.KernelModeTime+$_.UserModeTime)/1e7 } } | ConvertTo-Json -Compress";
-  const all = JSON.parse(execFileSync("powershell", ["-NoProfile", "-Command", ask], { encoding: "utf8", maxBuffer: 1 << 28 }));
+  // Windows sometimes stops answering such questions until it is started again. Then this says so instead of waiting forever.
+  const answer = spawnSync("powershell", ["-NoProfile", "-Command", ask], { encoding: "utf8", maxBuffer: 1 << 28, timeout: 90_000, killSignal: "SIGKILL" });
+  if (answer.error) throw new Error(`Windows does not say what its programs need (${answer.error.message}). Restart the computer and try again.`);
+  const all = JSON.parse(answer.stdout);
   const found = all.filter(({ id, line }) => roots.includes(id) || line?.includes(mark));
   // A number is used again after a while, so a child has to be younger than its parent.
   for (const one of found) found.push(...all.filter((next) => next.up === one.id && next.born >= one.born && !found.includes(next)));
@@ -91,10 +94,11 @@ const middle = (all) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)
 const results = {};
 for (let round = 0; round < Number(given.rounds); round++) for (const [name, open] of Object.entries(programs).filter(([name]) => !given.only || name === given.only)) {
   const home = mkdtempSync(join(tmpdir(), "3am-measure-"));
-  let roots = [];
+  let started = [], roots = [];
   try {
     const start = performance.now();
-    roots = (await open(home)).map(({ pid }) => pid);
+    started = await open(home);
+    roots = started.map(({ pid }) => pid);
     const opened = (performance.now() - start) / 1000;
     await sleep(Number(given.settle) * 1000);
     const first = family(roots, home), from = performance.now();
@@ -109,7 +113,7 @@ for (let round = 0; round < Number(given.rounds); round++) for (const [name, ope
     // Some start another one while they are being ended.
     for (let turn = 0; turn < 5; turn++) {
       let left = [];
-      try { left = family(roots, home).reverse(); } catch { break; }
+      try { left = family(roots, home).reverse(); } catch { for (const one of started) spawnSync("taskkill", ["/PID", String(one.pid), "/T", "/F"], { stdio: "ignore" }); break; }
       for (const { id } of left) try { process.kill(id); } catch { /* gone already */ }
       await sleep(500);
     }

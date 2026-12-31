@@ -82,7 +82,6 @@ export const cast: Cast = {
   bom: { id: "bom", name: "Bờm", role: "checker", model: "claude-sonnet-5-6", part: "check" },
 };
 
-export const task = (lang: Lang) => (lang === "vi" ? "Tổng tiền sai khi dùng hai mã giảm giá. Sửa và thêm test." : "The total is wrong when two coupons are used. Fix it and add tests.");
 
 export function planOf(lang: Lang): Plan {
   const say = (vi: string, en: string) => (lang === "vi" ? vi : en);

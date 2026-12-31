@@ -1074,6 +1074,12 @@ const tests = {
     // GitHub refuses addresses over about 8,000 characters. This letter takes the most room.
     assert.ok(unclearLink({ ...it, text: "ế".repeat(5000) }).length < 8000, String(UNCLEAR_LENGTH));
   },
+  async "nothing fetches both halves of a question"() {
+    // The build turns `a ? import("x") : import("y")` into one fetch that brings x and y.
+    const root = fileURLToPath(new URL("../src", import.meta.url));
+    for (const path of (await readdir(root, { recursive: true })).filter((name) => /\.tsx?$/.test(name)))
+      assert.doesNotMatch(await readFile(`${root}/${path}`, "utf8"), /\?\s*import\([^()]*\)\s*:\s*import\(/, `${path}: put each import in a function of its own`);
+  },
   async "every box on the page has a name of its own, after its file"() {
     const root = fileURLToPath(new URL("../src/components", import.meta.url));
     const seen = new Map();

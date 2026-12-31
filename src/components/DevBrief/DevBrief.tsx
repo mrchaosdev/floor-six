@@ -3,7 +3,7 @@ import { FolderOpen, Play, Plug, Send, X } from "lucide-react";
 import { money, useDesk, useOnce } from "@/dev/desk";
 import { guessOf } from "@/dev/estimate";
 import { errorOf } from "@/dev/client";
-import { task } from "@/dev/demo/story";
+import { task } from "@/dev/demo/task";
 import { gapIn } from "@/content/dev-recipes";
 import { cn } from "@/lib/cn";
 import { bare, isFolder, mentionAt, offered } from "@/dev/mention";

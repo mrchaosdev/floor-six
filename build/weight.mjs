@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 
 const page = process.argv[2] ?? "dist", assets = join(page, "assets");
 /** Kilobytes, packed as a server sends them. A little above what they were on the last day of 2026. Raise one only when what came with it is worth the wait. */
-const LIMITS = { "first page": 155, "desk of 3AM": 320 };
+const LIMITS = { "first page": 155, "desk of 3AM": 280, "demo of 3AM": 310 };
 /** Kilobytes on the disk, all files together. */
 const WHOLE = 8500;
 
@@ -28,8 +28,10 @@ const named = (start, holds = "") => {
   return all[0];
 };
 const entry = [...readFileSync(join(page, "index.html"), "utf8").matchAll(/assets\/([^"]+\.(?:js|css))/g)].map(([, name]) => name);
-const first = [...entry, named("start")];
-const roots = { "first page": first, "desk of 3AM": [...first, ...names.filter((name) => /^dev-.*\.css$/.test(name)), named("index", "dev-desk-work")] };
+const always = [...entry, named("start")];
+const desk = [...always, ...names.filter((name) => /^dev-.*\.css$/.test(name)), named("index", "dev-desk-work")];
+// The desk with a real server, and without one: then the demo comes along.
+const roots = { "first page": [...always, named("Rooms")], "desk of 3AM": desk, "demo of 3AM": [...desk, named("demo")] };
 
 let heavy = false;
 const say = (what, now, most) => { heavy ||= now > most; console.log(`${what}: ${Math.round(now)} kB, at most ${most}${now > most ? "  TOO HEAVY" : ""}`); };

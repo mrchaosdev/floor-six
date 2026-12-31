@@ -2,32 +2,24 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { otherTongue } from "@/content/job-addresses";
 import { LOOKS, officeIn } from "@/content/looks";
 import { aboutPage } from "@/content/pages";
+import { beforeDesk } from "@/dev/door";
+import { useLater } from "@/lib/later";
 import { connected, liveCrew, liveReady, type Server } from "@/team/live";
 import { MODELS } from "@/team/cost";
 import { toJob, type OwnPlan } from "@/team/own";
 import { MAKERS } from "@/team/staff";
 import { Page } from "../Page";
 import { swapIn } from "../PlanYourOwn/saved";
-import { Intro } from "../Intro";
 import { JobBar } from "../JobBar";
-import { Onward } from "../Onward";
-import { Workspace } from "../Workspace";
-import { Header } from "../Header";
-import { Footer } from "../Footer";
 import { CSS } from "./css";
+import { ROOMS } from "./rooms-later";
 import { useDirector } from "./useDirector";
 import { usePage } from "./usePage";
 import { useSharedPlan } from "./useSharedPlan";
 
-// The first page is what most people see, so the rest is fetched when it is opened.
-const Connect = lazy(() => import("../Connect").then((all) => ({ default: all.Connect })));
-const JobPage = lazy(() => import("../JobPage").then((all) => ({ default: all.JobPage })));
-const Help = lazy(() => import("../Help").then((all) => ({ default: all.Help })));
-const Lessons = lazy(() => import("../Lessons").then((all) => ({ default: all.Lessons })));
-const Staff = lazy(() => import("../Staff").then((all) => ({ default: all.Staff })));
-const PlanYourOwn = lazy(() => import("../PlanYourOwn").then((all) => ({ default: all.PlanYourOwn })));
+// What only some people open is fetched when they do.
 const SharedPlan = lazy(() => import("../PlanCard").then((all) => ({ default: all.SharedPlan })));
-const DevDesk = lazy(() => Promise.all([import("../DevDesk"), import("@/styles/dev.css")]).then(([all]) => ({ default: all.DevDesk })));
+const DevDesk = lazy(() => Promise.all([import("../DevDesk"), import("@/styles/dev.css"), beforeDesk()]).then(([all]) => ({ default: all.DevDesk })));
 
 /** The Rust server opens the page with ?dev=1, which goes straight to the desk. */
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
@@ -84,6 +76,9 @@ export function FloorSix() {
   /** At three in the morning the desk of the developer takes the whole screen, unless a job from another page is on the floor. It has a team of its own, and so its own page for them. */
   const desk = (view.phase === "idle" || director.auto) && look.id === "night" && (page === "work" || page === "team");
 
+  /** The office and its pages. Whoever goes straight to the desk of the developer does not fetch them. */
+  const rooms = useLater(ROOMS, !desk);
+
   const take = (plan: OwnPlan, next: "work" | "plan") => {
     swapIn(plan);
     setGiven({ plan, count: given.count + 1 });
@@ -112,27 +107,7 @@ export function FloorSix() {
       <div className="floor-six flex min-h-screen flex-col" lang={look.lang}>
       {desk ? <Suspense fallback={<div className="floor-six-desk-wait h-svh bg-[var(--t0)]" />}><DevDesk director={director} look={look} team={page === "team"} onWork={() => go("work")} /></Suspense> : null}
       {/* Not only hidden: the room would go on drawing itself behind the desk. */}
-      {desk ? null : <div className="floor-six-page contents">
-      <Header director={director} look={look} page={page} />
-
-      <main className="floor-six-main flex-1">
-        <div className="floor-six-work" hidden={page !== "work"}>
-          <Intro director={director} look={look} />
-          <Workspace director={director} view={view} server={server} held={shared !== null} shown={page === "work"} />
-        </div>
-        <Suspense fallback={<div className="floor-six-wait min-h-svh" />}>
-        {typeof page === "string" ? null : <JobPage place={page} view={view} busy={view.phase !== "idle" && view.phase !== "done" && !director.auto} onRun={give} />}
-        {page === "learn" ? <Lessons director={director} view={view} onRun={give} /> : null}
-        {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
-        {page === "team" ? <Staff director={director} view={view} /> : null}
-        {page === "connect" ? <Connect look={look} server={server} onChange={ask} /> : null}
-        {page === "help" ? <Help look={look} /> : null}
-        </Suspense>
-      </main>
-
-      <Onward page={typeof page === "string" ? page : "work"} lang={look.lang} />
-      <Footer look={look} />
-      </div>}
+      {desk ? null : rooms ? <rooms.Rooms {...{ director, view, server, page, go, shared: shared !== null, given, onRun: give, onAsk: ask }} /> : <div className="floor-six-wait min-h-svh" />}
       {page !== "work" && view.phase !== "idle" && !director.auto ? <JobBar view={view} /> : null}
       <Suspense>{shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "work")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}</Suspense>
       </div>

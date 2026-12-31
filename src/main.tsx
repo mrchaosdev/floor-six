@@ -14,7 +14,14 @@ window.addEventListener("vite:preloadError", (event) => {
 
 // Only what is shown first is fetched first: the page and the look it opens with, side by side. The rest follows once it is drawn.
 const developer = firstLook().id === "night";
-void Promise.all([import("./start"), loadLook(firstLook()), developer ? import("./styles/dev.css") : null])
-  .then(([{ start }]) => { start(); return painted(); })
+// Two functions and not two halves of one question: the build makes one fetch out of those, and gets both.
+const forDesk = () => {
+  // On its way while the page starts. If it does not come, the page asks for it again.
+  import("./components/DevDesk").catch(() => {});
+  return import("./styles/dev.css");
+};
+const forOffice = () => import("./components/FloorSix/Rooms");
+void Promise.all([import("./start"), loadLook(firstLook()), developer ? forDesk() : forOffice()])
+  .then(async ([{ start }]) => { await start(!developer); return painted(); })
   // The desk of the developer needs none of the other pages, and memory is not there to be filled.
   .then(() => (developer ? null : import("./ahead").then(({ fetchRest }) => fetchRest())));

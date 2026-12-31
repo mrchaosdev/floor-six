@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Download, PencilLine, Play, Plug, X } from "lucide-react";
 import type { DevWords } from "@/content/dev";
-import { task } from "@/dev/demo/story";
+import { task } from "@/dev/demo/task";
 import { useDesk } from "@/dev/desk";
 import type { GuideStep } from "@/dev/guide";
 import { setSettings } from "@/dev/settings";
