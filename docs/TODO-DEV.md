@@ -496,10 +496,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
 
 ## Đợt 8: thử thật và ra mắt
 
-- [ ] **D8-1 Bộ chấm.** 20 việc code thật, có cách chấm tự động.
+- [x] **D8-1 Bộ chấm.** 20 việc code thật, có cách chấm tự động.
   - Vùng: `eval/`
   - Chờ: T4-4
   - Xong khi: chạy lại ra kết quả so sánh được, có ghi tiền và thời gian.
+  - Xong (2026-12-31): 20 việc, `npm run eval:check` chứng minh việc nào cũng trượt lúc đầu và đạt với lời giải. Đã chạy trọn vòng với câu trả lời soạn sẵn, chưa chạy với AI thật.
 - [ ] **D8-2 Một agent so với cả đội.** Cùng việc, cùng model.
   - Vùng: `docs/dev-results.md`
   - Chờ: D8-1

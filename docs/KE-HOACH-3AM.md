@@ -83,7 +83,7 @@ Luật của phần này: không che việc đang làm, không làm chậm, khô
 - [ ] Tới chỗ định nghĩa, tìm nơi dùng, báo lỗi khi đang gõ (T4-15)
 - [ ] Lập chỉ mục dự án, không giúp gì thì bỏ (T4-16)
 - [ ] Nối công cụ ngoài qua MCP, mặc định tắt (T4-13)
-- [ ] Bộ chấm 20 việc code thật (D8-1)
+- [x] Bộ chấm 20 việc code thật (D8-1): [cách dùng](../eval/README.md). Mới chạy với câu trả lời soạn sẵn, chưa chạy với AI thật
 - [ ] Một agent so với cả đội, thua thì ghi là thua (D8-2)
 
 ## Chặng 6: tới tay mọi người

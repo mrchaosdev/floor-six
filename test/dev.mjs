@@ -36,6 +36,7 @@ import { Docs } from "../src/dev/docs.ts";
 import { EMPTY, closeTab, dropTabs, openBeside, openTab, readLayout, renameTabs, split } from "../src/dev/tabs.ts";
 import { isTest, testsIn } from "../src/dev/tests.ts";
 import { TreeModel } from "../src/dev/tree.ts";
+import { between, report } from "../eval/report.mjs";
 import { whichSource } from "../build/busybox.mjs";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
@@ -640,6 +641,17 @@ const tests = {
     for (let ms = 0, old = 0; ms <= CLIP; ms += 100) { const { grown } = at(ms).teo; assert.ok(grown >= old, `the corn shrinks at ${ms}`); old = grown; }
     // Nothing happened in it, and nothing breaks.
     assert.deepEqual(momentOf({ length: 1, times: [], lanes: [], marks: [] }, 100).actors, []);
+  },
+  "the report of the twenty jobs does not say more than it knows"() {
+    const [low, high] = between(20, 20);
+    assert.ok(low > 0.83 && low < 0.85 && high > 0.999);
+    assert.deepEqual(between(0, 0), [0, 1]);
+    const row = { task: "stock", size: "one", model: "m", coders: 1, passed: true, usd: 0.1, seconds: 10, back: 0 };
+    const text = report([row, { ...row, passed: false, usd: null, seconds: 30 }, { ...row, coders: 3 }, { ...row, passed: false, broken: true }]);
+    assert.match(text, /\| m, 1 writing \| 1 of 2 \|/);
+    assert.match(text, /\| stock \| 1 of 2 \| 1 of 1 \|/);
+    assert.match(text, /1 more broke off/);
+    assert.ok(!text.includes("can be split"));
   },
   "clothes stay with who wears them, and only clothes that there are"() {
     const all = dressed({}, "teo", { hat: "leaf" });
