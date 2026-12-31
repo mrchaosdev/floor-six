@@ -1,6 +1,8 @@
-import { COLUMN, drawBang, drawDev, drawHead, drawWhip } from "@/scene/night";
+import { drawBang, drawDev, drawHead, drawWhip } from "@/scene/night";
 import { T } from "@/scene/world";
-import { person, type Role } from "@/team/staff";
+import type { Role } from "@/team/staff";
+import { drawBody, drawHat } from "@/scene/dressed";
+import type { Outfit } from "@/dev/clothes";
 
 /** How high the strip is, and how large its people, in pixels of the desk. */
 export const HIGH = 88;
@@ -8,10 +10,10 @@ const SCALE = 3, CELL = T * SCALE;
 /** In tiles: how low both stand, which is on the edge of the box, and how far each is from their own end. Both are the same, so neither end weighs more. */
 const FEET = HIGH / CELL - 0.65, EDGE = 0.1;
 
-export type Strip = { width: number; face: Role; ink: string; /** From 0 to 1, and 1 when nothing flies. */ swing: number; time: number; still: boolean; shout: string; answer: string; bang: string };
+export type Strip = { width: number; face: Role; ink: string; outfit: Outfit; /** From 0 to 1, and 1 when nothing flies. */ swing: number; time: number; still: boolean; shout: string; answer: string; bang: string };
 
 /** Somebody works at the left end, he stands at the right end, and the whip goes all the way across. Nothing is behind them. */
-export function drawStrip(ink: CanvasRenderingContext2D, city: CanvasImageSource, dev: HTMLCanvasElement, { width, face, ink: color, swing, time, still, shout, answer, bang }: Strip) {
+export function drawStrip(ink: CanvasRenderingContext2D, city: CanvasImageSource, dev: HTMLCanvasElement, { width, face, ink: color, outfit, swing, time, still, shout, answer, bang }: Strip) {
   const wide = width / SCALE;
   const fill = (tone: string, x: number, y: number, w: number, h: number) => { ink.fillStyle = tone; ink.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   ink.clearRect(0, 0, width, HIGH);
@@ -20,8 +22,9 @@ export function drawStrip(ink: CanvasRenderingContext2D, city: CanvasImageSource
   const [left, right] = [EDGE, wide / T - 1 - EDGE];
   const hit = swing > 0.42 && swing < 1, digs = !still && !hit && Math.floor(time / 380) % 2 === 1;
   const lift = hit && !still ? Math.sin(((swing - 0.42) / 0.58) * Math.PI) * 0.34 : 0, y = FEET - lift;
-  ink.drawImage(city, (23 + COLUMN.right) * T, (person(face).row + (digs ? 1 : 0)) * T, T, T, Math.round(left * T), Math.round((y - 0.35) * T), T, T);
+  drawBody(ink, city, face, outfit, "right", digs ? 1 : 0, left * T, (y - 0.35) * T);
   drawHead(ink, color, hit ? "down" : "right", left, y - 0.42 + (digs ? 0.06 : 0), !hit && !still && Math.floor(time / 170) % 23 === 0);
+  drawHat(ink, outfit.hat, left * T, (y - 0.42 + (digs ? 0.06 : 0)) * T);
   const boss = { x: right, y: FEET, face: "left" as const, step: 0 };
   drawDev(ink, dev, boss, swing);
   drawWhip(ink, boss, { x: left + 0.35, y: FEET }, swing);

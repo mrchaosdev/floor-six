@@ -3,11 +3,11 @@ import { Check, CirclePause, Hand as Raised, Hourglass, Lightbulb, LoaderCircle,
 import { cn } from "@/lib/cn";
 import { toggle } from "@/dev/crew";
 import { useDesk } from "@/dev/desk";
-import { callOf, faceOf, inkOf } from "@/dev/faces";
+import { callOf, inkOf } from "@/dev/faces";
 import { setSettings, useSettings } from "@/dev/settings";
 import type { Agent, AgentState, ControlAction, Mate, Skill } from "@/dev/wire";
 import { shortName } from "@/team/cost";
-import { Portrait } from "../Portrait";
+import { DevFace } from "../DevFace";
 import { DevHand } from "./DevHand";
 import { DevItem } from "./DevItem";
 import { CARRIED, DevShed } from "./DevShed";
@@ -38,7 +38,7 @@ export function DevField() {
   const { book, words, link, tell, ask, crew: { crew, change } } = useDesk();
   const { agents: say, scene, crew: own } = words;
   const { skills, stays, fire } = useTeam();
-  const { sound, fun } = useSettings();
+  const { sound, fun, clothes } = useSettings();
   const sky = fun ? SKY : 0;
   const [ground, people, host] = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null), useRef<HTMLDivElement>(null)];
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -62,7 +62,7 @@ export function DevField() {
     const there = (book?.agents ?? []).filter(({ id, state }) => mates.some((mate) => mate.id === id) || (isGoing(book) && !["done", "stopped", "failed"].includes(state))), all = mates.map(({ id }) => id), order = [all[0], ...there.map(({ id }) => id).filter((id) => !all.includes(id)), ...all.slice(1)];
     return [...new Set(order)].map((id) => there.find((one) => one.id === id) ?? free(mates.find((one) => one.id === id)!));
   }, [book, mates]);
-  const hands = useMemo(() => handsOf(book, agents, (id) => mates.find((mate) => mate.id === id)?.skills ?? []), [book, agents, mates]);
+  const hands = useMemo(() => handsOf(book, agents, (id) => mates.find((mate) => mate.id === id)?.skills ?? [], { fun, clothes }), [book, agents, mates, fun, clothes]);
   const row = Math.max(fun ? LOW : FLAT, Math.min(fun ? HIGH : FULL, Math.floor((room.height - sky) / agents.length)));
   const scale = scaleFor(room.width, row);
   const shape: Shape = { width: room.width, height: Math.max(room.height, sky + row * agents.length), row, scale };
@@ -122,7 +122,7 @@ export function DevField() {
               const inside = "flex min-w-0 flex-1 flex-col items-start justify-center gap-px pr-4 pl-1.5 text-left leading-[1.35]";
               return (
                 <li key={agent.id} style={{ height: row }} onDragOver={(event) => { if (mate && event.dataTransfer.types.includes(CARRIED)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setOver(agent.id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver((old) => (old === agent.id ? null : old)); }} onDrop={(event) => drop(event, agent.id)} className={cn("flex hover:bg-[#ffffff0d]", !fun && "border-b", open?.id === agent.id && "bg-[#ffffff17]", aimed === agent.id && "bg-[#ffd84d33] outline-2 -outline-offset-2 outline-[var(--sun)]")}>
-                  {fun ? <button type="button" onClick={() => whip(agent.id)} style={{ width: wordsAt(scale) }} title={`${scene.whip}. ${scene.play}`} aria-label={`${scene.whip}: ${agent.name}`} className="shrink-0 cursor-crosshair" /> : <span className="grid w-14 shrink-0 place-items-center"><Portrait id={faceOf(agent)} size={2} off={!here || agent.state === "stopped"} /></span>}
+                  {fun ? <button type="button" onClick={() => whip(agent.id)} style={{ width: wordsAt(scale) }} title={`${scene.whip}. ${scene.play}`} aria-label={`${scene.whip}: ${agent.name}`} className="shrink-0 cursor-crosshair" /> : <span className="grid w-14 shrink-0 place-items-center"><DevFace agent={agent} size={2} off={!here || agent.state === "stopped"} /></span>}
                   <button type="button" data-hand={agent.id} aria-expanded={open?.id === agent.id} onClick={() => setOpen((old) => (old?.id === agent.id ? null : { id: agent.id, top: Math.max(4, Math.min(30 + sky + row * n - host.current!.scrollTop, room.height * 0.35)) }))} style={{ paddingBottom: fun ? under(row) : 0 }} className={inside}>{words}</button>
                 </li>
               );

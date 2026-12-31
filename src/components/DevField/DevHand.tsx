@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { GitCompare, House, Send, Square, X, Zap } from "lucide-react";
 import { money, useDesk } from "@/dev/desk";
-import { faceOf, inkOf } from "@/dev/faces";
+import { inkOf } from "@/dev/faces";
 import { isOver, openAsks } from "@/dev/store";
 import type { Agent, Mate, Skill } from "@/dev/wire";
 import { useSettings } from "@/dev/settings";
 import { shortName } from "@/team/cost";
 import { DevAllow } from "../DevAllow";
+import { DevFace } from "../DevFace";
 import { useSendNotes } from "../DevNote/DevNote";
-import { Portrait } from "../Portrait";
 import { DevGear } from "./DevGear";
 import { DevName } from "./DevName";
 
@@ -43,7 +43,7 @@ export function DevHand({ agent, mate, skills, top, going, working, stays, onWhi
   return (
     <section ref={box} tabIndex={-1} role="dialog" aria-label={agent.name} style={{ top }} className="dev-hand absolute z-30 grid max-h-[calc(100dvh/var(--zoom)-9rem)] gap-3 overflow-y-auto border border-[#8a5c38] bg-[var(--t0)] p-3 shadow-xl outline-none max-lg:inset-x-2 lg:left-[calc(100%+6px)] lg:w-[23rem]">
       <div className="dev-hand-who flex items-start gap-2.5">
-        <Portrait id={faceOf(agent)} size={2} off={agent.state === "stopped"} />
+        <DevFace agent={agent} size={2} off={agent.state === "stopped"} />
         <div className="dev-hand-about min-w-0 flex-1">
           <p className="flex items-baseline gap-1.5">{mate ? <DevName mate={mate} /> : <b className="text-[15px] font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b>}<span>{say.roles[agent.role]}</span></p>
           {working ? <p className="truncate text-[12px] text-[var(--dim)]">{shortName(agent.model)}, {money(agent.spend.usd, lang)}</p> : null}

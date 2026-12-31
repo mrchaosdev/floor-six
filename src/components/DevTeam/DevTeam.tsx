@@ -3,10 +3,9 @@ import { House } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { toggle } from "@/dev/crew";
 import { useDesk } from "@/dev/desk";
-import { faceOf } from "@/dev/faces";
 import type { Mate, Skill } from "@/dev/wire";
+import { DevFace } from "../DevFace";
 import { CARRIED, DevGear, DevName, DevShed, DevSkill, DevTold, isGoing, useTeam } from "../DevField";
-import { Portrait } from "../Portrait";
 
 /** The whole team at once, the same one that stands in the field: a card for everybody, with their model and their skills. */
 export function DevTeam() {
@@ -36,7 +35,7 @@ export function DevTeam() {
               onDrop={(event) => { event.preventDefault(); setAimed(null); const found = skills.find(({ id }) => id === event.dataTransfer.getData(CARRIED)); if (found && !mate.skills.includes(found.id)) change((old) => toggle(old, mate.id, found)); }}
             >
               <div className="dev-team-who flex items-center gap-3">
-                <Portrait id={faceOf(mate)} size={2.5} />
+                <DevFace agent={mate} size={2.5} />
                 <div className="dev-team-name min-w-0 flex-1"><DevName mate={mate} /><p className="mt-0.5">{agents.roles[mate.role]}</p></div>
                 {mate.role === "coder" ? <button type="button" disabled={why !== null} title={why ?? undefined} onClick={() => void fire(mate.id, mate.name)} className="soft whitespace-nowrap hover:text-[var(--red)]!"><House size={13} aria-hidden />{say.fire}</button> : null}
               </div>

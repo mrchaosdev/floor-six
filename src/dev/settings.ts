@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { KEYS, freeKey, type KeyId } from "./keys.ts";
+import { cleanClothes, type Wardrobe } from "./clothes.ts";
 import type { Trust } from "./wire";
 import type { Recipe } from "@/content/dev-recipes";
 
@@ -32,10 +33,12 @@ export type Settings = {
   shell: string | null; history: (typeof CHOICES.history)[number]; blink: boolean;
   /** Jobs of your own that you hand out again and again. */
   recipes: Recipe[];
+  /** What everybody wears. */
+  clothes: Wardrobe;
 };
 export const USUAL: Settings = {
   text: null, code: 13, tone: "night", trust: "askSome", budget: 0.5, sound: false, notify: false, news: [...NEWS], keys: {},
-  fun: true, people: true, guide: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true, recipes: [],
+  fun: true, people: true, guide: true, whip: 5, calm: false, wrap: "auto", tab: "auto", lines: true, saves: "hand", shell: null, history: 10_000, blink: true, recipes: [], clothes: {},
 };
 export const SIZES = { text: [12, 17], code: [11, 20] } as const;
 
@@ -46,6 +49,7 @@ export function clean(given: unknown): Settings {
   for (const [name, all] of Object.entries(CHOICES)) if ((all as readonly unknown[]).includes(kept[name as keyof Settings])) good[name] = kept[name as keyof Settings];
   for (const name of ["sound", "notify", "fun", "people", "calm", "guide", "lines", "blink"] as const) if (typeof kept[name] === "boolean") good[name] = kept[name];
   for (const name of ["text", "code"] as const) { const size = kept[name], [least, most] = SIZES[name]; if (typeof size === "number" && size >= least && size <= most) good[name] = size; }
+  good.clothes = cleanClothes(kept.clothes);
   if (kept.budget === null || (typeof kept.budget === "number" && Number.isFinite(kept.budget) && kept.budget > 0)) good.budget = kept.budget;
   if (typeof kept.shell === "string" && kept.shell.length < 40) good.shell = kept.shell;
   if (Array.isArray(kept.news)) good.news = NEWS.filter((one) => (kept.news as unknown[]).includes(one));

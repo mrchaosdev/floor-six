@@ -71,7 +71,7 @@ AI thật, khi chủ dự án có key và muốn thử:
 - [x] Xem lại cả việc như xem phim, tua nhanh được: mỗi người một hàng, chỗ bị trả lại bấm vào là tới
 - [x] Bảng trong ngày: ai làm nhiều, ai bị trả lại nhiều, ai ăn roi nhiều (trong Các việc)
 - [x] Vài sự kiện hiếm trên ruộng: mưa, trâu đi lạc, trăng theo đúng pha thật
-- [ ] Đổi quần áo cho từng đứa. Đặt tên thì có rồi: bấm vào người đó, sửa ngay trên tên
+- [x] Đổi quần áo cho từng đứa: bảy kiểu đội đầu, sáu kiểu áo, mặc ở mọi chỗ có mặt họ, kể cả ảnh khoe. Đặt tên thì có từ trước
 - [x] Tắt hết được bằng một nút, cho người chỉ muốn làm việc (Cài đặt, mục Cho vui, hoặc Ctrl+K)
 
 Luật của phần này: không che việc đang làm, không làm chậm, không giả vờ là roi làm agent nhanh hơn.

@@ -4,6 +4,7 @@ import { tokensIn, toggle, withMate } from "@/dev/crew";
 import { useDesk } from "@/dev/desk";
 import type { Mate, Skill } from "@/dev/wire";
 import { shortName } from "@/team/cost";
+import { DevClothes } from "../DevClothes";
 import { DevItem } from "./DevItem";
 
 /** Which model thinks for somebody, and what they carry. */
@@ -28,6 +29,7 @@ export function DevGear({ mate, skills, onTold, onCheer }: { mate: Mate; /** Eve
           {lost.map((id) => <li key={id} className="col-span-2"><button type="button" onClick={() => change((old) => withMate(old, mate.id, (one) => ({ ...one, skills: one.skills.filter((other) => other !== id) })))} className="flex w-full items-center gap-2 border border-[var(--red)] px-2 py-1 text-left text-[var(--red)]"><X size={13} aria-hidden /><span className="truncate">{say.gone}: {id.replace("home/", "")}</span></button></li>)}
         </ul>
       </div>
+      <DevClothes id={mate.id} />
       <button type="button" onClick={onTold} className="soft"><BookOpen size={13} aria-hidden />{say.told}</button>
     </div>
   );

@@ -1,9 +1,9 @@
 import type { Brag } from "@/dev/brag";
 import type { DevWords } from "@/content/dev";
 import type { Hand } from "../DevField/draw";
-import { COLUMN, chance, corn, dressDev, drawDev, drawHead } from "@/scene/night";
+import { chance, corn, dressDev, drawDev, drawHead } from "@/scene/night";
 import { T } from "@/scene/world";
-import { person } from "@/team/staff";
+import { drawBody, drawHat } from "@/scene/dressed";
 
 /** The size that chats and social pages show as a whole. */
 export const WIDE = 1200, HIGH = 630;
@@ -11,7 +11,7 @@ export const WIDE = 1200, HIGH = 630;
 const DOT = 5, GROUND = 73;
 const SHOWN = 7;
 
-export type Photo = { brag: Brag; hands: (Pick<Hand, "id" | "face" | "ink"> & { name: string })[]; say: DevWords["photo"]; price: string; demo: boolean };
+export type Photo = { brag: Brag; hands: (Pick<Hand, "id" | "face" | "ink" | "outfit"> & { name: string })[]; say: DevWords["photo"]; price: string; demo: boolean };
 
 /** The team in front of their corn, and above it what they did. */
 export function drawPhoto(ink: CanvasRenderingContext2D, city: CanvasImageSource, { brag, hands, say, price, demo }: Photo) {
@@ -34,11 +34,12 @@ export function drawPhoto(ink: CanvasRenderingContext2D, city: CanvasImageSource
   const shade = (x: number) => { ink.fillStyle = "rgba(20,10,16,.4)"; ink.fillRect(Math.round(x) + 2, feet - 2, 12, 2); };
   shade(left);
   drawDev(ink, dressDev(city), { x: left / T, y: (feet - T) / T + 0.35, face: "down", step: 0 }, 1);
-  team.forEach(({ face, ink: color }, n) => {
+  team.forEach(({ face, ink: color, outfit }, n) => {
     const x = Math.round(left + step * (n + 1)), y = feet - T - (n % 2);
     shade(x);
-    ink.drawImage(city, (23 + COLUMN.down) * T, person(face).row * T, T, T, x, y, T, T);
+    drawBody(ink, city, face, outfit, "down", 0, x, y);
     drawHead(ink, color, "down", x / T, y / T - 0.07, false);
+    drawHat(ink, outfit.hat, x, y - 1);
   });
   ink.restore();
 

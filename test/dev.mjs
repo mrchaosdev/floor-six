@@ -14,6 +14,7 @@ import { isConnected, modelOf } from "../src/dev/makers.ts";
 import { placeOf } from "../src/dev/notes.ts";
 import { problemsIn } from "../src/dev/problems.ts";
 import { inText, replaced } from "../src/dev/replace.ts";
+import { HATS, HAT_ART, PLAIN, SHIRTS, cleanClothes, dressed, dye, hatBits, outfitOf } from "../src/dev/clothes.ts";
 import { DevStore, NOTHING, fold } from "../src/dev/store.ts";
 import { USUAL, clean, fileOf, fromFile } from "../src/dev/settings.ts";
 import { STILL_ASKED, addRule, canBeRule } from "../src/dev/rules.ts";
@@ -623,6 +624,25 @@ const tests = {
     assert.deepEqual([0, 999, 1000, 5000, 9999].map((time) => linesAt(film, time)), [1, 1, 3, 6, 8]);
     assert.equal(until(teo.doings, 4400, ({ at }) => at).text, "tax.js");
     assert.equal(until(teo.doings, 3000, ({ at }) => at), undefined);
+  },
+  "clothes stay with who wears them, and only clothes that there are"() {
+    const all = dressed({}, "teo", { hat: "leaf" });
+    assert.deepEqual(all, { teo: { shirt: "usual", hat: "leaf" } });
+    assert.deepEqual(dressed(all, "teo", { shirt: "star" }), { teo: { shirt: "star", hat: "leaf" } });
+    assert.deepEqual(dressed(all, "teo", { hat: "none" }), {});
+    assert.deepEqual(cleanClothes({ teo: { shirt: "gold", hat: "wool" }, ti: 5, tun: null, bom: { hat: "pan" } }), { teo: { shirt: "usual", hat: "wool" } });
+    for (const other of [null, "x", [{ hat: "leaf" }], 5]) assert.deepEqual(cleanClothes(other), {});
+    const many = cleanClothes(Object.fromEntries(Array.from({ length: 60 }, (_, n) => [`moi-${n}`, { hat: "crown" }])));
+    assert.equal(Object.keys(many).length, 40);
+    assert.ok("moi-59" in many && !("moi-0" in many));
+    assert.deepEqual(clean({ clothes: all }).clothes, all);
+    assert.deepEqual(outfitOf({ fun: true, clothes: all }, "teo").hat, "leaf");
+    assert.deepEqual(outfitOf({ fun: false, clothes: all }, "teo"), PLAIN);
+    for (const hat of HATS.slice(1)) {
+      assert.ok(HAT_ART[hat].rows.every((row) => row.length === 16), hat);
+      assert.equal(hatBits(hat).length, HAT_ART[hat].rows.join("").replaceAll(".", "").length, `${hat} has a colour that does not exist`);
+    }
+    for (const shirt of SHIRTS.slice(1)) assert.match(dye(shirt, 7, 11, false, true), /^#[0-9a-f]{6}$/);
   },
   "the source that is published belongs to the BusyBox in the program"() {
     assert.match(whichSource().commit, /^[0-9a-f]{40}$/);

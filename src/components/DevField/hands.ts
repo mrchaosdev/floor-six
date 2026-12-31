@@ -1,6 +1,7 @@
 import { faceOf, inkOf } from "@/dev/faces";
 import type { Book } from "@/dev/store";
 import type { Agent } from "@/dev/wire";
+import { outfitOf, type Wardrobe } from "@/dev/clothes";
 import type { Hand } from "./draw";
 
 /** How far the work of somebody is: 0 sown, 1 begun, 2 handed in, 3 checked, 4 in the result, 5 taken by the person. */
@@ -28,7 +29,7 @@ export function redOf(book: Book, agent: Agent): boolean {
 }
 
 /** `items` are the ids of the skills that somebody carries. Without a job, or without a part in it, there is nothing to do. */
-export const handsOf = (book: Book | null, crew: Agent[], items: (id: string) => string[]): Hand[] => crew.map((agent) => {
+export const handsOf = (book: Book | null, crew: Agent[], items: (id: string) => string[], looks: { fun: boolean; clothes: Wardrobe }): Hand[] => crew.map((agent) => {
   const at = book?.agents.some(({ id }) => id === agent.id) ? book : null;
-  return { id: agent.id, face: faceOf(agent), ink: inkOf(agent), items: items(agent.id), state: at ? agent.state : "idle", ripe: at ? ripeOf(at, agent) : 0, red: at ? redOf(at, agent) : false };
+  return { id: agent.id, face: faceOf(agent), ink: inkOf(agent), items: items(agent.id), outfit: outfitOf(looks, agent.id), state: at ? agent.state : "idle", ripe: at ? ripeOf(at, agent) : 0, red: at ? redOf(at, agent) : false };
 });

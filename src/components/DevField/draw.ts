@@ -1,7 +1,9 @@
-import { COLUMN, chance, corn, drawBang, drawDev, drawHead, drawWhip, type Boss } from "@/scene/night";
+import { chance, corn, drawBang, drawDev, drawHead, drawWhip, type Boss } from "@/scene/night";
 import { isLit, moonOf } from "@/scene/moon";
 import { T } from "@/scene/world";
-import { person, type Role } from "@/team/staff";
+import type { Role } from "@/team/staff";
+import { drawBody, drawHat } from "@/scene/dressed";
+import type { Outfit } from "@/dev/clothes";
 import type { AgentState } from "@/dev/wire";
 import { HAT, dotsIn, dotsOf, type Dot } from "./items";
 
@@ -11,7 +13,7 @@ export const SKY = 24;
 const STAND = 0.3, WALK = 0.75, PATH = 1.95;
 
 /** Somebody in the field. `ripe` goes from 0, only just sown, over 4, part of the result, to 5, harvested because the person took it. `idle` has no job at all. */
-export type Hand = { id: string; face: Role; ink: string; state: AgentState | "idle"; ripe: number; red: boolean; items: string[] };
+export type Hand = { id: string; face: Role; ink: string; state: AgentState | "idle"; ripe: number; red: boolean; items: string[]; outfit: Outfit };
 /** What an agent does besides their work: since when they are there, jump, or run for it. */
 export type Mood = { born: number; happy: number; scared: number };
 export type Shape = { width: number; height: number; row: number; scale: number };
@@ -122,9 +124,10 @@ export function drawPeople(ink: CanvasRenderingContext2D, city: CanvasImageSourc
     if (!off && !asleep && ["working", "thinking"].includes(hand.state)) pool(x + 0.5, y, 1.1, "rgba(120,225,255,.25)");
     ink.fillStyle = "rgba(20,10,16,.35)"; ink.fillRect(Math.round(x * T) + 3, Math.round((y + 0.6) * T), 10, 2);
     ink.globalAlpha = hand.state === "stopped" ? 0.4 : 1;
-    ink.drawImage(city, (23 + COLUMN[face]) * T, (person(hand.face).row + step) * T, T, T, Math.round(x * T), Math.round((y - 0.35 - lift) * T), T, T);
+    drawBody(ink, city, hand.face, hand.outfit, face, step, x * T, (y - 0.35 - lift) * T);
     const shut = off || (asleep && !party) || ["paused", "stopped"].includes(hand.state) || (!still && Math.floor(time / 170 + n * 7) % 19 === 0);
     drawHead(ink, hand.ink, face, x, y - 0.42 - lift, shut);
+    drawHat(ink, hand.outfit.hat, x * T, (y - 0.42 - lift) * T);
     // A hat to come down with.
     if (fall) dots(dotsIn(HAT), x * T + 4, (y - 1.15 - lift) * T);
     hand.items.slice(0, 2).forEach((id, at) => dots(dotsOf(id), x * T + (at ? -5 : 12), (y - 0.1 - lift) * T + (digs ? Math.floor(time / 200) % 2 : 0) * 2, at === 1));

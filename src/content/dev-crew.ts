@@ -31,6 +31,9 @@ export const CREW_EN = {
   team: (n: number) => `Your team: ${n}`, leaving: "goes home after this", fireLater: "They finish what they are doing, and then they go. Their skills stay in the shed.", fire: "Send home", fireAsk: (name: string) => `Send ${name} home?`, fireText: "Their skills stay in the shed.", busy: "Has a part in the plan that waits for you", last: "Somebody has to write code",
   later: "The job that is going on keeps its old team. This counts from the next one.", demo: "A recording: another model or skill does not change what comes out here.",
   untried: "Not measured yet whether it helps.", home: "From your own ~/.claude/skills. It is only read here.", gone: "This skill is gone", copy: "Make a copy to change", text: "What it says", about: "When it helps", save: "Save", remove: "Throw away", removeAsk: (name: string) => `Throw “${name}” away?`, removeText: "Whoever carries it loses it.", close: "Close", start: "New skill",
+  clothes: "Clothes", hat: "On the head", shirt: "Shirt",
+  hats: { none: "Nothing on the head", leaf: "Leaf hat", scarf: "Checkered scarf", helmet: "Sun helmet", wool: "Woollen hat", phones: "Headphones", crown: "Crown", flower: "Flower" },
+  shirts: { usual: "Their own shirt", brown: "Brown farm shirt", black: "Black shirt", white: "White shirt", sailor: "Striped shirt", check: "Checked shirt", star: "Red shirt with a star" },
   idle: "nothing to do", red: "a test fails", noPart: "no part in this job", hired: ["Here I am!", "Where is my row?"], got: ["Nice tool!", "Give it here!"], lost: "My hands are empty", models: { haiku: "Feeling light", sonnet: "Just right", opus: "My head grew!", fable: "I see everything" } as Record<string, string>, bored: ["Anyone awake?", "Is there coffee?", "It works, do not touch it", "I had a dream about semicolons"], buffalo: "Whose buffalo is that?", party: "It is merged!",
 };
 export const CREW_VI: typeof CREW_EN = {
@@ -39,5 +42,8 @@ export const CREW_VI: typeof CREW_EN = {
   team: (n) => `Đội của bạn: ${n} người`, leaving: "làm nốt rồi về quê", fireLater: "Người này làm nốt việc đang dở rồi mới về. Skill vẫn nằm trong kho.", fire: "Đuổi về quê", fireAsk: (name) => `Đuổi ${name} về quê?`, fireText: "Skill của người này vẫn nằm trong kho.", busy: "Đang có phần trong kế hoạch chờ bạn duyệt", last: "Phải còn một người viết code",
   later: "Việc đang chạy giữ đội cũ. Đổi ở đây tính từ việc sau.", demo: "Bản diễn thử: đổi model hay skill không làm kết quả ở đây khác đi.",
   untried: "Chưa đo xem có ích thật không.", home: "Lấy từ ~/.claude/skills của bạn. Ở đây chỉ đọc.", gone: "Skill này không còn nữa", copy: "Chép một bản để sửa", text: "Nội dung", about: "Hợp khi nào", save: "Lưu", remove: "Vứt đi", removeAsk: (name) => `Vứt “${name}”?`, removeText: "Ai đang cầm cũng sẽ mất.", close: "Đóng", start: "Skill mới",
+  clothes: "Quần áo", hat: "Đội gì", shirt: "Mặc áo gì",
+  hats: { none: "Đầu trần", leaf: "Nón lá", scarf: "Khăn rằn", helmet: "Mũ cối", wool: "Mũ len", phones: "Tai nghe", crown: "Vương miện", flower: "Cài hoa" },
+  shirts: { usual: "Áo thường ngày", brown: "Áo nâu", black: "Áo đen", white: "Áo trắng", sailor: "Áo sọc", check: "Áo caro", star: "Áo cờ đỏ sao vàng" },
   idle: "đang rảnh", red: "test đang hỏng", noPart: "không có phần trong việc này", hired: ["Em tới rồi đây!", "Luống em đâu sếp?"], got: ["Đồ ngon!", "Đưa em, đưa em!"], lost: "Tay không rồi", models: { haiku: "Nhẹ cả đầu", sonnet: "Vừa xinh", opus: "Não to ra rồi!", fable: "Em thấy hết rồi" }, bored: ["Còn ai thức không?", "Có cà phê không sếp?", "Đang chạy được, đừng đụng", "Em mơ thấy dấu chấm phẩy"], buffalo: "Trâu nhà ai vậy?", party: "Gộp rồi!",
 };

@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import type { DevWords } from "@/content/dev";
 import { callOf, faceOf } from "@/dev/faces";
-import { setSettings, useSettings } from "@/dev/settings";
+import { outfitOf } from "@/dev/clothes";
+import { setSettings, settings, useSettings } from "@/dev/settings";
 import { isOver, type Book } from "@/dev/store";
 import { zoomNow } from "@/dev/zoom";
 import { painted } from "@/lib/painted";
@@ -21,8 +22,8 @@ const load = (src: string) => new Promise<HTMLImageElement>((done, fail) => { co
 const sharp = () => Math.min(4, (devicePixelRatio || 1) * zoomNow());
 
 const handsOf = (book: Book | null): Hand[] => (book?.agents.length
-  ? book.agents.slice(0, 6).map((agent) => ({ id: agent.id, face: faceOf(agent), name: agent.name, state: agent.state }))
-  : CREW.map((id) => ({ id, face: faceOf({ id, role: "coder" }), name: callOf(id), state: "asleep" as const })));
+  ? book.agents.slice(0, 6).map((agent) => ({ id: agent.id, face: faceOf(agent), name: agent.name, state: agent.state, outfit: outfitOf(settings(), agent.id) }))
+  : CREW.map((id) => ({ id, face: faceOf({ id, role: "coder" }), name: callOf(id), state: "asleep" as const, outfit: outfitOf(settings(), id) })));
 
 /** The field in the corner. What happens to the job happens here: a red test brings the whip, a long wait brings him over, and when it is done they rest. */
 export function DevScene({ book, words, onPick }: { book: Book | null; words: DevWords; onPick?: (agent: string) => void }) {

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Check, FlaskConical, GitMerge, Pause, Play, RotateCcw, Undo2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { clock, useDesk } from "@/dev/desk";
-import { callOf, faceOf, inkOf } from "@/dev/faces";
+import { callOf, inkOf } from "@/dev/faces";
 import { filmOf, linesAt, until, type MarkKind } from "@/dev/film";
 import type { AgentState } from "@/dev/wire";
 import { news, useTell } from "../DevLog";
-import { Portrait } from "../Portrait";
+import { DevFace } from "../DevFace";
 
 const SPEEDS = [1, 4, 16];
 /** Milliseconds between two pictures of the film. */
@@ -69,7 +69,7 @@ function Film({ book }: { book: NonNullable<ReturnType<typeof useDesk>["book"]> 
             return (
               <li key={agent.id} className="grid grid-cols-[minmax(7rem,13rem)_minmax(0,1fr)] items-center gap-3">
                 <div className="dev-film-who flex min-w-0 items-center gap-2 py-1">
-                  <Portrait id={faceOf(agent)} size={1.5} off={!now || now.state === "waiting" || now.state === "stopped"} />
+                  <DevFace agent={agent} size={1.5} off={!now || now.state === "waiting" || now.state === "stopped"} />
                   <span className="min-w-0"><b className="block truncate font-semibold" style={{ color: inkOf(agent) }}>{agent.name}</b><span className="block h-[1.4em] truncate text-[12px] text-[var(--dim)]" title={doing}>{now ? doing || people.states[now.state] : ""}</span></span>
                 </div>
                 <div onClick={click} className="dev-film-track relative h-full min-h-11 cursor-pointer">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isAway, onBack } from "@/dev/around";
 import { useDesk } from "@/dev/desk";
 import { faceOf, inkOf } from "@/dev/faces";
+import { outfitOf } from "@/dev/clothes";
 import { settings, useSettings } from "@/dev/settings";
 import type { Agent } from "@/dev/wire";
 import { painted } from "@/lib/painted";
@@ -66,7 +67,7 @@ function Two({ who, sent = 0 }: Strip) {
       ink.setTransform(dpr, 0, 0, dpr, 0, 0);
       ink.imageSmoothingEnabled = false;
       const swing = Math.min(1, since / SWING), talks = chatty && since < SWING + TALK;
-      drawStrip(ink, art.city, art.dev, { width, face: faceOf(who), ink: inkOf(who), swing: still && swing < 1 ? 0.6 : swing, time, still, shout: talks ? scene.slow[count % scene.slow.length] : "", answer: talks ? scene.grumbles[(count - 1) % scene.grumbles.length] : "", bang: scene.bang });
+      drawStrip(ink, art.city, art.dev, { width, face: faceOf(who), ink: inkOf(who), outfit: outfitOf(settings(), who.id), swing: still && swing < 1 ? 0.6 : swing, time, still, shout: talks ? scene.slow[count % scene.slow.length] : "", answer: talks ? scene.grumbles[(count - 1) % scene.grumbles.length] : "", bang: scene.bang });
       if (talks || swing < 1 || (!still && !away)) timer = setTimeout(draw, swing < 1 && !still ? LIVELY : CALM);
     };
     wake.current = draw;
@@ -79,9 +80,9 @@ function Two({ who, sent = 0 }: Strip) {
     void painted().then(() => Promise.all([import("@/scene/night"), load(SHEETS.city)])).then(([night, city]) => { art = { city, dev: night.dressDev(city) }; draw(); }, () => { /* Without pictures there is no strip, and the box works all the same. */ });
     return () => { live = false; deaf(); clearTimeout(timer); watch.disconnect(); size.disconnect(); document.removeEventListener("visibilitychange", draw); };
   }, [crack]);
-  // Somebody else at the other end.
-  useEffect(() => { wake.current(); }, [who.id, who.name]);
-  const { whip } = useSettings();
+  const { whip, clothes } = useSettings();
+  // Somebody else at the other end, or in other clothes.
+  useEffect(() => { wake.current(); }, [who.id, who.name, clothes]);
   useEffect(() => { again.current(); }, [whip]);
 
   return (

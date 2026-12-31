@@ -1,13 +1,14 @@
 import { chance, corn, drawBang, drawDev, drawHead, drawWhip, type Boss } from "@/scene/night";
 import { T } from "@/scene/world";
+import { drawBody, drawHat } from "@/scene/dressed";
+import type { Outfit } from "@/dev/clothes";
 import { person, type Role } from "@/team/staff";
 import type { Agent } from "@/dev/wire";
 
 /** Somebody in the field, and how it goes. `away` is who was stopped. */
-export type Hand = { id: string; face: Role; name: string; state: Agent["state"] | "asleep" };
+export type Hand = { id: string; face: Role; name: string; state: Agent["state"] | "asleep"; outfit: Outfit };
 export type Shape = { scale: number; wide: number; high: number; spots: { x: number; y: number }[] };
 const SKY = 1.35;
-const SHEET = { left: 0, down: 1, up: 2, right: 3 };
 
 /** Everybody and their names fit, however small the corner is: as large as it goes, in half steps so that the drawing stays sharp. */
 export function shapeOf(width: number, height: number, count: number): Shape {
@@ -62,9 +63,10 @@ export function drawField(ink: CanvasRenderingContext2D, city: CanvasImageSource
     const lift = jump + (busy ? Math.floor(time / 180) % 2 / T : 0);
     const face = busy ? "up" : "down";
     ink.globalAlpha = hand.state === "stopped" ? 0.4 : 1;
-    ink.drawImage(city, (23 + SHEET[face]) * T, person(hand.face).row * T, T, T, Math.round(x * T), Math.round((y - 0.35 - lift) * T), T, T);
+    drawBody(ink, city, hand.face, hand.outfit, face, 0, x * T, (y - 0.35 - lift) * T);
     const shut = ["asleep", "paused", "stopped"].includes(hand.state) || (!still && Math.floor(time / 170 + x * 3) % 19 === 0);
     drawHead(ink, person(hand.face).ink, face, x, y - 0.42 - lift, shut);
+    drawHat(ink, hand.outfit.hat, x * T, (y - 0.42 - lift) * T);
     ink.globalAlpha = 1;
   } }));
   things.push({ y: boss.y + 0.05, draw: () => drawDev(ink, dev, boss, swing) });

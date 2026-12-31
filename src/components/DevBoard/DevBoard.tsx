@@ -6,7 +6,7 @@ import { ago, money, useDesk } from "@/dev/desk";
 import { callOf, faceOf, inkOf } from "@/dev/faces";
 import { useSettings } from "@/dev/settings";
 import { spentOn, waitsFor, type Book } from "@/dev/store";
-import { Portrait } from "../Portrait";
+import { DevFace } from "../DevFace";
 import { DevPapers } from "../DevPapers";
 
 type Group = "mine" | "going" | "done" | "failed";
@@ -52,7 +52,7 @@ export function DevBoard() {
             const who = agents.findLast((agent) => agent.id === id) ?? { id, role: "coder" as const };
             return (
               <li key={id} className="grid grid-cols-[auto_minmax(3rem,1fr)_auto_auto_auto] items-center gap-2 text-[12px] whitespace-nowrap">
-                <Portrait id={faceOf(who)} size={1} off={false} />
+                <DevFace agent={who} size={1} off={false} />
                 <b className="truncate font-semibold" style={{ color: inkOf(who) }}>{callOf(id, agents)}</b>
                 <span>{passed} {say.parts}</span>
                 <span className="code text-[11px]"><span className="text-[var(--green)]">+{added}</span> <span className="text-[var(--red)]">−{removed}</span></span>
@@ -83,7 +83,7 @@ export function DevBoard() {
             {tests ? <span className={cn(tests.state === "passed" && "text-[var(--green)]", tests.state === "failed" && "text-[var(--red)]")}>test {words.output.states[tests.state]}</span> : null}
             <span className="ml-auto">{money(spentOn(book).usd, lang)}</span><span>{ago(job.created, lang)}</span>
           </span>
-          {agents.length ? <span aria-hidden className="flex gap-0.5">{agents.map((agent) => <Portrait key={agent.id} id={faceOf(agent)} size={1} off={["waiting", "stopped", "paused"].includes(agent.state)} />)}</span> : null}
+          {agents.length ? <span aria-hidden className="flex gap-0.5">{agents.map((agent) => <DevFace key={agent.id} agent={agent} size={1} off={["waiting", "stopped", "paused"].includes(agent.state)} />)}</span> : null}
         </button>
       </li>
     );

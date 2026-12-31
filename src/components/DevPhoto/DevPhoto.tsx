@@ -3,6 +3,8 @@ import { Check, ClipboardCopy, Download } from "lucide-react";
 import { bragOf } from "@/dev/brag";
 import { money, useDesk } from "@/dev/desk";
 import { faceOf, inkOf } from "@/dev/faces";
+import { outfitOf } from "@/dev/clothes";
+import { settings } from "@/dev/settings";
 import type { Book } from "@/dev/store";
 import { SHEETS } from "@/scene/world";
 import { HIGH, WIDE, drawPhoto } from "./draw";
@@ -24,7 +26,7 @@ export function DevPhoto({ book, onClose }: { book: Book; onClose: () => void })
       const ink = canvas.current?.getContext("2d");
       if (!live || !ink) return;
       const brag = bragOf(book);
-      drawPhoto(ink, city, { brag, say, demo, price: money(brag.usd, lang), hands: book.agents.map((agent) => ({ id: agent.id, name: agent.name, face: faceOf(agent), ink: inkOf(agent) })) });
+      drawPhoto(ink, city, { brag, say, demo, price: money(brag.usd, lang), hands: book.agents.map((agent) => ({ id: agent.id, name: agent.name, face: faceOf(agent), ink: inkOf(agent), outfit: outfitOf(settings(), agent.id) })) });
       setDone(true);
     }, () => { if (live) speak(say.failed); });
     return () => { live = false; };
