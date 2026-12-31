@@ -288,9 +288,10 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Xong khi: qua bộ test chung, chạy thật được với Ollama trên máy.
   - Còn: mã đã có và qua test với máy chủ giả. Đã nối vào máy chủ, có giá tự nhập. Chưa gọi API thật nào.
 - [ ] **M3-4 Gemini.**
-  - Vùng: `floor-model/src/gemini.rs`
+  - Vùng: `floor-model/src/openai.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung.
+  - Đã có (2026-12-31): đi qua địa chỉ kiểu OpenAI của Google, không viết thêm một bộ gọi riêng. Chữ ký của lời gọi công cụ được gửi trả nguyên vẹn, tiền tính cả phần suy nghĩ, key sai báo đúng. Mới chạy với máy chủ giả, chưa gọi API thật. Tài liệu của Google không ghi tên trường chứa chữ ký (`extra_content`), nên đó là chỗ phải xem đầu tiên khi thử thật.
 - [ ] **M3-5 Thử lại và đổi hãng.** Theo đúng cách bản hiện tại đang làm trong `src/team/director.ts`.
   - Vùng: `floor-team/src/agent.rs`
   - Chờ: M3-1

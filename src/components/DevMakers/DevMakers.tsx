@@ -13,6 +13,8 @@ type Props = { words: DevWords; lang: Lang; link: Link; desk: MakersDesk };
 type Said = { text: string; detail?: string | null } | null;
 /** Of Claude, for trying the connection: the cheapest one. */
 const CHEAP = "claude-haiku-5-5";
+/** Addresses that are known to speak this way, so that nobody has to look them up. */
+const KNOWN = [["OpenAI", "https://api.openai.com/v1"], ["Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"], ["DeepSeek", "https://api.deepseek.com"], ["GLM", "https://open.bigmodel.cn/api/paas/v4"]] as const;
 
 /** Where the agents get their thoughts from: Claude, an address of your own, or both. Also shown before a project is open, so everything comes in from outside. */
 export function DevMakers({ words, lang, link, desk }: Props) {
@@ -91,7 +93,7 @@ function Own({ words, lang, link, desk }: Props) {
   const [found, setFound] = useState<OwnModel[] | null>(null);
   const [name, setName] = useState("");
   const { busy, run, alert } = useSaid(words);
-  const names = useId();
+  const names = useId(), places = useId();
   const same = own?.ready && own.address === address.trim();
   // Nothing typed means "as before" at the same address, and "it needs none" at a new one.
   const given = key.trim() || (same ? null : "");
@@ -106,7 +108,7 @@ function Own({ words, lang, link, desk }: Props) {
     <form onSubmit={send} className="dev-makers-own grid min-w-0 content-start gap-2.5">
       <Title name={say.own} on={Boolean(own?.ready)} what={own ? (own.ready ? place(words, own.key, safe) : say.lost) : say.off} />
       <div className="dev-makers-where grid items-end gap-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
-        <label className="grid gap-1"><span>{say.address}</span><input value={address} onChange={(event) => { setAddress(event.target.value); setFound(null); }} spellCheck={false} placeholder="https://api.example.com/v1" className="field code py-1.5" /></label>
+        <label className="grid gap-1"><span>{say.address}</span><input value={address} onChange={(event) => { setAddress(event.target.value); setFound(null); }} spellCheck={false} list={places} placeholder="https://api.example.com/v1" className="field code py-1.5" /><datalist id={places}>{KNOWN.map(([who, at]) => <option key={at} value={at}>{who}</option>)}</datalist></label>
         <label className="grid gap-1"><span>{say.key}</span><input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} placeholder={same && own.key !== "none" ? say.asBefore : say.maybe} className="field py-1.5" /></label>
         <button type="button" disabled={busy || !address.trim()} onClick={look} className="soft min-h-[33px]!"><List size={13} aria-hidden />{say.look}</button>
       </div>

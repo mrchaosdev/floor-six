@@ -41,7 +41,7 @@ npm run 3am:try
 On the first page, or later under **Settings**:
 
 - **Claude**, with a key from [platform.claude.com](https://platform.claude.com/keys/api-keys).
-- **Your own address**: any API that speaks the Chat Completions of OpenAI. Type the address up to `/v1`, the key, and press **Get its models**. When it has no such list, type the names.
+- **Your own address**: any API that speaks the Chat Completions of OpenAI. Type the address up to `/v1`, the key, and press **Get its models**. When it has no such list, type the names. The field knows the addresses of OpenAI, Gemini, DeepSeek and GLM. For Gemini it is `https://generativelanguage.googleapis.com/v1beta/openai`, and the prices of its usual models are filled in; compare them with the maker's own page.
 
 You can connect both and choose a model for each agent. **Try it** asks one short question and tells you whether the model can use tools. One that cannot is of no use to an agent.
 

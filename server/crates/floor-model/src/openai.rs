@@ -1,5 +1,5 @@
-//! Every maker that speaks the Chat Completions of OpenAI: OpenAI itself, DeepSeek, GLM, Ollama, and an address that
-//! the person fills in. They all differ a little, so this takes what comes and leans on nothing that only one of them does.
+//! Every maker that speaks the Chat Completions of OpenAI: OpenAI itself, Gemini, DeepSeek, GLM, Ollama, and an address
+//! that the person fills in. They all differ a little, so this takes what comes and leans on nothing that only one of them does.
 
 use crate::{
     Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who,
@@ -16,6 +16,10 @@ use std::collections::BTreeMap;
 
 /// A maker writes its thoughts into one of these. DeepSeek wants them back as long as a tool is in use.
 const THOUGHTS: [&str; 2] = ["reasoning_content", "reasoning"];
+/// Something of the maker next to a call. Gemini signs its calls here, and takes no result of one that lost its signature.
+const EXTRA: &str = "extra_content";
+/// Where Gemini speaks like OpenAI.
+const GEMINI: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 pub struct OpenAi {
     client: Client,
@@ -34,6 +38,8 @@ const BYTES: usize = 3;
 const MOST_MODELS: usize = 500;
 
 fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
+    // Gemini puts it into a list.
+    let body = body.get(0).unwrap_or(body);
     let error = &body["error"];
     // Some only send a sentence.
     let words = error["message"].as_str().or(error.as_str());
@@ -42,7 +48,11 @@ fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
     let status = status.map_or(0, |status| status.as_u16());
     let (code, message) = if status == 402 || is("insufficient_quota") {
         (ErrorCode::Budget, "The account at the maker has no credit.")
-    } else if status == 401 || is("invalid_api_key") {
+    } else if status == 401
+        || is("invalid_api_key")
+        // Gemini says it with the number of a question that it did not understand.
+        || (status == 400 && words.is_some_and(|words| words.to_lowercase().contains("api key")))
+    {
         (ErrorCode::BadKey, "The maker did not accept the key.")
     } else if status == 403 {
         (ErrorCode::BadKey, "The key may not use this model.")
@@ -93,15 +103,28 @@ fn messages(one: &Message) -> Vec<Value> {
         }
         return all;
     }
+    // Only our own, never the block of another maker.
+    let own = || {
+        one.parts.iter().filter_map(|part| match part {
+            Part::Own(Value::Object(own)) => Some(own),
+            _ => None,
+        })
+    };
     let calls: Vec<Value> = one
         .parts
         .iter()
         .filter_map(|part| match part {
-            Part::Call { id, tool, input } => Some(json!({
-                "id": id,
-                "type": "function",
-                "function": {"name": tool, "arguments": input.to_string()},
-            })),
+            Part::Call { id, tool, input } => {
+                let mut call = json!({
+                    "id": id,
+                    "type": "function",
+                    "function": {"name": tool, "arguments": input.to_string()},
+                });
+                if let Some(extra) = own().find_map(|own| own.get(EXTRA)?.get(id)) {
+                    call[EXTRA] = extra.clone();
+                }
+                Some(call)
+            }
             _ => None,
         })
         .collect();
@@ -111,13 +134,10 @@ fn messages(one: &Message) -> Vec<Value> {
     if !calls.is_empty() {
         message.insert("tool_calls".into(), calls.into());
     }
-    for part in &one.parts {
-        // Only our own, never the block of another maker.
-        if let Part::Own(Value::Object(own)) = part {
-            for field in THOUGHTS {
-                if let Some(thought) = own.get(field) {
-                    message.insert(field.into(), thought.clone());
-                }
+    for own in own() {
+        for field in THOUGHTS {
+            if let Some(thought) = own.get(field) {
+                message.insert(field.into(), thought.clone());
             }
         }
     }
@@ -152,9 +172,12 @@ fn body(question: &Question, most: Option<&str>) -> Value {
 
 #[derive(Default)]
 struct Wanted {
+    /// The number it has there.
+    index: u64,
     id: String,
     tool: String,
     input: String,
+    extra: Option<Value>,
 }
 
 /// An answer while it is being written.
@@ -162,7 +185,7 @@ struct Wanted {
 struct Writing {
     text: String,
     thoughts: BTreeMap<&'static str, String>,
-    calls: BTreeMap<u64, Wanted>,
+    calls: Vec<Wanted>,
     count: Count,
     end: Option<String>,
     refuses: bool,
@@ -178,7 +201,9 @@ impl Writing {
             // What came from the cache is part of the prompt here.
             input: of(&usage["prompt_tokens"]).saturating_sub(cached),
             cached,
-            output: of(&usage["completion_tokens"]),
+            // Thoughts are paid for as well, and where they are not in the answer they are at least in the sum.
+            output: of(&usage["completion_tokens"])
+                .max(of(&usage["total_tokens"]).saturating_sub(of(&usage["prompt_tokens"]))),
             ..Count::default()
         };
     }
@@ -187,7 +212,7 @@ impl Writing {
     fn guess(&mut self, question: &Question) {
         let tokens = |bytes: usize| bytes.div_ceil(BYTES) as u64;
         let thoughts: usize = self.thoughts.values().map(String::len).sum();
-        let calls: usize = self.calls.values().map(|call| call.input.len()).sum();
+        let calls: usize = self.calls.iter().map(|call| call.input.len()).sum();
         self.count = Count {
             input: tokens(body(question, None).to_string().len()),
             output: tokens(self.text.len() + thoughts + calls),
@@ -225,9 +250,24 @@ impl Writing {
             .enumerate()
         {
             let index = call["index"].as_u64().unwrap_or(at as u64);
-            let wanted = self.calls.entry(index).or_default();
-            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
+            let id = call["id"].as_str().unwrap_or_default();
+            // Some give every call the same number. Another id is another call all the same.
+            let known = self.calls.iter().rposition(|one| {
+                one.index == index && (id.is_empty() || one.id.is_empty() || one.id == id)
+            });
+            let known = known.unwrap_or_else(|| {
+                self.calls.push(Wanted {
+                    index,
+                    ..Wanted::default()
+                });
+                self.calls.len() - 1
+            });
+            let wanted = &mut self.calls[known];
+            if !id.is_empty() {
                 wanted.id = id.into();
+            }
+            if call[EXTRA].is_object() {
+                wanted.extra = Some(call[EXTRA].clone());
             }
             let function = &call["function"];
             if let Some(name) = function["name"].as_str().filter(|name| !name.is_empty())
@@ -258,28 +298,38 @@ impl Writing {
             Some("insufficient_system_resource") => return Err(offline("It had no room left.")),
             other => return Err(strange(format!("It ended with {other:?}."))),
         };
+        let mut calls = self.calls;
+        for (at, call) in calls.iter_mut().enumerate() {
+            // It only has to be another one than that of the next call.
+            if call.id.is_empty() {
+                call.id = format!("call_{at}");
+            }
+        }
+        let extra: Map<String, Value> = calls
+            .iter_mut()
+            .filter_map(|call| Some((call.id.clone(), call.extra.take()?)))
+            .collect();
+        let mut own = json!(self.thoughts);
+        if !extra.is_empty() && end == End::Calls {
+            own[EXTRA] = extra.into();
+        }
         let mut parts = Vec::new();
-        if !self.thoughts.is_empty() {
-            parts.push(Part::Own(json!(self.thoughts)));
+        if own.as_object().is_some_and(|own| !own.is_empty()) {
+            parts.push(Part::Own(own));
         }
         if !self.text.is_empty() {
             parts.push(Part::Text(self.text));
         }
         // A call may only be used when the answer ended with it. A cut one is half a call.
         if end == End::Calls {
-            for (index, call) in self.calls {
+            for call in calls {
                 let input = if call.input.trim().is_empty() {
                     json!({})
                 } else {
                     serde_json::from_str(&call.input).map_err(strange)?
                 };
                 parts.push(Part::Call {
-                    // It only has to be another one than that of the next call.
-                    id: if call.id.is_empty() {
-                        format!("call_{index}")
-                    } else {
-                        call.id
-                    },
+                    id: call.id,
                     tool: call.tool,
                     input,
                 });
@@ -309,6 +359,33 @@ fn listed(price: &Value) -> Option<Price> {
         input,
         output,
         cached: of("input_cache_read").unwrap_or(input),
+    })
+}
+
+/// What our own list says about a model of Gemini. Nothing when a long question costs more: one price cannot say that.
+fn gemini_price(model: &str) -> Option<Price> {
+    let of = |count: Count| count.price(model);
+    let input = of(Count {
+        input: 1_000_000,
+        ..Count::default()
+    })?;
+    let few = of(Count {
+        input: 1_000,
+        ..Count::default()
+    })?;
+    if (few * 1000.0 - input).abs() > 1e-6 {
+        return None;
+    }
+    Some(Price {
+        input,
+        output: of(Count {
+            output: 1_000_000,
+            ..Count::default()
+        })?,
+        cached: of(Count {
+            cached: 1_000_000,
+            ..Count::default()
+        })?,
     })
 }
 
@@ -414,11 +491,22 @@ impl OpenAi {
                 "This address has no list of models. Write their names yourself.",
             )
         })?;
+        let gemini = self.address == GEMINI;
         let names = all.iter().filter_map(|one| {
             let name = one["id"].as_str().or(one["name"].as_str())?;
-            Some(OwnModel {
-                name: name.into(),
-                price: listed(&one["pricing"]),
+            let price = listed(&one["pricing"]);
+            Some(if gemini {
+                // The list may show the folder that a model is in. Its name is what comes after.
+                let name = name.strip_prefix("models/").unwrap_or(name);
+                OwnModel {
+                    name: name.into(),
+                    price: price.or_else(|| gemini_price(name)),
+                }
+            } else {
+                OwnModel {
+                    name: name.into(),
+                    price,
+                }
             })
         });
         Ok(names.take(MOST_MODELS).collect())
@@ -654,6 +742,62 @@ data: [DONE]
                 .to_lowercase()
                 .contains("authorization")
         );
+    }
+
+    /// Two calls with one number, a signature on the first, and thoughts that are only in the sum.
+    #[tokio::test]
+    async fn what_gemini_signs_goes_back_with_its_call() {
+        let signed = r#"data: {"choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"f1","type":"function","extra_content":{"google":{"thought_signature":"c2lnbmVk"}},"function":{"name":"read","arguments":"{\"path\":\"a.js\"}"}}]}}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"f2","type":"function","function":{"name":"read","arguments":"{\"path\":\"b.js\"}"}}]},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":170}}
+
+data: [DONE]
+
+"#;
+        let there = stand_in(vec![(200, signed.into()), (200, signed.into())], false).await;
+        let maker = OpenAi::at("own", &there.address, "k").unwrap();
+        let mut question = question();
+        let (answer, count) = asked(&maker, &question).await;
+        let Asked::Reply(reply) = answer else {
+            panic!("{answer:?}")
+        };
+        assert_eq!((count.input, count.output), (100, 70));
+        let paths: Vec<_> = reply
+            .parts
+            .iter()
+            .filter_map(|part| match part {
+                Part::Call { id, input, .. } => Some((id.as_str(), input["path"].as_str()?)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(paths, [("f1", "a.js"), ("f2", "b.js")]);
+        question.messages.push(Message {
+            who: Who::Model,
+            parts: reply.parts.clone(),
+        });
+        asked(&maker, &question).await;
+        let heard = there.heard.lock().await;
+        let body: Value = serde_json::from_str(heard[1].split_once("\r\n\r\n").unwrap().1).unwrap();
+        let back = &body["messages"][2];
+        assert_eq!(
+            back["tool_calls"][0][EXTRA]["google"]["thought_signature"],
+            "c2lnbmVk"
+        );
+        assert!(back["tool_calls"][1].get(EXTRA).is_none());
+        assert!(back.get(EXTRA).is_none());
+    }
+
+    #[test]
+    fn gemini_has_its_prices_and_says_no_in_its_own_way() {
+        let price = gemini_price("gemini-helium").unwrap();
+        assert_eq!((price.input, price.output, price.cached), (1.5, 7.5, 0.075));
+        // Dearer when the question is long, and one that is not on the list.
+        assert_eq!(gemini_price("gemini-3.1-pro-preview"), None);
+        assert_eq!(gemini_price("gemini-of-tomorrow"), None);
+        assert_eq!(address(&format!("{GEMINI}/")).unwrap(), GEMINI);
+        let no = json!([{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}]);
+        let no = refused(Some(StatusCode::BAD_REQUEST), &no);
+        assert_eq!(no.code, ErrorCode::BadKey);
     }
 
     #[tokio::test]

@@ -41,7 +41,7 @@ npm run 3am:try
 Ở trang đầu tiên, hoặc sau này trong **Cài đặt**:
 
 - **Claude**, key tạo ở [platform.claude.com](https://platform.claude.com/keys/api-keys).
-- **Địa chỉ riêng của bạn**: API nào nói kiểu Chat Completions của OpenAI cũng được. Gõ địa chỉ tới hết `/v1`, gõ key, bấm **Lấy danh sách model**. Bên đó không có danh sách thì tự gõ tên.
+- **Địa chỉ riêng của bạn**: API nào nói kiểu Chat Completions của OpenAI cũng được. Gõ địa chỉ tới hết `/v1`, gõ key, bấm **Lấy danh sách model**. Bên đó không có danh sách thì tự gõ tên. Ô địa chỉ gợi ý sẵn OpenAI, Gemini, DeepSeek và GLM. Địa chỉ của Gemini là `https://generativelanguage.googleapis.com/v1beta/openai`, giá các model hay dùng được điền sẵn; hãy so lại với trang giá của hãng.
 
 Nối cả hai cũng được, rồi chọn model cho từng agent. **Thử** hỏi một câu ngắn và cho biết model có dùng được công cụ không. Không dùng được thì agent không làm việc với nó được.
 
