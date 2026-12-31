@@ -968,9 +968,11 @@ async fn nothing_stays_behind_when_a_person_leaves() {
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(drawer.0.lock().unwrap().is_empty());
     fs::write(data.join("mine.txt"), "not of 3AM").unwrap();
+    // The Finder of a Mac leaves this wherever it was.
+    fs::write(data.join(".DS_Store"), "").unwrap();
     let left = leave(&data, &drawer, &Bucket("nothing"));
     assert!(
-        left.len() == 1 && data.join("mine.txt").is_file(),
+        left.len() == 1 && left[0].contains("mine.txt") && data.join("mine.txt").is_file(),
         "{left:?}"
     );
     fs::remove_file(data.join("mine.txt")).unwrap();

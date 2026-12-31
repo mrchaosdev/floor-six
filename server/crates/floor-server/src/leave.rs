@@ -29,6 +29,9 @@ const OURS: &[&str] = &[
     "work",
 ];
 
+/// What the computer itself puts into a folder that somebody looked at. Nobody misses it.
+const OF_THE_SYSTEM: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
+
 /// Whether nobody works with this folder right now. A file that does not open any more holds nobody up.
 pub fn is_free(data: &Path) -> bool {
     !data.join("jobs.db").exists() || Store::open(data).map_or(true, |store| store.is_mine())
@@ -50,12 +53,36 @@ pub fn leave(data: &Path, safe: &dyn Safe, bin: &dyn Bin) -> Vec<String> {
             left.push(format!("{}: {error}", path.display()));
         }
     }
+    if !left.is_empty() || !data.is_dir() {
+        return left;
+    }
+    let others = || -> Vec<String> {
+        let entries = fs::read_dir(data).into_iter().flatten().flatten();
+        let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
+        names.collect()
+    };
+    if others()
+        .iter()
+        .all(|name| OF_THE_SYSTEM.contains(&name.as_str()))
+    {
+        for name in others() {
+            let _ = fs::remove_file(data.join(name));
+        }
+    }
     // Only when it is empty.
-    if left.is_empty() && data.is_dir() && fs::remove_dir(data).is_err() {
-        left.push(format!(
-            "{}: there is something else in it.",
-            data.display()
-        ));
+    if let Err(error) = fs::remove_dir(data) {
+        let mut others = others();
+        others.sort();
+        others.truncate(5);
+        left.push(if others.is_empty() {
+            format!("{}: {error}", data.display())
+        } else {
+            format!(
+                "{}: there is something else in it: {}",
+                data.display(),
+                others.join(", ")
+            )
+        });
     }
     left
 }
