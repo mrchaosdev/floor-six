@@ -49,7 +49,6 @@ The key is only in memory, so you type it again after each start, and the comman
 - **The record:** under Papers of the job, copy everything as Markdown for a pull request.
 - **Watch it again:** a finished job plays like a film, at up to 16 times the speed. Press a red mark to see what was sent back, and why.
 - **Only work:** the farm, the whip and all other play go away with one switch, under Settings, Fun, or with `Ctrl+K`.
-
 - **A new version:** Settings, 3AM, **Look now**. You can also let it look once a day; that is off until you turn it on. It asks GitHub for a version number, which sees the address of your computer as with any visit, and nothing is installed by itself.
 
 `Ctrl+K` finds every command and file. Agents and `Ctrl+I` only work on practice copies for now.

@@ -881,3 +881,78 @@ async fn a_folder_is_chosen_and_gets_its_git() {
     let (status, _) = server.call(Method::POST, "/projects/copy", wanted).await;
     assert_eq!(status, 400);
 }
+
+/// Throws everything away for good, and refuses what is named here.
+struct Bucket(&'static str);
+impl Bin for Bucket {
+    fn throw(&self, path: &Path) -> Result<(), String> {
+        if path.ends_with(self.0) {
+            return Err("it is in use".into());
+        }
+        let gone = if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        };
+        gone.map_err(|error| error.to_string())
+    }
+}
+
+#[tokio::test]
+async fn nothing_stays_behind_when_a_person_leaves() {
+    use crate::leave::{is_free, leave};
+    let drawer = Drawer::default();
+    let server = server_with(None, Some(drawer.clone()));
+    let data = server.app.data.clone();
+    let model = json!({"name": "m", "price": null});
+    let own =
+        json!({"address": "http://127.0.0.1:9/v1", "key": "k1", "keep": true, "models": [model]});
+    let (_, project) = server.call(Method::POST, "/practice", Value::Null).await;
+    let id = project["id"].as_str().unwrap();
+    let rules = format!("/projects/{id}/rules");
+    let (_, crew) = server.call(Method::GET, "/crew", Value::Null).await;
+    let mates = json!({"mates": crew["mates"], "skills": crew["skills"]});
+    for (path, body) in [
+        ("/makers/claude", json!({"key": "k2", "keep": true})),
+        ("/makers/own", own),
+        ("/pace", json!({"agents": 2, "jobs": 1})),
+        ("/limit", json!({"usd": 1.0})),
+        ("/crew", mates),
+        (
+            rules.as_str(),
+            json!({"run": [], "ask": ["npm install"], "never": [], "show": [], "test": null}),
+        ),
+    ] {
+        let (status, answer) = server.call(Method::PUT, path, body).await;
+        assert!(status < 300, "{path}: {status} {answer}");
+    }
+    server.app.log.error("test", "a line");
+    assert_eq!(drawer.0.lock().unwrap().len(), 2);
+    assert!(!is_free(&data));
+    let Server { app, router, all } = server;
+    drop((app, router));
+    assert!(is_free(&data));
+    // What sets up the lock takes that away itself.
+    let _ = fs::remove_dir_all(data.join("sandbox"));
+
+    let left = leave(&data, &drawer, &Bucket("logs"));
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(drawer.0.lock().unwrap().is_empty());
+    fs::write(data.join("mine.txt"), "not of 3AM").unwrap();
+    let left = leave(&data, &drawer, &Bucket("nothing"));
+    assert!(
+        left.len() == 1 && data.join("mine.txt").is_file(),
+        "{left:?}"
+    );
+    fs::remove_file(data.join("mine.txt")).unwrap();
+    assert_eq!(
+        leave(&data, &drawer, &Bucket("nothing")),
+        Vec::<String>::new()
+    );
+    assert!(!data.exists() && all.path().join("secret.txt").is_file());
+    // Nothing to do is fine as well.
+    assert_eq!(
+        leave(&data, &drawer, &Bucket("nothing")),
+        Vec::<String>::new()
+    );
+}

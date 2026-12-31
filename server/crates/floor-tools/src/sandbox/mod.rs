@@ -263,6 +263,16 @@ fn clear_old(temp: &Path, age: Duration) {
     }
 }
 
+/// Takes away everything that was ever set up here for this, also what lies outside of `home`.
+pub fn take_away(home: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    system::System::take_away()?;
+    match fs::remove_dir_all(home) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// The one sandbox of a server: made when it is first asked for, and kept.
 pub struct Holder {
     home: PathBuf,

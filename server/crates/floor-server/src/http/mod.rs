@@ -32,6 +32,7 @@ use floor_model::{Maker, fake::Fake};
 use floor_repo::{open::Projects, worktree::Floors, write::Bin};
 use floor_team::{DRAFT, Models, Team};
 use floor_tools::{pty::Terminals, sandbox::Holder};
+pub use makers::forget_keys;
 pub use page::Page;
 use reply::{Asked, Failure};
 use serde::Deserialize;

@@ -31,6 +31,11 @@ impl System {
         container::close_tools();
     }
 
+    /// What Windows itself knows about it.
+    pub(super) fn take_away() -> io::Result<()> {
+        container::take_away()
+    }
+
     pub(super) fn weak(home: &Path) -> Result<Self, String> {
         low::System::prepare(home).map(Self::Low)
     }

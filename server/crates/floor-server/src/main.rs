@@ -5,10 +5,12 @@ use floor_server::{
     events,
     guard::Guard,
     http::{App, Page, router},
+    leave,
     log::Log,
     safe,
 };
 use floor_team::practice;
+use floor_tools::sandbox;
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -36,6 +38,8 @@ const HELP: &str = "3AM, the desk of Floor Six for people who write code. It ope
   --page <folder>   The folder of a built page, instead of the one in the program or ./dist.
   --no-open         Do not open the browser.
   --practice        Make a new copy of a small shop with mistakes in it, and open it. Agents only work on such copies for now.
+  --leave           Take away what 3AM keeps on this computer: jobs, practice copies, the team, rules, logs and remembered
+                    keys. With --yes it does so, without it only says what would go.
   --version         Show which one this is.
   --help            Show this.";
 
@@ -44,6 +48,8 @@ struct Wanted {
     page: Option<PathBuf>,
     open: bool,
     practice: bool,
+    leave: bool,
+    yes: bool,
     /// Not in the help: a script that answers instead of a model, for trying things out without a key.
     fake: Option<PathBuf>,
 }
@@ -57,6 +63,8 @@ fn read_flags(
         page: None,
         open: true,
         practice: false,
+        leave: false,
+        yes: false,
         fake: None,
     };
     while let Some(word) = words.next() {
@@ -70,6 +78,8 @@ fn read_flags(
             "--page" => wanted.page = Some(value("a folder")?.into()),
             "--no-open" => wanted.open = false,
             "--practice" => wanted.practice = true,
+            "--leave" => wanted.leave = true,
+            "--yes" => wanted.yes = true,
             "--fake-model" => wanted.fake = Some(value("a file")?.into()),
             "--help" | "-h" => return Ok(None),
             "--version" | "-V" => {
@@ -268,6 +278,26 @@ async fn serve(wanted: Wanted, data: &Path, log: Arc<Log>) -> Result<()> {
     Ok(())
 }
 
+/// Takes away what was put on this computer, apart from the program itself.
+fn take_leave(data: &Path, yes: bool) -> Result<Vec<String>> {
+    if !leave::is_free(data) {
+        return Err(leave::busy());
+    }
+    if !yes {
+        println!(
+            "This would go: {}, the keys that 3AM remembers, and what it set up to lock agents in. Jobs and practice copies go to the bin of the computer. Your own projects stay. Run it again with --yes to do it.",
+            data.display()
+        );
+        return Ok(Vec::new());
+    }
+    let mut left = Vec::new();
+    if let Err(error) = sandbox::take_away(&data.join("sandbox")) {
+        left.push(format!("What locks the agents in: {error}"));
+    }
+    left.extend(leave::leave(data, safe::system().as_ref(), &SystemBin));
+    Ok(left)
+}
+
 fn main() -> ExitCode {
     let wanted = match read_flags(std::env::args().skip(1)) {
         Ok(Some(wanted)) => wanted,
@@ -281,6 +311,19 @@ fn main() -> ExitCode {
         }
     };
     let data = open::data_folder().unwrap_or_else(|| std::env::temp_dir().join("floor-six"));
+    if wanted.leave {
+        return match take_leave(&data, wanted.yes) {
+            Ok(left) if left.is_empty() => ExitCode::SUCCESS,
+            Ok(left) => {
+                eprintln!("This is still here:\n{}", left.join("\n"));
+                ExitCode::FAILURE
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let log = Arc::new(Log::new(&data));
     log_panics(&log);
     let done = Runtime::new().map_err(Into::into).and_then(|runtime| {
@@ -314,6 +357,8 @@ mod tests {
             .unwrap();
         assert_eq!((wanted.port, wanted.open), (4780, false));
         assert_eq!(wanted.page.as_deref(), Some(Path::new("a b")));
+        let leaving = flags(&["--leave"]).unwrap().unwrap();
+        assert!(leaving.leave && !leaving.yes);
         assert!(flags(&["--help"]).unwrap().is_none());
         for wrong in [&["--port"][..], &["--port", "99999"], &["x"]] {
             assert!(flags(wrong).is_err(), "{wrong:?}");

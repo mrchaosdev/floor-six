@@ -151,6 +151,18 @@ impl Desk {
     }
 }
 
+/// Without a server, for whoever takes 3AM off this computer.
+pub fn forget_keys(data: &Path, safe: &dyn Safe) -> Result<()> {
+    safe.forget(CLAUDE)?;
+    match fs::read(data.join(FILE)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        text => {
+            let kept: Kept = serde_json::from_slice(&text?).map_err(io::Error::other)?;
+            safe.forget(&entry(&kept.address))
+        }
+    }
+}
+
 fn state(app: &App) -> Makers {
     let lines = app.makers.lines();
     Makers {

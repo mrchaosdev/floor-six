@@ -326,6 +326,19 @@ pub(super) fn close_tools() {
     let _ = fs::remove_file(noted);
 }
 
+/// Closes what was opened, and Windows forgets the container with its folder.
+pub(super) fn take_away() -> io::Result<()> {
+    if !store().is_some_and(|store| store.is_dir()) {
+        return Ok(());
+    }
+    close_tools();
+    AppContainerProfile::ensure(NAME, "Floor Six agents", None)
+        .and_then(AppContainerProfile::delete)
+        .map_err(io::Error::other)?;
+    let _ = fs::remove_file(std::env::temp_dir().join(format!("{NAME}.lock")));
+    Ok(())
+}
+
 /// Opens a tool for reading and takes a note, because to do it again takes as long as the first time.
 fn open_tool(sid: &str, path: &Path, noted: Option<&Path>) -> bool {
     static NOTES: Mutex<()> = Mutex::new(());
