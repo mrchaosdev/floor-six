@@ -8,11 +8,21 @@ English: [3am.md](3am.md)
 
 ## Cách 1: tải file về chạy
 
-1. Tải file cho máy bạn ở [Releases](https://github.com/mrchaosdev/floor-six/releases) rồi giải nén. Chưa có bản nào ở đó thì dùng cách 2.
+1. Tải file cho máy bạn ở [Releases](https://github.com/mrchaosdev/floor-six/releases). Chưa có bản nào ở đó thì dùng cách 2.
+   - **Windows:** file `...-setup.exe` cài 3AM vào tài khoản của bạn và menu Start, không cần mật khẩu quản trị. File `.zip` là bản không cần cài: giải nén ở đâu cũng được.
+   - **macOS và Linux:** giải nén file `.tar.gz`. Mở `3am` ngay trong đó, hoặc chạy `./install.sh` để gõ lệnh `3am` ở đâu cũng được, trên Linux có thêm trong menu.
 2. Mở `3am`. Một cửa sổ chữ hiện ra, rồi trang mở trong trình duyệt. Còn mở cửa sổ đó thì 3AM còn chạy.
 3. File chưa có chữ ký số. Windows sẽ báo lạ: bấm **More info**, rồi **Run anyway**. macOS chặn lần đầu: vào **System Settings**, **Privacy & Security**, bấm **Open Anyway**. Chỉ làm vậy với file tải từ trang trên. File `.sha256` bên cạnh để kiểm tra tải về có nguyên vẹn không. File `busybox-w32-...-source` là mã nguồn của một công cụ nằm trong bản Windows, không cần tải để dùng 3AM.
 
-Cần có [git](https://git-scm.com/downloads), và [Node.js](https://nodejs.org) để chạy test của dự án tập. 3AM không cài gì vào máy: muốn bỏ thì ngắt AI trong đó, xóa chương trình và thư mục dữ liệu ghi bên dưới.
+Cần có [git](https://git-scm.com/downloads), và [Node.js](https://nodejs.org) để chạy test của dự án tập.
+
+**Gỡ ra:** đóng 3AM trước.
+
+- Windows: **Settings**, **Apps**, 3AM, **Uninstall**. Nó hỏi có xóa luôn các việc, đội và key đã nhớ không.
+- macOS và Linux: `~/.local/share/3am/install.sh --remove`, thêm `--all` để xóa luôn các việc, đội và key đã nhớ.
+- Bản không cài: `3am --leave --yes` dọn những gì nó giữ, rồi xóa chương trình.
+
+Các việc và bản tập vào thùng rác của máy. Dự án của bạn không bị đụng tới. Cài đặt của trang, như màu nền, nằm trong trình duyệt và mất khi bạn xóa dữ liệu của trang `127.0.0.1`.
 
 ## Cách 2: tải code về chạy
 
@@ -24,7 +34,7 @@ cd floor-six
 npm run 3am:try
 ```
 
-`3am:try` diễn trọn một việc bằng câu trả lời soạn sẵn: không cần key, không tốn tiền. `npm run 3am` là bản thật. Lần đầu phải dựng hết nên mất vài phút. `npm run 3am:pack` làm ra đúng file như ở Releases.
+`3am:try` diễn trọn một việc bằng câu trả lời soạn sẵn: không cần key, không tốn tiền. `npm run 3am` là bản thật. Lần đầu phải dựng hết nên mất vài phút. `npm run 3am:pack` làm ra đúng các file như ở Releases.
 
 ## Nối AI
 

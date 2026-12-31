@@ -33,6 +33,7 @@ jobs:
           name: 3am-${{ matrix.os }}
           path: |
             release/*.zip
+            release/*-setup.exe
             release/*.tar.gz
             release/*.sha256
           if-no-files-found: error

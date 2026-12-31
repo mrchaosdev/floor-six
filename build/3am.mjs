@@ -6,11 +6,12 @@
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { putSource } from "./busybox.mjs";
+import { makeInstaller, tryInstaller } from "./windows.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), ".."), DIST = join(ROOT, "dist"), SERVER = join(ROOT, "server");
 const windows = process.platform === "win32";
@@ -96,6 +97,11 @@ async function pack() {
     cpSync(join(SERVER, "crates/floor-tools/box/NOTICE.md"), join(folder, "LICENSE-BUSYBOX.md"));
     cpSync(join(SERVER, "crates/floor-tools/box/LICENSE-GPL-2.txt"), join(folder, "LICENSE-GPL-2.txt"));
   }
+  if (!windows) {
+    cpSync(join(ROOT, "packaging/unix/install.sh"), join(folder, "install.sh"));
+    cpSync(join(ROOT, "public/favicon.svg"), join(folder, "3am.svg"));
+    chmodSync(join(folder, "install.sh"), 0o755);
+  }
   cpSync(join(ROOT, "docs/3am.md"), join(folder, "README.md"));
   cpSync(join(ROOT, "docs/cai-3am.md"), join(folder, "DOC-TRUOC.md"));
   const tried = await tryOut(program);
@@ -103,11 +109,21 @@ async function pack() {
   const file = `${name}${windows ? ".zip" : ".tar.gz"}`;
   // The one of Windows can write zip files. The one that comes with git cannot.
   run(windows ? join(process.env.SystemRoot, "System32", "tar.exe") : "tar", [windows ? "-acf" : "-czf", file, name], { cwd: out });
-  const bytes = readFileSync(join(out, file));
-  writeFileSync(join(out, `${file}.sha256`), `${createHash("sha256").update(bytes).digest("hex")}  ${file}\n`);
+  const files = [file];
+  if (windows) {
+    files.push(`${name}-setup.exe`);
+    await makeInstaller({ folder, version, to: join(out, files[1]) });
+    const why = await tryInstaller(join(out, files[1]), version);
+    console.log(why ? `\nThe installer was not tried: ${why}.` : "\nThe installer installs, and takes away what it installed.");
+  }
+  const sizes = files.map((one) => {
+    const bytes = readFileSync(join(out, one));
+    writeFileSync(join(out, `${one}.sha256`), `${createHash("sha256").update(bytes).digest("hex")}  ${one}\n`);
+    return `${join(out, one)}: ${(bytes.length / 1e6).toFixed(1)} MB`;
+  });
   // Whoever publishes the program publishes this next to it.
   if (windows) console.log(`\n${putSource(out)}: the source of BusyBox, for the same page.`);
-  console.log(`\n${join(out, file)}: ${(bytes.length / 1e6).toFixed(1)} MB, tried and works.`);
+  console.log(`\n${sizes.join("\n")}\nThe program was tried and works.`);
 }
 
 ready();

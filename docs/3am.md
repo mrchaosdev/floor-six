@@ -8,11 +8,21 @@ Tiếng Việt: [cai-3am.md](cai-3am.md)
 
 ## With the program
 
-1. Download the file for your system from [Releases](https://github.com/mrchaosdev/floor-six/releases) and unpack it. When there is no release yet, take the way with the code below.
+1. Download the file for your system from [Releases](https://github.com/mrchaosdev/floor-six/releases). When there is no release yet, take the way with the code below.
+   - **Windows:** `...-setup.exe` puts 3AM into your account and the start menu, without the password of an administrator. The `.zip` is the same without installing: unpack it anywhere.
+   - **macOS and Linux:** unpack the `.tar.gz`. Start `3am` right there, or run `./install.sh` to have it as a command, and on Linux in the menu.
 2. Start `3am`. A window with text opens, and then the page in your browser. 3AM runs as long as that window is open.
 3. The program is not signed yet. Windows says that it does not know it: **More info**, then **Run anyway**. macOS refuses the first time: **System Settings**, **Privacy & Security**, **Open Anyway**. Only do this with a file from the page above. The `.sha256` next to it shows whether it arrived whole. `busybox-w32-...-source` is the source of a tool inside the Windows version, and 3AM does not need it.
 
-You need [git](https://git-scm.com/downloads), and [Node.js](https://nodejs.org) for the tests of the practice project. Nothing is installed: to remove 3AM, disconnect the AI in it, delete the program and the data folder below.
+You need [git](https://git-scm.com/downloads), and [Node.js](https://nodejs.org) for the tests of the practice project.
+
+**To remove it:** close 3AM first.
+
+- Windows: **Settings**, **Apps**, 3AM, **Uninstall**. It asks whether your jobs, team and remembered keys go as well.
+- macOS and Linux: `~/.local/share/3am/install.sh --remove`, with `--all` to take jobs, team and remembered keys along.
+- Never installed: `3am --leave --yes` takes away what it keeps, then delete the program.
+
+Jobs and practice copies go to the bin of the computer. Your own projects are never touched. Settings of the page, such as colors, are in your browser and go with its site data for `127.0.0.1`.
 
 ## With the code
 
@@ -24,7 +34,7 @@ cd floor-six
 npm run 3am:try
 ```
 
-`3am:try` plays a whole job with prepared answers: no key and no cost. `npm run 3am` starts the real thing. The first start builds everything and takes some minutes. `npm run 3am:pack` makes the same file as in Releases.
+`3am:try` plays a whole job with prepared answers: no key and no cost. `npm run 3am` starts the real thing. The first start builds everything and takes some minutes. `npm run 3am:pack` makes the same files as in Releases.
 
 ## Connect an AI
 

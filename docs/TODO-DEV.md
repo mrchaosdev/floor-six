@@ -468,18 +468,21 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `docs/dev-window.md`
   - Chờ: P7-2
   - Xong khi: có số đo dung lượng, bộ nhớ, công sức, kèm một đề nghị rõ ràng.
-- [ ] **P7-4 Bộ cài Windows.** Kèm gỡ sạch.
+- [x] **P7-4 Bộ cài Windows.** Kèm gỡ sạch.
   - Vùng: `packaging/windows/`
   - Chờ: P7-2
   - Xong khi: cài trên máy không có quyền quản trị. Ghi rõ cảnh báo người dùng sẽ thấy khi bản chưa ký.
+  - Đã có (2026-12-31): `npm run 3am:pack` ra thêm `...-setup.exe` (6,5 MB, dựng bằng NSIS), cài vào tài khoản của người dùng, không xin quyền quản trị. Mỗi lần đóng gói đều tự cài thử rồi gỡ. Lúc gỡ có hỏi xóa luôn dữ liệu, qua lệnh `3am --leave`. Chưa thử trên máy khác.
 - [ ] **P7-5 Bộ cài macOS.** Cả Intel và Apple Silicon.
   - Vùng: `packaging/macos/`
   - Chờ: P7-2
+  - Đã có (2026-12-31): dùng chung `install.sh` với Linux, chưa chạy trên máy Mac nào.
   - Xong khi: cài, mở và gỡ được trên máy thật. Có danh sách việc cần chủ dự án làm để ký.
 - [ ] **P7-6 Bản Linux.**
   - Vùng: `packaging/linux/`
   - Chờ: P7-2
   - Xong khi: chạy trên hai bản phân phối phổ biến.
+  - Đã có (2026-12-31): `install.sh` nằm trong file nén, cài và gỡ không cần quyền quản trị, thử trên Ubuntu với một chương trình giả. Còn: chạy bản thật trên hai bản phân phối.
 - [ ] **P7-7 Tự động phát hành.** Gắn thẻ phiên bản là có file tải về kèm mã kiểm tra.
   - Vùng: `.github/workflows/release.yml`
   - Chờ: P7-4 tới P7-6

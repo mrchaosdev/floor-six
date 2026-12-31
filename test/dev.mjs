@@ -1,7 +1,7 @@
 /** The developer mode: the stand-in server follows docs/dev-api.md, and one job runs from start to end. */
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile, spawnSync } from "node:child_process";
+import { access, chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,7 @@ import { isTest, testsIn } from "../src/dev/tests.ts";
 import { TreeModel } from "../src/dev/tree.ts";
 import { between, report } from "../eval/report.mjs";
 import { whichSource } from "../build/busybox.mjs";
+import { icon, taken } from "../build/windows.mjs";
 import { devFake, sampleFiles, SAMPLE } from "./dev-fake.mjs";
 import { mistakes } from "./sample-repo.check.mjs";
 
@@ -674,6 +675,45 @@ const tests = {
   },
   "the source that is published belongs to the BusyBox in the program"() {
     assert.match(whichSource().commit, /^[0-9a-f]{40}$/);
+  },
+  async "the installers take away what they brought, and nothing else"() {
+    const root = new URL("../", import.meta.url), read = (path) => readFile(new URL(path, root), "utf8");
+    const pack = await read("build/3am.mjs"), unix = await read("packaging/unix/install.sh");
+    const packed = [...pack.matchAll(/join\(folder, "([^"]+)"\)/g)].map(([, name]) => name), named = /^files="([^"]+)"$/m.exec(unix)[1].split(" ");
+    assert.ok(packed.length > 6);
+    for (const name of packed) {
+      const only = /BUSYBOX|GPL/.test(name) ? "windows" : /install\.sh|3am\.svg/.test(name) ? "unix" : "";
+      if (only !== "unix") assert.ok(taken().includes(name), `the uninstaller of Windows leaves ${name}`);
+      if (only !== "windows") assert.ok(named.includes(name), `install.sh forgets ${name}`);
+    }
+    // Never a whole folder: somebody may have put something of their own into it.
+    assert.doesNotMatch(await read("packaging/windows/3am.nsi"), /RMDir\s+\/r/i);
+    assert.doesNotMatch(unix, /rm -\w*r/);
+    const picture = icon(await read("public/favicon.svg"));
+    assert.deepEqual([picture.readUInt16LE(2), picture.readUInt16LE(4), picture[6]], [1, 4, 16]);
+    assert.equal(picture.readUInt32LE(6 + 16 * 3 + 8) + picture.readUInt32LE(6 + 16 * 3 + 12), picture.length);
+    if (process.platform === "win32") return;
+    const all = await mkdtemp(join(tmpdir(), "3am-install-")), home = join(all, "ho me$x%"), from = join(all, "new"), put = join(home, ".local/share/3am"), link = join(home, ".local/bin/3am");
+    const run = (file, ...words) => spawnSync("sh", [file, ...words], { env: { PATH: process.env.PATH, HOME: home }, encoding: "utf8" }).status;
+    const there = (path) => access(path).then(() => true, () => false);
+    try {
+      await mkdir(home); await mkdir(from);
+      await writeFile(join(from, "install.sh"), unix.replaceAll("\r", ""));
+      await writeFile(join(from, "3am"), '#!/bin/sh\necho "$*" >> "$HOME/ran"\n[ ! -e "$HOME/broken" ]\n');
+      await chmod(join(from, "3am"), 0o755);
+      const setup = join(from, "install.sh"), own = join(put, "install.sh");
+      assert.deepEqual([run(setup), run(setup), run(own), spawnSync(link, ["hello"], { env: { PATH: process.env.PATH, HOME: home } }).status], [0, 0, 1, 0]);
+      await writeFile(join(home, "broken"), "");
+      assert.equal(run(own, "--remove", "--all"), 1);
+      assert.ok(await there(own), "what could not be taken away needs the program for another try");
+      await rm(join(home, "broken"));
+      await writeFile(join(put, "mine.txt"), "not of 3AM");
+      assert.equal(run(own, "--remove"), 0);
+      assert.deepEqual([await there(link), await there(own), await there(join(put, "mine.txt"))], [false, false, true]);
+      assert.equal(await readFile(join(home, "ran"), "utf8"), "hello\n--leave --yes\n");
+      await symlink("/bin/sh", link);
+      assert.equal(run(setup), 1, "a program of somebody else with this name stays");
+    } finally { await rm(all, { recursive: true, force: true }); }
   },
   async "a terminal opens, answers and closes"() {
     const server = await devFake();
