@@ -57,7 +57,7 @@ Tự đo lại: `node build/measure.mjs --project <thư mục> --file <file>`
 
 ## Mức không nên vượt
 
-Máy chủ 50 MB, trang 250 MB, cả 3AM 300 MB, mở trong 6 giây, nghỉ thì CPU dưới 10% một nhân. Thêm `--check` vào lệnh đo ở trên thì vượt mức sẽ báo hỏng. Máy của GitHub đo RAM và thời gian mở ở mỗi lần đẩy code (`--busy` bỏ qua CPU, vì máy đó luôn bận).
+Máy chủ 50 MB, trang 250 MB, cả 3AM 300 MB, mở trong 6 giây, nghỉ thì CPU dưới 10% một nhân. Thêm `--check` vào lệnh đo ở trên thì vượt mức sẽ báo hỏng. Máy của GitHub đo RAM và thời gian mở mỗi lần đóng gói (`--busy` bỏ qua CPU, vì máy đó luôn bận).
 
 ## Trang nặng bao nhiêu khi tải về
 

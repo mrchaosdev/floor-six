@@ -30,7 +30,7 @@ npm run dev
 
 Then open "Your API" and connect Claude, GPT, Gemini, DeepSeek, GLM, or anything that talks like OpenAI, such as [Ollama](https://ollama.com). Add your own files, and set the most a job may cost. How it works and where your key goes: [docs/live-ai.md](docs/live-ai.md).
 
-This part is new. It has run with a real Ollama model. The paid APIs have so far only been tested against a stand-in.
+This part is new. It has run with a real Ollama model, and with the real Gemini on a free key. The other APIs have so far only been tested against a stand-in.
 
 ## 3AM, for people who write code
 
