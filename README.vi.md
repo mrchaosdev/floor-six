@@ -30,7 +30,9 @@ npm run dev
 
 Sau đó mở "Nối API" và nối Claude, GPT, Gemini, DeepSeek, GLM, hoặc bất cứ thứ gì nói chuyện kiểu OpenAI, như [Ollama](https://ollama.com). Bạn thêm được file của mình và đặt số tiền tối đa cho một việc. Từng bước: [docs/ket-noi-ai.md](docs/ket-noi-ai.md). Cách hoạt động và key đi đâu: [docs/live-ai.md](docs/live-ai.md) (tiếng Anh).
 
-Phần này còn mới. Nó đã chạy với một model Ollama thật. Các API trả tiền tới giờ mới thử với máy chủ giả.
+Phần này còn mới. Nó đã chạy với một model Ollama và với Gemini thật bằng key miễn phí. Key miễn phí không có model lớn và chỉ được gọi vài lần mỗi phút, nên đội tự dùng model nhỏ hơn và chờ khi cần. Các API khác tới giờ mới thử với máy chủ giả.
+
+Không muốn gõ? Bấm micro cạnh ô nhập rồi nói. Chrome và Edge đổi tiếng thành chữ trên máy chủ của Google và Microsoft.
 
 ## 3AM, cho người viết code
 

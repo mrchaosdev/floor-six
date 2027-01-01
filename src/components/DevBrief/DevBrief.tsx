@@ -16,6 +16,7 @@ import { DevIcon } from "../DevIcon";
 import { DevRecipes } from "../DevRecipes";
 import { DevTrust } from "../DevTrust";
 import { DevWhip } from "../DevWhip";
+import { Mic } from "../Mic";
 
 /** A job for the team, how much it may cost and what it may do by itself. */
 export function DevBrief({ again }: { again: boolean }) {
@@ -79,7 +80,9 @@ export function DevBrief({ again }: { again: boolean }) {
   const end = (
     <div className="dev-brief-end flex items-center gap-2">
       <label className="flex items-center gap-2 text-[12px] text-[var(--dim)]">{say.budget}<span className="flex items-center gap-1 text-white">$<input value={budget} onChange={(event) => setBudget(event.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" aria-label={`${say.budget} ($)`} className="field w-16 text-right text-[13px]" /></span></label>
-      <button type="submit" disabled={busy || !wanted.trim()} className="key ml-auto whitespace-nowrap">{link.demo ? <Play size={13} aria-hidden /> : <Send size={13} aria-hidden />}{link.demo ? (again ? say.demoAgain : say.demoGo) : say.go}</button>
+      <span className="ml-auto" />
+      {link.demo ? null : <Mic lang={lang} value={wish.text} onChange={(text) => setWish({ ...wish, text })} className="icon" note="border border-[var(--t3)] bg-[var(--t0)] text-white shadow-xl" />}
+      <button type="submit" disabled={busy || !wanted.trim()} className="key whitespace-nowrap">{link.demo ? <Play size={13} aria-hidden /> : <Send size={13} aria-hidden />}{link.demo ? (again ? say.demoAgain : say.demoGo) : say.go}</button>
     </div>
   );
   return (

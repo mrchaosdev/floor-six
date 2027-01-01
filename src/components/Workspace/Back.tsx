@@ -40,7 +40,7 @@ export function Back({ director, back, typed, onType, onSend }: { director: Dire
           <button type="button" onClick={() => start([])} className="f6-key plain mb-1 min-h-13 grow px-6">{words.skip(lead)}</button>
         </div>
         <p className="leading-snug">{words.skipWhy(lead)}</p>
-        <div className="back-type mt-auto"><Field value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.type} send={words.answer} /></div>
+        <div className="back-type mt-auto"><Field lang={director.view.look.lang} value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.type} send={words.answer} /></div>
       </div>
     );
   }
@@ -73,7 +73,7 @@ export function Back({ director, back, typed, onType, onSend }: { director: Dire
           </section>
         </div>
       </div>
-      <div className="back-other mt-auto"><Field value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.other} send={workspace(director.view.look).give} /></div>
+      <div className="back-other mt-auto"><Field lang={director.view.look.lang} value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.other} send={workspace(director.view.look).give} /></div>
     </div>
   );
 }

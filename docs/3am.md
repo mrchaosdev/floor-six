@@ -61,6 +61,7 @@ The office and the yard of Phú Ông, at the top right, are for letters, tables 
 
 - **Open a project:** click its folder in the list, or paste an address from GitHub to get the code into the folder you chose. A folder without git has a button for that.
 - **A job for the team:** write it on the right, with `@` for a file, or take a ready-made one. You approve the plan and take the result. The five steps at the top say where the job is and whether it waits for you.
+- **Say it instead of typing:** the microphone next to the button writes down what you say, and sends nothing by itself. Chrome and Edge turn speech into words on the servers of Google and Microsoft. Firefox cannot do it, so there is no button there.
 - **A few lines:** choose them in a file and press `Ctrl+I`, say what should change, and take it or not. `Ctrl+Z` brings the old ones back.
 - **Where a name comes from:** `Ctrl+B`, or `Ctrl` and a click. `Alt+F7` lists where it is used, and errors show while you type. For TypeScript, JavaScript, Rust and Python, with a language server that is on your computer; 3AM tells you how to get one. It asks before the first use in a project, because such a program may run parts of the code it reads.
 - **A commit:** under Git, tick whole files, or open one and add only some parts of it.

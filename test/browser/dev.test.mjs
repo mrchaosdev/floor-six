@@ -23,8 +23,9 @@ test("3AM from the job to the papers", async ({ page }) => {
   await page.getByRole("button", { name: "Duyệt kế hoạch" }).first().click();
   await expect(page.locator(".dev-allow").first()).toBeVisible({ timeout: 60_000 });
   await check(page, "a question");
-  await page.locator(".dev-allow-answers button").nth(1).click({ delay: 50 });
-  await expect(page.locator(".dev-you-ready")).toBeVisible({ timeout: 80_000 });
+  // It may ask more than once before it is done.
+  const ready = page.locator(".dev-you-ready"), yes = page.locator(".dev-allow-answers button:enabled").nth(1);
+  while (!(await ready.isVisible())) { if (await yes.isVisible()) await yes.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300); }
   await check(page, "the result");
   for (const name of ["Giấy tờ của việc", "Cài đặt"]) { await command(page, name); await page.waitForTimeout(600); await check(page, name); }
 });

@@ -5,8 +5,8 @@ File này chỉ giữ việc cần người làm, và ý tưởng chưa có tron
 | Danh sách | Có gì | Đã xong |
 |---|---|---|
 | [docs/KE-HOACH-3AM.md](docs/KE-HOACH-3AM.md) | 3AM: làm gì trước, làm gì sau | |
-| [docs/TODO-DEV.md](docs/TODO-DEV.md) | 3AM: từng việc, có điều kiện xong | 80 trên 104 |
-| [docs/TODO-OFFICE.md](docs/TODO-OFFICE.md) | Văn phòng: từng việc, có điều kiện xong | 25 trên 45 |
+| [docs/TODO-DEV.md](docs/TODO-DEV.md) | 3AM: từng việc, có điều kiện xong | 85 trên 104 |
+| [docs/TODO-OFFICE.md](docs/TODO-OFFICE.md) | Văn phòng: từng việc, có điều kiện xong | 40 trên 45 |
 | [docs/small-tasks.md](docs/small-tasks.md) | Việc nhỏ cho người mới góp code | |
 
 ## 1. Chạy thử với AI thật
@@ -21,16 +21,16 @@ Chuẩn bị:
 3AM, mở bằng `npm run 3am`:
 
 - [ ] Dán key trong Cài đặt, đặt mức tiền cho một ngày
-- [ ] Giao một việc nhỏ trên bản sao để tập, đi hết: duyệt kế hoạch, xem bản sửa, nhận, hoàn tác
-- [ ] Thử từng hãng: Claude, GPT, Gemini (M3-2 tới M3-4)
+- [x] Giao một việc nhỏ trên bản sao để tập, đi hết: duyệt kế hoạch, xem bản sửa, nhận, hoàn tác (1-1-2027, Gemini thật, key miễn phí)
+- [ ] Thử từng hãng: Gemini đã xong (M3-4). Claude: key đúng nhưng tài khoản API hết tiền, cần nạp ở platform.claude.com. GPT: cần key
 - [x] Thử key sai với máy chủ thật của Claude, GPT, Gemini và Muse: đều báo đúng, việc dừng ngay (1-1-2027, không tốn tiền)
 - [ ] Ngắt mạng giữa chừng khi agent thật đang làm (M3-5)
 - [ ] Chấm một việc trước khi chạy cả bộ, cách làm trong [eval/README.md](eval/README.md)
 
 Văn phòng, cách nối từng hãng trong [docs/ket-noi-ai.md](docs/ket-noi-ai.md):
 
-- [ ] Giao một việc cho từng hãng, rồi một việc trộn cả ba
-- [ ] Thử đủ các bước: chia việc, kiểm tra, trả lại sửa, gộp, kế hoạch tự viết
+- [ ] Giao một việc cho từng hãng, rồi một việc trộn cả ba. Gemini đã xong (1-1-2027)
+- [ ] Thử đủ các bước: chia việc, kiểm tra, gộp đã chạy với Gemini thật. Còn trả lại sửa và kế hoạch tự viết
 - [x] Thử key sai với máy chủ thật của cả sáu hãng, trên cả hai máy chủ (1-1-2027). Đã sửa một lỗi: bản Node không nhận ra key Gemini sai
 - [ ] Ngắt mạng giữa chừng, nối key mới lúc đang kẹt
 - [ ] Thử đăng nhập Claude bằng `ant auth login`, không dán key
@@ -59,14 +59,13 @@ Xong thì so tiền:
 ## 3. Kiểm tra nhỏ còn thiếu
 
 - [ ] Mở trang trên Safari, Firefox và điện thoại thật
-- [ ] Bấm thử nút chép kế hoạch thành prompt
+- [x] Bấm thử nút chép kế hoạch thành prompt: máy tự bấm trong `npm run test:browser`
+- [ ] Nói thử vào micro thật bằng tiếng Việt, trên Chrome, Edge, Safari và điện thoại. Máy mới chỉ thử với tiếng nói giả
 
 ## 4. Ý tưởng, chưa xếp lịch
 
 - [ ] Thư viện mẫu công khai: gửi mẫu qua GitHub, có người duyệt. Bấm "Làm bản của tôi" trên mẫu của người khác
-- [ ] Xuất kế hoạch thành skill và agent cho Claude Code, hoặc file cho công cụ khác
 - [ ] Nhúng một lần chạy vào blog hoặc bài giảng
-- [ ] Trang nói rõ dữ liệu và key đi đâu, giữ ở đâu, xóa thế nào
 - [ ] So một agent với cả đội trong Văn phòng bằng AI thật: thời gian, tiền, số lỗi. Đội thua thì cũng ghi là thua
 - [ ] Tự nhận ra Ollama khi máy đang chạy sẵn
 - [ ] Bản tiếng Anh ngang bằng bản tiếng Việt, trước khi giới thiệu ra nước ngoài

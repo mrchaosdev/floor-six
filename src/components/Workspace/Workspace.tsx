@@ -191,7 +191,7 @@ export function Workspace({ director, view, server, held: waits, shown }: { dire
         <desks.Talk director={director} view={view} />
         {asking && plan ? <desks.Approve slim director={director} view={view} plan={plan} typed={typed} onType={type} onSend={send} /> : null}
         {stuck && !asking ? <div className="workspace-chat-stuck flex max-h-[60%] min-h-0 shrink-0 flex-col p-1.5"><desks.StuckBox director={director} view={view} /></div> : null}
-        <div className={cn("workspace-chat-field", "shrink-0 px-2 pb-2", asking ? "bg-[var(--soft)]" : "pt-2")}><Field value={typed} onChange={type} onSend={() => send(typed)} label={asking ? words.orChange : words.change} send={words.send} /></div>
+        <div className={cn("workspace-chat-field", "shrink-0 px-2 pb-2", asking ? "bg-[var(--soft)]" : "pt-2")}><Field lang={view.look.lang} value={typed} onChange={type} onSend={() => send(typed)} label={asking ? words.orChange : words.change} send={words.send} /></div>
       </div>
       <div className="workspace-work flex min-w-0 flex-1 flex-col">
         <div className={cn("workspace-strip", "flex shrink-0", done ? "h-[17rem] [@media(max-height:50rem)]:hidden" : "h-[17rem]")}>

@@ -281,22 +281,24 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `floor-model/src/claude.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung, có prompt cache, đối chiếu với tài liệu chính thức lúc làm.
-  - Còn: mới chạy với máy chủ giả, chưa gọi API thật.
+  - Còn: key thật đã được nhận và xem được danh sách model (2027-01-01), nhưng tài khoản API hết tiền nên chưa chạy được việc nào. Câu báo hết tiền đã sửa cho đúng.
 - [ ] **M3-3 Kiểu OpenAI.** GPT, DeepSeek, GLM, Ollama và địa chỉ tự nhập.
   - Vùng: `floor-model/src/openai.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung, chạy thật được với Ollama trên máy.
   - Còn: mã đã có và qua test với máy chủ giả. Đã nối vào máy chủ, có giá tự nhập. Chưa gọi API thật nào.
-- [ ] **M3-4 Gemini.**
+- [x] **M3-4 Gemini.**
   - Vùng: `floor-model/src/openai.rs`
   - Chờ: M3-1
   - Xong khi: qua bộ test chung.
   - Đã có (2026-12-31): đi qua địa chỉ kiểu OpenAI của Google, không viết thêm một bộ gọi riêng. Chữ ký của lời gọi công cụ được gửi trả nguyên vẹn, tiền tính cả phần suy nghĩ, key sai báo đúng. Mới chạy với máy chủ giả, chưa gọi API thật. Tài liệu của Google không ghi tên trường chứa chữ ký (`extra_content`), nên đó là chỗ phải xem đầu tiên khi thử thật.
-- [ ] **M3-5 Thử lại và đổi hãng.** Theo đúng cách bản hiện tại đang làm trong `src/team/director.ts`.
+  - Xong (2027-01-01): đã chạy với Gemini thật bằng key miễn phí (`gemini-3.5-flash-lite`), chữ ký đúng như trên. Một việc đi hết từ kế hoạch, viết code, test, soát, nhận tới hoàn tác trong 168 giây, theo giá niêm yết là 0,038 đô la. Việc thứ hai bị người soát loại cả ba lần vì người viết sửa một file ngoài yêu cầu, tức là chốt chặn có tác dụng. Một việc của bộ chấm với `gemini-helium` không kịp trong 8 phút vì Google quá tải. Model nhỏ còn hay viết kế hoạch bằng tiếng Anh dù việc giao bằng tiếng Việt.
+- [ ] **M3-5 Thử lại và đổi hãng.** Theo đúng cách bản hiện tại đang làm trong `src/team/director/`.
   - Vùng: `floor-team/src/agent.rs`
   - Chờ: M3-1
   - Xong khi: key sai thì báo ngay, quá tải thì chờ, mất mạng thì chạy tiếp khi có lại.
   - Đã có (2026-12-31): key sai dừng ngay. Mất mạng hay quá tải thì chờ 2, 6, 20, 60 giây rồi cứ 2 phút thử lại, tới khi được hoặc bạn bấm dừng. Lần thử có tốn tiền thì chỉ thử thêm bốn lần. Còn: chưa thử với hãng thật, chưa tự đổi sang hãng khác.
+  - Thêm (2027-01-01), sau khi gặp giới hạn thật của Google: hãng nói chờ bao lâu thì chờ đúng bấy lâu, model không có trong gói của key thì dừng ngay. Còn: chưa ngắt mạng lúc agent thật đang làm.
 - [x] **M3-6 Tính tiền.** Dùng cùng bảng giá với `src/team/cost.ts`.
   - Vùng: `floor-core/src/cost.rs`, một file giá chung
   - Chờ: D0-3
@@ -469,10 +471,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: P7-1
   - Xong khi: chép một file sang máy trắng là chạy, có kèm giấy phép các thư viện.
   - Đã có (2026-12-29): `npm run 3am:pack` ra một file kèm giấy phép, tự chạy thử trong thư mục trống. Còn: thử trên máy trắng.
-- [ ] **P7-3 Cửa sổ riêng.** So mở bằng trình duyệt với làm app riêng, rồi chọn.
+- [x] **P7-3 Cửa sổ riêng.** So mở bằng trình duyệt với làm app riêng, rồi chọn.
   - Vùng: `docs/dev-window.md`
   - Chờ: P7-2
   - Xong khi: có số đo dung lượng, bộ nhớ, công sức, kèm một đề nghị rõ ràng.
+  - Xong (2027-01-01): [dev-window.md](dev-window.md). Đề nghị ở lại với trình duyệt.
 - [x] **P7-4 Bộ cài Windows.** Kèm gỡ sạch.
   - Vùng: `packaging/windows/`
   - Chờ: P7-2
@@ -518,7 +521,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `server/benches/`
   - Chờ: T4-8
   - Xong khi: có số đo và mức không được tệ hơn ở các lần sau.
-  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, mở nhanh và nghỉ tốn CPU ngang nhau, cả với 20.000 file. Đã đo năm agent. Dung lượng trang được kiểm tự động (`npm run weight`), RAM và CPU thì chưa. Chưa đo Cursor và Antigravity.
+  - Còn: đã đo tay và đặt mức trong [dev-speed.md](dev-speed.md). Đã so với VS Code bằng `build/measure.mjs` (2026-12-31): RAM bằng ba phần mười, mở nhanh và nghỉ tốn CPU ngang nhau, cả với 20.000 file. Đã đo năm agent. Dung lượng trang được kiểm tự động (`npm run weight`). RAM và thời gian mở được kiểm trong GitHub Actions trên Windows (`measure.mjs --check --busy`, 2027-01-01), CPU thì chỉ kiểm trên máy thật vì máy của GitHub lúc nào cũng bận. Chưa đo Cursor và Antigravity.
 - [ ] **D8-4 Dùng nó để sửa chính Floor Six.** Mười việc thật trong `TODO.md`.
   - Chờ: S5-7
   - Xong khi: có danh sách chỗ vướng, và ba chỗ nặng nhất đã sửa.
@@ -529,7 +532,7 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: các component `Dev*`
   - Chờ: đợt 2
   - Xong khi: đạt WCAG 2.1 AA ở những màn hình chính.
-  - Đã làm phần lớn, còn thiếu: đo được tương phản, bàn phím và cỡ 200%; chưa thử trình đọc màn hình.
+  - Đã làm phần lớn. Từ 2027-01-01 máy kiểm WCAG AA cho 3AM ở năm chỗ: trước việc, lúc hỏi phép, lúc có kết quả, giấy tờ, cài đặt (`test/browser/dev.test.mjs`). Còn thiếu: chưa ai thử bằng trình đọc màn hình.
 - [ ] **D8-7 Tài liệu và video.** Cài đặt, cách an toàn hoạt động, giới hạn đã biết.
   - Vùng: `docs/`, `README.md`
   - Chờ: D8-2

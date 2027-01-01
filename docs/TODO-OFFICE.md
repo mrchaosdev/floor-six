@@ -127,11 +127,22 @@ Ba điều giữ nguyên:
   - Vùng: `Connect/`
   - Xong khi: link đối chiếu với trang chính thức, ghi ngày kiểm tra.
   - Xong (2027-01-01): `src/components/Connect/KeyWay.tsx`, đường dẫn đã mở xem từng hãng. Bấm nối là thử key luôn.
-- [ ] **O6-2 Báo giá trước.** Khoảng thấp và cao trước khi chạy.
+- [x] **O6-2 Báo giá trước.** Khoảng thấp và cao trước khi chạy.
   - Vùng: `src/team/cost.ts`, `Workspace/Approve.tsx`
   - Xong khi: so với chi phí thật của máy chủ giả, lệch bao nhiêu có ghi.
+  - Xong (2027-01-01). Với máy chủ giả, 8 lượt gọi, mỗi lượt đếm cứng 1000 chữ vào và 100 chữ ra:
+
+    | Hãng | Báo trước (đô la) | Máy chủ giả tính |
+    |---|---|---|
+    | Claude | 0,034 tới 0,450 | 0,021 |
+    | GPT | 0,048 tới 0,634 | 0,024 |
+    | Gemini | 0,030 tới 0,403 | 0,016 |
+    | DeepSeek | 0,007 tới 0,088 | 0,004 |
+    | GLM | 0,016 tới 0,191 | 0,010 |
+
+    Máy chủ giả viết ngắn nên rẻ hơn mức thấp. Một việc thật với Gemini (`gemini-helium`, 7 lượt, 7.886 chữ vào, 8.251 chữ ra) theo giá niêm yết là 0,074 đô la, nằm trong khoảng của Gemini ở bảng trên.
 - [x] **O6-3 Mức tiền tối đa.** Cho mỗi việc, chạm mức thì hỏi.
-  - Vùng: `src/team/director.ts`
+  - Vùng: `src/team/director/`
   - Chờ: O6-2
   - Xong khi: có test, không gọi thêm lượt nào khi chưa được đồng ý.
   - Xong (2027-01-01): `src/team/cap.ts`, `src/components/Cap/`, có test.

@@ -65,7 +65,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
           <p role="status" className="leading-snug font-semibold">{note}</p>
         </>
       ) : <h2 className="f6-big text-[2.6rem]">{words.question}</h2>}
-      <Field big value={typed} onChange={onType} onSend={() => onSend(typed)} label={asked ? words.reply(lead) : words.question} hint={asked ? words.reply(lead) : words.type} send={asked ? words.send : words.give} />
+      <Field lang={look.lang} big value={typed} onChange={onType} onSend={() => onSend(typed)} label={asked ? words.reply(lead) : words.question} hint={asked ? words.reply(lead) : words.type} send={asked ? words.send : words.give} />
       <Files lang={look.lang} live={view.live} request={typed} />
       {note && !asked ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
       </div>

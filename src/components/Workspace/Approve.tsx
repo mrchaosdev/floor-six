@@ -41,7 +41,7 @@ export function Approve({ director, view, plan, typed, onType, onSend, slim = fa
       </ul>
       {guess ? <div className="approve-money grid gap-1 border-t-2 border-[var(--ink)]/30 pt-2">{cost}<p className="text-[15px] leading-snug">{say.why}</p><Cap director={director} view={view} /></div> : null}
       <button type="button" onClick={() => director.approve()} className="f6-key mb-1 flex min-h-[3.25rem] shrink-0 items-center justify-center gap-2 text-xl"><Play aria-hidden size={20} strokeWidth={3} />{words.ok}</button>
-      <Field value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.orChange} send={words.send} />
+      <Field lang={view.look.lang} value={typed} onChange={onType} onSend={() => onSend(typed)} label={words.orChange} send={words.send} />
     </section>
   );
 }

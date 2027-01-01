@@ -5,6 +5,7 @@ import { useDesk, useOnce } from "@/dev/desk";
 import { callOf, inkOf } from "@/dev/faces";
 import { nameOf } from "@/dev/tree";
 import { DevWhip } from "../DevWhip";
+import { Mic } from "../Mic";
 import type { NewNote, Note } from "@/dev/wire";
 
 /** Sends notes to the team, and says which ones did not go. */
@@ -19,7 +20,7 @@ export function useSendNotes() {
 
 /** What you told the team, what came back, what is still in your pocket, and a line to say more. All of it goes out at once. */
 export function DevNote() {
-  const { book, words, pinned, setPinned, showDiff, open } = useDesk();
+  const { book, words, lang, link, pinned, setPinned, showDiff, open } = useDesk();
   const { notes: say } = words;
   const [to, setTo] = useState("");
   const [text, setText] = useState("");
@@ -56,6 +57,7 @@ export function DevNote() {
         <div className="dev-note-line flex items-center gap-1.5 border border-[var(--t2)] bg-[var(--t1)] p-1.5">
         <select value={chosen?.id ?? ""} onChange={(event) => setTo(event.target.value)} aria-label={say.to} className="field max-w-24 font-semibold" style={{ color: inkOf(chosen) }}>{agents.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select>
         <input value={text} onChange={(event) => setText(event.target.value)} aria-label={say.text} placeholder={say.text} className="field flex-1" />
+        {link.demo ? null : <Mic lang={lang} value={text} onChange={setText} className="icon" note="border border-[var(--t3)] bg-[var(--t0)] text-white shadow-xl" />}
         <button type="submit" disabled={!count || busy} title={say.send} aria-label={pinned.length ? say.sendAll(count) : say.send} className={pinned.length ? "key px-2" : "icon"}><Send size={14} aria-hidden />{pinned.length ? count : null}</button>
         </div>
       </form>

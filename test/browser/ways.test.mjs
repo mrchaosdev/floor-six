@@ -104,10 +104,10 @@ test.describe("only once", () => {
     await page.getByRole("button", { name: "Thuyết trình", exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Tải cho Claude Code" }).click()]);
     expect(file.suggestedFilename()).toMatch(/^[a-z0-9-]+-claude-code\.zip$/);
-    await expect(page.locator(".plan-your-own-buttons [role=status]")).toContainText("gõ /");
+    await expect(page.locator(".plan-your-own-buttons [role=status]").filter({ hasText: /./ })).toContainText("gõ /");
     if (browserName !== "chromium") return;
     await page.getByRole("button", { name: "Chép thành prompt" }).click();
-    await expect(page.locator(".plan-your-own-buttons [role=status]")).toContainText("Đã chép");
+    await expect(page.locator(".plan-your-own-buttons [role=status]").filter({ hasText: /./ })).toContainText("Đã chép");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Yêu cầu: [\s\S]+CÁC PHẦN[\s\S]+KIỂM TRA PHẦN 1/);
   });
 

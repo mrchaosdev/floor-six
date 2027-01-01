@@ -47,7 +47,7 @@ export function DevPlan() {
         {draft ? <button type="button" onClick={() => setDraft(null)} className="soft"><Undo2 size={13} aria-hidden />{say.back}</button> : null}
         {open ? <button type="button" disabled={!plan.parts.length} onClick={() => void approvePlan(desk)} className="key"><Check size={14} aria-hidden />{words.you.approve}</button> : null}
       </div>
-      <div className="dev-plan-waves flex min-h-0 flex-1 gap-0 overflow-auto p-4 max-lg:flex-col max-lg:gap-3">
+      <div tabIndex={0} role="group" aria-label={words.plan.title} className="dev-plan-waves flex min-h-0 flex-1 gap-0 overflow-auto p-4 max-lg:flex-col max-lg:gap-3">
         {plan.parts.length ? null : <p className="text-[var(--red)]">{say.nothing}</p>}
         {rows.map((wave, n) => (
           <div key={n} className="dev-plan-wave flex min-w-0 flex-1 gap-2 lg:min-w-[17rem]">
