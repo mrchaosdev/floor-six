@@ -33,6 +33,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run 3am:pack
+      # Memory and the time to open, against the limits in docs/dev-speed.md.
+      - if: runner.os == 'Windows'
+        run: node build/measure.mjs --project test/sample-repo --file package.json --only 3AM --rounds 3 --settle 60 --check --busy
       # The same file on systems that it was not built on.
       - if: runner.os == 'Linux'
         run: |

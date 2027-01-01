@@ -8,9 +8,9 @@ import { passOn, startOffice } from "./office-rust.mjs";
 
 const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 const load = (path) => vite.ssrLoadModule(path);
-const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { toJob }, { lesson, loadLesson }, { Director, FINAL, PREPARED }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
+const [{ claudeUses: usesOf, explain, compatibleUse, geminiUse, gptUse }, { schedule }, { toJob }, { lesson, loadLesson }, { Director, FINAL, PREPARED }, { keepTime }, { MODELS, money, priceOf, sum }, { handle }, { connection, liveCrew }, { fromHash, planOf, toHash, toLink, waves }] = await Promise.all(["/src/server/engines.ts", "/src/team/schedule.ts", "/src/team/own.ts", "/src/content/lesson.ts", "/src/team/director/index.ts", "/src/team/clock.ts", "/src/team/cost.ts", "/src/server/server.ts", "/src/team/live.ts", "/src/team/share.ts"].map(load));
 const [{ fits, jsonOf }, { makerIn }, { total }] = await Promise.all(["/src/server/check.ts", "/src/content/words.ts", "/src/team/cost.ts"].map(load));
-const [{ scriptedJob, JOBS, SAMPLES }, { kindOfAsk, LIBRARY }, { readFacts, short }, { partPrompts, toPrompt }, { share, shareMoney }, { coach }, { LOOKS, OFFICE_VI, loadLook }] = await Promise.all(["/src/team/samples.ts", "/src/team/library/match.ts", "/src/team/library/facts.ts", "/src/content/prompts.ts", "/src/team/library/kit.ts", "/src/team/coach.ts", "/src/content/looks.ts"].map(load));
+const [{ scriptedJob, JOBS, SAMPLES }, { kindOfAsk, LIBRARY }, { readFacts, short }, { partPrompts, toPrompt }, { share, shareMoney }, { coach }, { LOOKS, OFFICE_VI, loadLook }, { skillFiles }] = await Promise.all(["/src/team/samples.ts", "/src/team/library/match.ts", "/src/team/library/facts.ts", "/src/content/prompts.ts", "/src/team/library/kit.ts", "/src/team/coach.ts", "/src/content/looks.ts", "/src/team/export/skill.ts"].map(load));
 // The page fetches these a moment after it is drawn. Here they are there from the start.
 const looks = await Promise.all([...Object.values(LOOKS), OFFICE_VI].map(loadLook));
 await Promise.all([PREPARED.load(), loadLesson("en"), loadLesson("vi")]);
@@ -100,6 +100,7 @@ const SAID = {
   tet: ["Mua quà Tết cho 10 người, 5 triệu", "qua tet cho doi tac", "Chọn quà biếu Tết ông bà", "Tet gifts for 10 people", "gifts for Lunar New Year, $200"],
   read: ["Kế hoạch đọc 12 cuốn sách trong năm nay", "doc 6 cuon sach trong 3 thang", "Tập thói quen đọc sách", "A reading plan for 12 books", "read more books this year", "read 10 books in 6 months"],
   sell: ["Bán đồ cũ trong nhà", "thanh ly do cu truoc khi chuyen nha", "Bán xe máy cũ", "Sell my old furniture", "sell used clothes online", "plan a garage sale"],
+  baby: ["Chuẩn bị đón em bé", "chuan bi do di sinh", "Sắp sinh con đầu lòng, 30 triệu", "Get ready for a baby", "pack my hospital bag", "we are having a baby in June", "đồ đi sinh cho mẹ và bé"],
 };
 const UNRELATED = ["Fix the login bug on the website", "Viết bài thơ tặng mẹ", "Write a poem about my birthday", "Dịch bài này sang tiếng Anh", "Mua bảo hiểm xe máy", "Mùa mưa trồng cây gì", "chuyện nhà hàng xóm", "Organise my photo library", "Find out why sales fell", "Trồng rau trên ban công", "mua quà sinh nhật cho mẹ", "case study for a hospital", "Research market size of tea", "Sửa vòi nước bị rò", "event handler does not run", "Teach my dog to sit", "", "???", "Kể tôi nghe về lịch sử Huế"];
 const numberIn = (cell) => (/^[\d.,]+ (triệu|tỷ)$/.test(cell) ? Math.round(Number(cell.replace(/ .*/, "").replace(".", "").replace(",", ".")) * (cell.endsWith("tỷ") ? 1e9 : 1e6)) : /^[$€£]?[\d.,]+ ?(?:đ|%)?$/.test(cell) ? Number(cell.replace(/[^\d.,]/g, "").replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".")) : null);
@@ -268,6 +269,20 @@ const tests = {
       for (const { title, goal, file } of tasks) for (const part of [title, goal, file]) assert.ok(whole.includes(part), part);
       for (const part of [ask, ...job.assumed]) assert.ok(whole.includes(part));
       assert.match(whole, /KIỂM TRA PHẦN 1|CHECK OF PART 1/);
+      const { name, files } = skillFiles({ job, maker: { [job.tasks[0].id]: "claude" }, tier: { [job.tasks[0].id]: "haiku" } }, true);
+      assert.match(name, /^[a-z0-9-]+$/);
+      assert.equal(Object.keys(files).length, job.tasks.length + 2);
+      const skill = files[`.claude/skills/${name}/SKILL.md`];
+      for (const [i, task] of job.tasks.entries()) {
+        const agent = files[`.claude/agents/${name}-${i + 1}.md`];
+        assert.match(agent, new RegExp(`^---\nname: ${name}-${i + 1}\ndescription: ".+"\ntools: `));
+        assert.ok(agent.includes(task.file) && skill.includes(`\`${name}-${i + 1}\` -> \`${task.file}\``), task.id);
+        // Nobody begins before what they read is there.
+        for (const need of task.needs) assert.ok(skill.indexOf(`\`${name}-${i + 1}\``) > skill.indexOf(`\`${name}-${job.tasks.findIndex(({ id }) => id === need) + 1}\``), `${task.id} after ${need}`);
+      }
+      assert.match(files[`.claude/agents/${name}-1.md`], /\nmodel: haiku\n/);
+      assert.doesNotMatch(JSON.stringify(files), /undefined|\[object/);
+      assert.ok(!Object.keys(skillFiles({ job }, false).files).some((file) => file.endsWith("-check.md")));
       assert.doesNotMatch(toPrompt({ job }, false), /KIỂM TRA PHẦN|CHECK OF PART|Bước 4|Step 4/);
       const prompts = partPrompts({ job });
       assert.deepEqual(prompts.map(({ kind }) => kind), [...tasks.map(() => "part"), "check", "merge"]);
@@ -501,6 +516,48 @@ const tests = {
       assert.deepEqual([director.view.stuck.length, director.view.phase, api.asked.length], [0, "idle", length]);
     }, { later: [0.2, 0.2] });
   },
+  async "at the limit for a job nobody calls a model again until you say yes"() {
+    const { readCap, amountOf, spentOn } = await load("/src/team/cap.ts");
+    assert.deepEqual([null, "0", "0.5", "-1", "x", "", "99999"].map(readCap), [1, null, 0.5, 1, 1, 1, 1]);
+    assert.deepEqual(["0,5", " 2 ", "0", "x", "", "-1", "1e9"].map(amountOf), [0.5, 2, null, null, null, null, null]);
+    await live({}, ["claude"], async (director, api) => {
+      const spent = () => spentOn(director.view.spends, director.view.job);
+      director.setCap(0.004);
+      await untilReal(director, () => director.view.stuck.some(({ capped }) => capped));
+      await wait(300);
+      const { length } = api.asked;
+      assert.ok(spent() >= 0.004 && director.view.phase !== "done");
+      // Trying again is no yes, and neither is the network coming back.
+      director.retry();
+      void director.listen("try again");
+      await wait(300);
+      assert.equal(api.asked.length, length);
+      assert.ok(director.view.stuck.every(({ next }) => next === null));
+      // A remark to the lead would cost money too.
+      void director.listen("what is a good colour for it?");
+      await wait(200);
+      assert.equal(api.asked.length, length);
+      void director.listen("yes");
+      await untilReal(director, () => api.asked.length > length);
+      director.setCap(null);
+      await untilReal(director, () => director.view.phase === "done");
+      assert.equal(director.view.stuck.length, 0);
+    });
+  },
+  async "what a job may cost is said before, and the real number of calls lies in between"() {
+    const { forecast } = await load("/src/team/cap.ts");
+    const { MAKERS } = await load("/src/team/staff.ts");
+    for (const maker of MAKERS.filter((one) => one !== "other")) await live({}, [maker], async (director, api) => {
+      await untilReal(director, () => director.view.plan);
+      const { low, high, calls, unknown } = forecast(director.view.plan, director.view);
+      assert.ok(low > 0 && low < high && !unknown, maker);
+      await untilReal(director, () => director.view.phase === "done");
+      const made = api.asked.filter(({ step }) => step !== "plan").length;
+      assert.ok(calls[0] <= made && made <= calls[1], `${maker}: ${calls} and ${made}`);
+      const real = director.view.spends.filter(({ step }) => step !== "plan").flatMap(({ uses }) => uses).reduce((all, one) => all + priceOf(one), 0);
+      console.log(`     ${maker}: ${low.toFixed(4)} to ${high.toFixed(4)}, the pretend maker charged ${real.toFixed(4)} for ${made} calls`);
+    });
+  },
   async "a server that goes away is waited for, not blamed on the maker"() {
     await live({}, ["claude", "gpt"], async (director, api) => {
       await untilReal(director, () => api.asked.some((call) => call.step === "make"));
@@ -627,6 +684,21 @@ const tests = {
       assert.ok(api.asked.filter((call) => !call.wrong).every(({ sent }) => !sent.response_format && !sent.stream_options && !sent.reasoning_effort));
       director.setCrew(director.script);
     } finally { api.stop(); }
+  },
+  async "a key without the big model works with the next smaller one"() {
+    // What Google says to a free key that asks for the large model.
+    const not = { status: 429, message: "You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: free_tier_requests, limit: 0, model: gemini-4-carbon\nPlease retry in 9s." };
+    await live({ trouble: ({ model }) => (model === "gemini-4-carbon" ? not : undefined) }, ["gemini"], async (director, api) => {
+      await untilReal(director, () => director.view.phase === "done");
+      // Once to find out, and never again in this job.
+      assert.equal(api.asked.filter(({ model }) => model === "gemini-4-carbon").length, 1);
+      assert.equal(director.view.models.lead, "sonnet");
+      assert.equal(director.view.chat.filter(({ text }) => text.includes("gemini-helium")).length, 1);
+      assert.ok(Object.values(director.view.plan.tier).every((tier) => tier !== "opus"));
+      // Another key may have it.
+      director.connect(["gemini"]);
+      assert.equal(director.view.models.lead, "opus");
+    });
   },
   async "what the new makers say when they will not answer"() {
     for (const [maker, trouble, words] of [["deepseek", 402, /credit/], ["deepseek", 401, /not accepted/], ["glm", { status: 429, code: "1113" }, /credit/], ["glm", "refuse", /declined/], ["deepseek", "refuse", /declined/], ["deepseek", "length", /stopped early \(length\)/]]) {

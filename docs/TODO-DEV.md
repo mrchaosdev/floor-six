@@ -257,11 +257,11 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Chờ: U2-14
   - Xong khi: Ctrl+Z trả lại được, từ chối thì file không đổi một ký tự.
   - Mới thử với câu trả lời soạn sẵn, chưa gọi API thật.
-- [ ] **U2-27 Giấy tờ của việc.** Kế hoạch, danh sách bước, bản sửa, kết quả test, ảnh chụp, bản tóm tắt.
+- [x] **U2-27 Giấy tờ của việc.** Kế hoạch, danh sách bước, bản sửa, kết quả test, ảnh chụp, bản tóm tắt.
   - Vùng: `src/components/DevPapers/`
   - Chờ: U2-5, U2-7
   - Xong khi: góp ý được lên từng loại, và biết phiên bản nào trả lời góp ý nào.
-  - Đã làm phần lớn, còn thiếu: chưa có ảnh chụp.
+  - Xong (2027-01-01): thêm ảnh trang do agent tự chụp (T4-14), góp ý được lên từng ảnh.
 - [x] **U2-28 Mức tự chủ.** Hỏi mọi thứ, hỏi khi cần, tự làm trong vùng cho phép.
   - Vùng: `src/components/DevTrust/`
   - Chờ: U2-8
@@ -378,14 +378,16 @@ Nền tối, chữ rõ, dày thông tin nhưng không rối. Trải hết màn h
   - Vùng: `src/content/dev-recipes.ts`, `src/components/DevRecipes/`
   - Chờ: T4-1
   - Xong khi: có sáu quy trình sẵn, tự tạo thêm và chia sẻ được.
-- [ ] **T4-13 Nối công cụ ngoài qua MCP.**
+- [x] **T4-13 Nối công cụ ngoài qua MCP.**
   - Vùng: `floor-tools/src/mcp.rs`
   - Chờ: S5-1
   - Xong khi: công cụ ngoài đi qua cùng lớp hỏi quyền. Mặc định không bật cái nào.
-- [ ] **T4-14 Tự xem trang mình vừa làm.** Agent mở trang, bấm thử, chụp ảnh nộp kèm.
+  - Xong (2027-01-01): `src/components/DevOutside/` trong Cài đặt. Chỉ kiểu stdio, chưa có kiểu gọi qua mạng. Giới hạn ở [dev-sandbox.md](dev-sandbox.md).
+- [x] **T4-14 Tự xem trang mình vừa làm.** Agent mở trang, bấm thử, chụp ảnh nộp kèm.
   - Vùng: `floor-tools/src/browser.rs`
   - Chờ: M3-11
   - Xong khi: chỉ mở địa chỉ trên máy, dùng hồ sơ trình duyệt trắng, không đụng tài khoản của người dùng.
+  - Xong (2027-01-01): dùng Chrome, Chromium hoặc Edge có sẵn trên máy. Mở được trang đã dựng xong, chưa mở được trang cần máy chủ riêng. Ảnh dành cho người dùng, agent chỉ nhận chữ trên trang và danh sách lỗi. Cách chặn ở [dev-sandbox.md](dev-sandbox.md). Mới thử trên Windows.
 - [x] **T4-15 Hiểu code.** Tới chỗ định nghĩa, tìm nơi dùng, lỗi khi đang gõ, qua language server có sẵn trên máy.
   - Vùng: `floor-tools/src/lsp.rs`, `src/components/DevEditor/`
   - Chờ: U2-14

@@ -3,7 +3,7 @@
 
 use crate::{
     Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who,
-    net::{client, events, lost, offline, short, strange},
+    net::{Wait, client, events, lost, offline, short, strange},
 };
 use floor_core::{
     problem::Result,
@@ -40,7 +40,12 @@ fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
         ("authentication_error", _) | (_, 401) => {
             (ErrorCode::BadKey, "The maker did not accept the key.")
         }
-        ("billing_error", _) | (_, 402) => {
+        // An empty account also comes as a question that was wrong, and only the words say what it is.
+        ("billing_error", _) | (_, 402) | (_, 400)
+            if kind == "billing_error"
+                || status == 402
+                || words.contains("credit balance is too low") =>
+        {
             (ErrorCode::Budget, "The account at the maker has no credit.")
         }
         ("permission_error", _) | (_, 403) => {
@@ -276,8 +281,8 @@ impl Claude {
             .map_err(|error| lost(&error))?;
         let status = answer.status();
         if !status.is_success() {
-            let body = short(answer).await;
-            return Err(refused(Some(status), &body));
+            let wait = Wait::of(&answer);
+            return Err(wait.on(refused(Some(status), &short(answer).await)));
         }
         let mut writing = Writing::default();
         events(answer, |data| {
@@ -374,8 +379,8 @@ data: {"type":"message_stop"}
             model: "claude-sonnet-5-6".into(),
             system: "You write code.".into(),
             tools: vec![Tool {
-                name: "read",
-                about: "Reads a file.",
+                name: "read".into(),
+                about: "Reads a file.".into(),
                 input: json!({"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}),
             }],
             messages: vec![Message::us("Fix the tax.")],
@@ -467,6 +472,7 @@ data: {"type":"message_stop"}
             format!(r#"{{"type":"error","error":{{"type":"{kind}","message":"No."}}}}"#)
         };
         let capped = r#"{"type":"error","error":{"type":"rate_limit_error","message":"No.","details":{"error_code":"enforced_spend_limit_reached"}}}"#;
+        let empty = r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}"#;
         let first = STREAM.split("event: ping").next().unwrap();
         let ways = [
             (401, error("authentication_error"), ErrorCode::BadKey),
@@ -476,6 +482,7 @@ data: {"type":"message_stop"}
             (529, error("overloaded_error"), ErrorCode::Offline),
             (502, "<html>".into(), ErrorCode::Offline),
             (400, error("invalid_request_error"), ErrorCode::BadRequest),
+            (400, empty.into(), ErrorCode::Budget),
             (302, String::new(), ErrorCode::BadRequest),
             // After it had begun.
             (

@@ -377,10 +377,10 @@ async fn work(
         // Addresses from the form are only fetched for whoever runs the server. On a public one they could reach into your network.
         let sources: Vec<Source> = body["sources"]
             .as_array()
-            .filter(|_| asked.local)
             .into_iter()
             .flatten()
             .filter_map(Source::read)
+            .filter(|source| asked.local || source.text.is_some())
             .take(8)
             .collect();
         call.step(&body, &sources, &say).await

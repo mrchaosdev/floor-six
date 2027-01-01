@@ -14,18 +14,17 @@ import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { builtServer } from "../build/program.mjs";
 import { away, grade, lay, somewhere } from "./grade.mjs";
 import { SHOP, TASKS } from "./tasks.mjs";
 import { report } from "./report.mjs";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stop = (why) => { console.error(why); process.exit(2); };
 const { values: given, positionals } = parseArgs({ allowPositionals: true, options: {
   list: { type: "boolean" }, report: { type: "boolean" }, script: { type: "string" }, model: { type: "string" }, address: { type: "string" }, price: { type: "string" },
   most: { type: "string" }, budget: { type: "string", default: "0.5" }, coders: { type: "string", default: "3" }, times: { type: "string", default: "1" }, only: { type: "string" }, out: { type: "string", default: "eval-results.local" },
-  minutes: { type: "string", default: "15" }, server: { type: "string", default: join(ROOT, `server/target/release/floor-server${process.platform === "win32" ? ".exe" : ""}`) }, keep: { type: "boolean" },
+  minutes: { type: "string", default: "15" }, server: { type: "string" }, keep: { type: "boolean" },
 } });
 if (given.list) { for (const { id, kind, size, ask } of TASKS) console.log(`${id.padEnd(22)}${kind.padEnd(10)}${size.padEnd(6)}${ask}`); process.exit(0); }
 if (given.report) { if (!positionals.length) stop("Which file?"); console.log(report(positionals.flatMap((file) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line))))); process.exit(0); }
@@ -40,6 +39,7 @@ delete process.env.FLOOR_EVAL_KEY;
 if (!given.script && (!given.model || (!key && !given.address))) stop("Needs --script, or --model and the key in FLOOR_EVAL_KEY.");
 if (!given.script && !given.most) stop("Say with --most how many dollars all of it may cost.");
 const most = given.script ? Infinity : number("most");
+given.server ??= builtServer();
 if (!existsSync(given.server)) stop(`There is no server at ${given.server}. Build it: cargo build --release -p floor-server, in the folder server.`);
 
 const home = await somewhere("home");

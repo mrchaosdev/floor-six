@@ -35,7 +35,7 @@ export function KeptTeams({ director, view }: { director: Director; view: View }
           </div>
         </div>
       ) : null}
-      <Shelf lang={lang} what="team" items={teams.map(({ name }) => name)} now={teams.find((team) => sameTeam(team, here))?.name} most={TEAM_NAME} room={TEAM_LIMIT} suggested={`${here.names.lead} + 5`}
+      <Shelf lang={lang} what="team" items={teams.map(({ name }) => name)} now={teams.find((team) => sameTeam(team, here))?.name} most={TEAM_NAME} room={TEAM_LIMIT} suggested={`${here.names.lead} + ${STAFF.length - 1}`}
         link={(name) => toTeamLink(teamOf(view, name))} onKeep={(name) => { const team = teamOf(view, name); const kept = saveTeam(team); setTeams(kept); return kept.some((one) => one.name === team.name && sameTeam(one, team)); }} onPick={(name) => take(teams.find((team) => team.name === name)!)} onDrop={(name) => setTeams(dropTeam(name))} />
       {before && !sameTeam(before, here) ? <button type="button" onClick={() => { takeTeam(director, before); setBefore(null); }} className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 aria-hidden size={18} />{words.before}</button> : null}
     </div>

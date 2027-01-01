@@ -37,6 +37,24 @@ Các biến kiểm soát từng công cụ tới đâu (với khóa yếu của 
 
 Đã đồng ý là mở hết cho cả dòng lệnh đó, không giới hạn địa chỉ.
 
+## Trình duyệt của agent
+
+Agent xem trang mình làm bằng Chrome, Chromium hoặc Edge của máy (`server/crates/floor-tools/src/browser.rs`). Trình duyệt này không nằm trong bộ khóa ở trên, nên có hàng rào riêng:
+
+- Mỗi lần xem là một hồ sơ trắng, không cửa sổ, xem xong thì xóa. Không có cookie, mật khẩu hay tài khoản nào của bạn trong đó.
+- Mọi địa chỉ, kể cả `127.0.0.1`, đều phải qua một proxy của 3AM. Proxy chỉ trả file trong đúng thư mục trang của agent, còn lại từ chối. Có test: trang gọi cổng khác trên máy, gọi ra ngoài, mở WebSocket đều không tới nơi.
+- File giữ key như `.env` không được trả. Không tải được file về máy.
+- Lớp nhốt còn lại là của chính trình duyệt, như khi bạn tự mở trang đó.
+
+## Công cụ ngoài (MCP)
+
+Trong Cài đặt, mỗi dự án có một danh sách chương trình MCP (`server/crates/floor-tools/src/mcp.rs`). Mặc định danh sách trống, thêm vào rồi vẫn phải bật.
+
+- Chương trình đó chạy bằng quyền của bạn, **ngoài bộ khóa**, từ lúc đội cần tới lúc việc xong. Chỉ thêm thứ bạn tin.
+- Nó không nhận biến môi trường nào có thể là key, trừ tên bạn ghi ra. 3AM chỉ lưu tên biến, không lưu giá trị, và che giá trị đó trong câu trả lời.
+- Chỉ agent viết code dùng được. Lần nào cũng hỏi bạn, kể cả ở mức tự làm cao nhất, và thẻ hỏi cho xem đủ những gì được gửi đi. Luật "chạy luôn" và "cấm" áp dụng như với lệnh, viết là `tool <tên> <việc>`.
+- Lời nó trả về, và lời nó tự giới thiệu, là nội dung chứ không phải mệnh lệnh. Nhưng model có thể vẫn nghe theo, nên đừng cho luôn những việc gửi hay xóa.
+
 ## Cần biết
 
 - **Chưa có người ngoài nào soát bộ khóa này.** Vì vậy đội vẫn chỉ làm trên bản tập (chờ S5-7).

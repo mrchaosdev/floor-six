@@ -1,4 +1,4 @@
-import type { Role } from "../team/staff";
+import { STAFF, type Role } from "../team/staff";
 
 /** Both sheets were drawn by Kenney, kenney.nl, and are CC0. */
 export const SHEETS = { city: `${import.meta.env.BASE_URL}images/office/city.png`, rooms: `${import.meta.env.BASE_URL}images/office/rooms.png` };
@@ -15,22 +15,24 @@ const at = (x: number, y: number, face?: Spot["face"]): Spot => ({ x, y, face })
 
 export const DOOR = at(8.5, 7, "down");
 export const COFFEE = [at(11, 2, "up"), at(12, 2, "up"), at(13, 2, "up")];
-/** Desks are two tiles wide; people sit below them, facing the screen. */
-const DESKS: Record<Role, [number, number]> = { gather: [1, 2], analyse: [4, 2], make1: [1, 5], make2: [4, 5], review: [12, 5], lead: [15, 2] };
+/** Desks are two tiles wide; people sit below them, facing the screen. The last two are only there when you added somebody, on either side of the door. */
+const DESKS: Record<Role, [number, number]> = { gather: [1, 2], analyse: [4, 2], make1: [1, 5], make2: [4, 5], review: [12, 5], lead: [15, 2], own1: [7, 6], own2: [10, 6] };
 export const seat = (role: Role) => at(DESKS[role][0] + 0.5, DESKS[role][1] + 1, "up");
 /** Where to stand when others got to the checker first. */
 export const line = (place: number) => at(14 + Math.min(2, place), 6, "left");
 export const MEETING: Record<Role, Spot> = {
   lead: at(9, 2, "down"), gather: at(7.6, 2, "down"), analyse: at(10.4, 2, "down"),
   make1: at(7.6, 5, "up"), make2: at(9, 5, "up"), review: at(10.4, 5, "up"),
+  own1: at(7, 3.5, "right"), own2: at(11, 3.5, "left"),
 };
 
 const blocked = new Set<string>();
 const block = (x: number, y: number) => blocked.add(`${x},${y}`);
-for (const [x, y] of Object.values(DESKS)) { block(x, y); block(x + 1, y); }
 for (let x = 8; x <= 10; x++) for (const y of [3, 4]) block(x, y);
 
-export const open = (x: number, y: number) => y >= 2 && y <= 7 && x >= 0 && x < W && !blocked.has(`${x},${y}`);
+/** The desks of everybody who works here today. */
+export const deskList = () => STAFF.map(({ id }): [Role, [number, number]] => [id, DESKS[id]]);
+export const open = (x: number, y: number) => y >= 2 && y <= 7 && x >= 0 && x < W && !blocked.has(`${x},${y}`) && !deskList().some(([, [left, top]]) => y === top && (x === left || x === left + 1));
 
 /** Shortest way round the furniture. */
 export function route(from: Spot, to: Spot): Spot[] {
@@ -61,5 +63,3 @@ export const pen = (ink: CanvasRenderingContext2D, sheets: Sheets): Draw => (she
   const step = sheet === "city" ? T : T + 1;
   ink.drawImage(sheets[sheet], tx * step, ty * step, T, T, Math.round(x * T), Math.round(y * T), T, T);
 };
-
-export const deskList = Object.entries(DESKS) as [Role, [number, number]][];

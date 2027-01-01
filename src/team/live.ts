@@ -14,11 +14,13 @@ export function signed(headers: Record<string, string>): Record<string, string> 
 }
 
 /** One of your own APIs, for Tí and the others to read. */
-export type Source = { name: string; url: string; about: string; header?: string; secret?: string };
+export type Source = { name: string; url: string; about: string; header?: string; secret?: string;
+  /** A file you added: its words, read on this computer. Then there is no address. */
+  text?: string };
 /** Any API that talks like OpenAI, for the maker called “other”. Its key sits with the other keys. */
 export type Other = { url: string; model: string };
 /** What you typed into the form. It lives in this tab only, and goes along with every request to your own server. */
-export const connection: { keys: Partial<Record<Maker, string>>; other?: Other; sources: Source[] } = { keys: {}, sources: [] };
+export const connection: { keys: Partial<Record<Maker, string>>; other?: Other; sources: Source[]; files: Source[] } = { keys: {}, sources: [], files: [] };
 
 export type Server = { live: boolean; reason?: string; local: boolean; sources: string[]; makers?: Record<Maker, { live: boolean; reason?: string }>; models?: Record<Maker, Record<Tier, string>> };
 /** Who can be put to work. */

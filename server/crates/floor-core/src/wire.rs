@@ -568,7 +568,7 @@ wire! {
     pub enum StepState { Running, Ok, Failed }
     pub struct Step {
         pub n: u32,
-        /// `read`, `search`, `edit`, `run`, or `say` for a thought worth showing.
+        /// `read`, `search`, `edit`, `run`, `look` at a page, `outside` for a tool of the person, or `say` for a thought worth showing.
         pub tool: String,
         pub title: String,
         pub state: StepState,
@@ -681,6 +681,20 @@ wire! {
         pub show: Vec<String>,
     }
 
+    /// A program of the person that agents may use, over the Model Context Protocol.
+    pub struct OutsideTool {
+        pub name: String,
+        /// The one line that starts it.
+        pub command: String,
+        /// Names of variables of this computer that it gets, such as `GITHUB_TOKEN`. What is in them is never written down.
+        pub hands: Vec<String>,
+        pub on: bool,
+    }
+    pub struct OutsideTools { pub tools: Vec<OutsideTool> }
+    /// What such a program can do, in its own words. Not to be trusted.
+    pub struct OutsideSkill { pub name: String, pub about: String }
+    pub struct OutsideSkills { pub skills: Vec<OutsideSkill> }
+
     /// Where 3AM keeps its own things on this computer.
     pub struct Home { pub path: String }
 
@@ -721,6 +735,8 @@ wire! {
         Merge { merge: Merge },
         Note { note: Note },
         Checkpoint { n: u32, title: String },
+        /// An agent looked at a page it made. `title` is the one of the page, `troubles` is how much went wrong in it.
+        Shot { n: u32, title: String, page: String, troubles: u32 },
         /// Something went wrong. With `retry_in` it is tried again after that many milliseconds.
         Trouble { code: ErrorCode, message: String, #[ts(type = "number | null")] retry_in: Option<u64> },
         Summary { version: u32, text: String },

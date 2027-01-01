@@ -1,5 +1,6 @@
 import { FINAL, isStuck, type Director, type Plan, type Status, type View } from "@/team/director";
 import { modelId } from "@/team/cost";
+import { sourceWords } from "@/content/sources";
 import { lesson } from "@/content/lesson";
 import type { Role } from "@/team/staff";
 import { ModelPick } from "../ModelPick";
@@ -32,7 +33,7 @@ export function Board({ director, view, plan, spin }: { director: Director; view
             return (
               <tr key={task.id} className="border-t border-[var(--t2)]">
                 <td className="whitespace-nowrap">{isStuck(view, task.id) ? <span className="text-[#ffdc5e]">{lesson(view.look.lang).stuck.label}</span> : mark(status)} {code(plan, task.id)}</td>
-                <td className="text-white">{task.title}{task.sources?.length ? <span className="text-[var(--t4)]"> (api: {task.sources.join(", ")})</span> : null}</td>
+                <td className="text-white">{task.title}{task.sources?.length ? <span className="text-[var(--t4)]"> ({sourceWords(view.look.lang).reads}: {task.sources.join(", ")})</span> : null}</td>
                 <td><Name id={plan.owner[task.id]} /></td>
                 <td>
                   <ModelPick view={view} label={`${ui.model}: ${task.title}`} value={{ tier: plan.tier[task.id], maker: plan.maker[task.id] }} top={view.models.lead} disabled={!free} onPick={(tier, maker) => director.setTier(task.id, tier, maker)}

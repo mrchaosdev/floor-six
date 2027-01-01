@@ -4,7 +4,7 @@ use crate::{
     budget::Budget,
     crew::{Barracks, Squad},
     failures::Red,
-    live::{CHECKER, Going, Halt, LEAD, Live, Models, Setup, Tell, lock, now},
+    live::{CHECKER, Going, Halt, LEAD, Live, Models, SHOTS, Setup, Tell, lock, now},
     makers::Makers,
     pace::Paces,
     plan::arrange,
@@ -16,7 +16,7 @@ use floor_core::{
     store::Store,
     wire::{
         AgentState, AnswerAsk, ApiError, Control, ControlAction, Crew, Diff, ErrorCode, EventBody,
-        Job, JobState, NewJob, NewNotes, Note, Plan, PutCrew,
+        Job, JobState, NewJob, NewNotes, Note, Picture, Plan, PutCrew,
     },
 };
 use floor_model::Maker;
@@ -25,10 +25,12 @@ use floor_repo::{
     checkpoint::{forward, go_back, take_back},
     git,
     open::Projects,
+    picture::picture,
     root::{Root, clean},
     worktree::{Floor, Floors},
 };
 use floor_tools::{
+    mcp,
     policy::{Policy, Rules, rules_file},
     sandbox::Holder,
 };
@@ -202,6 +204,7 @@ impl Team {
             store: self.store.clone(),
             tell: self.tell.clone(),
             sandbox: self.sandbox.clone(),
+            tools: mcp::read(&self.data, &job.project)?,
         };
         let live = Arc::new(Live::new(job, setup, &past));
         all.insert(id.into(), live.clone());
@@ -247,6 +250,7 @@ impl Team {
             if let Some(home) = home {
                 live.send_home(&home);
             }
+            live.end_outside();
             live.return_mail(None);
             // Before the state is told: whoever reads it may want to go on at once.
             lock(&busy).retain(|one| *one != live.id);
@@ -474,6 +478,14 @@ impl Team {
             ErrorCode::NotFound,
             "This work was cleaned up already.",
         ))
+    }
+
+    /// A page as an agent saw it.
+    pub fn shot(&self, id: &str, n: u32) -> Result<Picture> {
+        // So that nothing but the number of a job names a folder.
+        self.store.job(id)?;
+        let folder = Root::new(&folder(&self.data, id).join(SHOTS))?;
+        picture(&folder, &format!("{n}.webp"))
     }
 
     /// What one agent changed, or everything together.

@@ -12,7 +12,7 @@ export const lesson: Lesson = {
   bold: "Chạy lại mà không có {review}", unchecked: "Lần này không ai kiểm tra. Mở các file ra và tìm lỗi đã lọt qua.", again: "Gọi {review} về rồi chạy lại",
   own: {
     title: "Giờ bạn làm trưởng nhóm", intro: "Kế hoạch này có vài lỗi. Sửa lại hoặc viết kế hoạch của bạn, rồi cho cả đội chạy thử xem sao.", ask: "Khi xong việc bạn muốn có gì?", name: "Tên phần việc", goal: "Xong khi", goalHint: "Đủ 20 tên, tên nào cũng có địa chỉ", who: "Ai làm", type: "Làm ra", waits: "Phải chờ", add: "Thêm một phần", full: "Năm phần là đủ. Càng nhiều phần thì gộp lại càng mất công.", remove: "Xóa phần", open: "Sửa phần", coach: "Trước khi chạy", fine: "Các phần rõ ràng, tiêu chí kiểm tra được, không ai chờ thừa. Chạy được rồi.", one: "Một agent", team: "Cả đội này", steps: (n) => `${n} bước`,
-    run: "Cho cả đội chạy", copy: "Chép thành prompt", reset: "Làm lại từ ví dụ", live: "AI thật đang bật. Hãng trả phí sẽ trừ tiền của bạn; model chạy trên máy bạn thì miễn phí.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
+    run: "Cho cả đội chạy", copy: "Chép thành prompt", skill: "Tải cho Claude Code", skillWhy: "Mỗi phần thành một agent, cả kế hoạch thành một skill", skillSaved: (name) => `Đã tải. Giải nén vào thư mục làm việc, mở Claude Code ở đó rồi gõ /${name}`, reset: "Làm lại từ ví dụ", live: "AI thật đang bật. Hãng trả phí sẽ trừ tiền của bạn; model chạy trên máy bạn thì miễn phí.", script: "Cả đội sẽ diễn đủ từng bước. Nội dung chỉ là bản mẫu cho tới khi bạn nối API.",
     kinds: { gather: "Tìm dữ kiện", analyse: "Phân tích", make: "Làm ra" }, types: { text: "Bài viết", table: "Bảng", poster: "Poster", page: "Trang web" },
     share: {
       share: "Chia sẻ kế hoạch này", copied: "Đã chép link", paste: "Dán gửi cho bạn bè. Kế hoạch nằm ngay trong link, không tải lên đâu cả.", byHand: "Trình duyệt không cho chép. Bạn lấy link ở đây:", peek: "Xem thử người nhận sẽ thấy gì", peekTitle: "Người nhận sẽ thấy thế này",
@@ -43,6 +43,7 @@ export const lesson: Lesson = {
   },
   enough: {
     title: "Một agent là đủ chưa?", intro: "Nhiều khi đủ rồi. Chọn một việc, hoặc tự đổi các phần, rồi xem bên nào xong trước.",
+    find: "Thử tìm một việc cả đội xong trước, và một việc một agent xong trước.",
     jobs: [["Đổi tên một cái nút", [false]], ["Lên kế hoạch ra mắt", [false, true, false, false]], ["Viết truyện, từng chương một", [false, true, true, true]], ["Đọc sáu bản hợp đồng", [false, false, false, false, false, false]]],
     try: "Việc để so sánh", parts: "Số phần", workers: "Số agent làm các phần", fewer: "Bớt", more: "Thêm", part: "Phần", needs: (n) => `cần phần ${n}`, free: "làm lúc nào cũng được",
     lanes: ["Trưởng nhóm", "Agent", "Kiểm tra"], one: "Một agent, không ai kiểm tra", team: "Cả đội, có kiểm tra", steps: (n) => `${n} bước`, asks: (n) => `Một agent có thể làm trong một lần gọi model. Cả đội ở đây gọi ít nhất ${n} lần: chia việc, từng phần, từng lần kiểm tra, gộp lại và kiểm tra lần cuối. Tức là tốn tiền hơn.`,

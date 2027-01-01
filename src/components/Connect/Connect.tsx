@@ -4,12 +4,15 @@ import { connected, connection, trySource, type Server, type Source } from "@/te
 import { lesson } from "@/content/lesson";
 import { Words } from "../Word";
 import type { Look } from "@/content/looks";
+import { capWords } from "@/content/cap";
+import type { Director, View } from "@/team/director";
+import { Cap } from "../Cap";
 import { Field } from "./Field";
 import { Makers } from "./Makers";
 import { Prices } from "./Prices";
 
 /** Your own key and your own data. Both stay in this tab and go to your own server, nowhere else. */
-export function Connect({ look, server, onChange }: { look: Look; server: Server | null | undefined; onChange: () => Promise<Server | null> }) {
+export function Connect({ look, server, onChange, director, view }: { director: Director; view: View; look: Look; server: Server | null | undefined; onChange: () => Promise<Server | null> }) {
   const { ui } = look;
   const words = lesson(look.lang).makers;
   const [sources, setSources] = useState<Source[]>(connection.sources);
@@ -45,6 +48,11 @@ export function Connect({ look, server, onChange }: { look: Look; server: Server
           <p className="max-w-[80ch] text-[15px]"><Words lang={look.lang}>{`${ui.keyHint} ${words.reads}`}</Words></p>
           {server?.live ? <p className="font-semibold">{only ? (here ? words.connectedHere : words.connectedOwn) : ui.connected}</p> : null}
         </div>
+        <section aria-labelledby="connect-cap-title" className="connect-cap grid gap-1 border-[3px] border-[var(--ink)] p-4">
+          <h2 id="connect-cap-title" className="f6-big text-2xl">{capWords(look.lang).title}</h2>
+          <Cap director={director} view={view} />
+          <p className="max-w-[80ch] text-[15px]">{capWords(look.lang).note}</p>
+        </section>
         <div className="connect-data">
           <details open={sources.length > 0 || undefined} className="group border-[3px] border-[var(--ink)]">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-4 py-3 hover:bg-[var(--wall)] [&::-webkit-details-marker]:hidden">

@@ -476,6 +476,7 @@ dependencies = [
 name = "floor-tools"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "floor-core",
  "floor-repo",
  "percent-encoding",
@@ -487,6 +488,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tungstenite",
  "win32job",
 ]
 

@@ -3,7 +3,7 @@ import type { Spend } from "./cost";
 import type { Look } from "../content/looks";
 import { isOutput } from "./past";
 import type { Output } from "./outputs";
-import { MAKERS, TIERS, type Maker, type Tier } from "./staff";
+import { MAKERS, OWN, TIERS, type Maker, type Tier } from "./staff";
 
 /** A job that was not finished when the page closed. No keys and no chat. */
 export type Kept = {
@@ -22,7 +22,7 @@ const KEY = "floor-six:open";
 const isText = (value: unknown): value is string => typeof value === "string";
 const isMap = (value: unknown, fits: (item: unknown) => boolean) => Boolean(value) && typeof value === "object" && !Array.isArray(value) && Object.values(value as object).every(fits);
 const isTexts = (value: unknown) => Array.isArray(value) && value.every(isText);
-const WHO = ["gather", "analyse", "make1", "make2"];
+const WHO = ["gather", "analyse", "make1", "make2", ...OWN];
 
 /** It may be from an older version, or changed by hand. */
 export function isKept(value: unknown): value is Kept {

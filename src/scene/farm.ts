@@ -71,7 +71,7 @@ export function paintFarm() {
   for (let i = 0; i < 12; i++) fill("#a98138", 8 * T + i * 4 + 3, 3 * T, 1, 24);
   fill("#7a4a28", 8 * T, 3 * T + 24, 3 * T, 3); fill("#2a1a12", 9 * T + 3, 3 * T + 8, 10, 8); fill("#eef3ee", 9 * T + 4, 3 * T + 9, 7, 6); fill("#3f6fb0", 9 * T + 5, 3 * T + 11, 5, 1);
   // Everybody has a paddy in place of a desk
-  for (const [, [x, y]] of deskList) {
+  for (const [, [x, y]] of deskList()) {
     fill("#5b3a22", x * T - 2, y * T - 4, 2 * T + 4, T + 4); fill("#8a6a3c", x * T - 1, y * T - 3, 2 * T + 2, T + 2); fill("#4c8fa0", x * T + 1, y * T - 1, 2 * T - 2, T - 2);
     for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) { const [px, py] = [x * T + 3 + i * 4, y * T + j * 6]; fill("#3e7a2c", px, py + 1, 1, 4); fill("#7fb83d", px + 1, py - 1, 1, 5); fill("#5c9a34", px + 2, py + 1, 1, 3); }
   }

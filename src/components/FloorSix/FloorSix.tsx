@@ -11,6 +11,7 @@ import { MAKERS } from "@/team/staff";
 import { Page } from "../Page";
 import { swapIn } from "../PlanYourOwn/saved";
 import { JobBar } from "../JobBar";
+import { Newer } from "../Newer";
 import { CSS } from "./css";
 import { ROOMS } from "./rooms-later";
 import { useDirector } from "./useDirector";
@@ -109,6 +110,7 @@ export function FloorSix() {
       {/* Not only hidden: the room would go on drawing itself behind the desk. */}
       {desk ? null : rooms ? <rooms.Rooms {...{ director, view, server, page, go, shared: shared !== null, given, onRun: give, onAsk: ask }} /> : <div className="floor-six-wait min-h-svh" />}
       {page !== "work" && view.phase !== "idle" && !director.auto ? <JobBar view={view} /> : null}
+      <Newer lang={look.lang} />
       <Suspense>{shared ? <SharedPlan key={JSON.stringify(shared)} view={view} plan={shared} onWatch={(plan) => take(plan, "work")} onEdit={(plan) => take(plan, "plan")} onClose={closeShared} /> : null}</Suspense>
       </div>
     </Page>

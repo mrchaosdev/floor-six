@@ -58,6 +58,9 @@ Language servers that are already on the computer, for TypeScript and JavaScript
 
 | Call | Sends | Gives |
 |---|---|---|
+| `GET /api/dev/projects/{id}/outside` | | `OutsideTools`: programs of the person that speak MCP |
+| `PUT /api/dev/projects/{id}/outside` | `OutsideTools` | `204`. Counts for jobs that begin from then on |
+| `POST /api/dev/projects/{id}/outside/try` | `OutsideTool` | `OutsideSkills`. Starts it once. The first time may take a minute |
 | `GET /api/dev/projects/{id}/code` | | `CodeHelp` |
 | `PUT /api/dev/projects/{id}/code` | `PutCodeHelp` | `204`. No also ends what runs |
 | `POST /api/dev/projects/{id}/code/places` | `AskCode` | `CodePlaces`. The first answer may take a minute |
@@ -113,6 +116,14 @@ Language servers that are already on the computer, for TypeScript and JavaScript
 
 ```json CopyProject
 {"address":"https://github.com/mrchaosdev/floor-six","into":"C:/work"}
+```
+
+```json OutsideTools
+{"tools":[{"name":"github","command":"npx -y some-mcp-server","hands":["GITHUB_TOKEN"],"on":false}]}
+```
+
+```json OutsideSkills
+{"skills":[{"name":"search_issues","about":"Finds issues."}]}
 ```
 
 ```json OldCopies
@@ -279,6 +290,7 @@ A browser cannot send its own header with a WebSocket, so the token goes along a
 | `GET /api/dev/jobs/{id}/diff?agent=` | | `Diff` of one agent, or of everything put together |
 | `POST /api/dev/jobs/{id}/accept` | `Accept` | `204`, or `changed` when the project moved on in the meantime |
 | `POST /api/dev/jobs/{id}/undo` | | `204`, or `changed` |
+| `GET /api/dev/jobs/{id}/pictures/{n}` | | `Picture`, in WebP. The one that the `shot` with this number is about |
 | `POST /api/dev/jobs/{id}/checkpoints/{n}` | | `204`. Only files of this job go back. `notFound`, `notNow` or `changed` when they cannot |
 
 Agents cannot be locked into their folder yet. Until then a job is only taken for a practice copy, and `POST /jobs` answers `notAllowed` for any other project, whatever the maker and the trust. A practice copy lies in the temporary folder of the computer or in `practice` of our data folder, is the top of a repository of its own without any remote, and has the name `corner-shop` in its `package.json`. The server makes one with `--practice` and opens it. There is no call for it.
@@ -486,6 +498,8 @@ Not the same: the sign-in of `ant auth login`, a file `.env.local`, and a date i
 {"seq":15,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"note","note":{"id":"n1","note":{"agent":"teo","paper":"diff","version":2,"path":"src/cart.js","line":14,"quote":"  return total;","text":"Round here."},"reply":null}}}
 
 {"seq":16,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"checkpoint","n":3,"title":"Before src/cart.js"}}
+
+{"seq":17,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"shot","n":1,"title":"Cart","page":"dist","troubles":0}}
 
 {"seq":17,"at":1798390800000,"job":"j1","agent":"teo","body":{"kind":"trouble","code":"offline","message":"The maker did not answer.","retryIn":6000}}
 

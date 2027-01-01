@@ -40,6 +40,8 @@ const broke = (maker: Maker) => new Problem(`The connection to ${MAKER[maker].na
 const noCredit = (maker: Maker) => new Problem(`The ${MAKER[maker].name} account has run out of credit.`, `Tài khoản ${makerName(maker, "vi")} hết tiền.`, { down: true });
 const early = (maker: Maker, why: string, hint?: Hint) => new Problem(`${MAKER[maker].name} stopped early (${why}).`, `${makerName(maker, "vi")} dừng giữa chừng (${why}).`, hint);
 const REFUSED = /polic|safety|prohibited|invalid_prompt|blocked|usage guidelines/i;
+/** Gemini names its limits, and then also tells you to look at your billing. That is about calls, not about money. */
+const LIMITED = /quota exceeded for metric/i;
 const BROKE = /insufficient_quota|insufficient.?balance|billing|credit balance|credit_balance/i;
 /** Some makers echo the key they were sent. No message leaves the server with one in it. */
 const SECRETS = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "DEEPSEEK_API_KEY", "ZAI_API_KEY", "FLOOR_SIX_OTHER_KEY"];
@@ -49,7 +51,7 @@ const clean = (message: string, keys: (string | undefined)[]) =>
 const reported = (maker: Maker, code: unknown, message = "unknown") => {
   const all = `${code ?? ""} ${message}`;
   if (REFUSED.test(all)) return declined(maker);
-  if (code === "402" || code === 402 || BROKE.test(all)) return noCredit(maker);
+  if (code === "402" || code === 402 || (BROKE.test(all) && !LIMITED.test(all))) return noCredit(maker);
   return new Problem(`${MAKER[maker].name} answered with an error: ${message}`, `${MAKER[maker].name} báo lỗi: ${message}`, { again: true });
 };
 
@@ -322,12 +324,17 @@ const askCompatible = (maker: "deepseek" | "glm" | "other"): Engine => async ({ 
 
 export const ENGINES: Record<Maker, Engine> = { claude: askClaude, gpt: askGpt, gemini: askGemini, deepseek: askCompatible("deepseek"), glm: askCompatible("glm"), other: askCompatible("other") };
 
-/** Seconds a maker asks us to stay away. */
-const waitOf = (headers: unknown) => {
+/** Seconds a maker asks us to stay away. Gemini only says it in its words: "Please retry in 32.5s", also with hours and minutes. */
+const waitOf = (headers: unknown, words: string) => {
   const said = headers instanceof Headers ? headers.get("retry-after") : null;
-  if (!said) return undefined;
-  const seconds = Number.isNaN(Number(said)) ? (Date.parse(said) - Date.now()) / 1000 : Number(said);
+  const [, hours = 0, minutes = 0, rest = 0, tiny] = /(?:retry|try again) in (?:([\d.]+) ?h)?(?:([\d.]+) ?m(?!s))?(?:([\d.]+) ?(m?)s)?/i.exec(words) ?? [];
+  const seconds = !said ? Number(hours) * 3600 + Number(minutes) * 60 + Number(rest) / (tiny ? 1000 : 1) : Number.isNaN(Number(said)) ? (Date.parse(said) - Date.now()) / 1000 : Number(said);
   return seconds > 0 ? Math.min(3600, Math.ceil(seconds)) : undefined;
+};
+/** Google puts its errors into a list, and its library does not look in there for the words. */
+const inList = (body: unknown): string | undefined => {
+  if (typeof body !== "string" || !body.trimStart().startsWith("[")) return undefined;
+  try { const said: unknown = JSON.parse(body)[0]?.error?.message; return typeof said === "string" ? said : undefined; } catch { return undefined; }
 };
 function problemOf(error: unknown, maker: Maker): Problem {
   if (error instanceof Problem) return error;
@@ -336,21 +343,24 @@ function problemOf(error: unknown, maker: Maker): Problem {
   if (error instanceof SyntaxError) return new Problem(`${name}’s answer could not be read.`, `Không đọc được câu trả lời của ${ten}.`, { again: true });
   if (error instanceof Anthropic.CredentialsError) return noKey(maker);
   if (maker === "other" && error instanceof OpenAI.APIConnectionError) return new Problem("Nothing answers at this address. Is Ollama running?", "Không có gì trả lời ở địa chỉ này. Ollama đã bật chưa?", { again: true, down: true });
-  const { status, message = "", headers, code, type } = error as { status?: unknown; message?: string; headers?: unknown; code?: unknown; type?: unknown };
+  const { status, message: words = "", headers, code, type, body } = error as { status?: unknown; message?: string; headers?: unknown; code?: unknown; type?: unknown; body?: unknown };
+  const listed = maker === "gemini" ? inList(body) : undefined;
+  const message = listed === undefined ? words : `${String(status)} ${listed}`;
   // Z.ai puts its own number in the body: 1113 and 1309 mean nothing left to pay with, 1301 means it would not do it.
   if (maker === "glm" && (code === "1113" || code === "1309")) return noCredit(maker);
   if (maker === "glm" && code === "1301") return declined(maker);
   const all = `${String(code ?? "")} ${String(type ?? "")} ${message}`;
   // Also halfway through an answer, where there is no status, only what the maker wrote.
-  if (status === 402 || code === 402 || code === "402" || BROKE.test(all)) return noCredit(maker);
+  if (status === 402 || code === 402 || code === "402" || (BROKE.test(all) && !LIMITED.test(all))) return noCredit(maker);
   // A broken stream, no network, a name that does not resolve. Claude can also report an error halfway, without a status.
   if (typeof status !== "number") return REFUSED.test(message) ? declined(maker) : broke(maker);
   if (status === 401 || (maker === "gemini" && status === 400 && /api key/i.test(message))) return new Problem(`The ${name} API key was not accepted.`, `${ten} không nhận API key này.`, { down: true });
   if (status === 400 && REFUSED.test(all)) return declined(maker);
-  if (status === 403) return new Problem(`This ${name} API key may not use the model.`, `API key ${ten} này không được dùng model đó.`, { down: true });
-  if (status === 404) return new Problem(`This ${name} account cannot use one of the models.`, `Tài khoản ${ten} này không dùng được một trong các model.`);
-  if (status === 429) return new Problem(`${name} gets too many requests at once.`, `${ten} đang nhận quá nhiều lượt gọi.`, { again: true, down: true, wait: waitOf(headers) });
-  if (status === 408 || status === 409 || status >= 500) return new Problem(`${name} is having trouble (${status}).`, `${ten} đang trục trặc (${status}).`, { again: true, down: true, wait: waitOf(headers) });
+  // Gemini says with a limit of nothing that a free key does not get this model. Waiting does not help.
+  if (status === 403 || (status === 429 && /limit: 0[ ,]/.test(message))) return new Problem(`This ${name} API key may not use the model.`, `API key ${ten} này không được dùng model đó.`, { down: true, size: true });
+  if (status === 404) return new Problem(`This ${name} account cannot use one of the models.`, `Tài khoản ${ten} này không dùng được một trong các model.`, { size: true });
+  if (status === 429) return new Problem(`${name} gets too many requests at once.`, `${ten} đang nhận quá nhiều lượt gọi.`, { again: true, down: true, wait: waitOf(headers, message) });
+  if (status === 408 || status === 409 || status >= 500) return new Problem(`${name} is having trouble (${status}).`, `${ten} đang trục trặc (${status}).`, { again: true, down: true, wait: waitOf(headers, message) });
   return new Problem(`${name} did not accept the request: ${message}`, `${ten} không nhận yêu cầu: ${message}`);
 }
 

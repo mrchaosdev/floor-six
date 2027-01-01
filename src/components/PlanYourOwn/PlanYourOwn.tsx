@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronDown, Copy, Play, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Package, Play, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Director, View } from "@/team/director";
 import { lesson } from "@/content/lesson";
@@ -9,11 +9,12 @@ import { coach } from "@/team/coach";
 import { KINDS, OWN_LIMIT, TYPES, toJob, type OwnPart, type OwnPlan, type OwnType } from "@/team/own";
 import { PAINT } from "@/lib/paint";
 import { alone, schedule } from "@/team/schedule";
-import { person, type Kind, type Role } from "@/team/staff";
+import { isOwn, owns, person, workers, type Kind, type Role } from "@/team/staff";
 import { PlanMap } from "../PlanCard";
 import { SharePlan } from "../SharePlan";
 import { shelf } from "@/content/shelf";
 import { Shelf } from "../Shelf";
+import { save as saveFile } from "@/team/export/save";
 import { PLAN_LIMIT, PLAN_NAME, dropPlan, hasAside, keepPlan, namedPlans, save, saved, swapBack, swapIn } from "./saved";
 
 let count = 0;
@@ -29,7 +30,7 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
   const [plan, setPlan] = useState<OwnPlan>(() => saved() ?? given ?? words.sample);
   const [aside, setAside] = useState(hasAside);
   const [mine, setMine] = useState(namedPlans);
-  const [copied, setCopied] = useState<"" | "yes" | "no">("");
+  const [copied, setCopied] = useState<"" | "yes" | "no" | { skill: string }>("");
   /** The part that is unfolded. The others keep to one line. */
   const [open, setOpen] = useState<string | null>(null);
   const keep = (next: OwnPlan) => { setPlan(next); setCopied(""); save(next); };
@@ -48,7 +49,9 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
 
   const tips = coach(plan, vi, view.away.includes("review") ? person("review").name : null);
   const ready = Boolean(plan.ask.trim()) && parts.every((part) => part.title.trim());
-  const day = schedule(parts.map((part) => part.needs.map((id) => parts.findIndex((other) => other.id === id))), 4);
+  const day = schedule(parts.map((part) => part.needs.map((id) => parts.findIndex((other) => other.id === id))), workers().length);
+  /** Somebody you added may be gone again; then the part is for anyone of that kind. */
+  const added = (part: OwnPart) => owns().find(({ id }) => id === part.who);
   const single = alone(parts.length);
   const span = Math.max(day.total, single);
   const who = (kind: Kind) => (kind === "make" ? `${person("make1").name}, ${person("make2").name}` : person(kind as Role).name);
@@ -57,13 +60,16 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
     void director.lead(toJob(plan, lang));
     onRun();
   };
-  const copy = async () => {
+  const handed = () => {
     const job = toJob(plan, lang);
     const owner = Object.fromEntries(job.tasks.map((task) => [task.id, task.who]));
     const tier = Object.fromEntries(job.tasks.map((task) => [task.id, view.models[task.who]]));
     const maker = Object.fromEntries(job.tasks.map((task) => [task.id, view.makers[task.who]]));
-    try { await navigator.clipboard.writeText(toPrompt({ job, owner, tier, maker, status: {} }, !view.away.includes("review"))); setCopied("yes"); } catch { setCopied("no"); }
+    return [{ job, owner, tier, maker, status: {} }, !view.away.includes("review")] as const;
   };
+  const copy = async () => { try { await navigator.clipboard.writeText(toPrompt(...handed())); setCopied("yes"); } catch { setCopied("no"); } };
+  /** Whatever makes the files is fetched now, because most people never need it. */
+  const skill = async () => { const { toSkill } = await import("@/team/export/skill"); const { name, file } = toSkill(...handed()); saveFile(`${name}-claude-code.zip`, file, "application/zip"); setCopied({ skill: name }); };
 
   return (
     <section id="plan" className="plan-your-own bg-[var(--wall)] px-5 py-6 text-[var(--ink)] sm:px-8 lg:py-8">
@@ -84,9 +90,10 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
                 <div className="plan-your-own-part flex flex-wrap items-center gap-x-3 lg:flex-nowrap">
                   <span className="f6-big w-5 shrink-0 text-3xl">{i + 1}</span>
                   <input aria-label={`${words.name} ${i + 1}`} value={part.title} maxLength={60} placeholder={words.name} onChange={(event) => change(part.id, { title: event.target.value })} className="min-w-0 flex-1 border-b-2 border-dashed border-[var(--ink)]/50 bg-transparent py-1 text-lg lg:max-w-[16rem] font-semibold placeholder:font-normal placeholder:text-[#5d6078] focus:border-solid" />
-                  <button type="button" aria-expanded={open === part.id} aria-label={`${words.open} ${i + 1}`} onClick={() => setOpen(open === part.id ? null : part.id)} className="flex min-h-11 min-w-0 items-center gap-2 text-left text-base hover:underline max-lg:order-last max-lg:w-full lg:flex-1">
+                  <button type="button" aria-expanded={open === part.id} onClick={() => setOpen(open === part.id ? null : part.id)} className="flex min-h-11 min-w-0 items-center gap-2 text-left text-base hover:underline max-lg:order-last max-lg:w-full lg:flex-1">
+                    <span className="sr-only">{words.open} {i + 1}.</span>
                     <span className="min-w-0 flex-1 truncate">{open === part.id ? "" : <><b className="font-semibold">{words.goal}:</b> {part.goal || "?"}</>}</span>
-                    <span className="shrink-0 max-sm:hidden">{open === part.id ? "" : `${words.kinds[part.kind]}, ${words.types[part.type].toLowerCase()}`}</span>
+                    <span className="shrink-0 max-sm:hidden">{open === part.id ? "" : `${added(part)?.name ?? words.kinds[part.kind]}, ${words.types[part.type].toLowerCase()}`}</span>
                     <ChevronDown aria-hidden size={20} className={cn("shrink-0", open === part.id && "rotate-180")} />
                   </button>
                   <button type="button" aria-label={`${words.remove} ${i + 1}`} disabled={parts.length === 1} onClick={() => keep({ ...plan, parts: parts.filter((other) => other !== part).map((other) => ({ ...other, needs: other.needs.filter((id) => id !== part.id) })) })} className="grid size-11 shrink-0 place-items-center enabled:hover:bg-[var(--ink)] enabled:hover:text-white disabled:opacity-30"><Trash2 size={19} /></button>
@@ -94,7 +101,7 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
                 {open === part.id ? <div className="plan-your-own-open pb-2">
                 <div className="plan-your-own-fields mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9rem]">
                   <label className="text-base font-semibold">{words.goal}<input value={part.goal} maxLength={140} placeholder={words.goalHint} onChange={(event) => change(part.id, { goal: event.target.value })} className={cn(box, "mt-1 px-3 font-normal")} /></label>
-                  <label className="text-base font-semibold">{words.who}<select value={part.kind} onChange={(event) => change(part.id, { kind: event.target.value as Kind })} className={cn(box, "mt-1 cursor-pointer px-2 font-normal")}>{KINDS.map((kind) => <option key={kind} value={kind}>{words.kinds[kind]} ({who(kind)})</option>)}</select></label>
+                  <label className="text-base font-semibold">{words.who}<select value={added(part)?.id ?? part.kind} onChange={({ target: { value } }) => change(part.id, isOwn(value) ? { kind: person(value).kind as Kind, who: value } : { kind: value as Kind, who: undefined })} className={cn(box, "mt-1 cursor-pointer px-2 font-normal")}>{KINDS.map((kind) => <option key={kind} value={kind}>{words.kinds[kind]} ({who(kind)})</option>)}{owns().map(({ id, name, body }) => <option key={id} value={id}>{name}: {body.length > 50 ? `${body.slice(0, 48).trim()}…` : body}</option>)}</select></label>
                   <label className="text-base font-semibold">{words.type}<select value={part.type} onChange={(event) => change(part.id, { type: event.target.value as OwnType })} className={cn(box, "mt-1 cursor-pointer px-2 font-normal")}>{TYPES.map((type) => <option key={type} value={type}>{words.types[type]}</option>)}</select></label>
                 </div>
                 {i ? (
@@ -123,15 +130,16 @@ export function PlanYourOwn({ director, view, given, onRun }: { director: Direct
             {tips.length ? tips.map((tip) => <li key={tip.id} className="flex gap-2.5"><TriangleAlert size={20} aria-hidden className={cn("mt-0.5 shrink-0", tip.bad ? "text-[#ff8d85]" : "text-[#ffdc5e]")} />{tip.text}</li>) : <li className="flex gap-2.5"><Check size={20} aria-hidden className="mt-0.5 shrink-0 text-[#7be3a2]" />{words.fine}</li>}
           </ul>
           <dl className="mt-3 grid gap-2 border-t-2 border-[var(--t2)] pt-2.5 text-base">
-            {([[words.one, single], [words.team, day.total]] as const).map(([label, n]) => <div className="plan-your-own-count" key={label}><div className="plan-your-own-steps flex justify-between gap-3"><dt>{label}</dt><dd className="font-semibold">{words.steps(n)}</dd></div><div aria-hidden className="plan-your-own-bar mt-0.5 h-2 bg-[var(--t2)]"><i className="block h-full" style={{ width: `${(n / span) * 100}%`, background: label === words.one ? PAINT.check : "var(--hot2)" }} /></div></div>)}
+            {([[words.one, single], [words.team, day.total]] as const).map(([label, n]) => <div className="plan-your-own-count grid grid-cols-[1fr_auto] gap-x-3" key={label}><dt>{label}</dt><dd className="font-semibold">{words.steps(n)}</dd><dd aria-hidden className="col-span-2 mt-0.5 h-2 bg-[var(--t2)]"><i className="block h-full" style={{ width: `${(n / span) * 100}%`, background: label === words.one ? PAINT.check : "var(--hot2)" }} /></dd></div>)}
           </dl>
           <div className="plan-your-own-buttons mt-4 grid gap-2">
             <button type="button" disabled={!ready} onClick={run} className="flex items-center justify-center gap-2 bg-[var(--hot2)] px-4 py-2 text-lg font-semibold text-[var(--ink)] enabled:hover:bg-white disabled:opacity-50"><Play size={19} />{words.run}</button>
             <SharePlan view={view} plan={plan} disabled={!ready} className="bg-white text-[var(--ink)] enabled:hover:bg-[var(--cool)]" />
             <button type="button" disabled={!ready} onClick={() => void copy()} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[var(--ink)] disabled:opacity-50"><Copy size={17} />{words.copy}</button>
+            <button type="button" disabled={!ready} onClick={() => void skill()} title={words.skillWhy} className="flex items-center justify-center gap-2 border-2 border-[var(--t4)] px-4 py-2 font-semibold enabled:hover:bg-white enabled:hover:text-[var(--ink)] disabled:opacity-50"><Package size={17} />{words.skill}</button>
             {aside ? <button type="button" onClick={() => { const back = swapBack(written() ? plan : undefined); if (back) keep(back); setOpen(null); setAside(hasAside()); }} className="flex items-center justify-center gap-2 py-1 font-semibold underline decoration-2 underline-offset-4 hover:no-underline"><Undo2 size={17} />{words.share.back}</button> : null}
             <button type="button" onClick={() => take(words.sample)} className="flex items-center justify-center gap-2 py-1 text-[var(--t4)] hover:text-white"><X size={16} />{words.reset}</button>
-            <p role="status" className="text-base">{copied === "yes" ? lesson(lang).copied : copied === "no" ? lesson(lang).copyFailed : view.live ? words.live : words.script}</p>
+            <p role="status" className="text-base">{copied === "yes" ? lesson(lang).copied : copied === "no" ? lesson(lang).copyFailed : copied ? words.skillSaved(copied.skill) : view.live ? words.live : words.script}</p>
           </div>
         </aside>
       </div>

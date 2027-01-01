@@ -4,6 +4,9 @@ import type { ErrorCode } from "./wire";
 export const FIXES = ["again", "settings", "git", "init", "files", "terminal", "you", "retry", "reload"] as const;
 export type FixId = (typeof FIXES)[number];
 
+/** The server puts what the maker said in brackets behind its own sentence. */
+export const bare = (message: string) => message.replace(/ \([\s\S]*\)$/, "");
+
 /** Sentences of the server that say more than their code. */
 const BY_WORDS: Record<string, FixId> = {
   "It did the same thing over and over, so it was stopped.": "again",
@@ -15,6 +18,7 @@ const BY_WORDS: Record<string, FixId> = {
   "The maker is too busy at the moment.": "again",
   "It ended without handing in anything.": "settings",
   "The model did not want to do this.": "settings",
+  "The key may not use this model.": "settings",
   "No model is connected yet. Connect one in the settings.": "settings",
 };
 const BY_CODE: Partial<Record<ErrorCode, FixId>> = {
@@ -35,6 +39,6 @@ export function fixOf({ code, message }: { code?: ErrorCode; message?: string },
 
 /** The button for what stopped an agent. A job is handed out again only when it is over, and never by itself: the words go back into the box. */
 export function fixOfTrouble({ code, message }: { code: ErrorCode; message: string }, over: boolean): FixId | null {
-  const found = BY_WORDS[message] ?? BY_CODE[code], fix = found && IN_JOB.includes(found) ? found : "again";
+  const found = BY_WORDS[bare(message)] ?? BY_CODE[code], fix = found && IN_JOB.includes(found) ? found : "again";
   return fix === "again" && !over ? null : fix;
 }

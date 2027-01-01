@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { Hand } from "lucide-react";
 import { useDesk } from "@/dev/desk";
 import { inkOf } from "@/dev/faces";
-import { STILL_ASKED, addRule, canBeRule } from "@/dev/rules";
+import { STILL_ASKED, addRule, canBeRule, ruleOf } from "@/dev/rules";
 import type { Asked } from "@/dev/store";
 import type { AskAnswer } from "@/dev/wire";
 
@@ -23,9 +23,9 @@ export function DevAllow({ asked }: { asked: Asked }) {
   useEffect(() => { const timer = setTimeout(() => setReady(true), 700); return () => clearTimeout(timer); }, []);
   const answer = async (answer: AskAnswer) => { if (!ready || sent) return; setSent(true); try { await link.call("POST", `/asks/${asked.id}`, { answer }); } catch (error) { tell(error); setSent(false); } };
   /** The answer for now, and the rule for every job after this one. When the rule was not kept, nothing is answered. */
-  const always = async (kind: "run" | "never") => { if (!ready || sent) return; setSent(true); try { await addRule(link, project.id, kind, asked.command); await link.call("POST", `/asks/${asked.id}`, { answer: kind === "run" ? "job" : "no" }); } catch (error) { tell(error); setSent(false); } };
+  const always = async (kind: "run" | "never") => { if (!ready || sent) return; setSent(true); try { await addRule(link, project.id, kind, ruleOf(asked)); await link.call("POST", `/asks/${asked.id}`, { answer: kind === "run" ? "job" : "no" }); } catch (error) { tell(error); setSent(false); } };
   // In the recording there are no commands to have rules for.
-  const rules = !link.demo && canBeRule(asked.command);
+  const rules = !link.demo && canBeRule(ruleOf(asked));
   const notEnter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); setHint(true); } };
   const command = showHidden(asked.command);
   return (

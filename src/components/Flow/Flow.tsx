@@ -125,7 +125,7 @@ export function Flow({ director, view, plan, picked, onPick }: { director: Direc
   const others = task ? plan.job.tasks.filter((item) => item !== task && !task.needs.includes(item.id)).map((item) => item.file) : [];
   const about = task
     ? {
-      gets: [words.request, `${words.slip}: ${task.brief ?? task.title}`, `${words.goal}: ${task.goal || "?"}`, ...task.needs.map(file), ...(task.sources ?? []).map((name) => `api/${name}`)],
+      gets: [words.request, `${words.slip}: ${task.brief ?? task.title}`, `${words.goal}: ${task.goal || "?"}`, ...task.needs.map(file), ...(task.sources ?? []).map((name) => (/\.\w{2,5}$/.test(name) ? name : `api/${name}`))],
       blind: [words.yourChat, ...(others.length ? [`${words.others} ${others.join(", ")}`] : [])],
       gives: [task.file], why: task.needs.length ? words.waits(task.needs.map(file).join(", ")) : words.side,
     }

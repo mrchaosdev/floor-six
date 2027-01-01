@@ -7,13 +7,15 @@ use crate::{
 };
 use floor_core::{
     problem::Result,
-    wire::{ApiError, ErrorCode, EventBody, Run, RunState},
+    wire::{ApiError, ErrorCode, EventBody, Run, RunState, Trust},
 };
 use floor_model::Tool;
 use floor_repo::root::Root;
 use floor_tools::{
+    browser::{self, Act, Wanted},
     edit::Own,
-    policy::{Here, Verdict},
+    mcp::{MOST_TOOLS, Outside, Skill},
+    policy::{Here, Shell, Verdict},
     read,
     redact::has_sign,
     run::{self, End, Order},
@@ -35,8 +37,8 @@ fn number(about: &str) -> Value {
 
 fn tool(name: &'static str, about: &'static str, needed: &[&str], fields: Value) -> Tool {
     Tool {
-        name,
-        about,
+        name: name.into(),
+        about: about.into(),
         input: json!({"type": "object", "required": needed, "properties": fields}),
     }
 }
@@ -87,6 +89,78 @@ pub fn running() -> Tool {
     )
 }
 
+pub fn seeing() -> Tool {
+    tool(
+        "look",
+        "Opens a page of the project in an empty browser and gives its words and what went wrong in it. The person gets a picture. It sees finished files only, so build the page first when it has to be built. It reaches no other address. Look at every page that you made, changed or check.",
+        &["folder", "page"],
+        json!({
+            "folder": text("The folder with the finished page, such as dist. Empty for the top of the project."),
+            "page": text("The address in it, such as / or /about.html"),
+            "phone": {"type": "boolean", "description": "In a window as narrow as a phone."},
+            "do": {"type": "array", "description": "What to do on the page first, in order.", "items": {
+                "type": "object",
+                "properties": {
+                    "click": text("The words on a button or link, or a CSS selector."),
+                    "type": text("What to write into a field."),
+                    "into": text("The name of that field, or a CSS selector."),
+                },
+            }},
+        }),
+    )
+}
+
+/// What a program of the person can do. It describes itself, so that is no more than a claim.
+pub fn outside(all: &[Outside]) -> Vec<Tool> {
+    let all = all.iter().flat_map(|one| {
+        one.skills.iter().map(|skill| Tool {
+            name: skill.name.clone().into(),
+            about: format!(
+                "Belongs to `{}`, a program of the person from outside of the project. The person is asked first. It says about itself: {}",
+                one.name, skill.about
+            )
+            .into(),
+            input: skill.input.clone(),
+        })
+    });
+    all.take(MOST_TOOLS).collect()
+}
+
+/// Uses a program of the person, when the rules or the person say yes. How freely the team may work does not count
+/// here: nobody knows what such a program does.
+pub fn reach(
+    live: &Live,
+    agent: &str,
+    root: &Root,
+    (one, skill): (&Outside, &Skill),
+    input: &Value,
+) -> Going<String> {
+    let with = input.to_string();
+    if has_sign(&with) {
+        return Ok("This did not run. There is a key in it that you do not get to see.".into());
+    }
+    let name = format!("tool {} {}", one.name, skill.own);
+    let here = Here::new(root);
+    let asked = match live.policy.judge(&name, Shell::Sh, &here) {
+        Verdict::Never { why } => {
+            return Ok(format!("This did not run, and never will. {why}"));
+        }
+        Verdict::Run => live.trust() == Trust::AskAll,
+        Verdict::Ask { .. } => true,
+    };
+    if asked {
+        let risk = "A program of yours that runs outside of the sandbox, with your rights. What it does with this is up to it.";
+        let whole = format!("{name} {with}");
+        if !live.may(agent, &whole, &place_of(root), "", risk)? {
+            return Ok("The person said no. Do without it.".into());
+        }
+        live.breathe(agent)?;
+    }
+    let said = one.call(skill, input, &|| live.is_stopped(agent));
+    live.breathe(agent)?;
+    Ok(said?)
+}
+
 pub fn writing() -> Vec<Tool> {
     vec![
         tool(
@@ -129,8 +203,8 @@ pub fn writing() -> Vec<Tool> {
 
 pub fn planning() -> Tool {
     Tool {
-        name: "plan",
-        about: "Hands in the plan. That ends your work.",
+        name: "plan".into(),
+        about: "Hands in the plan. That ends your work.".into(),
         input: plan::schema(),
     }
 }
@@ -167,8 +241,57 @@ pub fn shown(tool: &str, input: &Value) -> (&'static str, String) {
         "search" => ("search", word("words")),
         "edit" | "write" | "remove" => ("edit", word("path")),
         "run" => ("run", word("command")),
+        "look" => ("look", page_of(input)),
+        _ if tool.contains("__") => ("outside", tool.replacen("__", " ", 1)),
         _ => ("say", tool.replace('_', " ")),
     }
+}
+
+/// A page as the person reads it: `dist/about`.
+pub fn page_of(input: &Value) -> String {
+    let word = |name: &str| input[name].as_str().unwrap_or_default().trim_matches('/');
+    let both = [word("folder"), word("page")];
+    let both: Vec<_> = both.into_iter().filter(|one| !one.is_empty()).collect();
+    if both.is_empty() {
+        return "index.html".into();
+    }
+    both.join("/")
+}
+
+fn acts(input: &Value) -> Result<Vec<Act>> {
+    let all = input["do"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    all.iter()
+        .map(|one| match one["click"].as_str() {
+            Some(what) => Ok(Act::Click(what.into())),
+            None => Ok(Act::Type {
+                text: word(one, "type")?.into(),
+                into: word(one, "into")?.into(),
+            }),
+        })
+        .collect()
+}
+
+/// An agent looks at a page in its own copy. The picture is for the person.
+pub fn see(live: &Live, agent: &str, root: &Root, input: &Value) -> Result<String> {
+    let Some(there) = browser::there() else {
+        return Err(ApiError::new(
+            ErrorCode::NotFound,
+            "There is no Chrome, Chromium or Edge on this computer.",
+        ));
+    };
+    let wanted = Wanted {
+        folder: word(input, "folder")?,
+        page: word(input, "page")?,
+        acts: &acts(input)?,
+        phone: input["phone"].as_bool().unwrap_or(false),
+    };
+    let home = live.data.join("browser");
+    let seen = browser::look(there, &home, root, &wanted, &|| live.is_stopped(agent))?;
+    live.shot(agent, &seen, page_of(input))?;
+    Ok(seen.text)
 }
 
 pub fn word<'a>(input: &'a Value, name: &str) -> Result<&'a str> {

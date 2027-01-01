@@ -44,6 +44,8 @@ Lượt này máy yên hơn lượt ở bảng trên, và người chơi roi tro
 
 Tự đo lại: `node build/measure.mjs --project <thư mục> --file <file>`
 
+Đo lại ngày 1-1-2027, dự án mẫu, ba lượt xen kẽ, để yên 60 giây, lấy lượt ở giữa: 3AM 207 MB, mở 2,4 giây, CPU 3,1%; VS Code 686 MB, 2,5 giây, 1,4%. Để yên 30 giây như mặc định thì CPU của 3AM có lúc vượt mức, vì cảnh vẽ chỉ nghỉ sau 45 giây không ai đụng máy.
+
 ## Đã sửa nhờ số đo
 
 | Chỗ nặng | Trước | Sau |

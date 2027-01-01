@@ -1,3 +1,4 @@
+import { isOwn } from "@/team/staff";
 import { KINDS, OWN_LIMIT, TYPES, type OwnPlan } from "@/team/own";
 
 const SAVED = "floor-six:plan";
@@ -8,13 +9,16 @@ function check(plan: OwnPlan | null): OwnPlan | null {
   if (!plan || typeof plan.ask !== "string" || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > OWN_LIMIT) return null;
   const ids: string[] = [];
   for (const part of plan.parts) {
-    if (![part.id, part.title, part.goal].every((value) => typeof value === "string") || !KINDS.includes(part.kind) || !TYPES.includes(part.type) || !Array.isArray(part.needs) || !part.needs.every((id) => ids.includes(id))) return null;
+    if (![part.id, part.title, part.goal].every((value) => typeof value === "string") || !KINDS.includes(part.kind) || !TYPES.includes(part.type) || !Array.isArray(part.needs) || !part.needs.every((id) => ids.includes(id)) || (part.who !== undefined && !isOwn(part.who))) return null;
     ids.push(part.id);
   }
   return plan;
 }
 const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* full, or a private window */ } };
+
+/** A plan from outside, or nothing when it is none. */
+export const readPlan = (value: unknown): OwnPlan | null => { try { return check(value as OwnPlan | null); } catch { return null; } };
 
 export function saved(): OwnPlan | null {
   try { return check(read(SAVED) as OwnPlan | null); } catch { return null; }

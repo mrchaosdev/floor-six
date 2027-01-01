@@ -5,7 +5,7 @@ import { FINAL, type Director, type Plan, type View } from "@/team/director";
 import { person, type Role } from "@/team/staff";
 import { workspace } from "@/content/workspace";
 import { planOf } from "@/team/share";
-import { Origin, Sheet } from "../Sheet";
+import { Origin, Sheet, Sources } from "../Sheet";
 import { Ticking } from "../Todo";
 import { SharePlan } from "../SharePlan";
 import { takeaway } from "@/content/takeaway";
@@ -21,7 +21,7 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
   const paper = (id: string) => { const it = director.papers[id]; return it?.draft ?? it?.output ?? null; };
-  const sheet = (id: string) => <Ticking value={plan.status[FINAL] === "done" ? job?.at ?? null : null}><Origin lang={plan.job.lang} real={view.live} edited={Boolean(director.papers[id]?.mine)} short={id !== FINAL} /><Sheet output={paper(id)!} review={ui.review} parts={id === FINAL && plan.status[FINAL] === "done" ? finished(director, plan) : []} /></Ticking>;
+  const sheet = (id: string) => <Ticking value={plan.status[FINAL] === "done" ? job?.at ?? null : null}><Origin lang={plan.job.lang} real={view.live} edited={Boolean(director.papers[id]?.mine)} short={id !== FINAL} />{view.live && id !== FINAL ? <Sources job={plan.job} part={id} /> : null}<Sheet output={paper(id)!} review={ui.review} parts={id === FINAL && plan.status[FINAL] === "done" ? finished(director, plan) : []} /></Ticking>;
   const file = (id: string) => (id === FINAL ? ui.result : plan.job.tasks.find((task) => task.id === id)?.title ?? "");
   const owner = (id: string): Role => (id === FINAL ? "lead" : plan.owner[id]);
   const waits = (id: string) => {
@@ -55,12 +55,12 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
           const content = paper(id);
           const missed = director.papers[id]?.missed;
           return (
-            <li key={id} className={cn("flex min-h-0 w-[88%] shrink-0 snap-start flex-col sm:w-[45%]", ready && id === FINAL ? "lg:w-[30rem]" : "lg:w-[20rem] lg:grow")}>
-              <button type="button" disabled={!content} onClick={() => setOpen(id)} aria-label={`${ui.open} ${file(id)}`} className="flex h-11 w-full shrink-0 items-center gap-2 px-2.5 text-left font-medium text-[var(--ink)] focus-visible:!outline-[var(--ink)] lg:h-9" style={{ background: person(owner(id)).ink }}>
-                <span className="min-w-0 truncate">{file(id)}</span><span className="ml-auto shrink-0 text-[15px]">{ui.status[plan.status[id]]}</span>{content ? <Maximize2 size={15} className="shrink-0" /> : null}
+            <li key={id} className={cn("relative flex min-h-0 w-[88%] shrink-0 snap-start flex-col sm:w-[45%]", ready && id === FINAL ? "lg:w-[30rem]" : "lg:w-[20rem] lg:grow")}>
+              <button type="button" disabled={!content} onClick={() => setOpen(id)} className="flex h-11 w-full shrink-0 items-center gap-2 px-2.5 text-left font-medium text-[var(--ink)] focus-visible:!outline-[var(--ink)] lg:h-9" style={{ background: person(owner(id)).ink }}>
+                <span className="min-w-0 truncate"><span className="sr-only">{ui.open} </span>{file(id)}</span><span className="ml-auto shrink-0 text-[15px]">{ui.status[plan.status[id]]}</span>{content ? <Maximize2 size={15} className="shrink-0" /> : null}
               </button>
               {content ? (
-                <div className={cn("papers-paper", "f6-paper min-h-0 flex-1 overflow-y-auto", plan.status[id] === "fixing" && "outline-[3px] -outline-offset-[3px] outline-[#ff8d85]")}>{sheet(id)}{missed ? <p className="m-3 border-[3px] border-[#a12f2f] p-2 font-semibold text-[#a12f2f]">{ui.unchecked} {missed}</p> : null}</div>
+                <div role="group" aria-label={file(id)} tabIndex={0} className={cn("papers-paper", "f6-paper min-h-0 flex-1 overflow-y-auto", plan.status[id] === "fixing" && "outline-[3px] -outline-offset-[3px] outline-[#ff8d85]")}>{sheet(id)}{missed ? <p className="m-3 border-[3px] border-[#a12f2f] p-2 font-semibold text-[#a12f2f]">{ui.unchecked} {missed}</p> : null}</div>
               ) : <p className="grid min-h-0 flex-1 place-items-center border-2 border-t-0 border-dashed border-[var(--t3)] p-4 text-center">{waits(id)}</p>}
             </li>
           );
@@ -74,7 +74,7 @@ export function Papers({ director, view, plan, job = null, onAnother, onTake }: 
               <span className="mr-auto min-w-0 truncate">{file(open)}, {person(owner(open)).name}</span>
               <button type="button" aria-label={ui.close} onClick={() => dialog.current?.close()} className="grid size-12 place-items-center hover:bg-[var(--ink)] hover:text-white"><X /></button>
             </div>
-            <div className="papers-open-paper f6-paper min-h-[24rem] overflow-y-auto text-[19px]">{paper(open) ? sheet(open) : null}</div>
+            <div role="group" aria-label={file(open)} tabIndex={0} className="papers-open-paper f6-paper min-h-[24rem] overflow-y-auto text-[19px]">{paper(open) ? sheet(open) : null}</div>
           </div>
         ) : null}
       </dialog>

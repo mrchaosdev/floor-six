@@ -15,6 +15,7 @@ pub(super) struct Hint {
     pub again: bool,
     pub all: bool,
     pub down: bool,
+    pub size: bool,
     pub wait: Option<u64>,
 }
 
@@ -22,6 +23,7 @@ pub(super) const NOTHING: Hint = Hint {
     again: false,
     all: false,
     down: false,
+    size: false,
     wait: None,
 };
 pub(super) const AGAIN: Hint = Hint {
@@ -146,6 +148,11 @@ fn is_refusal(text: &str) -> bool {
     )
 }
 
+/// Gemini names its limits, and then also tells you to look at your billing. That is about calls, not about money.
+fn is_limited(text: &str) -> bool {
+    has(text, &["quota exceeded for metric"])
+}
+
 fn is_unpaid(text: &str) -> bool {
     has(
         text,
@@ -179,7 +186,7 @@ pub(super) fn reported(maker: Name, error: &Value) -> Problem {
     if is_refusal(&all) {
         return declined(maker);
     }
-    if code == "402" || is_unpaid(&all) {
+    if code == "402" || (is_unpaid(&all) && !is_limited(&all)) {
         return no_credit(maker);
     }
     Problem::new(
@@ -232,7 +239,7 @@ fn problem_of(fault: Fault, maker: Name) -> Problem {
     }
     let all = format!("{code} {kind} {message}");
     // Also halfway through an answer, where there is no status, only what the maker wrote.
-    if status == Some(402) || code == "402" || is_unpaid(&all) {
+    if status == Some(402) || code == "402" || (is_unpaid(&all) && !is_limited(&all)) {
         return no_credit(maker);
     }
     let Some(status) = status else {
@@ -242,7 +249,17 @@ fn problem_of(fault: Fault, maker: Name) -> Problem {
             broke(maker)
         };
     };
-    let busy = Hint { wait, ..BOTH };
+    let asked = || floor_model::wait_in(&message).map(|seconds| seconds.min(3600));
+    let busy = Hint {
+        wait: wait.or_else(asked),
+        ..BOTH
+    };
+    // Gemini says with a limit of nothing that a free key does not get this model. Waiting does not help.
+    let status = if status == 429 && has(&message, &["limit: 0,", "limit: 0 "]) {
+        403
+    } else {
+        status
+    };
     match status {
         401 => Problem::new(
             format!("The {name} API key was not accepted."),
@@ -258,12 +275,15 @@ fn problem_of(fault: Fault, maker: Name) -> Problem {
         403 => Problem::new(
             format!("This {name} API key may not use the model."),
             format!("API key {ten} này không được dùng model đó."),
-            DOWN,
+            Hint { size: true, ..DOWN },
         ),
         404 => Problem::new(
             format!("This {name} account cannot use one of the models."),
             format!("Tài khoản {ten} này không dùng được một trong các model."),
-            NOTHING,
+            Hint {
+                size: true,
+                ..NOTHING
+            },
         ),
         429 => Problem::new(
             format!("{name} gets too many requests at once."),
@@ -343,6 +363,7 @@ pub(super) fn explain(fault: Fault, maker: Name, lang: Lang, keys: &[String], en
         ("again", hint.again),
         ("all", hint.all),
         ("down", hint.down),
+        ("size", hint.size),
     ] {
         if on {
             said.insert(name.into(), true.into());

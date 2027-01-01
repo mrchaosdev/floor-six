@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { DevWords } from "@/content/dev";
 import type { Lang } from "@/team/jobs";
+import { bare } from "./fix";
 import type { ErrorCode, NewNote, Plan, Project } from "./wire";
 import type { Link } from "./client";
 import type { Book, DevStore } from "./store";
@@ -155,4 +156,4 @@ export function ago(at: number, lang: Lang) {
 }
 
 /** What stopped the work, and what to do about it. */
-export const whyOf = (words: DevWords, { code, message }: { code: ErrorCode; message: string }) => words.ends[message] ?? words.errors[code];
+export const whyOf = (words: DevWords, { code, message }: { code: ErrorCode; message: string }) => words.ends[bare(message)] ?? words.errors[code];

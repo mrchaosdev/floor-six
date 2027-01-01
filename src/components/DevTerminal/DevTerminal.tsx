@@ -91,11 +91,11 @@ export default function DevTerminal({ shown }: { shown: boolean }) {
     <section aria-label={say.title} className="dev-terminal flex h-full min-h-0 flex-col bg-[var(--t1)]">
       <div className="dev-terminal-head head">
         <h2 className="mr-2 max-sm:sr-only">{say.title}</h2>
-        <div role="tablist" aria-label={say.label} className="dev-terminal-tabs flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
+        <div role={open?.length ? "tablist" : undefined} aria-label={say.label} className="dev-terminal-tabs flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
           {(open ?? []).map(({ id, shell }, n) => (
             <div key={id} role="presentation" className={cn("dev-terminal-tab group flex shrink-0 items-center font-normal", id === at ? "bg-[var(--t5)] text-white" : "text-[var(--dim)] hover:text-white")}>
-              <button type="button" role="tab" aria-selected={id === at} onClick={() => setAt(id)} className="flex h-6 items-center gap-1.5 pl-2"><SquareTerminal size={12} aria-hidden />{shell}{n ? ` ${n + 1}` : ""}</button>
-              <button type="button" onClick={() => void close(id)} title={say.close(shell)} aria-label={say.close(shell)} className="icon size-5!"><X size={11} /></button>
+              <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={id === at} onClick={() => setAt(id)} onKeyDown={(event) => { if (event.key === "Delete") { event.preventDefault(); void close(id); } }} className="flex h-6 items-center gap-1.5 pl-2"><SquareTerminal size={12} aria-hidden />{shell}{n ? ` ${n + 1}` : ""}</button>
+              <button type="button" tabIndex={-1} aria-hidden onClick={() => void close(id)} title={say.close(shell)} className="icon size-5!"><X size={11} /></button>
             </div>
           ))}
         </div>

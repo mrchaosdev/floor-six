@@ -29,6 +29,9 @@ export function Office({ director, follow, label, className, onPick }: { directo
   pick.current = onPick;
   const tags = useRef<Partial<Record<Role, HTMLDivElement | null>>>({});
 
+  /** The floor is painted once, with a desk for everybody. */
+  const desks = STAFF.length;
+
   useEffect(() => {
     const host = box.current;
     const ink = canvas.current?.getContext("2d");
@@ -87,10 +90,12 @@ export function Office({ director, follow, label, className, onPick }: { directo
       const view = host.clientWidth / (T * scale);
       const whole = view >= across;
       // Where the floor does not fit, look at whoever has something going on.
-      const active = (id: Role) => { const who = director.actor(id); return !who.hidden && Boolean(who.busy || who.say || who.paper); };
+      const active = (id: Role) => { const who = director.actors.find((one) => one.id === id); return Boolean(who) && !who!.hidden && Boolean(who!.busy || who!.say || who!.paper); };
       if (active("lead") || director.view.phase !== "working") watching = "lead";
       else if (!active(watching)) watching = STAFF.find(({ id }) => active(id))?.id ?? watching;
-      const eye = follow.current ?? watching;
+      // Whoever was followed or looked at may have left.
+      const here = (id: Role | null) => (id && director.actors.some((who) => who.id === id) ? id : null);
+      const eye = here(follow.current) ?? here(watching) ?? "lead";
       const actor = director.actor(eye);
       const goal = (night && !follow.current ? director.boss.x : actor.x) + 0.5 - view / 2;
       const want = whole ? (W - view) / 2 : drag ? drag.camera : Math.max(0, Math.min(W - view, goal));
@@ -109,7 +114,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       if (night) night.lightNight(ink, director.actors.filter((who) => who.busy && !who.hidden), director.boss, time);
 
       const things: { y: number; draw: () => void }[] = [];
-      for (const [role, [x, y]] of scene === "office" ? deskList : []) {
+      for (const [role, [x, y]] of scene === "office" ? deskList() : []) {
         const who = director.actor(role);
         const on = !who.hidden && Math.abs(who.x - x - 0.5) < 0.1 && Math.abs(who.y - y - 1) < 0.1;
         things.push({ y: y + 0.3, draw: () => {
@@ -143,7 +148,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       for (const link of director.links) {
         const age = (director.now - link.at) / 1.3;
         const [from, to] = [director.actor(link.from), director.actor(link.to)];
-        if (age > 1 || from.hidden || to.hidden) continue;
+        if (age > 1 || !from || !to || from.hidden || to.hidden) continue;
         const [x1, y1, x2, y2] = [from.x + 0.5, from.y, to.x + 0.5, to.y].map((n) => n * T);
         const dots = Math.max(2, Math.floor(Math.hypot(x2 - x1, y2 - y1) / 5));
         const head = Math.min(1, age * 1.6);
@@ -263,7 +268,7 @@ export function Office({ director, follow, label, className, onPick }: { directo
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [director, follow, director.look.id]);
+  }, [director, follow, director.look.id, desks]);
 
   return (
     <div ref={box} className={cn("office", "relative touch-pan-y overflow-hidden select-none", director.look.id === "night" ? "cursor-crosshair" : "cursor-pointer", className)}>

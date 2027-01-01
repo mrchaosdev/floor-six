@@ -1,4 +1,4 @@
-import { person, type Role } from "../../team/staff";
+import { person, type Six } from "../../team/staff";
 import type { Look } from "../looks";
 import { BASE } from "./base";
 
@@ -11,7 +11,7 @@ export const OFFICE: Look = {
   lang: "en",
   hello: "Morning. What do you need done? I make a task board, you say yes, and the team gets going.",
   said: { ok: "OK to start?", good: "Good", notYet: "Not yet", fixed: "Fixed", here: "Here you go", waiting: (who) => `Waiting for ${who}`, doing: (doing) => doing, checking: "Comparing with the source", merging: "Putting it together", changing: "Changing it", waits: (files) => `waits for ${files.join(" and ")}`, takes: (file) => `takes ${file}, nobody else is in`, up: (tier) => `moves up to ${tier}`, fresh: "starts with a clean slate", result: "the result" },
-  people: Object.fromEntries((["lead", "gather", "analyse", "make1", "make2", "review"] as Role[]).map((id) => [id, person(id)])) as unknown as Look["people"],
+  people: Object.fromEntries((["lead", "gather", "analyse", "make1", "make2", "review"] as Six[]).map((id) => [id, person(id)])) as unknown as Look["people"],
   ui: {
     links: [["work", "Work"], ["learn", "Learn"], ["plan", "Plan your own"], ["team", "The team"], ["connect", "Your API"], ["help", "Questions"]],
     title: "One chat, six agents", intro: "Tell {lead} what you need, then watch how agents split a job, share the work and check each other.",

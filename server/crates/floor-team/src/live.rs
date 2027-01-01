@@ -13,7 +13,7 @@ use floor_core::{
     store::{Store, Told},
     wire::{
         Agent, AgentState, ApiError, Ask, AskAnswer, ErrorCode, EventBody, Job, JobState, Note,
-        NoteReply, Plan, Role, Run, Spend, Step, Trust,
+        NoteReply, OutsideTool, Plan, Role, Run, Spend, Step, Trust,
     },
 };
 use floor_model::{Count, Maker};
@@ -22,7 +22,7 @@ use floor_repo::{
     root::Root,
     worktree::{Floor, Floors},
 };
-use floor_tools::{policy::Policy, sandbox::Holder};
+use floor_tools::{browser::Seen, mcp::Outside, policy::Policy, sandbox::Holder};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -154,6 +154,7 @@ struct Counts {
     files: Mutex<HashMap<String, u32>>,
     runs: AtomicU32,
     asks: AtomicU32,
+    shots: AtomicU32,
     notes: AtomicU32,
 }
 
@@ -177,6 +178,8 @@ struct Marks {
     last: u32,
 }
 
+/// Pictures of pages, each with its number for a name.
+pub const SHOTS: &str = "pictures";
 const MARKS: &str = "checkpoints.json";
 /// Agents that the person sent home. They stay there, also after a restart.
 const HOME: &str = "home.json";
@@ -194,6 +197,9 @@ pub struct Live {
     pub aliases: HashMap<String, String>,
     pub handle: Handle,
     pub sandbox: Arc<Holder>,
+    /// Programs of the person that the team may use. They run from the first time somebody needs them to the end of the job.
+    tools: Vec<OutsideTool>,
+    outside: Mutex<Option<Arc<Vec<Outside>>>>,
     /// Who is in the team. It can change until the plan got its yes.
     crew: Mutex<Squad>,
     budget: Arc<Budget>,
@@ -239,6 +245,7 @@ pub struct Setup {
     pub store: Arc<Store>,
     pub tell: Tell,
     pub sandbox: Arc<Holder>,
+    pub tools: Vec<OutsideTool>,
 }
 
 impl Live {
@@ -268,6 +275,7 @@ impl Live {
                 EventBody::Run { run } if run.state == floor_core::wire::RunState::Running => {
                     counts.runs.fetch_add(1, Ordering::Relaxed);
                 }
+                EventBody::Shot { n, .. } => drop(counts.shots.fetch_max(*n, Ordering::Relaxed)),
                 EventBody::Ask { .. } => drop(counts.asks.fetch_add(1, Ordering::Relaxed)),
                 EventBody::Note { note } => {
                     open.retain(|one| one.id != note.id);
@@ -308,6 +316,8 @@ impl Live {
             aliases: setup.aliases,
             handle: setup.handle,
             sandbox: setup.sandbox,
+            tools: setup.tools,
+            outside: Mutex::default(),
             budget: setup.budget,
             paces: setup.paces,
             store: setup.store,
@@ -584,6 +594,45 @@ impl Live {
         }
         marks.last = n;
         self.tell(Some(agent), EventBody::Checkpoint { n, title });
+    }
+
+    /// The programs of the person that are on, started when they are not running yet. Without one the work goes on.
+    pub fn outside(&self) -> Arc<Vec<Outside>> {
+        let mut running = lock(&self.outside);
+        if let Some(all) = &*running {
+            return all.clone();
+        }
+        let folder = folder(&self.data, &self.id).join("outside");
+        let on = self.tools.iter().filter(|one| one.on);
+        let all = on.filter_map(|one| {
+            Outside::start(one, &folder, &|| self.is_over())
+                .map_err(|error| self.trouble(None, &error, None))
+                .ok()
+        });
+        let all = Arc::new(all.collect::<Vec<_>>());
+        *running = Some(all.clone());
+        all
+    }
+
+    /// They end when nobody holds them any more.
+    pub fn end_outside(&self) {
+        lock(&self.outside).take();
+    }
+
+    /// Keeps the picture of a page and shows it to the person.
+    pub fn shot(&self, agent: &str, seen: &Seen, page: String) -> Result<()> {
+        let n = self.counts.shots.fetch_add(1, Ordering::Relaxed) + 1;
+        let folder = folder(&self.data, &self.id).join(SHOTS);
+        fs::create_dir_all(&folder)?;
+        fs::write(folder.join(format!("{n}.webp")), &seen.picture)?;
+        let body = EventBody::Shot {
+            n,
+            title: seen.title.clone(),
+            page,
+            troubles: seen.troubles,
+        };
+        self.tell(Some(agent), body);
+        Ok(())
     }
 
     pub fn mark(&self, n: u32) -> Option<Mark> {

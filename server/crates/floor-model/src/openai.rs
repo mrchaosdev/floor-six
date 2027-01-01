@@ -3,7 +3,7 @@
 
 use crate::{
     Count, End, Hear, Maker, Message, Part, Piece, Question, Reply, Who,
-    net::{client, events, lost, offline, short, strange, whole},
+    net::{Wait, client, events, lost, offline, short, strange, whole},
 };
 use floor_core::{
     problem::Result,
@@ -54,7 +54,10 @@ fn refused(status: Option<StatusCode>, body: &Value) -> ApiError {
         || (status == 400 && words.is_some_and(|words| words.to_lowercase().contains("api key")))
     {
         (ErrorCode::BadKey, "The maker did not accept the key.")
-    } else if status == 403 {
+    } else if status == 403
+        // Gemini's way to say that a free key does not get this model. Waiting does not help.
+        || (status == 429 && words.is_some_and(|words| words.contains("limit: 0,") || words.contains("limit: 0 ")))
+    {
         (ErrorCode::BadKey, "The key may not use this model.")
     } else if status == 404 {
         (
@@ -389,6 +392,11 @@ fn gemini_price(model: &str) -> Option<Price> {
     })
 }
 
+/// What is known about the price of a model at this address, for when its name was typed by hand.
+pub fn known_price(address: &str, model: &str) -> Option<Price> {
+    (address == GEMINI).then(|| gemini_price(model)).flatten()
+}
+
 /// With `https`, or on this computer. Anywhere else the key and the code would travel for everybody to read.
 fn address(text: &str) -> Result<String> {
     let wrong =
@@ -529,6 +537,7 @@ impl OpenAi {
         let mut answer = self.send(question, Some(self.most)).await?;
         let mut status = answer.status();
         if !status.is_success() {
+            let wait = Wait::of(&answer);
             let body = short(answer).await;
             // A small model cannot write as much as we allow, or calls the field something else. It was not paid for.
             let words = body.to_string().to_lowercase();
@@ -536,12 +545,13 @@ impl OpenAi {
                 .iter()
                 .any(|one| words.contains(one));
             if status != StatusCode::BAD_REQUEST || !about_length {
-                return Err(refused(Some(status), &body));
+                return Err(wait.on(refused(Some(status), &body)));
             }
             answer = self.send(question, None).await?;
             status = answer.status();
             if !status.is_success() {
-                return Err(refused(Some(status), &short(answer).await));
+                let wait = Wait::of(&answer);
+                return Err(wait.on(refused(Some(status), &short(answer).await)));
             }
         }
         let mut writing = Writing::default();
@@ -628,8 +638,8 @@ data: [DONE]
             model: "m".into(),
             system: "You write code.".into(),
             tools: vec![Tool {
-                name: "read",
-                about: "Reads a file.",
+                name: "read".into(),
+                about: "Reads a file.".into(),
                 input: json!({"type": "object", "properties": {"path": {"type": "string"}}}),
             }],
             messages: vec![Message::us("Fix the tax.")],
@@ -795,6 +805,8 @@ data: [DONE]
         assert_eq!(gemini_price("gemini-3.1-pro-preview"), None);
         assert_eq!(gemini_price("gemini-of-tomorrow"), None);
         assert_eq!(address(&format!("{GEMINI}/")).unwrap(), GEMINI);
+        assert_eq!(known_price(GEMINI, "gemini-helium").unwrap(), price);
+        assert_eq!(known_price("https://api.example/v1", "gemini-helium"), None);
         let no = json!([{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}]);
         let no = refused(Some(StatusCode::BAD_REQUEST), &no);
         assert_eq!(no.code, ErrorCode::BadKey);

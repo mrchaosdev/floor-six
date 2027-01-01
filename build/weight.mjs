@@ -10,8 +10,8 @@ import { gzipSync } from "node:zlib";
 const page = process.argv[2] ?? "dist", assets = join(page, "assets");
 /** Kilobytes, packed as a server sends them. A little above what they were on the last day of 2026. Raise one only when what came with it is worth the wait. */
 const LIMITS = { "first page": 155, "desk of 3AM": 280, "demo of 3AM": 310 };
-/** Kilobytes on the disk, all files together. */
-const WHOLE = 8500;
+/** Kilobytes on the disk, all files together. What reads a PDF is 1,700 of them, and is fetched by whoever adds one. */
+const WHOLE = 9600;
 
 const names = readdirSync(assets);
 const read = (name) => readFileSync(join(assets, name));

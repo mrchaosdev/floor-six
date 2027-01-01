@@ -1,9 +1,9 @@
 /**
  * Memory, idle work and the time to open of 3AM next to VS Code, with the same project and the same file. Windows only.
  *
- *   node build/measure.mjs --project <folder> --file <file in it> [--server <floor-server.exe>] [--page <built page>] [--code <Code.exe>] [--rounds 3] [--only 3AM] [--check]
+ *   node build/measure.mjs --project <folder> --file <file in it> [--server <floor-server.exe>] [--page <built page>] [--code <Code.exe>] [--rounds 3] [--only 3AM] [--check [--busy]]
  *
- * With --check it fails when 3AM is above one of the LIMITS.
+ * With --check it fails when 3AM is above one of the LIMITS. With --busy the work does not count, for a computer that others use at the same time.
  *
  * Every round starts with empty settings in a temporary folder, so nothing of yours is read or changed, and only programs
  * that were started here are ended. Memory is the private working set, the number of the task manager, of every program below the first one.
@@ -14,16 +14,18 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { builtServer } from "./program.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values: given } = parseArgs({ options: {
   project: { type: "string" }, file: { type: "string" }, rounds: { type: "string", default: "3" }, settle: { type: "string", default: "30" },
-  server: { type: "string", default: join(ROOT, "server/target/release/floor-server.exe") }, page: { type: "string", default: join(ROOT, "dist") },
-  only: { type: "string" }, check: { type: "boolean", default: false },
+  server: { type: "string" }, page: { type: "string", default: join(ROOT, "dist") },
+  only: { type: "string" }, check: { type: "boolean", default: false }, busy: { type: "boolean", default: false },
   code: { type: "string", default: join(process.env.LOCALAPPDATA ?? "", "Programs/Microsoft VS Code/Code.exe") },
   edge: { type: "string", default: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" },
 } });
 if (process.platform !== "win32" || !given.project || !given.file) { console.error("Windows only. Needs --project and --file."); process.exit(2); }
+given.server ??= builtServer();
 const project = resolve(given.project), PORT = 47390, SIZE = "--window-size=1600,950";
 /** What 3AM may need at most: megabytes, seconds to open and percent of one core while nothing happens. docs/dev-speed.md says the same. */
 const LIMITS = { all: 300, server: 50, page: 250, opened: 6, work: 10 };
@@ -123,6 +125,6 @@ for (let round = 0; round < Number(given.rounds); round++) for (const [name, ope
 }
 console.log("\nThe middle one of all rounds");
 for (const [name, rows] of Object.entries(results)) console.log(name, Object.fromEntries(Object.keys(rows[0]).map((key) => [key, Math.round(middle(rows.map((row) => row[key])) * 10) / 10])));
-const over = !given.check ? [] : Object.entries(LIMITS).filter(([key, most]) => middle(results["3AM"].map((row) => row[key])) > most);
+const over = !given.check ? [] : Object.entries(LIMITS).filter(([key, most]) => !(given.busy && key === "work") && middle(results["3AM"].map((row) => row[key])) > most);
 for (const [key, most] of over) console.error(`3AM is above its limit: ${key} may be ${most} at most.`);
 process.exit(over.length ? 1 : 0);

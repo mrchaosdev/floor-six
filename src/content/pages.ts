@@ -21,7 +21,7 @@ export function placeAt(pathname: string, base: string): Place | null {
 }
 
 /** When everything was one long page these were its parts. Links to them are still around. */
-const PARTS: Record<string, PageId> = { floor: "work", timesheet: "learn", check: "learn", enough: "learn", brief: "learn", split: "learn", together: "learn", goal: "learn", class: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" };
+const PARTS: Record<string, PageId> = { floor: "work", timesheet: "learn", check: "learn", enough: "learn", mishap: "learn", learned: "learn", backup: "help", traces: "help", brief: "learn", split: "learn", together: "learn", goal: "learn", class: "learn", plan: "plan", staff: "team", api: "connect", questions: "help" };
 /** The link of a class may lead to the first page, because it was made on somebody's own computer. */
 export const pageOfPart = (hash: string): PageId | null => (hash.startsWith("#class=") ? "learn" : Object.hasOwn(PARTS, hash.slice(1)) ? PARTS[hash.slice(1)] : null);
 
@@ -35,7 +35,7 @@ type About = {
 
 const EN: Record<PageId, About> = {
   work: { title: "Floor Six: see how a team of AI agents works", about: "Watch six agents split a job, work side by side and check each other. Then plan a job yourself.", next: ["learn", "Learn when a team is worth it"] },
-  learn: { title: "One agent or a team? | Floor Six", about: "Six short lessons on handing work to AI: say it clearly, split it, work side by side, set a goal, check it.", next: ["plan", "Now split a job yourself"] },
+  learn: { title: "One agent or a team? | Floor Six", about: "Seven short lessons on handing work to AI: say it clearly, split it, work side by side, set a goal, check it, and what to do when it goes wrong.", next: ["plan", "Now split a job yourself"] },
   plan: { title: "Plan a job for AI agents | Floor Six", about: "Split a job, get advice on your plan, and let the team run it. Share it as a link.", next: ["team", "See who does the work"] },
   team: { title: "The six agents and their models | Floor Six", about: "What each agent does, what it must never do, and which model it runs on.", next: ["connect", "Let real AI do the work"] },
   connect: { title: "Connect your own AI | Floor Six", about: "Claude, GPT, Gemini, DeepSeek, GLM or Ollama on your own computer, with the price of every model.", next: ["work", "Give the team a job"] },
@@ -43,7 +43,7 @@ const EN: Record<PageId, About> = {
 };
 const VI: Record<PageId, About> = {
   work: { title: "Floor Six: xem một đội AI chia việc", about: "Giao một việc, xem sáu agent chia nhau làm, kiểm tra nhau rồi đưa bạn kết quả.", next: ["learn", "Học thử: khi nào mới cần cả đội"] },
-  learn: { title: "Một agent hay cả đội? | Floor Six", about: "Sáu bài ngắn về giao việc cho AI: nói cho rõ, chia phần, làm song song, đặt tiêu chí, kiểm tra.", next: ["plan", "Giờ tự chia một việc xem sao"] },
+  learn: { title: "Một agent hay cả đội? | Floor Six", about: "Bảy bài ngắn về giao việc cho AI: nói cho rõ, chia phần, làm song song, đặt tiêu chí, kiểm tra, và xử lý khi có chuyện.", next: ["plan", "Giờ tự chia một việc xem sao"] },
   plan: { title: "Tự chia việc cho AI | Floor Six", about: "Chia việc thành từng phần, nghe góp ý, cho cả đội chạy thử rồi gửi cho bạn bè.", next: ["team", "Xem ai sẽ làm việc đó"] },
   team: { title: "Sáu người và model của họ | Floor Six", about: "Mỗi người làm gì, không được làm gì, và dùng model nào.", next: ["connect", "Cho AI thật vào làm"] },
   connect: { title: "Nối API của bạn | Floor Six", about: "Claude, GPT, Gemini, DeepSeek, GLM hoặc Ollama trên máy bạn, kèm giá từng model.", next: ["work", "Giao việc cho cả đội"] },
@@ -52,5 +52,5 @@ const VI: Record<PageId, About> = {
 export const aboutPage = (page: PageId, lang: Lang): About => (lang === "vi" ? VI : EN)[page];
 
 export const pageWords = (lang: Lang) => (lang === "vi"
-  ? { next: "Tiếp theo", learnTitle: "Học thử trong vài phút", learnIntro: "Sáu bài ngắn, mỗi bài chưa tới ba phút. Bấm thử, sai cũng không sao, bài nào cũng trả lời ngay.", back: "Xem", done: "Xong rồi! Kết quả đang chờ bạn.", parts: (done: number, all: number) => `${done}/${all} phần` }
-  : { next: "Next", learnTitle: "Learn it in a few minutes", learnIntro: "Six short lessons, each under three minutes. Press things. Every one answers at once, and a wrong guess costs nothing.", back: "Look", done: "Done! Your result is waiting.", parts: (done: number, all: number) => `${done} of ${all} parts` });
+  ? { next: "Tiếp theo", learnTitle: "Học thử trong vài phút", learnIntro: "Bảy bài ngắn, mỗi bài chưa tới ba phút. Bấm thử, sai cũng không sao, bài nào cũng trả lời ngay.", back: "Xem", done: "Xong rồi! Kết quả đang chờ bạn.", parts: (done: number, all: number) => `${done}/${all} phần` }
+  : { next: "Next", learnTitle: "Learn it in a few minutes", learnIntro: "Seven short lessons, each under three minutes. Press things. Every one answers at once, and a wrong guess costs nothing.", back: "Look", done: "Done! Your result is waiting.", parts: (done: number, all: number) => `${done} of ${all} parts` });

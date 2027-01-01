@@ -59,7 +59,7 @@ export function paintNight() {
   // Way out
   fill("#ff5a36", 8 * T, H * T - 3, 2 * T, 3);
   // A row of corn each, in place of a desk
-  for (const [, [x, y]] of deskList) {
+  for (const [, [x, y]] of deskList()) {
     fill("#2b1d21", x * T - 2, y * T + 6, 2 * T + 4, 7);
     for (let i = 0; i < 5; i++) corn(ink, x * T + 2 + i * 7, y * T + 11 + (i % 2), 15 + (i % 3), false);
   }

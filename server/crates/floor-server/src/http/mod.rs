@@ -238,6 +238,11 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/entries/move", post(projects::shift))
         .route("/entries/trash", post(projects::trash))
         .route("/search", get(projects::search))
+        .route(
+            "/outside",
+            get(projects::outside).put(projects::put_outside),
+        )
+        .route("/outside/try", post(projects::try_outside))
         .route("/code", get(projects::code).put(projects::put_code))
         .route("/code/places", post(projects::code_places))
         .route("/code/check", post(projects::code_check))
@@ -269,6 +274,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/jobs/{id}/accept", post(jobs::accept))
         .route("/jobs/{id}/undo", post(jobs::undo))
         .route("/jobs/{id}/checkpoints/{n}", post(jobs::checkpoint))
+        .route("/jobs/{id}/pictures/{n}", get(jobs::shot))
         .route("/asks/{id}", post(jobs::answer))
         .route("/crew", get(jobs::crew).put(jobs::put_crew))
         .route("/limit", get(jobs::limit).put(jobs::put_limit))

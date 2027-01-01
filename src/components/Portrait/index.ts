@@ -1,1 +1,1 @@
-export { Portrait } from "./Portrait";
+export { Figure, Portrait } from "./Portrait";

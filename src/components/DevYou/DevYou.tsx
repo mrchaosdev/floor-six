@@ -14,6 +14,7 @@ import { DevBrief } from "../DevBrief";
 import { DevNote } from "../DevNote";
 import { DevPhoto } from "../DevPhoto";
 import { approvePlan } from "../DevPlan/approve";
+import { DevShot } from "../DevShot";
 import { DevSteps } from "../DevSteps";
 
 const CARD = "border bg-[var(--t1)] p-3";
@@ -86,6 +87,7 @@ export function DevYou() {
             <div className={cn("dev-you-ready", CARD, state === "ready" && "border-[var(--sun)]")}>
               <h3 className="flex items-center gap-2 font-semibold text-white"><CheckCheck size={14} aria-hidden className="text-[var(--green)]" />{state === "ready" ? say.ready : say.accepted}</h3>
               <p title={state === "accepted" ? book.summary.text : undefined} className={cn("mt-1", state === "accepted" && "line-clamp-2 [@media(max-height:760px)]:lg:hidden")}>{book.summary.text}</p>
+              {state === "ready" && book.shots.length ? <DevShot shot={book.shots.findLast(({ troubles }) => !troubles) ?? book.shots.at(-1)!} onOpen={() => open("papers")} /> : null}
               <div className="dev-you-ready-keys mt-3 flex flex-wrap gap-2 *:flex-auto *:whitespace-nowrap">
                 <button type="button" onClick={() => showDiff(null)} className="soft"><GitCompare size={13} aria-hidden />{say.readyOpen}</button>
                 {state === "ready" ? <button type="button" disabled={busy} onClick={() => void take()} className="key px-1"><Check size={14} aria-hidden />{left.size ? say.acceptBut(left.size) : say.accept}</button> : <button type="button" disabled={busy} onClick={() => void call("undo")} className="soft"><Undo2 size={13} aria-hidden />{say.undo}</button>}

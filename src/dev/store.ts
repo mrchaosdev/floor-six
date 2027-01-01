@@ -20,6 +20,8 @@ export type Book = {
   merges: Merge[];
   notes: Note[];
   checkpoints: { n: number; title: string; agent: string | null; at: number }[];
+  /** Pages that an agent looked at. The pictures are asked for when somebody wants to see them. */
+  shots: { n: number; title: string; page: string; troubles: number; agent: string | null; at: number }[];
   /** The last thing that went wrong, until something goes right again for the same agent. */
   troubles: Trouble[];
   summary: { version: number; text: string } | null;
@@ -46,7 +48,7 @@ function put<T>(list: T[], item: T, same: (one: T) => boolean): T[] {
   const at = list.findIndex(same);
   return at < 0 ? [...list, item] : list.map((one, n) => (n === at ? item : one));
 }
-const openBook = (job: Job): Book => ({ job, plan: null, agents: [], steps: {}, runs: [], files: {}, asks: [], reviews: [], merges: [], notes: [], checkpoints: [], troubles: [], summary: null, log: [] });
+const openBook = (job: Job): Book => ({ job, plan: null, agents: [], steps: {}, runs: [], files: {}, asks: [], reviews: [], merges: [], notes: [], checkpoints: [], shots: [], troubles: [], summary: null, log: [] });
 
 /** The state after one more event. Nothing else ever changes it, so the same events always give the same state. */
 export function fold(state: DevState, event: Event): DevState {
@@ -78,6 +80,7 @@ function page(book: Book, { seq, body, agent, at }: Event): Book {
     case "merge": return { ...next, merges: put(book.merges, body.merge, ({ part }) => part === body.merge.part) };
     case "note": return { ...next, notes: put(book.notes, body.note, ({ id }) => id === body.note.id) };
     case "checkpoint": return { ...next, checkpoints: put(book.checkpoints, { n: body.n, title: body.title, agent, at }, ({ n }) => n === body.n) };
+    case "shot": return { ...next, shots: put(book.shots, { n: body.n, title: body.title, page: body.page, troubles: body.troubles, agent, at }, ({ n }) => n === body.n) };
     case "trouble": return { ...next, troubles: put(book.troubles, { agent, at, code: body.code, message: body.message, retryIn: body.retryIn }, (one) => one.agent === agent) };
     case "summary": return { ...next, summary: { version: body.version, text: body.text } };
     default: return next;

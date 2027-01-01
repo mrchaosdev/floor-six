@@ -5,6 +5,7 @@ import { lesson } from "@/content/lesson";
 import type { Look } from "@/content/looks";
 import { MAKER, MAKERS, makerName, type Maker } from "@/team/staff";
 import { Field } from "./Field";
+import { KeyWay } from "./KeyWay";
 
 const OLLAMA = "http://localhost:11434/v1";
 const link = "font-semibold underline decoration-[3px] underline-offset-4 hover:no-underline";
@@ -58,7 +59,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
     const ready = own ? other.url.trim() && other.model.trim() : typed[maker]?.trim();
     const key = <Field onBlur={own ? () => void lookUp(other.url) : undefined} label={own ? words.optionalKey : words.key(name)} type="password" value={typed[maker] ?? ""} disabled={off} autoFocus={!own} onChange={(event) => setTyped({ ...typed, [maker]: event.target.value })} placeholder={MAKER[maker].key} />;
     return (
-      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="makers-form grid max-w-[60rem] gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
+      <form id={`f6-maker-${maker}`} key={maker} aria-label={name} onSubmit={submit(maker)} className="makers-form grid max-w-[60rem] content-start gap-3 border-[3px] border-[var(--ink)] bg-[var(--wall)] p-4">
         {own ? (
           <>
             {blocked ? <p className="font-semibold">{words.onlyLocal}</p> : null}
@@ -100,7 +101,7 @@ export function Makers({ look, server, onChange }: { look: Look; server: Server 
           );
         })}
       </ul>
-      {open ? form(open) : null}
+      {open ? <div className="makers-open grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">{form(open)}<KeyWay maker={open} lang={lang} none={none} /></div> : null}
     </div>
   );
 }

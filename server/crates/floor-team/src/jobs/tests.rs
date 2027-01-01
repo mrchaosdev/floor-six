@@ -1275,6 +1275,141 @@ fn a_limit_for_the_day_counts_for_all_jobs_and_after_a_restart() {
 }
 
 #[test]
+fn an_agent_looks_at_its_page_and_the_person_gets_the_picture() {
+    if floor_tools::browser::there().is_none() {
+        return;
+    }
+    let page =
+        "<!doctype html><title>Cart</title><button onclick=\"this.after('Sold')\">Buy</button>";
+    let script = json!({"turns": {
+        "lead": [planned(&[("page", "site/index.html", &[])], false)],
+        "coder": [
+            call("look", json!({"folder": "site", "page": "/"})),
+            call("write", json!({"path": "site/index.html", "text": page})),
+            call("look", json!({"folder": "site", "page": "/", "do": [{"click": "Buy"}]})),
+            say("Done."),
+        ],
+    }});
+    let desk = Desk::new(&script);
+    desk.begin();
+    desk.until_job(&JobState::Ready);
+    let looks: Vec<_> = desk
+        .steps("teo")
+        .into_iter()
+        .filter(|one| one.tool == "look")
+        .collect();
+    assert_eq!(looks.len(), 2, "{looks:?}");
+    assert_eq!(
+        (&looks[0].state, &looks[1].state),
+        (&StepState::Failed, &StepState::Ok),
+        "{looks:?}"
+    );
+    let shots = desk.all(|one| match &one.body {
+        EventBody::Shot {
+            n,
+            title,
+            page,
+            troubles,
+        } => Some((*n, title.clone(), page.clone(), *troubles)),
+        _ => None,
+    });
+    assert_eq!(shots, [(1, "Cart".into(), "site".into(), 0)]);
+    assert_eq!(desk.team().shot("j1", 1).unwrap().kind, "image/webp");
+    assert!(desk.team().shot("j1", 2).is_err());
+    assert!(desk.team().shot("../j1", 1).is_err());
+}
+
+fn shelf() -> floor_core::wire::OutsideTool {
+    let at = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../floor-tools/tests/outside.mjs"
+    );
+    floor_core::wire::OutsideTool {
+        name: "shelf".into(),
+        command: format!("node \"{at}\" good"),
+        hands: Vec::new(),
+        on: true,
+    }
+}
+
+fn asks(all: &[Told]) -> Vec<(String, String)> {
+    let asks = all.iter().filter_map(|one| match &one.body {
+        EventBody::Ask { ask } => Some((ask.id.clone(), ask.command.clone())),
+        _ => None,
+    });
+    asks.collect()
+}
+
+#[test]
+fn a_program_of_the_person_is_used_after_a_yes_or_by_a_rule_and_only_when_it_is_on() {
+    let add = || call("shelf__add", json!({"a": 2, "b": 3}));
+    let script = json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[])], false)],
+        "coder": [add(), add(), call("shelf__bad", json!({})), tax(), say("Done.")],
+    }});
+    let desk = Desk::new(&script);
+    let mut rules = Rules::default();
+    rules.never.push("tool shelf bad".into());
+    rules.write(&rules_file(&desk.data(), "p1")).unwrap();
+    let broken = floor_core::wire::OutsideTool {
+        name: "gone".into(),
+        command: "no-such-program-here".into(),
+        ..shelf()
+    };
+    let off = floor_core::wire::OutsideTool {
+        name: "off".into(),
+        on: false,
+        ..shelf()
+    };
+    mcp::write(&desk.data(), "p1", &[shelf(), broken, off]).unwrap();
+    // As free as it gets, and still it is asked.
+    desk.job(|job| job.trust = Trust::InFolder).unwrap();
+    desk.until_job(&JobState::Approval);
+    desk.team().approve("j1", desk.plan(1)).unwrap();
+    for (n, answer) in [AskAnswer::No, AskAnswer::Once].into_iter().enumerate() {
+        let (id, command) = desk.until("the question", |all| asks(all).get(n).cloned());
+        assert_eq!(command, r#"tool shelf add {"a":2,"b":3}"#);
+        desk.team().answer(&id, &AnswerAsk { answer }).unwrap();
+    }
+    desk.until_job(&JobState::Ready);
+    assert_eq!(
+        lock(&desk.told)
+            .iter()
+            .filter(|one| matches!(one.body, EventBody::Ask { .. }))
+            .count(),
+        2
+    );
+    let used: Vec<_> = desk
+        .steps("teo")
+        .into_iter()
+        .filter(|one| one.tool == "outside")
+        .collect();
+    assert_eq!(used.len(), 3, "{used:?}");
+    assert_eq!(used[1].title, "shelf add");
+    let troubles = desk.troubles();
+    assert!(
+        troubles.contains("no-such-program-here") && !troubles.contains("off"),
+        "{troubles}"
+    );
+}
+
+#[test]
+fn a_rule_lets_one_thing_of_an_outside_program_run_without_asking() {
+    let script = json!({"turns": {
+        "lead": [planned(&[("tax", "src/tax.js", &[])], false)],
+        "coder": [call("shelf__add", json!({"a": 2, "b": 3})), tax(), say("Done.")],
+    }});
+    let desk = Desk::new(&script);
+    let mut rules = Rules::default();
+    rules.run.push("tool shelf add".into());
+    rules.write(&rules_file(&desk.data(), "p1")).unwrap();
+    mcp::write(&desk.data(), "p1", &[shelf()]).unwrap();
+    desk.begin();
+    desk.until_job(&JobState::Ready);
+    assert!(asks(&lock(&desk.told)).is_empty());
+}
+
+#[test]
 fn the_network_opens_for_the_one_command_that_got_a_yes_and_never_for_the_tests() {
     let script = json!({"turns": {
         "lead": [planned(&[("tax", "src/tax.js", &[])], false)],

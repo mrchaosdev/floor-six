@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Copy } from "lucide-react";
 import { help } from "@/content/help";
 import type { Look } from "@/content/looks";
+
+// It brings the checks for everything that is kept, and most people never need them.
+const Traces = lazy(() => import("../Traces").then((all) => ({ default: all.Traces })));
+const Backup = lazy(() => import("../Backup").then((all) => ({ default: all.Backup })));
 
 /** What people ask, the words they stumble over and how to run it at home. There is room, so nothing is folded away. */
 export function Help({ look }: { look: Look }) {
@@ -35,6 +39,7 @@ export function Help({ look }: { look: Look }) {
           ))}
         </dl>
       </section>
+      <Suspense><Traces lang={lang} /><Backup key={lang} lang={lang} /></Suspense>
       <section className="help-own border-t-[3px] border-[var(--ink)] bg-[var(--cool)] px-5 py-8 sm:px-8 lg:py-10">
         <h2 className={title}>{words.own}</h2>
         <p className="mt-2 max-w-[80ch]">{words.ownIntro}</p>

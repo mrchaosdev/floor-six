@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { Links } from "./Links";
 import { BLANK, pieces, type Path } from "@/team/fill";
 
 type Edit = { base: Path; set: (path: Path, text: string, para?: number) => void; label: string };
@@ -17,7 +18,7 @@ const mark = (box: HTMLElement) => { if (box.dataset.gap === "open") getSelectio
 /** Text on a sheet. While you fill it in, every gap is a place of its own. */
 export function Text({ children, at, para }: { children: string; at: Path; para?: number }) {
   const edit = useContext(Editing);
-  return edit ? <Fields key={edit.base.join()} edit={edit} at={at} para={para}>{children}</Fields> : children;
+  return edit ? <Fields key={edit.base.join()} edit={edit} at={at} para={para}>{children}</Fields> : <Links>{children}</Links>;
 }
 
 function Fields({ edit, at, para, children }: { edit: Edit; at: Path; para?: number; children: string }) {

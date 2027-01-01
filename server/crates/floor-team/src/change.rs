@@ -156,8 +156,8 @@ impl Team {
                 model: model.clone(),
                 system: PROMPT.into(),
                 tools: vec![Tool {
-                    name: "replace",
-                    about: "Puts these lines where the chosen ones are.",
+                    name: "replace".into(),
+                    about: "Puts these lines where the chosen ones are.".into(),
                     input: json!({"type": "object", "properties": {"lines": {"type": "string", "description": "The new lines, as they should stand in the file. Empty to take the chosen ones out."}}, "required": ["lines"]}),
                 }],
                 messages: vec![Message::us(words(project, wanted)?)],

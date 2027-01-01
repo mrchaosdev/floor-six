@@ -3,6 +3,7 @@ import { ArrowRight, Check, Copy, RotateCcw, X } from "lucide-react";
 import { checker } from "@/content/checker";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/team/jobs";
+import { learn } from "@/team/progress";
 
 const paper = "border-[3px] border-[var(--ink)] p-4 sm:p-5";
 
@@ -31,6 +32,7 @@ export function Checker({ lang }: { lang: Lang }) {
   const go = (to: number) => {
     setAt(to); setTried([]); setShown(false); setCopied(null);
     if (to === 0) setScore(0);
+    if (to === rounds.length) learn("check");
     // The button that was pressed is gone, so the focus moves to what replaced it.
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
   };

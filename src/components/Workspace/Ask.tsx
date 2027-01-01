@@ -13,6 +13,7 @@ import type { Kept } from "@/team/kept";
 import { useLater } from "@/lib/later";
 import { EXAMPLES, WORDS } from "./desk";
 import { Field } from "./Field";
+import { Files } from "../Files";
 
 /** A sign for each job to try, in the order the look lists them. */
 const SIGNS: Record<View["look"]["id"], LucideIcon[]> = { office: [Croissant, TrendingDown, Truck], farm: [PartyPopper], night: [Rocket] };
@@ -65,6 +66,7 @@ export function Ask({ director, view, server, typed, onType, onSend, note, open,
         </>
       ) : <h2 className="f6-big text-[2.6rem]">{words.question}</h2>}
       <Field big value={typed} onChange={onType} onSend={() => onSend(typed)} label={asked ? words.reply(lead) : words.question} hint={asked ? words.reply(lead) : words.type} send={asked ? words.send : words.give} />
+      <Files lang={look.lang} live={view.live} request={typed} />
       {note && !asked ? <p role="status" className="leading-snug font-semibold">{lead}: {note}</p> : null}
       </div>
       {asked ? null : (

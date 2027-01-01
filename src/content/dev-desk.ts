@@ -32,6 +32,10 @@ export const DESK_EN = {
       bom: { hit: ["I only read the code!", "This whip has no tests."], back: ["Told you so."], done: ["Hm. I found nothing. Suspicious."] },
     } as Record<string, { hit: string[]; back: string[]; done: string[] }>, tell: (name: string) => `A word to ${name}`, sleeps: "asleep", bang: "CRACK!", strike: "Strike!", strikeText: "The whole field ran into a rate limit. Only for show: the real work goes on.", treat: "Hand out pretend tokens",
   },
+  outside: {
+    title: (project: string) => `Outside tools in ${project}`, what: "Programs that speak MCP, such as the one for GitHub or a database. They run with your rights, outside of the sandbox, so the team asks you before every use. To allow one thing for good, write a rule such as: tool github search_issues. What they send goes to the AI maker.",
+    name: "Name", nameWhat: "Letters a to z, numbers and -", command: "Command that starts it", hands: "Variables it may have", handsWhat: "Only names, such as GITHUB_TOKEN. Set the key itself as a variable of your computer.", try: "Try", tryWhat: "Starts it once and shows what it can do", drop: "Take it out", can: (n: number) => (n ? `It works, and can do ${n} ${n === 1 ? "thing" : "things"}:` : "It works, but it can do nothing."), add: "Add a tool", how: "Counts from the next job on.", saved: "Saved. It counts from the next job on.",
+  },
   code: {
     title: "Uses", name: (project: string) => `Understand the code of ${project}`, definition: "Go to definition", uses: "Where it is used", busy: "Reading the code...", close: "Close", yes: "Yes, read it", again: "Start it again", copy: "Copy the command", copied: "Copied.", get: "Get it with",
     what: "Goes to definitions, finds uses, and shows errors while you type. A language server reads the whole project for that, and may run parts of it, such as build scripts. So only say yes to code that you trust. While it runs it can need more memory than 3AM itself; it goes after ten minutes without a question.",
@@ -100,7 +104,7 @@ export const DESK_EN = {
     moved: "These lines are no longer the same. Close this and choose them again.", notHere: "This only works on a practice copy for now, and never with a key or a password in the text.", tooLong: "That is too much at once. Choose fewer lines, or give it to the team.",
   },
   film: { title: "Replay", open: "Watch it again", play: "Play", pause: "Pause", again: "From the start", speed: "Speed", where: "Moment", short: "Long waits are cut short.", back: "Sent back, and why", none: "Nothing was sent back.", marks: { red: "Test failed", green: "Test passed", back: "Sent back", good: "Checked", merged: "Put together" } },
-  papers: { title: "Papers of the job", count: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`, answers: "This version answers", older: "An older version. The files now hold a newer one." },
+  papers: { title: "Papers of the job", count: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`, answers: "This version answers", older: "An older version. The files now hold a newer one.", shot: (page: string) => `The page ${page} as the agent saw it`, noShot: "The picture is gone.", troubles: (n: number) => (n ? `${n} ${n === 1 ? "thing" : "things"} went wrong in the page` : "Nothing went wrong in the page") },
   search: {
     title: "Search", find: "Search in the whole project", case: "Match case", word: "Whole words", regex: "Regular expression", replaceWith: "Replace with", replace: "Replace", replaceAsk: (n: number, files: number) => `Replace ${n} in ${files} ${files === 1 ? "file" : "files"}?`, replaceText: "Files with changes you have not saved are left alone.", nothing: "(nothing)",
     replaced: (n: number) => `Changed ${n} ${n === 1 ? "file" : "files"}.`, skipped: (names: string[]) => `Left alone: ${names.join(", ")}.`, undone: (n: number) => `Put back ${n} ${n === 1 ? "file" : "files"}.`, busy: "Searching", stop: "Stop", stopped: "You stopped, so there may be more.", wrong: "This expression does not work.", count: (n: number, files: number) => `${n} in ${files} ${files === 1 ? "file" : "files"}`, none: "Nothing found.", cut: "There is more. Narrow it down.", undo: "Put it back", take: (name: string) => `Replace in ${name} too`,
@@ -144,7 +148,7 @@ export const DESK_EN = {
     copy: "Get it", into: (path: string) => `It goes into ${path}. Choose another place below.`, copying: "Getting the code. A large project can take some minutes.", begin: "Set up git and open",
     noGit: "This folder has no git. You can write code here, but agents need git to work on a copy. Setting it up changes none of your files.",
     anyway: "Open it anyway", other: "Another folder", what: "Each agent edits a copy of its own. The result only goes into your files when you accept it.", practice: "For now the team only works on practice copies: what keeps agents in their folder has not been checked by somebody else yet.",
-    alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "The server refuses", neverList: ["Edits outside of the copy", "Commands such as git push", "Opening files such as .env"],
+    alone: "By themselves", aloneList: ["Read files of the project", "Edit their own copy", "Run the tests", "Look at the page they made, in an empty browser"], asks: "Only when you say yes", asksList: ["Run any other command", "Install software", "Go to the internet"], never: "The server refuses", neverList: ["Edits outside of the copy", "Commands such as git push", "Opening files such as .env"],
     server: "Server", version: "Version", address: "Address", locked: "The operating system lets agents write only in their own copy. They can still read your files. Commands are told to stay off the network, but it is not blocked.", offline: "The operating system lets agents write only in their own copy, and blocks the network until you say yes to a command that needs it. Your home folder is hidden from them, apart from the tools in it.", unlocked: "Agents are not locked in yet.", local: "It runs on this computer. What agents read goes to the AI maker.",
   },
 };
@@ -191,6 +195,10 @@ export const DESK_VI: Desk = {
       tun: { hit: ["Em đang soát lần hai...", "Đừng quất em mà!"], back: ["Biết ngay mà... em xin lỗi!", "Để em viết thêm test."], done: ["Xanh rồi. Em xem ba lần."] },
       bom: { hit: ["Em chỉ đọc code thôi mà!", "Cây roi này chưa có test."], back: ["Đã bảo rồi mà."], done: ["Hừm. Không thấy lỗi. Đáng ngờ."] },
     }, tell: (name) => `Nhắn ${name}`, sleeps: "đang ngủ", bang: "CHÁT!", strike: "Đình công!", strikeText: "Cả ruộng dính rate limit. Diễn thôi, việc thật vẫn chạy.", treat: "Nạp token giả",
+  },
+  outside: {
+    title: (project) => `Công cụ ngoài trong ${project}`, what: "Chương trình nói chuẩn MCP, ví dụ của GitHub hay của cơ sở dữ liệu. Nó chạy bằng quyền của bạn, ngoài phần khóa, nên lần nào đội dùng cũng hỏi bạn. Muốn cho luôn một việc thì viết luật, ví dụ: tool github search_issues. Những gì nó trả về sẽ gửi tới hãng AI.",
+    name: "Tên", nameWhat: "Chữ a tới z, số và dấu -", command: "Lệnh để mở nó", hands: "Biến được đưa cho nó", handsWhat: "Chỉ ghi tên, ví dụ GITHUB_TOKEN. Còn key thì đặt làm biến môi trường của máy.", try: "Thử", tryWhat: "Mở một lần và xem nó làm được gì", drop: "Bỏ đi", can: (n) => (n ? `Chạy được, làm được ${n} việc:` : "Chạy được, nhưng không làm được việc nào."), add: "Thêm công cụ", how: "Áp dụng từ việc sau.", saved: "Đã lưu. Áp dụng từ việc sau.",
   },
   code: {
     title: "Nơi dùng", name: (project) => `Hiểu code của ${project}`, definition: "Tới chỗ định nghĩa", uses: "Tìm nơi dùng", busy: "Đang đọc code...", close: "Đóng", yes: "Cho đọc", again: "Chạy lại", copy: "Chép lệnh", copied: "Đã chép.", get: "Cài bằng lệnh",
@@ -260,7 +268,7 @@ export const DESK_VI: Desk = {
     moved: "Mấy dòng này đã khác lúc hỏi. Đóng lại rồi chọn lại.", notHere: "Hiện chỉ dùng được trên bản tập, và không bao giờ gửi đoạn có key hay mật khẩu.", tooLong: "Nhiều quá. Chọn ít dòng hơn, hoặc giao cho đội.",
   },
   film: { title: "Xem lại", open: "Xem lại cả việc", play: "Chạy", pause: "Dừng", again: "Từ đầu", speed: "Tốc độ", where: "Thời điểm", short: "Lúc chờ lâu được cắt ngắn.", back: "Bị trả lại, và vì sao", none: "Không phần nào bị trả lại.", marks: { red: "Test hỏng", green: "Test đạt", back: "Bị trả lại", good: "Soát đạt", merged: "Đã gộp" } },
-  papers: { title: "Giấy tờ của việc", count: (n) => `${n} góp ý`, answers: "Bản này trả lời góp ý", older: "Bản cũ. File bây giờ đã là bản mới hơn." },
+  papers: { title: "Giấy tờ của việc", count: (n) => `${n} góp ý`, answers: "Bản này trả lời góp ý", older: "Bản cũ. File bây giờ đã là bản mới hơn.", shot: (page) => `Trang ${page}, như agent đã thấy`, noShot: "Ảnh này không còn.", troubles: (n) => (n ? `${n} chỗ lỗi trong trang` : "Trang không báo lỗi nào") },
   search: {
     title: "Tìm", find: "Tìm trong cả dự án", case: "Phân biệt hoa thường", word: "Nguyên từ", regex: "Biểu thức", replaceWith: "Thay bằng", replace: "Thay", replaceAsk: (n, files) => `Thay ${n} chỗ trong ${files} file?`, replaceText: "File nào bạn đang sửa mà chưa lưu thì để yên.", nothing: "(không có gì)",
     replaced: (n) => `Đã sửa ${n} file.`, skipped: (names) => `Để yên: ${names.join(", ")}.`, undone: (n) => `Đã trả lại ${n} file.`, busy: "Đang tìm", stop: "Dừng", stopped: "Bạn đã dừng, có thể còn nữa.", wrong: "Biểu thức này không dùng được.", count: (n, files) => `${n} chỗ trong ${files} file`, none: "Không thấy.", cut: "Còn nữa. Hãy tìm cụ thể hơn.", undo: "Trả lại như cũ", take: (name) => `Thay cả trong ${name}`,
@@ -304,7 +312,7 @@ export const DESK_VI: Desk = {
     copy: "Tải về", into: (path) => `Sẽ tải vào ${path}. Muốn chỗ khác thì chọn ở dưới.`, copying: "Đang tải code về. Dự án lớn có thể mất vài phút.", begin: "Tạo git rồi mở",
     noGit: "Thư mục này chưa có git. Bạn vẫn viết code được, nhưng agent cần git để làm trên bản sao. Tạo git không đổi file nào của bạn.",
     anyway: "Vẫn mở", other: "Thư mục khác", what: "Mỗi agent sửa trên bản sao của mình. Kết quả chỉ vào file của bạn khi bạn nhận.", practice: "Hiện đội chỉ làm trên bản tập: phần khóa agent chưa được người ngoài soát lại.",
-    alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Máy chủ từ chối", neverList: ["Sửa file ngoài bản sao", "Lệnh như git push", "Mở file như .env"],
+    alone: "Tự làm", aloneList: ["Đọc file trong dự án", "Sửa trên bản sao của mình", "Chạy test", "Xem trang mình làm, bằng trình duyệt trắng"], asks: "Bạn đồng ý mới làm", asksList: ["Chạy lệnh khác", "Cài phần mềm", "Ra internet"], never: "Máy chủ từ chối", neverList: ["Sửa file ngoài bản sao", "Lệnh như git push", "Mở file như .env"],
     server: "Máy chủ", version: "Phiên bản", address: "Địa chỉ", locked: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình. Agent vẫn đọc được file của bạn. Lệnh được dặn đừng dùng mạng, nhưng mạng chưa bị chặn.", offline: "Hệ điều hành chỉ cho agent ghi trong bản sao của mình, và chặn mạng cho tới khi bạn đồng ý với một lệnh cần mạng. Thư mục nhà của bạn bị giấu, trừ chỗ để công cụ.", unlocked: "Agent chưa bị khóa trong bản sao.", local: "Chạy ngay trên máy này. Những gì agent đọc được gửi tới hãng AI.",
   },
 };

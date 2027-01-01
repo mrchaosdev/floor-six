@@ -14,7 +14,7 @@ export function news(log: LogLine[]) {
   const steps = new Set<string>();
   let state = "", said = "";
   return log.filter(({ body, agent }) => {
-    if (body.kind === "agent" || body.kind === "checkpoint") return false;
+    if (body.kind === "agent" || body.kind === "checkpoint" || body.kind === "shot") return false;
     if (body.kind === "files") return body.files.length > 0;
     if (body.kind === "job") { const same = body.job.state === state; state = body.job.state; return !same; }
     // The command says itself how it went, and the plan and the verdict have a line of their own.
@@ -35,7 +35,7 @@ export function useTell() {
     switch (body.kind) {
       case "job": return body.job.state === "approval" ? null : words.you.states[body.job.state];
       case "plan": return `${say.plan}, ${words.plan.version(body.plan.version)}`;
-      case "step": return <>{say.tools[body.step.tool] ?? body.step.tool} {/[\\/.]/.test(body.step.title) && !body.step.title.includes(" ") ? file(body.step.title) : body.step.title}</>;
+      case "step": return <>{say.tools[body.step.tool] ?? body.step.tool} {body.step.tool !== "look" && /[\\/.]/.test(body.step.title) && !body.step.title.includes(" ") ? file(body.step.title) : body.step.title}</>;
       case "run": if (body.run.state === "running") return book?.runs.find(({ id }) => id === body.run.id)?.state === "running" ? <>{say.tools.run} <span className="code text-[12px]">{body.run.command}</span></> : null; return <><span className="code text-[12px]">{body.run.command}</span> <span className={body.run.state === "passed" ? "text-[var(--green)]" : "text-[var(--red)]"}>{words.output.states[body.run.state]}</span></>;
       case "files": return <>{say.files(body.files.length)}: {body.files.map(({ path }, n) => <span key={path}>{n ? ", " : ""}{file(path)}</span>)}</>;
       case "ask": return <>{say.asks} <span className="code text-[12px]">{body.ask.command}</span></>;

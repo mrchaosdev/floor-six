@@ -1,6 +1,6 @@
-import type { Job } from "./jobs";
+import { kindOf, type Job } from "./jobs";
 import { KINDS, OWN_LIMIT, TYPES, type OwnPart, type OwnPlan, type OwnType } from "./own";
-import type { Kind } from "./staff";
+import { isOwn } from "./staff";
 
 /** A plan as a link. It sits behind the #, and browsers never send that part to a server. */
 const MARK = "#plan=";
@@ -52,7 +52,7 @@ export function fromHash(hash: string): OwnPlan | "broken" | null {
 /** The plan behind a job, if somebody wrote it themselves. */
 export function planOf({ ask, tasks }: Job): OwnPlan | null {
   if (!tasks.length || !tasks.every(({ id }) => id.startsWith("own-"))) return null;
-  return { ask, parts: tasks.map(({ id, title, goal, who, type, needs }) => ({ id, title, goal, kind: (who === "make1" || who === "make2" ? "make" : who) as Kind, type: type as OwnType, needs })) };
+  return { ask, parts: tasks.map(({ id, title, goal, who, type, needs }) => ({ id, title, goal, kind: kindOf(who), type: type as OwnType, needs, ...(isOwn(who) ? { who } : {}) })) };
 }
 
 /** Parts that can run at the same time, one group after the other. */

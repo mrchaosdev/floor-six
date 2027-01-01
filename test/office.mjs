@@ -76,6 +76,50 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.match(fileName(job, "docx"), lang === "vi" ? /^[a-z0-9-]+-ban-mau\.docx$/ : /^[a-z0-9-]+-sample\.docx$/);
     }
   },
+  async "files of your own are read on this computer, and a bad one is refused in words"() {
+    const [{ readFile, FILE }, { toDocx }, { toXlsx }, { zipSync, strToU8 }] = [await load("/src/team/files/read.ts"), await load("/src/team/export/docx.ts"), await load("/src/team/export/xlsx.ts"), await import("fflate")];
+    const file = (name, data, type = "") => new File([data], name, { type });
+    const why = async (one) => { try { await readFile(one); return "read"; } catch (error) { return error.why ?? String(error); } };
+    const table = { type: "table", title: "Giá", columns: ["Món", "Giá"], rows: [["Phở & bún <1>", "45.000 đ"], ["Chè", "20.000 đ"]], note: "" };
+    const job = { ask: "Thực đơn", lang: "vi", real: false, at: 1, final: { type: "final", title: "Quán", summary: "Một\n\nHai", review: [] }, parts: [{ file: "gia.csv", output: table }], prompt: "", steps: [] };
+    const word = await readFile(file("a.docx", toDocx(job)));
+    assert.match(word.text, /Phở & bún <1> \| 45\.000 đ/);
+    const excel = await readFile(file("a.xlsx", toXlsx(job)));
+    assert.match(excel.text, /^\[.+\]\n/); assert.match(excel.text, /Phở & bún <1> \| 45000/); assert.ok(excel.count >= 1);
+    // Days are numbers in Excel, and an empty cell may be left out.
+    const book = (sheet, styles = '<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="170"/></cellXfs><numFmt numFmtId="170" formatCode="0 &quot;days&quot;"/>') => zipSync({ "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="S&amp;1" sheetId="1" r:id="r1"/></sheets></workbook>'), "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'), "xl/styles.xml": strToU8(styles), "xl/worksheets/sheet1.xml": strToU8(sheet) });
+    assert.equal((await readFile(file("d.xlsx", book('<sheetData><row r="1"><c r="A1" s="1"><v>46388</v></c><c r="C1" s="2"><v>3</v></c><c r="D1" t="b"><v>1</v></c></row><row r="2"/></sheetData>')))).text, "[S&1]\n2027-01-01 | | 3 | TRUE");
+    const long = await readFile(file("l.csv", "ắ,".repeat(400_000)));
+    assert.ok(long.cut && new TextEncoder().encode(JSON.stringify(long.text)).length <= FILE.sent);
+    assert.equal((await readFile(file("u.txt", new Uint8Array([0xff, 0xfe, 0x41, 0, 0xea, 0x1e])))).text, "Aẫ".replace("ẫ", "\u1eea"));
+    const docx = toDocx(job);
+    for (const [wanted, one] of [["empty", file("e.txt", "")], ["empty", file("e.csv", " \n ")], ["broken", file("b.docx", docx.slice(0, docx.length / 2))], ["broken", file("b.xlsx", docx)], ["kind", file("z.zip", docx)], ["kind", file("p.exe", new Uint8Array([77, 90, 0, 3, 0, 0]))],
+      ["old", file("o.doc", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1]))], ["locked", file("o.docx", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1]))], ["picture", file("p.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47]), "image/png")], ["big", file("big.txt", new Uint8Array(FILE.bytes + 1))], ["empty", file("n.xlsx", book("<sheetData/>"))]]) assert.equal(await why(one), wanted, one.name);
+    // A few kilobytes that would become fifty megabytes.
+    assert.equal(await why(file("bomb.docx", zipSync({ "word/document.xml": new Uint8Array(50_000_000) }))), "big");
+    const hostile = ["<w:p ".repeat(200_000), `<c ${"s".repeat(200_000)}`, "<row>".repeat(100_000), "<si>".repeat(100_000)];
+    for (const text of hostile) { const from = Date.now(); await why(file("h.xlsx", book(text))); await why(file("h.docx", zipSync({ "word/document.xml": strToU8(text) }))); assert.ok(Date.now() - from < 3000, text.slice(0, 5)); }
+  },
+  async "a run can be seen again, every paper as it was at that moment"() {
+    const [{ paperAt, jump, lengthOf, newFilm }, { FINAL }] = [await load("/src/team/film.ts"), await load("/src/team/director/index.ts")];
+    const director = await play("Open a bakery this Saturday");
+    const { film, view: { bars, lines, plan } } = director;
+    const all = lengthOf(film, bars, lines), [back] = film.backs;
+    assert.ok(back && all >= back.at && all < 600, "the sample has one that is sent back");
+    const [then, later] = [paperAt(film, back.id, back.at), paperAt(film, back.id, all)];
+    assert.deepEqual([then.version, then.problem, later.version, later.problem, later.status], [1, back.problem, 2, "", "done"]);
+    assert.notDeepEqual(then.output, later.output);
+    assert.deepEqual(later.output, director.papers[back.id].output);
+    assert.deepEqual([paperAt(film, FINAL, back.at).output, paperAt(film, back.id, -1).status], [null, "todo"]);
+    assert.deepEqual([jump(film, -1, 1), jump(film, back.at, 1) === back.at, jump(film, all, -1), jump(film, 0, -1)], [back.at, false, film.backs.at(-1).at, null]);
+    assert.ok(plan.job.tasks.every(({ id }) => paperAt(film, id, all).status === "done") && lines.every(({ at }, i) => !i || at >= lines[i - 1].at));
+    assert.equal(lengthOf(newFilm(), [], []), 1);
+  },
+  async "a part says what it rests on, and what rests on nothing is not verified"() {
+    const { sourcesOf } = await load("/src/team/jobs.ts");
+    const tasks = [{ id: "a", needs: ["c"], sources: ["x.pdf"] }, { id: "b", needs: ["a", "d"], sources: [] }, { id: "c", needs: ["a"] }, { id: "d", needs: [], sources: ["y", "x.pdf"] }, { id: "e", needs: [] }];
+    assert.deepEqual(["a", "b", "c", "e", "?"].map((id) => sourcesOf({ tasks }, id)), [["x.pdf"], ["x.pdf", "y"], ["x.pdf"], [], []]);
+  },
   async "a table that is empty, huge or oddly named still gives files that open"() {
     const [{ toDocx }, { toXlsx }, { unzipSync, strFromU8 }] = [await load("/src/team/export/docx.ts"), await load("/src/team/export/xlsx.ts"), await import("fflate")];
     const table = (columns, rows, title = "") => ({ type: "table", title, columns, rows, note: "" });
@@ -190,6 +234,67 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       // Under three minutes, also for a slow reader.
       assert.ok([task, end, ...lines.flat()].join(" ").split(/\s+/).length < 200);
     }
+  },
+  async "every mishap has one way out, the same in both languages, and the other ways cost more"() {
+    const { mishap } = await load("/src/content/mishap.ts");
+    const { named } = await load("/src/team/staff.ts");
+    const shape = (lang) => mishap(lang).cases.map(({ id, look, best, ways, paper }) => [id, look, best, ways.map(({ after }) => after), paper[1].length]);
+    assert.deepEqual(shape("vi"), shape("en"));
+    for (const lang of ["vi", "en"]) for (const { ways, best, paper, look, ...rest } of named(mishap(lang)).cases) {
+      assert.equal(ways.length, 3);
+      assert.ok(paper[1][look]);
+      for (const [i, { after }] of ways.entries()) assert.equal(after.slips, i === best ? 0 : 1, rest.id);
+      assert.doesNotMatch(JSON.stringify([ways, rest]), /\{\w+\}/, "a name is missing");
+    }
+  },
+  async "what was learned is kept as names of lessons only, and can be forgotten"() {
+    const { readLearned } = await load("/src/team/progress.ts");
+    const { CLASS_LESSONS } = await load("/src/content/class.ts");
+    const { learnedWords } = await load("/src/content/learned.ts");
+    assert.deepEqual(readLearned(["check", "brief", "brief", "x", 5, null]), ["brief", "check"]);
+    for (const bad of [null, {}, "brief", 5]) assert.deepEqual(readLearned(bad), []);
+    for (const lang of ["vi", "en"]) for (const id of CLASS_LESSONS) assert.ok(learnedWords(lang).rules[id], id);
+  },
+  async "a file with everything goes to another browser, and a bad one changes nothing"() {
+    const { toBackup, takeBackup, keptNow } = await load("/src/team/backup.ts");
+    const shelf = (start = {}, most = Infinity) => {
+      const kept = new Map(Object.entries(start));
+      return { kept, getItem: (key) => kept.get(key) ?? null, removeItem: (key) => void kept.delete(key), setItem(key, value) {
+        const size = [...kept].reduce((sum, [name, text]) => sum + (name === key ? 0 : text.length), 0) + value.length;
+        if (size > most) throw new Error("full");
+        kept.set(key, value);
+      } };
+    };
+    const job = (at, ask = `job ${at}`) => ({ ask, lang: "vi", real: false, at, final: { type: "final", title: "T", summary: "S", review: [] }, parts: [{ file: "a.md", output: { type: "text", title: "t", body: "b" } }], prompt: "p", steps: [] });
+    const plan = { ask: "x", parts: [{ id: "a", title: "A", goal: "g", kind: "make", type: "text", needs: [] }] };
+    const old = shelf({ "floor-six:done": JSON.stringify([job(3), job(1)]), "floor-six:plans": JSON.stringify([{ name: "P", plan }]), "floor-six:learned": '["brief"]', "floor-six:ticks": '{"3":["x"]}', "floor-six:look": "{}", "floor-six:own": JSON.stringify([{ id: "own1", name: "Mít", kind: "make", body: "Dịch", never: "Đổi tên", row: 3 }, { id: "own1", name: "Hai" }]), "other": "secret" });
+    const file = toBackup(old);
+    assert.ok(!file.includes("secret"));
+    const fresh = shelf();
+    assert.deepEqual(takeBackup(file, fresh), { jobs: 2, teams: 0, people: 1, plans: 1, learned: 1, left: 0 });
+    assert.deepEqual(JSON.parse(fresh.getItem("floor-six:done")), [job(3), job(1)]);
+    assert.deepEqual(takeBackup(file, fresh), { jobs: 0, teams: 0, people: 0, plans: 0, learned: 0, left: 0 }, "twice adds nothing");
+    // What is here stays, and the new one goes to its place in time.
+    const mine = shelf({ "floor-six:done": JSON.stringify([job(3, "mine"), job(2)]) });
+    takeBackup(file, mine);
+    assert.deepEqual(JSON.parse(mine.getItem("floor-six:done")).map(({ ask }) => ask), ["mine", "job 2", "job 1"]);
+    const many = shelf({ "floor-six:done": JSON.stringify(Array.from({ length: 50 }, (_, i) => job(100 + i))) });
+    assert.equal(takeBackup(file, many).left, 2, "none of yours is pushed out");
+    assert.equal(keptNow(many).jobs, 50);
+    for (const bad of ["", "{", "null", "[]", "{}", '{"kind":"floor-six-backup","version":1}', '{"kind":"floor-six-backup","version":1,"data":[]}', file.slice(0, -9)]) {
+      const before = new Map(mine.kept);
+      assert.equal(takeBackup(bad, mine), "broken", bad);
+      assert.deepEqual(mine.kept, before);
+    }
+    assert.equal(takeBackup(file.replace('"version":1', '"version":2'), mine), "newer");
+    // A job that would break the page when it is opened stays out.
+    const rotten = JSON.parse(file); rotten.data.jobs = [{ ...job(9), final: { type: "table" } }, null, job(8)];
+    assert.deepEqual(takeBackup(JSON.stringify(rotten), shelf()).jobs, 1);
+    // No room: all of it goes back.
+    const start = { "floor-six:done": JSON.stringify([job(7)]), "floor-six:teams": "[]" };
+    const tight = shelf(start, start["floor-six:done"].length + 250);
+    assert.equal(takeBackup(file, tight), "full");
+    assert.deepEqual(Object.fromEntries(tight.kept), start);
   },
   async "the calendar file has the right days, and the clock of Vietnam"() {
     const { datesOf, toIcs, minuteOf } = await load("/src/team/export/ics.ts");
@@ -445,6 +550,57 @@ export default ({ load, office, until, play, sumsOf, scriptedJob, looks }) => ({
       assert.deepEqual(plans.namedPlans(), [{ name: "y", plan }]);
       assert.deepEqual(plans.dropPlan("y"), []);
     } finally { renameAll(first); if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage; }
+  },
+  async "somebody you add gets a desk, a part and a name, and leaves nothing broken behind"() {
+    const { STAFF, owns, putOwn, readOwn, dropOwn, rename, recall } = await load("/src/team/staff.ts");
+    const { route, seat, open } = await load("/src/scene/world.ts");
+    const { toJob } = await load("/src/team/own.ts");
+    const { planOf } = await load("/src/team/share.ts");
+    const mit = { name: "Mít", kind: "make", body: "Dịch sang tiếng Anh.", never: "Không đổi tên riêng.", row: 12 };
+    const store = {};
+    const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => store[key] ?? null, setItem: (key, value) => { store[key] = value; }, removeItem: (key) => { delete store[key]; } } });
+    try {
+      const director = office();
+      assert.equal(director.put({ ...mit, name: "tí" }), null, "a name is somebody else's");
+      for (const bad of [{ name: "" }, { body: " " }, { never: "." }, { kind: "lead" }, { row: 4 }]) assert.equal(readOwn({ ...mit, id: "own1", ...bad }), null, JSON.stringify(bad));
+      assert.equal(director.put(mit), "own1");
+      assert.equal(director.put({ ...mit, name: "Na", kind: "gather" }), "own2");
+      assert.equal(director.put({ ...mit, name: "Ổi" }), null, "eight is the most");
+      assert.deepEqual([STAFF.length, director.actors.length, director.view.models.own1], [8, 8, "sonnet"]);
+      // Everybody can still get from every seat to every other one.
+      for (const { id } of STAFF) for (const { id: to } of STAFF) if (id !== to) {
+        const path = route(seat(id), seat(to));
+        assert.ok(path.slice(0, -1).every(({ x, y }) => open(x, y)) && path.length > 1, `${id} to ${to}`);
+      }
+      // A prepared job gives each of them one part, and runs to its end.
+      director.askFirst = false;
+      void director.listen("Khai trương tiệm bánh vào thứ Bảy");
+      await until(director, () => director.view.phase === "done");
+      const { plan, phase } = director.view;
+      assert.equal(phase, "done");
+      assert.ok(Object.values(plan.owner).includes("own1") && Object.values(plan.owner).includes("own2"), JSON.stringify(plan.owner));
+      assert.ok(director.view.chat.some(({ text }) => text.includes("Mít, người bạn mới thêm")));
+      // Gone: the finished job stays, and its parts have somebody to change them.
+      director.drop("own1");
+      assert.equal(director.view.phase, "done");
+      assert.ok(!Object.values(director.view.plan.owner).includes("own1"));
+      assert.deepEqual([STAFF.length, director.actors.length], [7, 7]);
+      // In a plan of your own you say who it is, and it falls back to the kind when they are gone.
+      const own = { ask: "a", parts: [{ id: "own-1", title: "t", goal: "g", kind: "gather", type: "text", needs: [], who: "own2" }, { id: "own-2", title: "u", goal: "g", kind: "make", type: "text", needs: [], who: "own1" }] };
+      const job = toJob(own, "vi");
+      assert.deepEqual(job.tasks.map(({ who }) => who), ["own2", "make1"]);
+      assert.deepEqual(planOf(job).parts.map(({ kind, who }) => [kind, who]), [["gather", "own2"], ["make", undefined]]);
+      // Kept with today's name, and back after the page was closed.
+      assert.ok(rename("own2", "Bưởi"));
+      dropOwn("own2"); store["floor-six:own"] = JSON.stringify([{ ...mit, id: "own2", name: "Bưởi" }]);
+      recall();
+      assert.deepEqual(owns().map(({ id, name }) => [id, name]), [["own2", "Bưởi"]]);
+      assert.equal(putOwn({ ...mit, id: "own2", name: "Bờm" }), false);
+    } finally {
+      for (const id of ["own1", "own2"]) dropOwn(id);
+      if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage;
+    }
   },
   async "a step that should have been done already is for today, and goes in no calendar"() {
     const { datesOf } = await load("/src/team/export/ics.ts");

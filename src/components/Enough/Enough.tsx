@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Words } from "../Word";
 import { cn } from "@/lib/cn";
 import type { Look } from "@/content/looks";
 import { lesson } from "@/content/lesson";
 import { PAINT } from "@/lib/paint";
+import { learn } from "@/team/progress";
 import { alone, requests, schedule } from "@/team/schedule";
 import { Count } from "./Count";
 
@@ -19,6 +20,9 @@ export function Enough({ look }: { look: Look }) {
   const chained = parts.length > 1 && parts.slice(1).every(Boolean);
   const verdict = parts.length === 1 ? words.single : chained ? words.chain : saved > 0 ? words.faster(saved) : words.slower;
   const spare = workers - day.used;
+  // Whoever has seen a team win and a team lose knows what this is about.
+  const seen = useRef(new Set<boolean>());
+  useEffect(() => { seen.current.add(saved > 0); if (seen.current.size === 2) learn("enough"); }, [saved]);
   const lanes = [words.lanes[0], ...Array.from({ length: workers }, (_, i) => `${words.lanes[1]} ${i + 1}`), words.lanes[2]];
   const bar = (from: number, to: number) => ({ left: `${(from / span) * 100}%`, width: `${((to - from) / span) * 100}%` });
   const block = "absolute inset-y-1 grid place-items-center overflow-hidden border-2 border-[var(--ink)] text-sm font-semibold";
@@ -30,6 +34,7 @@ export function Enough({ look }: { look: Look }) {
       <div className="enough-intro">
       <h2 className="f6-big text-[clamp(2.3rem,3.2vw,3.2rem)]">{words.title}</h2>
       <p className="mt-2 max-w-[60ch]"><Words lang={look.lang}>{words.intro}</Words></p>
+      <p className="mt-1 max-w-[60ch] font-semibold">{words.find}</p>
       </div>
       <div role="group" aria-label={words.try} className="enough-jobs flex flex-wrap gap-3 min-[100rem]:shrink-0">
         {words.jobs.map(([name, shape]) => <button key={name} type="button" aria-pressed={shape.join() === parts.join()} onClick={() => setParts(shape)} className={cn("f6-key px-4 py-1.5 text-left", shape.join() !== parts.join() && "plain")}>{name}</button>)}

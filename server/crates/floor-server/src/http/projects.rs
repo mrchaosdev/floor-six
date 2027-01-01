@@ -17,8 +17,9 @@ use floor_core::{
     wire::{
         ApiError, AskCode, CheckCode, CodeHelp, CodePlaces, CodeProblems, CopyProject, ErrorCode,
         EventBody, FileText, Folders, Found, GitCommit, GitPaths, Hits, HitsPart, JobState,
-        MakeEntry, MoveEntry, OldCopies, OpenProject, Picture, Project, ProjectRules, PutCodeHelp,
-        PutRules, SaveFile, Saved, TrashEntry, Tree,
+        MakeEntry, MoveEntry, OldCopies, OpenProject, OutsideSkill, OutsideSkills, OutsideTool,
+        OutsideTools, Picture, Project, ProjectRules, PutCodeHelp, PutRules, SaveFile, Saved,
+        TrashEntry, Tree,
     },
 };
 use floor_repo::{
@@ -28,7 +29,10 @@ use floor_repo::{
     write,
 };
 use floor_team::practice;
-use floor_tools::policy::{Rules, rules_file};
+use floor_tools::{
+    mcp::{self, Outside},
+    policy::{Rules, rules_file},
+};
 use futures_util::stream;
 use serde::Deserialize;
 use std::{
@@ -246,6 +250,55 @@ pub async fn find(
     Asked(asked): Asked<Words>,
 ) -> Answer<Found> {
     let found = work(move || Ok(files::find(&app.projects.root(&id)?, &asked.q)));
+    Ok(Json(found.await?))
+}
+
+/// Programs of the person that agents may use in this project.
+pub async fn outside(State(app): Here, Named(id): Named<String>) -> Answer<OutsideTools> {
+    let tools = work(move || {
+        app.projects.root(&id)?;
+        mcp::read(&app.data, &id)
+    });
+    Ok(Json(OutsideTools {
+        tools: tools.await?,
+    }))
+}
+
+/// Counts for jobs that begin from now on.
+pub async fn put_outside(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(wanted): Body<OutsideTools>,
+) -> Done {
+    work(move || {
+        app.projects.root(&id)?;
+        let _turn = alone(&app.files);
+        mcp::write(&app.data, &id, &mcp::tidy(wanted.tools)?)
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Starts one, asks what it can do, and ends it.
+pub async fn try_outside(
+    State(app): Here,
+    Named(id): Named<String>,
+    Body(tool): Body<OutsideTool>,
+) -> Answer<OutsideSkills> {
+    let stop = app.stop.subscribe();
+    let found = work(move || {
+        app.projects.root(&id)?;
+        let tool = mcp::tidy(vec![tool])?.remove(0);
+        let folder = app.data.join("outside").join("try");
+        let running = Outside::start(&tool, &folder, &|| *stop.borrow())?;
+        let skills = running.skills.iter().map(|one| OutsideSkill {
+            name: one.own.clone(),
+            about: one.about.clone(),
+        });
+        Ok(OutsideSkills {
+            skills: skills.collect(),
+        })
+    });
     Ok(Json(found.await?))
 }
 

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Check, Hammer, Hourglass, Minus, Moon, Search, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { workspace } from "@/content/workspace";
@@ -59,7 +60,7 @@ export function Team({ director, view, followed, onPick, slim = false, beside = 
   // Before there is a split a card has nothing to open.
   const idle = !view.plan;
   if (slim) return (
-    <ul aria-label={workspace(view.look).team} className="team-slim f6-dark grid shrink-0 grid-cols-2 gap-px bg-[var(--t1)] font-['Bai_Jamjuree'] text-[15px] text-[var(--t4)] @md:w-[15rem] @md:grid-cols-1 @md:grid-rows-6 @md:border-r-2 @md:border-[var(--t2)]">
+    <ul aria-label={workspace(view.look).team} style={{ "--people": STAFF.length } as CSSProperties} className="team-slim f6-dark grid shrink-0 grid-cols-2 gap-px bg-[var(--t1)] font-['Bai_Jamjuree'] text-[15px] text-[var(--t4)] @md:w-[15rem] @md:grid-cols-1 @md:grid-rows-[repeat(var(--people),minmax(0,1fr))] @md:border-r-2 @md:border-[var(--t2)]">
       {STAFF.map(({ id }) => (
         <li key={id} className="min-w-0">
           <button type="button" disabled={view.away.includes(id)} aria-disabled={idle || undefined} aria-pressed={followed === id} onClick={() => { if (!idle) onPick(id); }} title={`${person(id).name}: ${now(id, director, view).state}`}

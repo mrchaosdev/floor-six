@@ -450,7 +450,7 @@ export type StepState = "running" | "ok" | "failed";
 
 export type Step = { n: number, 
 /**
- * `read`, `search`, `edit`, `run`, or `say` for a thought worth showing.
+ * `read`, `search`, `edit`, `run`, `look` at a page, `outside` for a tool of the person, or `say` for a thought worth showing.
  */
 tool: string, title: string, state: StepState, detail: string | null, };
 
@@ -546,6 +546,22 @@ show: Array<string>, };
 
 export type PutRules = { test: string | null, run: Array<string>, ask: Array<string>, never: Array<string>, show: Array<string>, };
 
+export type OutsideTool = { name: string, 
+/**
+ * The one line that starts it.
+ */
+command: string, 
+/**
+ * Names of variables of this computer that it gets, such as `GITHUB_TOKEN`. What is in them is never written down.
+ */
+hands: Array<string>, on: boolean, };
+
+export type OutsideTools = { tools: Array<OutsideTool>, };
+
+export type OutsideSkill = { name: string, about: string, };
+
+export type OutsideSkills = { skills: Array<OutsideSkill>, };
+
 export type Home = { path: string, };
 
 export type Event = { 
@@ -554,4 +570,4 @@ export type Event = {
  */
 seq: number, at: number, job: string | null, agent: string | null, body: EventBody, };
 
-export type EventBody = { "kind": "hello", run: string, latest: number, } | { "kind": "gap", oldest: number, } | { "kind": "project", project: Project, } | { "kind": "disk", project: string, paths: Array<string>, all: boolean, } | { "kind": "terminalClosed", id: string, } | { "kind": "job", job: Job, } | { "kind": "plan", plan: Plan, } | { "kind": "agent", agent: Agent, } | { "kind": "step", step: Step, } | { "kind": "run", run: Run, } | { "kind": "output", run: string, text: string, } | { "kind": "files", version: number, files: Array<ChangedFile>, } | { "kind": "ask", ask: Ask, } | { "kind": "answered", ask: string, answer: AskAnswer, } | { "kind": "review", review: Review, } | { "kind": "merge", merge: Merge, } | { "kind": "note", note: Note, } | { "kind": "checkpoint", n: number, title: string, } | { "kind": "trouble", code: ErrorCode, message: string, retryIn: number | null, } | { "kind": "summary", version: number, text: string, };
+export type EventBody = { "kind": "hello", run: string, latest: number, } | { "kind": "gap", oldest: number, } | { "kind": "project", project: Project, } | { "kind": "disk", project: string, paths: Array<string>, all: boolean, } | { "kind": "terminalClosed", id: string, } | { "kind": "job", job: Job, } | { "kind": "plan", plan: Plan, } | { "kind": "agent", agent: Agent, } | { "kind": "step", step: Step, } | { "kind": "run", run: Run, } | { "kind": "output", run: string, text: string, } | { "kind": "files", version: number, files: Array<ChangedFile>, } | { "kind": "ask", ask: Ask, } | { "kind": "answered", ask: string, answer: AskAnswer, } | { "kind": "review", review: Review, } | { "kind": "merge", merge: Merge, } | { "kind": "note", note: Note, } | { "kind": "checkpoint", n: number, title: string, } | { "kind": "shot", n: number, title: string, page: string, troubles: number, } | { "kind": "trouble", code: ErrorCode, message: string, retryIn: number | null, } | { "kind": "summary", version: number, text: string, };

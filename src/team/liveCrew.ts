@@ -2,7 +2,7 @@ import { MODELS, type Meter, type Use } from "./cost";
 import type { Crew, Verdict } from "./crew";
 import type { Final, Job, Lang } from "./jobs";
 import { at, connection, signed } from "./live";
-import { names, type Maker } from "./staff";
+import { names, owns, type Maker } from "./staff";
 import { isColor, readPartial, type Draft, type Output } from "./outputs";
 import { Trouble, type Hint } from "./trouble";
 
@@ -11,7 +11,7 @@ const SILENCE = 45_000;
 
 type Event<T> = Hint & { text?: string; reset?: true; step?: string; done?: T; error?: string; use?: { call: string; uses: Use[] } };
 
-const troubleOf = ({ error = "", again, all, down, wait }: Event<unknown>) => new Trouble(error, { again, all, down, wait });
+const troubleOf = ({ error = "", again, all, down, size, wait }: Event<unknown>) => new Trouble(error, { again, all, down, size, wait });
 
 /** One question to the server. The answer arrives as lines of JSON: drafts first, then the result. Whatever goes wrong comes out as Trouble. */
 async function ask<T>(lang: Lang, body: Record<string, unknown>, signal: AbortSignal, meter: Meter, onDraft?: (text: string) => void, onStep?: (command: string) => void): Promise<T> {
@@ -20,7 +20,7 @@ async function ask<T>(lang: Lang, body: Record<string, unknown>, signal: AbortSi
   const heard = () => { clearTimeout(timer); timer = setTimeout(() => silent.abort(), SILENCE); };
   try {
     heard();
-    const response = await fetch(at(lang), { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, other: body.maker === "other" ? connection.other : undefined, sources: connection.sources, names: names() }), signal: AbortSignal.any([signal, silent.signal]) });
+    const response = await fetch(at(lang), { method: "POST", headers: signed({ "content-type": "application/json" }), body: JSON.stringify({ ...body, keys: body.maker ? { [body.maker as Maker]: connection.keys[body.maker as Maker] } : undefined, other: body.maker === "other" ? connection.other : undefined, sources: [...connection.files, ...connection.sources], names: names(), extra: owns() }), signal: AbortSignal.any([signal, silent.signal]) });
     if (!response.ok || !response.body) {
       const said = (await response.json().catch(() => null)) as Event<T> | null;
       const { status } = response;

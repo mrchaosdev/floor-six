@@ -38,6 +38,8 @@ const KEPT: Record<Role, string[]> = {
   make1: ["...c..t.", "...cR.t.", "...cRt..", "...mmmM.", "...mmmM.", "...mmmM."],
   make2: [".......", "..c..c.", "..cttc.", "..cttc.", "..cttc.", ".CCCCCC"],
   review: ["...ll...", "...ll...", "..rrrr..", ".cccccc.", ".cRRRcC.", ".ccccCC."],
+  own1: ["..g.g...", ".ggggg..", "..ggg...", "..ddd...", "..ddd...", "..ddd..."],
+  own2: [".cccccc.", ".cBBBcC.", ".cccccC.", "..RRR...", "..RRr...", "..RRr..."],
 };
 /** 3 by 5, one number per row, for the calendar. */
 const NUMBER = ["75557", "26227", "71747", "71717", "55711", "74717", "74757", "71122", "75757", "75717"];
@@ -127,7 +129,7 @@ export function paintOffice() {
 
   desk(fill, 8 * T, 3 * T, 3 * T, 28);
   stamp(fill, PAPERS, 8 * T + 3, 3 * T + 4); stamp(fill, TEA, 8 * T + 12, 3 * T + 8); stamp(fill, PAPERS, 11 * T - 10, 3 * T + 13);
-  for (const [role, [x, y]] of deskList) {
+  for (const [role, [x, y]] of deskList()) {
     desk(fill, x * T, y * T, 2 * T, T);
     stamp(fill, PAPERS, x * T + 2, y * T + 2);
     stamp(fill, KEPT[role], x * T + 23, y * T + 3);

@@ -40,7 +40,7 @@ export function Rooms({ director, view, server, page, go, shared, given, onRun, 
         {page === "learn" ? <Lessons director={director} view={view} onRun={onRun} /> : null}
         {page === "plan" ? <PlanYourOwn key={`${look.lang}${given.count}`} director={director} view={view} given={given.plan} onRun={() => go("work")} /> : null}
         {page === "team" ? <Staff director={director} view={view} /> : null}
-        {page === "connect" ? <Connect look={look} server={server} onChange={onAsk} /> : null}
+        {page === "connect" ? <Connect director={director} view={view} look={look} server={server} onChange={onAsk} /> : null}
         {page === "help" ? <Help look={look} /> : null}
         </Suspense>
       </main>

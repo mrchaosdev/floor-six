@@ -52,6 +52,9 @@ const text = (value: unknown, most = 4000) => (typeof value === "string" ? value
 const list = <T>(value: unknown, most: number, read: (one: unknown) => T): T[] => (Array.isArray(value) && value.length <= most ? value.map(read) : no());
 const number = (value: unknown, most = 1e12) => (typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= most ? value : no());
 
+/** For a file with kept jobs, which a stranger may have written as well. */
+export { output as readOutput, text as readText };
+
 /** Every field is read by itself. Whatever else is in there is left behind. */
 function output(value: unknown): Output {
   if (!value || typeof value !== "object") return no();

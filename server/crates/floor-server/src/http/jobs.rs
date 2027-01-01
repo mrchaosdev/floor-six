@@ -11,7 +11,7 @@ use floor_core::{
     store::Store,
     wire::{
         Accept, AnswerAsk, ApiError, Approve, ChangeLines, ChangedLines, Control, Crew, DayLimit,
-        Diff, ErrorCode, EventBody, Job, NewJob, NewNotes, Note, Pace, PutCrew, PutLimit,
+        Diff, ErrorCode, EventBody, Job, NewJob, NewNotes, Note, Pace, Picture, PutCrew, PutLimit,
     },
 };
 use floor_team::Team;
@@ -88,6 +88,10 @@ pub async fn diff(
     let agent = agent.filter(|agent| !agent.is_empty());
     let diff = work(move || team(&app)?.diff(&id, agent.as_deref()));
     Ok(Json(diff.await?))
+}
+
+pub async fn shot(State(app): Here, Named((id, n)): Named<(String, u32)>) -> Answer<Picture> {
+    Ok(Json(work(move || team(&app)?.shot(&id, n)).await?))
 }
 
 /// Nobody saves a file of the project while this goes on, and every page hears which ones changed.

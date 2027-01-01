@@ -1,10 +1,10 @@
 import { dye, hatBits, type Bit, type Hat, type Outfit, type Shirt } from "@/dev/clothes";
-import { person, type Role } from "@/team/staff";
+import { person, type Role, type Six } from "@/team/staff";
 import { COLUMN } from "./night";
 import { T } from "./world";
 
 /** The colours of the shirt of each of the six on the sheet, light and dark, and the last row where that colour is still a shirt and not a shoe. */
-const SHIRT: Record<Role, { light: string[]; dark: string[]; to: number }> = {
+const SHIRT: Record<Six, { light: string[]; dark: string[]; to: number }> = {
   gather: { light: ["66,163,121"], dark: ["54,144,105"], to: 15 },
   analyse: { light: ["194,80,77"], dark: ["165,66,64"], to: 15 },
   lead: { light: ["220,134,82"], dark: ["197,118,82"], to: 12 },
@@ -16,7 +16,7 @@ const SHIRT: Record<Role, { light: string[]; dark: string[]; to: number }> = {
 const NECK = 8;
 
 const sewn = new WeakMap<object, Map<string, HTMLCanvasElement>>();
-/** The twelve pictures of one person in another shirt. Made once. */
+/** The twelve pictures of one of the six in another shirt. Made once. */
 function sew(city: CanvasImageSource, face: Role, shirt: Exclude<Shirt, "usual">) {
   const all = sewn.get(city) ?? new Map<string, HTMLCanvasElement>();
   sewn.set(city, all);
@@ -26,7 +26,7 @@ function sew(city: CanvasImageSource, face: Role, shirt: Exclude<Shirt, "usual">
   [canvas.width, canvas.height] = [4 * T, 3 * T];
   const ink = canvas.getContext("2d", { willReadFrequently: true })!;
   ink.drawImage(city, 23 * T, person(face).row * T, 4 * T, 3 * T, 0, 0, 4 * T, 3 * T);
-  const { data } = ink.getImageData(0, 0, 4 * T, 3 * T), { light, dark, to } = SHIRT[face];
+  const { data } = ink.getImageData(0, 0, 4 * T, 3 * T), { light, dark, to } = SHIRT[face as Six];
   for (let i = 0; i < data.length; i += 4) {
     const x = (i / 4) % (4 * T), y = Math.floor(i / 16 / T), color = `${data[i]},${data[i + 1]},${data[i + 2]}`;
     if (!data[i + 3] || y % T < NECK || y % T > to || !(light.includes(color) || dark.includes(color))) continue;

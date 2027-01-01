@@ -15,22 +15,24 @@ Tới giờ mọi thứ mới chạy với máy chủ giả. Phần này tốn t
 
 Chuẩn bị:
 
-- [ ] Khởi động lại máy, vì PowerShell đang treo
-- [ ] Đo lại RAM và CPU: `node build/measure.mjs --check`
+- [x] Khởi động lại máy, vì PowerShell đang treo
+- [x] Đo lại RAM và CPU: `node build/measure.mjs --project <thư mục> --file <file> --settle 60 --check`. Đạt hết mức ngày 1-1-2027, số trong [docs/dev-speed.md](docs/dev-speed.md)
 
 3AM, mở bằng `npm run 3am`:
 
 - [ ] Dán key trong Cài đặt, đặt mức tiền cho một ngày
 - [ ] Giao một việc nhỏ trên bản sao để tập, đi hết: duyệt kế hoạch, xem bản sửa, nhận, hoàn tác
 - [ ] Thử từng hãng: Claude, GPT, Gemini (M3-2 tới M3-4)
-- [ ] Thử chỗ hỏng: key sai, ngắt mạng giữa chừng (M3-5)
+- [x] Thử key sai với máy chủ thật của Claude, GPT, Gemini và Muse: đều báo đúng, việc dừng ngay (1-1-2027, không tốn tiền)
+- [ ] Ngắt mạng giữa chừng khi agent thật đang làm (M3-5)
 - [ ] Chấm một việc trước khi chạy cả bộ, cách làm trong [eval/README.md](eval/README.md)
 
 Văn phòng, cách nối từng hãng trong [docs/ket-noi-ai.md](docs/ket-noi-ai.md):
 
 - [ ] Giao một việc cho từng hãng, rồi một việc trộn cả ba
 - [ ] Thử đủ các bước: chia việc, kiểm tra, trả lại sửa, gộp, kế hoạch tự viết
-- [ ] Thử chỗ hỏng: key sai, ngắt mạng giữa chừng, nối key mới lúc đang kẹt
+- [x] Thử key sai với máy chủ thật của cả sáu hãng, trên cả hai máy chủ (1-1-2027). Đã sửa một lỗi: bản Node không nhận ra key Gemini sai
+- [ ] Ngắt mạng giữa chừng, nối key mới lúc đang kẹt
 - [ ] Thử đăng nhập Claude bằng `ant auth login`, không dán key
 - [ ] Thử Muse của Meta qua "Hãng khác", rồi thêm mức suy nghĩ và giá của nó
 - [ ] Thử lời hỏi lại của trình duyệt khi rời trang lúc agent thật đang chạy
@@ -38,7 +40,7 @@ Văn phòng, cách nối từng hãng trong [docs/ket-noi-ai.md](docs/ket-noi-ai
 Xong thì so tiền:
 
 - [ ] So số tiền trên trang với trang thanh toán của từng hãng
-- [ ] Xem lại giá trong `src/team/cost.ts` (kiểm tra lần cuối 27-12-2026). Gemini 4 tính thêm tiền ghi cache từ 12-1-2027
+- [ ] Xem lại giá trong `src/team/cost.ts` (1-1-2027 đã so lại các model đang dùng, chưa đổi giá nào). Gemini 4 tính thêm tiền ghi cache từ 12-1-2027
 
 ## 2. Cần chủ dự án
 

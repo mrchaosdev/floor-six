@@ -80,14 +80,16 @@ Ba điều giữ nguyên:
 - [x] **O4-1 Sáu bài học.** Giao việc cho rõ, chia phần, làm song song, tiêu chí đạt, người kiểm tra, khi nào một agent là đủ.
   - Vùng: `src/content/course.ts`, `Lessons/`
   - Xong khi: mỗi bài dưới ba phút, có việc tự làm và nhận xét ngay.
-- [ ] **O4-2 Tình huống hỏng.** Agent bịa số, hai người ghi đè, đề mơ hồ, hết tiền giữa chừng.
+- [x] **O4-2 Tình huống hỏng.** Agent bịa số, hai người ghi đè, đề mơ hồ, hết tiền giữa chừng.
   - Vùng: `src/components/Mishap/`
   - Chờ: O4-1
   - Xong khi: người học chọn cách xử lý và thấy hậu quả.
-- [ ] **O4-3 Tiến độ và trang tóm tắt.** Lưu trong trình duyệt, in được.
+  - Xong (2027-01-01): bài học "Lúc hỏng thì sao", `src/components/Mishap/`.
+- [x] **O4-3 Tiến độ và trang tóm tắt.** Lưu trong trình duyệt, in được.
   - Vùng: `src/team/progress.ts`, `Lessons/`
   - Chờ: O4-1
   - Xong khi: xóa được, không cần tài khoản.
+  - Xong (2027-01-01): bảy bài, mỗi bài để lại một câu, in được. `src/components/Learned/`.
 - [x] **O4-4 Chế độ lớp học.** Giáo viên tạo link có sẵn bài và việc cho cả lớp.
   - Vùng: `src/components/Class/`
   - Chờ: O4-1
@@ -105,62 +107,73 @@ Ba điều giữ nguyên:
 - [x] **O5-2 Lưu đội và kế hoạch.** Đặt tên, dùng lại, chia sẻ.
   - Vùng: `src/team/teams.ts`, `Staff/`
   - Xong khi: đổi tên người hay model không làm hỏng mẫu đã lưu.
-- [ ] **O5-3 Tự thêm vai.** Tên, việc, điều không được làm, hình người.
+- [x] **O5-3 Tự thêm vai.** Tên, việc, điều không được làm, hình người.
   - Vùng: `src/team/staff.ts`, `Staff/`
   - Chờ: O5-2
   - Xong khi: tối đa tám người, vai mới có chỗ trong cảnh và trong kế hoạch.
+  - Xong (2027-01-01): thêm được hai người, có bàn trong cả ba cảnh. Bản miễn phí giao cho mỗi người một phần đúng loại; với AI thật thì trưởng nhóm đọc việc của họ rồi chia, người kiểm tra so cả điều không được làm. Cả hai máy chủ.
 - [x] **O5-4 Mẫu làm sẵn.** Mười kế hoạch để lấy về sửa.
   - Vùng: `src/content/templates.ts`, `PlanYourOwn/`
   - Xong khi: kế hoạch nào cũng chạy trọn trong test.
-- [ ] **O5-5 Xuất và nhập dữ liệu.** Một file chứa mọi thứ đã lưu trong trình duyệt.
+- [x] **O5-5 Xuất và nhập dữ liệu.** Một file chứa mọi thứ đã lưu trong trình duyệt.
   - Vùng: `src/team/backup.ts`, trang Hỏi đáp
   - Chờ: O5-1
   - Xong khi: file hỏng thì báo và không làm mất dữ liệu cũ.
+  - Xong (2027-01-01): cuối trang Hỏi đáp, `src/components/Backup/`. Không bao giờ có key trong file.
 
 ## 6. AI thật cho dễ
 
-- [ ] **O6-1 Hướng dẫn lấy key.** Từng bước cho từng hãng, có nút thử key.
+- [x] **O6-1 Hướng dẫn lấy key.** Từng bước cho từng hãng, có nút thử key.
   - Vùng: `Connect/`
   - Xong khi: link đối chiếu với trang chính thức, ghi ngày kiểm tra.
+  - Xong (2027-01-01): `src/components/Connect/KeyWay.tsx`, đường dẫn đã mở xem từng hãng. Bấm nối là thử key luôn.
 - [ ] **O6-2 Báo giá trước.** Khoảng thấp và cao trước khi chạy.
   - Vùng: `src/team/cost.ts`, `Workspace/Approve.tsx`
   - Xong khi: so với chi phí thật của máy chủ giả, lệch bao nhiêu có ghi.
-- [ ] **O6-3 Mức tiền tối đa.** Cho mỗi việc, chạm mức thì hỏi.
+- [x] **O6-3 Mức tiền tối đa.** Cho mỗi việc, chạm mức thì hỏi.
   - Vùng: `src/team/director.ts`
   - Chờ: O6-2
   - Xong khi: có test, không gọi thêm lượt nào khi chưa được đồng ý.
+  - Xong (2027-01-01): `src/team/cap.ts`, `src/components/Cap/`, có test.
 - [ ] **O6-4 Đọc file của bạn.** PDF, Word, Excel, ảnh, đọc ngay trên máy.
   - Vùng: `src/components/Files/`
   - Xong khi: file hỏng và file 20 MB không làm treo trang, nói rõ phần nào sẽ gửi cho hãng AI.
+  - Xong (2027-01-01) với PDF, Word, Excel, CSV và chữ. Còn: ảnh, trang nói thẳng là chưa đọc được.
 - [ ] **O6-5 Nguồn bấm được.** Thông tin tra web kèm nguồn.
   - Vùng: `src/server/`, `Sheet/`
   - Xong khi: không có nguồn thì ghi "chưa kiểm chứng".
+  - Xong (2027-01-01) phần nguồn: bấm được, không có nguồn thì ghi "Chưa kiểm chứng", cả trong danh sách cuối. Còn: agent tự tra web, cần key để thử.
 
 ## 7. Đáng tin và nhanh
 
 - [x] **O7-1 Mẫu hay AI thật.** Nhãn rõ trên giấy, bản in và file tải về.
   - Vùng: `Sheet/`, `TakeHome/`
   - Xong khi: người chưa biết nhìn là trả lời được.
-- [ ] **O7-2 Xem lại cả lần chạy.** Kéo thanh thời gian, tới chỗ bị trả lại.
+- [x] **O7-2 Xem lại cả lần chạy.** Kéo thanh thời gian, tới chỗ bị trả lại.
   - Vùng: `src/components/Replay/`
   - Xong khi: việc 10 phút tua mượt trên điện thoại.
+  - Xong (2027-01-01): tab "Xem lại", đo 138 hình mỗi giây, vừa khổ điện thoại.
 - [x] **O7-3 Trang nhẹ hơn.** Tách code theo trang và chế độ.
   - Vùng: `vite.config.ts`, `FloorSix/`
   - Xong khi: lần mở đầu tải ít hơn 40% so với bây giờ, ghi số trước và sau.
-- [ ] **O7-4 Mở khi mất mạng.** Cài như app trên điện thoại.
+- [x] **O7-4 Mở khi mất mạng.** Cài như app trên điện thoại.
   - Vùng: `public/`, `vite.config.ts`
   - Chờ: O7-3
   - Xong khi: có bản mới thì báo, không kẹt ở bản cũ.
+  - Xong (2027-01-01): `build/offline.ts`. Đã tắt máy chủ rồi mở năm trang trong Edge. Có bản mới thì báo, không tự tải lại. Còn nên thử cài trên điện thoại thật.
 - [ ] **O7-5 Tiếp cận.** Bàn phím, trình đọc màn hình, độ tương phản, cỡ chữ 200%.
   - Vùng: mọi component
   - Xong khi: đạt WCAG 2.1 AA ở sáu trang và ba giao diện, có danh sách chỗ chưa đạt.
-- [ ] **O7-6 Thử trên trình duyệt thật.** Chạy tự động với Chromium, Firefox, WebKit.
+  - Xong (2027-01-01) phần máy đo được, danh sách chỗ chưa đạt ở [access.md](access.md). Còn: một người dùng trình đọc màn hình nghe thử.
+- [x] **O7-6 Thử trên trình duyệt thật.** Chạy tự động với Chromium, Firefox, WebKit.
   - Vùng: `test/browser/`, `.github/workflows/`
   - Xong khi: năm đường đi chính, ba cỡ màn hình, chạy dưới năm phút.
-- [ ] **O7-7 Tách director.ts.** File hơn 1.000 dòng, chia theo việc.
+  - Xong (2027-01-01): `npm run test:browser`, năm đường đi, ba cỡ, ba trình duyệt, khoảng ba phút. Trang chỉ lên mạng khi qua hết.
+- [x] **O7-7 Tách director.ts.** File hơn 1.000 dòng, chia theo việc.
   - Vùng: `src/team/director/`
   - Chờ: O7-6
   - Xong khi: không đổi hành vi, mọi test cũ vẫn qua.
+  - Xong (2027-01-01): tám file nhỏ, file dài nhất chưa tới 500 dòng.
 
 ## 8. Để người ta biết tới
 
@@ -168,23 +181,27 @@ Ba điều giữ nguyên:
   - Vùng: `build/`
   - Chờ: O3-4
   - Xong khi: đúng 1200x630, chữ tiếng Việt không lỗi.
-- [ ] **O8-2 GIF và ảnh README mới.** Theo giao diện hiện tại.
+- [x] **O8-2 GIF và ảnh README mới.** Theo giao diện hiện tại.
   - Vùng: `docs/images/`, `README.md`
   - Xong khi: GIF dưới 4 MB, README đọc hết trong hai phút.
-- [ ] **O8-3 README tiếng Việt.**
+  - Xong (2027-01-01): GIF 3,2 MB, README còn 550 chữ. Phần chi tiết dời sang [live-ai.md](live-ai.md) và [code.md](code.md).
+- [x] **O8-3 README tiếng Việt.**
   - Vùng: `README.vi.md`
   - Chờ: O8-2
   - Xong khi: nội dung khớp bản tiếng Anh.
+  - Xong (2027-01-01).
 - [x] **O8-4 Góp ý.** Nút "Chỗ này khó hiểu" mở sẵn một góp ý trên GitHub.
   - Vùng: `src/components/Unclear/`
   - Xong khi: người dùng xem trước nội dung, không tự gửi gì.
-- [ ] **O8-5 Hướng dẫn đóng góp.** Thêm một việc, một giao diện, một ngôn ngữ.
+- [x] **O8-5 Hướng dẫn đóng góp.** Thêm một việc, một giao diện, một ngôn ngữ.
   - Vùng: `CONTRIBUTING.md`
   - Xong khi: làm theo từ đầu tới cuối ra được một việc mới.
-- [ ] **O8-6 Bài viết và kịch bản video.** Nháp để chủ dự án duyệt, không tự đăng.
+  - Xong (2027-01-01): đã làm theo từng bước để ra việc thứ 25, "Chuẩn bị đón em bé". Phần giao diện và ngôn ngữ chưa ai làm thử.
+- [x] **O8-6 Bài viết và kịch bản video.** Nháp để chủ dự án duyệt, không tự đăng.
   - Vùng: `docs/launch/`
   - Chờ: O8-2
   - Xong khi: một bài kể, ba kịch bản 30 giây.
+  - Xong (2027-01-01): bản nháp ở [launch/](launch/), chờ chủ dự án duyệt.
 
 ## Cần chủ dự án quyết
 

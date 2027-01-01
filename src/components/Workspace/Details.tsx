@@ -11,12 +11,14 @@ import type { Finished } from "@/team/past";
 import { Board } from "./Board";
 import { Log } from "./Log";
 import { Papers } from "./Papers";
+import { Replay } from "../Replay";
+import { replayWords } from "@/content/replay";
 import { Talk } from "./Talk";
 
-export type Tab = "chat" | "files" | "map" | "board" | "log" | "cost";
+export type Tab = "chat" | "files" | "map" | "board" | "log" | "cost" | "replay";
 
 /** Everything else, once you ask for it: each with a plain name and one line on what is in it. */
-export function Details({ director, view, spin, tab, onTab, picked, onPick, followed, onWatch, slim = false, job = null, onAnother, onTake }: { director: Director; view: View; spin: string; tab: Tab; onTab: (tab: Tab) => void; picked: string | null; onPick: (id: string | null) => void; followed: Role | null; onWatch: (id: Role | null) => void;
+export function Details({ director, view, spin, tab: open, onTab, picked, onPick, followed, onWatch, slim = false, job = null, onAnother, onTake }: { director: Director; view: View; spin: string; tab: Tab; onTab: (tab: Tab) => void; picked: string | null; onPick: (id: string | null) => void; followed: Role | null; onWatch: (id: Role | null) => void;
   /** Under the room, where the talk has a place of its own. */
   slim?: boolean; job?: Finished | null; onAnother?: () => void; onTake?: (how: "take" | "fill") => void }) {
   const { ui, lang } = view.look;
@@ -25,7 +27,10 @@ export function Details({ director, view, spin, tab, onTab, picked, onPick, foll
   const items: [Tab, string, ReactNode][] = [
     ["chat", words.chat, words.chatWhy], ["files", words.files, words.filesWhy], ["map", words.map, words.mapWhy],
     ["board", words.board, words.boardWhy], ["log", words.log, words.logWhy], ["cost", words.cost, <>{words.costWhy} <Total view={view} /></>],
+    ...(view.phase === "done" && plan ? [["replay", replayWords(lang).tab, replayWords(lang).why] as [Tab, string, ReactNode]] : []),
   ];
+  // There is nothing to see again before it is over.
+  const tab = open === "replay" && !(view.phase === "done" && plan) ? "map" : open;
   const needsPlan = !plan && (tab === "files" || tab === "map" || tab === "board");
   const again = view.phase === "done" && !view.live ? (
     <button type="button" onClick={() => director.setHired("review", view.away.includes("review"))} className={cn("flex shrink-0 items-center justify-center gap-2 px-3 font-semibold", slim ? "ml-auto min-h-10 text-[var(--t4)] hover:text-white" : "min-h-11 bg-[var(--soft)] text-[var(--t0)] hover:bg-[var(--cool)]")}><RotateCcw aria-hidden size={18} />{view.away.includes("review") ? lesson(lang).again : lesson(lang).bold}</button>
@@ -52,7 +57,7 @@ export function Details({ director, view, spin, tab, onTab, picked, onPick, foll
           : tab === "chat" ? <Talk director={director} view={view} />
             : tab === "log" ? <Log director={director} view={view} followed={followed} onWatch={onWatch} />
               : tab === "cost" ? <Bill view={view} />
-                : tab === "map" ? <Flow director={director} view={view} plan={plan!} picked={picked} onPick={onPick} />
+                : tab === "replay" ? <Replay key={view.job} director={director} view={view} plan={plan!} /> : tab === "map" ? <Flow director={director} view={view} plan={plan!} picked={picked} onPick={onPick} />
                   : tab === "board" ? <Board director={director} view={view} plan={plan!} spin={spin} />
                     : <Papers director={director} view={view} plan={plan!} job={job} onAnother={onAnother} onTake={onTake} />}
       </div>

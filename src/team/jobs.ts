@@ -1,5 +1,5 @@
 import type { Output } from "./outputs";
-import type { Kind, Role, Tier } from "./staff";
+import { isOwn, person, type Kind, type Role, type Tier } from "./staff";
 
 export type Lang = "en" | "vi";
 export type Task = {
@@ -24,7 +24,7 @@ export type Job = { ask: string; lang: Lang; plan: string; tasks: Task[];
   careful?: boolean;
 };
 export type Final = Extract<Output, { type: "final" }>;
-export const kindOf = (who: Task["who"]): Kind => (who === "make1" || who === "make2" ? "make" : who);
+export const kindOf = (who: Task["who"]): Kind => (who === "make1" || who === "make2" ? "make" : isOwn(who) ? (person(who).kind as Kind) : who);
 
 /** A part of a sample job, with its answer already written. */
 export type Scripted = Task & {
@@ -33,3 +33,11 @@ export type Scripted = Task & {
   slip?: { note: string; wrong: string; right: string };
 };
 export type ScriptedJob = Omit<Job, "lang" | "tasks"> & { tasks: Scripted[]; final: Final };
+
+/** What a part rests on besides your request: what its maker read, and what those read whose files it used. */
+export function sourcesOf({ tasks }: Pick<Job, "tasks">, id: string, seen = new Set<string>()): string[] {
+  const task = tasks.find((item) => item.id === id);
+  if (!task || seen.has(id)) return [];
+  seen.add(id);
+  return [...new Set([...(task.sources ?? []), ...task.needs.flatMap((need) => sourcesOf({ tasks }, need, seen))])];
+}

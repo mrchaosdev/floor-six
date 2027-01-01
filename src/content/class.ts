@@ -1,7 +1,7 @@
 import type { Lang } from "@/team/jobs";
 
 /** The lessons a teacher can choose from, by the id of their place on the page. The order is part of every link that was ever sent. */
-export const CLASS_LESSONS = ["brief", "split", "together", "goal", "check", "enough"] as const;
+export const CLASS_LESSONS = ["brief", "split", "together", "goal", "check", "enough", "mishap"] as const;
 export type ClassLesson = (typeof CLASS_LESSONS)[number];
 export type ClassPlan = { lang: Lang; lessons: ClassLesson[]; /** A job everybody does, or nothing. */ ask: string };
 export const CLASS_ASK = 200;

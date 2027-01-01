@@ -15,7 +15,7 @@ export type Lesson = {
   /** After a run: what happens without the checker? */
   bold: string; unchecked: string; again: string;
   own: {
-    title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; open: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; reset: string; live: string; script: string;
+    title: string; intro: string; ask: string; name: string; goal: string; goalHint: string; who: string; type: string; waits: string; add: string; full: string; remove: string; open: string; coach: string; fine: string; one: string; team: string; steps: (n: number) => string; run: string; copy: string; skill: string; skillWhy: string; skillSaved: (name: string) => string; reset: string; live: string; script: string;
     kinds: Record<Kind, string>; types: Record<OwnType, string>; sample: OwnPlan;
     share: { share: string; copied: string; paste: string; byHand: string; peek: string; peekTitle: string; title: string; broken: string; close: string; watch: string; edit: string; back: string; first: string; then: string; together: (n: number) => string; noGoal: string; finish: string; unchecked: string };
   };
@@ -28,7 +28,7 @@ export type Lesson = {
     empty: string; real: string; demo: string; more: string; noPrice: string; session: string;
   };
   enough: {
-    title: string; intro: string; jobs: [string, boolean[]][]; try: string; parts: string; workers: string; fewer: string; more: string; part: string; needs: (n: number) => string; free: string;
+    title: string; intro: string; /** What to try, so both ends are seen. */ find: string; jobs: [string, boolean[]][]; try: string; parts: string; workers: string; fewer: string; more: string; part: string; needs: (n: number) => string; free: string;
     lanes: [string, string, string]; one: string; team: string; steps: (n: number) => string; asks: (n: number) => string; single: string; chain: string; faster: (saved: number) => string; slower: string; idle: (n: number) => string; note: string;
   };
 };

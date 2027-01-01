@@ -12,7 +12,7 @@ export const lesson: Lesson = {
   bold: "Run it again without {review}", unchecked: "Nobody checked this run. Open the files and look for the mistake that got through.", again: "Bring {review} back and run it again",
   own: {
     title: "Now you are the lead", intro: "This plan has a few mistakes in it. Fix them, or write your own, then send it to the floor and see how it goes.", ask: "What do you want to have at the end?", name: "Name of this part", goal: "Done when", goalHint: "Has 20 names, each with an address", who: "Who does it", type: "Makes a", waits: "Waits for", add: "Add a part", full: "Five parts is plenty. More parts means more to put together.", remove: "Remove part", open: "Change part", coach: "Before you run it", fine: "Clear parts, goals someone can check, and no needless waiting. Run it.", one: "One agent", team: "This team", steps: (n) => `${n} steps`,
-    run: "Run it on the floor", copy: "Copy as a prompt", reset: "Start over with the example", live: "Live AI is on. Paid makers use your credits; a model on your own computer is free.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
+    run: "Run it on the floor", copy: "Copy as a prompt", skill: "Download for Claude Code", skillWhy: "Each part becomes an agent, the whole plan a skill", skillSaved: (name) => `Downloaded. Unpack it into your working folder, open Claude Code there and type /${name}`, reset: "Start over with the example", live: "Live AI is on. Paid makers use your credits; a model on your own computer is free.", script: "The floor plays every step. The content is a stand-in until you connect your API.",
     kinds: { gather: "Gathers", analyse: "Analyses", make: "Makes" }, types: { text: "Text", table: "Table", poster: "Poster", page: "Page" },
     share: {
       share: "Share this plan", copied: "Link copied", paste: "Paste it to a friend. The plan is inside the link, so nothing is uploaded.", byHand: "The browser did not allow copying. Take the link from here:", peek: "See what they will see", peekTitle: "What your friend will see",
@@ -42,7 +42,7 @@ export const lesson: Lesson = {
     more: "≥ means a call is still running, was cut off, or used a model without a known price.", noPrice: "no price known", session: "Spent since this page opened",
   },
   enough: {
-    title: "Is one agent enough?", intro: "Often it is. Pick a job, or change the parts, and see who finishes first.",
+    title: "Is one agent enough?", intro: "Often it is. Pick a job, or change the parts, and see who finishes first.", find: "Try to find a job the team finishes first, and one where a single agent does.",
     jobs: [["Rename a button", [false]], ["Plan a launch", [false, true, false, false]], ["Write a story, chapter by chapter", [false, true, true, true]], ["Read six contracts", [false, false, false, false, false, false]]],
     try: "Jobs to compare", parts: "Parts", workers: "Agents on the parts", fewer: "Fewer", more: "More", part: "Part", needs: (n) => `needs part ${n}`, free: "starts any time",
     lanes: ["Lead", "Agent", "Checker"], one: "One agent, unchecked", team: "The team, checked", steps: (n) => `${n} steps`, asks: (n) => `One agent can do it in a single request to the model. This floor makes at least ${n}: the split, every part, every check, putting it together and the last check. That costs more.`,

@@ -34,6 +34,8 @@ pub(super) struct Source {
     pub about: String,
     pub header: Option<String>,
     pub secret: Option<String>,
+    /// The words of a file somebody added. Then there is no address.
+    pub text: Option<String>,
 }
 
 /// As a browser counts letters.
@@ -47,17 +49,18 @@ impl Source {
             let text = it[name].as_str()?;
             (length(text) < 500).then(|| text.to_owned())
         };
-        let may = |name: &str| match it.get(name) {
+        let may = |name: &str, most: usize| match it.get(name) {
             None => Some(None),
-            Some(Value::String(text)) if length(text) < 4000 => Some(Some(text.clone())),
+            Some(Value::String(text)) if length(text) <= most => Some(Some(text.clone())),
             Some(_) => None,
         };
         Some(Self {
             name: must("name").filter(|name| !name.is_empty())?,
             url: must("url")?,
             about: must("about")?,
-            header: may("header")?,
-            secret: may("secret")?,
+            header: may("header", 3999)?,
+            secret: may("secret", 3999)?,
+            text: may("text", SOURCE)?,
         })
     }
 }
@@ -226,19 +229,21 @@ const ROLES: [(&str, &str); 6] = [
     ("review", "Bờm"),
 ];
 
+/// A name without what does not belong in one.
+fn tidy(name: &str) -> String {
+    let good = |one: &char| one.is_alphanumeric() || " ._-".contains(*one);
+    let kept: String = name
+        .chars()
+        .map(|one| if one.is_whitespace() { ' ' } else { one })
+        .filter(good)
+        .collect();
+    let kept = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+    kept.chars().take(12).collect::<String>().trim().to_owned()
+}
+
 /// The names from the page, checked before anyone uses them. The first ones when they do not make a team.
 fn names(given: &Value) -> [String; 6] {
     let first = ROLES.map(|(_, name)| name.to_owned());
-    let tidy = |name: &str| -> String {
-        let good = |one: &char| one.is_alphanumeric() || " ._-".contains(*one);
-        let kept: String = name
-            .chars()
-            .map(|one| if one.is_whitespace() { ' ' } else { one })
-            .filter(good)
-            .collect();
-        let kept = kept.split_whitespace().collect::<Vec<_>>().join(" ");
-        kept.chars().take(12).collect::<String>().trim().to_owned()
-    };
     let found = ROLES.map(|(id, first)| {
         let name = given[id].as_str().map(tidy).unwrap_or_default();
         if name.is_empty() { first.into() } else { name }
@@ -251,12 +256,82 @@ fn names(given: &Value) -> [String; 6] {
     }
 }
 
+/// Somebody the visitor added to the team, as `readOwn` in `src/team/staff.ts` reads them.
+#[derive(Debug, PartialEq)]
+pub(super) struct Own {
+    pub id: &'static str,
+    pub name: String,
+    pub kind: &'static str,
+    pub body: String,
+    pub never: String,
+}
+
+impl Own {
+    fn read(it: &Value) -> Option<Self> {
+        let one_of = |all: &[&'static str], name: &str| {
+            let found = it[name].as_str()?;
+            all.iter().copied().find(|one| *one == found)
+        };
+        let some = |text: String| (!text.is_empty()).then_some(text);
+        let never = line(words_of(&it["never"]), 80);
+        let rows = [0, 3, 6, 9, 12, 15];
+        rows.contains(&it["row"].as_i64()?).then_some(())?;
+        Some(Self {
+            id: one_of(&["own1", "own2"], "id")?,
+            name: some(tidy(words_of(&it["name"])))?,
+            kind: one_of(&["gather", "analyse", "make"], "kind")?,
+            body: some(line(words_of(&it["body"]), 160))?,
+            never: some(never.trim_end_matches(['.', ' ']).to_owned())?,
+        })
+    }
+
+    fn all(given: &Value) -> Vec<Self> {
+        let mut found: Vec<Self> = Vec::new();
+        for one in given
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Self::read)
+        {
+            if found.iter().all(|other| other.id != one.id) {
+                found.push(one);
+            }
+        }
+        found
+    }
+}
+
+/// One line without control characters, at most so long as a browser counts letters.
+fn line(text: &str, most: usize) -> String {
+    let odd = |one: char| {
+        one.is_control()
+            || matches!(one, '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}' | '\u{6dd}' | '\u{70f}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0001}' | '\u{e0020}'..='\u{e007f}')
+    };
+    let plain: String = text
+        .chars()
+        .map(|one| if odd(one) { ' ' } else { one })
+        .collect();
+    let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut room = most;
+    let fits = |one: &char| {
+        let left = room.checked_sub(one.len_utf16());
+        room = left.unwrap_or(0);
+        left.is_some()
+    };
+    let kept: String = plain.chars().take_while(fits).collect();
+    kept.trim().to_owned()
+}
+
 /// Fetches one of your APIs. The agent only ever sees the answer, never the address or the key.
 pub(super) async fn read_source(
     office: &Office,
     source: &Source,
     q: &str,
 ) -> std::result::Result<String, Problem> {
+    // A file somebody added. Its words came along.
+    if let Some(text) = &source.text {
+        return Ok(text.clone());
+    }
     let sought = utf8_percent_encode(q, IN_ADDRESS).to_string();
     let address = source.url.replace("{q}", &sought);
     if !is_web(&address) {
@@ -371,8 +446,11 @@ impl Call<'_> {
 
     async fn plan(&self, body: &Value, sources: &[Source], tell: Tell<'_>) -> Result<Value> {
         let may_ask = is_set(&body["mayAsk"]);
+        let extra = Own::all(&body["extra"]);
+        let mut people = vec!["gather", "analyse", "make"];
+        people.extend(extra.iter().map(|one| one.id));
         let part = object(vec![
-            ("who", pick(&["gather", "analyse", "make"])),
+            ("who", pick(&people)),
             ("type", pick(&TYPES)),
             ("tier", pick(&TIERS)),
             ("title", told("2 to 5 words")),
@@ -402,7 +480,7 @@ impl Call<'_> {
                 "reads",
                 told_list(
                     object(vec![("name", text()), ("q", text())]),
-                    "APIs to read first, or empty",
+                    "APIs and files to read first, or empty",
                 ),
             ),
         ]);
@@ -425,7 +503,7 @@ impl Call<'_> {
         let system = format!(
             "{}\n{}",
             words::HOUSE,
-            words::planner([&gather, &analyse, &make1, &make2])
+            words::planner([&gather, &analyse, &make1, &make2], &extra)
         );
         let apis: Vec<Value> = sources
             .iter()
@@ -498,13 +576,17 @@ impl Call<'_> {
     async fn hear(&self, body: &Value, tell: Tell<'_>) -> Result<Value> {
         let started = is_set(&body["started"]);
         let team = names(&body["names"]);
+        let extra = Own::all(&body["extra"]);
         let known: Vec<Value> = body["tasks"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|task| {
                 let at = ROLES.iter().position(|(id, _)| task["who"] == *id);
-                let who = at.map(|at| Value::from(team[at].as_str()));
+                let own = || extra.iter().find(|one| task["who"] == one.id);
+                let who = at.map(|at| team[at].as_str());
+                let who = who.or_else(|| own().map(|one| one.name.as_str()));
+                let who = who.map(Value::from);
                 given(&[
                     ("id", task.get("id")),
                     ("who", who.as_ref()),
@@ -599,10 +681,17 @@ impl Call<'_> {
 
         let task = &body["task"];
         let kind = words_of(&task["type"]);
-        let part = match words_of(&task["who"]) {
+        let extra = Own::all(&body["extra"]);
+        let own = extra.iter().find(|one| task["who"] == one.id);
+        let work = match words_of(&task["who"]) {
+            "make1" | "make2" => "make",
+            "make" => "",
+            who => own.map_or(who, |one| one.kind),
+        };
+        let part = match work {
             "gather" => Some(words::GATHER),
             "analyse" => Some(words::ANALYSE),
-            "make1" | "make2" => Some(words::MAKE),
+            "make" => Some(words::MAKE),
             _ => None,
         };
         let (Some(schema), Some(part)) = (output(kind), part) else {
@@ -620,7 +709,9 @@ impl Call<'_> {
             } else {
                 format!(" \"{q}\"")
             };
-            tell(json!({"step": format!("get api/{name}{sought}")}));
+            tell(
+                json!({"step": if source.text.is_some() { format!("read {name}") } else { format!("get api/{name}{sought}") }}),
+            );
             let found = read_source(self.office, source, q).await;
             let found = found.unwrap_or_else(|Problem { en, .. }| {
                 tell(json!({"step": format!("failed api/{name}: {en}")}));
@@ -633,6 +724,10 @@ impl Call<'_> {
             ("title", task.get("title")),
             ("brief", task.get("brief")),
             ("goal", task.get("goal")),
+            (
+                "never",
+                own.map(|one| Value::from(one.never.as_str())).as_ref(),
+            ),
         ]);
         match step {
             "make" => {
@@ -649,7 +744,8 @@ impl Call<'_> {
                     ("current", field("previous")),
                     ("note", field("note")),
                 ]);
-                let system = format!("{}\n{part}\n{how}", words::HOUSE);
+                let more = own.map_or_else(String::new, |one| format!("\n{}", words::mine(one)));
+                let system = format!("{}\n{part}{more}\n{how}", words::HOUSE);
                 let made = self
                     .answer(system, input, &schema, "medium", tell, true)
                     .await?;
@@ -664,7 +760,8 @@ impl Call<'_> {
                     ("wishes", field("wishes")),
                     ("work", field("output")),
                 ]);
-                let system = format!("{}\n{}", words::HOUSE, words::CHECK);
+                let rule = if own.is_some() { words::RULE } else { "" };
+                let system = format!("{}\n{}{rule}", words::HOUSE, words::CHECK);
                 self.answer(system, input, &verdict(), "low", tell, false)
                     .await
             }

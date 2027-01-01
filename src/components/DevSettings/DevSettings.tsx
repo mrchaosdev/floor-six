@@ -14,6 +14,7 @@ import { DevCode } from "../DevCode";
 import { DevLimit } from "../DevLimit";
 import { DevMakers } from "../DevMakers";
 import { DevPace } from "../DevPace";
+import { DevOutside } from "../DevOutside";
 import { DevRules } from "../DevRules";
 import { DevTrust } from "../DevTrust";
 
@@ -71,7 +72,7 @@ export function DevSettings() {
     ] },
     { id: "rules", sign: ShieldCheck, items: [
       { id: "trust", name: say.names.trust, what: say.next, control: <div className="dev-settings-trust w-full max-w-md"><DevTrust name="dev-settings-trust" value={now.trust} words={words} onChange={(trust) => setSettings({ trust })} /></div>, ...usual("trust") },
-      ...real({ id: "commands", name: say.names.commands(project.name), also: Object.values(say.rules.kinds).flat().join(" ") + say.rules.test, control: <DevRules key={project.id} />, whole: true }),
+      ...real({ id: "commands", name: say.names.commands(project.name), also: Object.values(say.rules.kinds).flat().join(" ") + say.rules.test, control: <DevRules key={project.id} />, whole: true }, { id: "outside", name: words.outside.title(project.name), also: "MCP Model Context Protocol tool server", control: <DevOutside key={project.id} />, whole: true }),
     ] },
     { id: "look", sign: Palette, items: [
       { id: "lang", name: say.names.lang, also: "language tiếng Việt English", control: choice(say.names.lang, [["vi", "Tiếng Việt"], ["en", "English"]], lang, speakIn) },

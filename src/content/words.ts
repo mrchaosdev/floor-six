@@ -9,14 +9,15 @@ export const langOf = (text: string): Lang =>
 export type Words = {
   renamed: (old: string, name: string) => string; taken: (name: string) => string; noKey: (maker: string) => string;
   start: string; unchecked: string; go: string; merging: string; nothing: string; keep: string; fine: string; stopped: string; hello: string; me: string; splitting: string; cannot: string; later: string; onward: (done: number, all: number) => string; anew: (ask: string) => string;
-  off: (who: string, to: string | null) => string; back: (file: string, note: string, who: string | null) => string; board: (n: number) => string; ready: (left: number) => string;
+  gives: (who: string, file: string) => string; off: (who: string, to: string | null) => string; back: (file: string, note: string, who: string | null) => string; board: (n: number) => string; ready: (left: number) => string;
   models: (tier: string) => string; raised: (who: string, tier: string) => string; stuck: (file: string) => string;
   strike: string; treated: string;
   passed: (who: string | null, file: string) => string; already: (who: string, off: boolean) => string;
+  joins: (who: string) => string; leaves: (who: string) => string;
   goes: (who: string, again: boolean) => string; comes: (who: string, again: boolean) => string;
   report: (done: number, all: number, busy: string[], waits: [string, string][]) => string; failed: (reason: string) => string;
   again: (reason: string) => string; trying: string; waiting: string; resumed: string; retrying: string;
-  stepsIn: (from: string, to: string) => string; held: (who: string | null, reason: string, auto: boolean) => string;
+  stepsIn: (from: string, to: string) => string; smaller: (from: string, to: string) => string; held: (who: string | null, reason: string, auto: boolean) => string;
 };
 
 /** Short messages that mean the same thing whatever the job is. */

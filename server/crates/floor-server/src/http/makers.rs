@@ -19,7 +19,9 @@ use floor_core::{
     },
 };
 use floor_model::{
-    Asked, End, Maker, Message, Question, Tool, ask, claude::Claude, openai::OpenAi,
+    Asked, End, Maker, Message, Question, Tool, ask,
+    claude::Claude,
+    openai::{OpenAi, known_price},
 };
 use floor_team::Team;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -322,6 +324,12 @@ pub async fn put_own(State(app): Here, body: Raw) -> Answer<Makers> {
         check(&mut models)?;
         // Only to see whether it is one, and how it looks when it is tidy.
         let address = OpenAi::at("own", &address, "")?.address().to_owned();
+        for model in &mut models {
+            model.price = model
+                .price
+                .take()
+                .or_else(|| known_price(&address, &model.name));
+        }
         let mut lines = app.makers.lines();
         let key = key_for(&lines, &address, key.as_deref())?;
         app.log.hide(&key);
@@ -405,8 +413,8 @@ pub async fn attempt(State(app): Here, body: Raw) -> Answer<Tried> {
         model: model.clone(),
         system: "You help to test a connection. Use the tool that you have.".into(),
         tools: vec![Tool {
-            name: "ring",
-            about: "Rings the bell, which shows that the connection works.",
+            name: "ring".into(),
+            about: "Rings the bell, which shows that the connection works.".into(),
             input: json!({"type": "object", "properties": {"times": {"type": "integer", "description": "How often."}}, "required": ["times"]}),
         }],
         messages: vec![Message::us("Ring the bell once.")],

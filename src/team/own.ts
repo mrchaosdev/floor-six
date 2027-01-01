@@ -1,5 +1,5 @@
 import type { Job, Lang, Task } from "./jobs";
-import type { Kind } from "./staff";
+import { STAFF, isOwn, type Kind, type OwnId } from "./staff";
 
 /** A plan you made yourself. */
 export type OwnType = "text" | "table" | "poster" | "page";
@@ -9,7 +9,9 @@ export const KINDS: Kind[] = ["gather", "analyse", "make"];
 const VAGUE = /^(?:(?:it|is|looks?|must|be|should|very|really|thật|phải|rất|cho|làm|trông|nhìn)\s+)*(?:good|great|nice|pretty|perfect|beautiful|high quality|professional|ok|okay|done|đẹp|tốt|hay|ổn|xịn|chuẩn|chuyên nghiệp|hoàn hảo|xong)[.! ]*$/iu;
 /** Nothing anybody can count or point at. */
 export const isVague = (goal: string) => VAGUE.test(goal.trim());
-export type OwnPart = { id: string; title: string; goal: string; kind: Kind; type: OwnType; needs: string[] };
+export type OwnPart = { id: string; title: string; goal: string; kind: Kind; type: OwnType; needs: string[];
+  /** One of the people you added. Links leave this out: nobody else has them. */
+  who?: OwnId };
 export type OwnPlan = { ask: string; parts: OwnPart[] };
 export const OWN_LIMIT = 5;
 
@@ -25,7 +27,8 @@ export function toJob({ ask, parts }: OwnPlan, lang: Lang): Job {
     for (let n = 2; used.has(file); n++) file = `${base}-${n}.${EXTENSION[part.type]}`;
     used.add(file);
     const title = part.title.trim();
-    return { id: part.id, who: part.kind === "make" ? (makers++ % 2 ? "make2" : "make1") : part.kind, title, goal: part.goal.trim(), doing: title, file, type: part.type, needs: part.needs, brief: title };
+    const mine = isOwn(part.who) && STAFF.some(({ id }) => id === part.who) ? part.who : null;
+    return { id: part.id, who: mine ?? (part.kind === "make" ? (makers++ % 2 ? "make2" : "make1") : part.kind), title, goal: part.goal.trim(), doing: title, file, type: part.type, needs: part.needs, brief: title };
   });
   return { ask: ask.trim(), lang, tasks, assumed: [], plan: lang === "vi" ? "Mình làm đúng theo kế hoạch của bạn." : "I follow your plan as it is." };
 }

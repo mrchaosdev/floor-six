@@ -1,5 +1,5 @@
 import type { Lang } from "../team/jobs";
-import type { Role, Tier } from "../team/staff";
+import type { Six, Tier } from "../team/staff";
 import type { Status } from "../team/director";
 import { BASE } from "../lib/address";
 import { placeAt, type PageId } from "./pages";
@@ -29,7 +29,8 @@ export type Look = {
     /** In the log. */
     waits: (files: string[]) => string; takes: (file: string) => string; up: (tier: string) => string; fresh: string; result: string };
   tier: Record<Tier, string>;
-  people: Record<Role, { job: string; body: string; never: string }>;
+  /** The people you added speak for themselves, in `team/staff.ts`. */
+  people: Record<Six, { job: string; body: string; never: string }>;
   ui: {
     links: [PageId, string][]; title: string; intro: string; chat: string; scripted: string; live: string; script: string; connect: string; room: string;
     placeholder: string; busyPlaceholder: string; run: string; download: string; try: string; all: string; idle: string; hurry: string; treat: string;

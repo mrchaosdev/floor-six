@@ -90,7 +90,7 @@ export function sum(spends: Spend[], model?: string): Sum {
     unknown: [...new Set(uses.filter((use) => priceOf(use, model) === null).map((use) => use.model))],
   };
 }
-export const byPerson = (spends: Spend[]) => STAFF.map(({ id }) => ({ who: id, ...sum(spends.filter((spend) => spend.who === id)) })).filter(({ calls }) => calls);
+export const byPerson = (spends: Spend[]) => [...new Set([...STAFF.map(({ id }) => id), ...spends.map(({ who }) => who)])].map((who) => ({ who, ...sum(spends.filter((spend) => spend.who === who)) })).filter(({ calls }) => calls);
 export const byMaker = (spends: Spend[]) => MAKERS.map((maker) => ({ maker, ...sum(spends.map((spend) => ({ ...spend, uses: spend.uses.filter((use) => makerOf(use.model) === maker) })).filter(({ uses }) => uses.length)) })).filter(({ calls }) => calls);
 export const byStep = (spends: Spend[]) => STEPS.map((step) => ({ step, ...sum(spends.filter((spend) => spend.step === step)) })).filter(({ calls }) => calls);
 

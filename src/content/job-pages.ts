@@ -1,6 +1,6 @@
 import type { Lang } from "../team/jobs";
 import type { LibraryKind } from "../team/library/match";
-import type { JobPlace } from "./job-addresses";
+import { JOBS, type JobPlace } from "./job-addresses";
 
 /** What each job page is called and what it is good for. No promise here that the prepared answer does not keep. */
 type About = [title: string, about: string];
@@ -29,6 +29,7 @@ const VI: Record<LibraryKind, About> = {
   party: ["Tổ chức tiệc sinh nhật", "Danh sách khách, mua bao nhiêu là đủ, thiệp mời, việc theo giờ và cách chia tiền."],
   trip: ["Lên lịch đi du lịch", "Những thứ phải tra trước khi đặt, lịch từng ngày, tiền cho cả chuyến và đồ mang theo."],
   tet: ["Chọn mua quà Tết", "Tặng những ai, mỗi người bao nhiêu tiền, gợi ý quà, và lịch mua, lịch tặng để không bị dồn."],
+  baby: ["Chuẩn bị đón em bé", "Hỏi nơi sinh những gì, giỏ đồ cho mẹ và bé, chia tiền và việc cần làm theo từng mốc trước, sau ngày sinh."],
 };
 const EN: Record<LibraryKind, About> = {
   study: ["Make a study plan", "How many hours you really have, where they go, a plan for every week and a pattern for one session."],
@@ -55,10 +56,11 @@ const EN: Record<LibraryKind, About> = {
   party: ["Plan a birthday party", "The guest list, how much to buy, an invitation, who does what and when, and where the money goes."],
   trip: ["Plan a trip", "What to look up before you book, a plan for every day, what it costs and a packing list."],
   tet: ["Choose gifts for Tet", "Who gets a gift, how much for each, ideas, and when to buy and give so it does not all come at once."],
+  baby: ["Get ready for a baby", "What to ask the hospital, the bag for mother and baby, where the money goes, and what to do when, before and after."],
 };
 const ALL: Record<Lang, About> = {
-  vi: ["24 việc có sẵn", "Chọn một việc, đổi số người, số tiền theo ý bạn, rồi xem cả đội chia nhau làm. Miễn phí, không cần key."],
-  en: ["24 jobs that are ready", "Pick one, change the number of people or the money, and watch the team split it. Free, no key needed."],
+  vi: [`${JOBS} việc có sẵn`, "Chọn một việc, đổi số người, số tiền theo ý bạn, rồi xem cả đội chia nhau làm. Miễn phí, không cần key."],
+  en: [`${JOBS} jobs that are ready`, "Pick one, change the number of people or the money, and watch the team split it. Free, no key needed."],
 };
 export function aboutJob({ kind, lang }: JobPlace) {
   const [title, about] = kind ? (lang === "vi" ? VI : EN)[kind] : ALL[lang];
@@ -67,9 +69,9 @@ export function aboutJob({ kind, lang }: JobPlace) {
 
 type Words = { all: string; yours: string; run: string; instead: string; busy: string; other: string; parts: (count: number) => string; partsWhy: string; done: string; starts: string; waits: (who: string) => string; sample: string; todo: string; more: string };
 const WORDS: Record<Lang, Words> = {
-  vi: { all: "Xem cả 24 việc", yours: "Đổi câu này theo ý bạn", run: "Cho cả đội làm", instead: "Bỏ việc kia, làm việc này", busy: "Cả đội đang làm một việc khác cho bạn. Bấm nút này là việc đó dừng lại.", other: "Câu này giống một việc khác. Cả đội vẫn nhận, nhưng sẽ chia khác với các phần ở dưới.",
+  vi: { all: `Xem cả ${JOBS} việc`, yours: "Đổi câu này theo ý bạn", run: "Cho cả đội làm", instead: "Bỏ việc kia, làm việc này", busy: "Cả đội đang làm một việc khác cho bạn. Bấm nút này là việc đó dừng lại.", other: "Câu này giống một việc khác. Cả đội vẫn nhận, nhưng sẽ chia khác với các phần ở dưới.",
     parts: (count) => `Cả đội chia thành ${count} phần`, partsWhy: "Đổi số trong câu trên thì các phần này tính lại ngay.", done: "Đạt khi", starts: "Làm được ngay", waits: (who) => `Chờ ${who}`, sample: "Xem trước một tờ", todo: "Phần chỉ bạn làm được", more: "Việc gần giống" },
-  en: { all: "See all 24 jobs", yours: "Change this as you like", run: "Let the team do it", instead: "Drop that job, do this one", busy: "The team is on another job for you. This button stops it.", other: "This sounds like another job. The team will take it, but split it differently from the parts below.",
+  en: { all: `See all ${JOBS} jobs`, yours: "Change this as you like", run: "Let the team do it", instead: "Drop that job, do this one", busy: "The team is on another job for you. This button stops it.", other: "This sounds like another job. The team will take it, but split it differently from the parts below.",
     parts: (count) => `The team splits it into ${count} parts`, partsWhy: "Change a number in the line above and these parts are worked out again.", done: "Done when", starts: "Can start now", waits: (who) => `Waits for ${who}`, sample: "A look at one sheet", todo: "What only you can do", more: "Jobs like this" },
 };
 export const jobWords = (lang: Lang) => WORDS[lang];

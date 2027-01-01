@@ -5,5 +5,9 @@ app
 *.tgz
 *.local
 .env
+.key
+*.key
 *.tsbuildinfo
 server/target
+test-results
+playwright-report

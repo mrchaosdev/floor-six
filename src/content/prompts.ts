@@ -3,20 +3,20 @@ import { modelId } from "../team/cost";
 import type { Plan } from "../team/director";
 import { isVague } from "../team/own";
 
-type Handed = Pick<Plan, "job"> & Partial<Pick<Plan, "owner" | "tier" | "maker" | "status">>;
+export type Handed = Pick<Plan, "job"> & Partial<Pick<Plan, "owner" | "tier" | "maker" | "status">>;
 /** What each part has to look like. In a chat there is no poster to draw, so it asks for the words and the layout. */
-const SHAPE: Record<Lang, Partial<Record<Task["type"], string>>> = {
+export const SHAPE: Record<Lang, Partial<Record<Task["type"], string>>> = {
   en: { text: "finished text", table: "a table", poster: "the words for a poster and a description of the layout", chart: "a table with the numbers and one sentence on what they show", page: "one HTML file that works on its own", floor: "a list of rooms with the number of desks" },
   vi: { text: "bài viết hoàn chỉnh", table: "một bảng", poster: "chữ trên poster và mô tả cách sắp xếp", chart: "bảng số liệu và một câu nói lên điều gì", page: "một file HTML chạy được ngay", floor: "danh sách phòng và số bàn" },
 };
 /** The goal of a part, or a request for one that can be checked. */
-const goalOf = (task: Task, vi: boolean) => (!task.goal ? (vi ? "chưa ghi. Hãy đặt một tiêu chí đếm được hoặc nhìn thấy được, ghi ra rồi mới làm" : "not given. Set one that can be counted or pointed at, write it down, then start")
+export const goalOf = (task: Task, vi: boolean) => (!task.goal ? (vi ? "chưa ghi. Hãy đặt một tiêu chí đếm được hoặc nhìn thấy được, ghi ra rồi mới làm" : "not given. Set one that can be counted or pointed at, write it down, then start")
   : isVague(task.goal) ? (vi ? `${task.goal} (khó kiểm tra, hãy đổi thành điều đếm được hoặc nhìn thấy được rồi mới làm)` : `${task.goal} (a matter of taste: turn it into something that can be counted or pointed at first)`) : task.goal);
-const RULES: Record<Lang, string> = {
+export const RULES: Record<Lang, string> = {
   en: "Do not make up numbers, prices, names, sources or laws. Write [TO FILL IN: ...] where something is missing, and say so when a number is only an example. Add up every total again.",
   vi: "Không bịa số liệu, giá, tên, nguồn hay quy định. Thiếu gì thì ghi [CẦN ĐIỀN: ...]. Số nào chỉ là ví dụ thì nói rõ. Tổng nào cũng phải cộng lại một lần nữa.",
 };
-const assumedIn = ({ assumed }: Job, vi: boolean) => assumed.join("; ") || (vi ? "không có" : "nothing");
+export const assumedIn = ({ assumed }: Job, vi: boolean) => assumed.join("; ") || (vi ? "không có" : "nothing");
 
 /** The whole plan as one text. It works in any chat, where one model plays everybody in turn, and in tools that can start agents. */
 export function toPrompt({ job, owner = {}, tier = {}, maker = {} }: Handed, checked: boolean): string {

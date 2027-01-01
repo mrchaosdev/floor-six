@@ -37,6 +37,54 @@ pub(crate) fn lost(error: &reqwest::Error) -> ApiError {
     })
 }
 
+/// How long the maker asks us to stay away, when it says so next to its answer.
+pub(crate) struct Wait(Option<u64>);
+
+impl Wait {
+    /// Whole seconds. A date is too rare to be read.
+    pub(crate) fn of(answer: &Response) -> Self {
+        let said = answer.headers().get("retry-after");
+        Self(said.and_then(|value| value.to_str().ok()?.trim().parse().ok()))
+    }
+
+    /// Puts it into the words of the error, where `wait_asked` finds it. Some makers only ever say it there.
+    pub(crate) fn on(&self, mut error: ApiError) -> ApiError {
+        if let Some(seconds) = self.0.filter(|_| wait_asked(&error).is_none()) {
+            let words = error.detail.unwrap_or_default();
+            error.detail = Some(format!("{words} Retry in {seconds}s."));
+        }
+        error
+    }
+}
+
+/// How many seconds the maker asks us to stay away: "Please retry in 32.5s", "Please try again in 1m30s".
+pub fn wait_asked(error: &ApiError) -> Option<u64> {
+    wait_in(error.detail.as_ref()?)
+}
+
+/// The same for the bare words.
+pub fn wait_in(words: &str) -> Option<u64> {
+    let words = words.to_lowercase();
+    let rest = ["retry in ", "try again in "]
+        .iter()
+        .find_map(|one| words.split_once(one))?
+        .1;
+    let (mut rest, mut seconds) = (rest, 0.0);
+    while let Some(end) = rest.find(|one: char| !one.is_ascii_digit() && one != '.') {
+        let Ok(number) = rest[..end].parse::<f64>() else {
+            break;
+        };
+        let unit = rest[end..].trim_start();
+        let (unit, one) = [("ms", 0.001), ("s", 1.0), ("m", 60.0), ("h", 3600.0)]
+            .into_iter()
+            .find(|(name, _)| unit.starts_with(name))
+            .map(|(name, one)| (&unit[name.len()..], one))?;
+        seconds += number * one;
+        rest = unit;
+    }
+    (seconds > 0.0).then_some(seconds.ceil() as u64)
+}
+
 pub(crate) fn client() -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(20))
@@ -114,6 +162,32 @@ impl Lines {
         }
         self.rest.drain(..from);
         events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_that_a_maker_asks_for_is_found_in_its_words() {
+        let error = |words: &str| ApiError::new(ErrorCode::Offline, "No.").with(words);
+        for (words, seconds) in [
+            ("Free Tier.\nPlease retry in 32.568834769s.", Some(33)),
+            ("Please retry in 818.335902ms.", Some(1)),
+            (
+                "Limit 3, Used 3. Please try again in 1m30s. Visit",
+                Some(90),
+            ),
+            ("Please try again in 20 seconds", Some(20)),
+            ("Please retry in 5h12m3.5s.", Some(18_724)),
+            ("Please retry in a moment.", None),
+            ("Overloaded", None),
+        ] {
+            assert_eq!(wait_asked(&error(words)), seconds, "{words}");
+        }
+        assert_eq!(wait_asked(&Wait(Some(7)).on(error("Overloaded"))), Some(7));
+        assert_eq!(wait_asked(&Wait(Some(7)).on(error("Retry in 3s"))), Some(3));
     }
 }
 

@@ -8,7 +8,7 @@ use crate::{
 use floor_core::wire::{
     AgentState, ApiError, ChangedFile, ErrorCode, EventBody, Note, Step, StepState, Trust,
 };
-use floor_model::{Asked, End, Message, Part, Question, Tool, Who, ask};
+use floor_model::{Asked, End, Message, Part, Question, Tool, Who, ask, wait_asked};
 use floor_repo::{
     accept::made,
     diff::Changes,
@@ -16,11 +16,12 @@ use floor_repo::{
     root::{Root, clean},
     worktree::Floor,
 };
-use floor_tools::{edit::Own, redact::Secrets};
+use floor_tools::{browser, edit::Own, mcp::Outside, redact::Secrets};
 use serde_json::Value;
 use std::{
     collections::VecDeque,
     hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState},
+    sync::Arc,
     time::Duration,
 };
 
@@ -39,11 +40,17 @@ const STILL_AGAIN: u64 = 120;
 
 const COMMON: &str = include_str!("../prompts/common.md");
 
+/// A maker may ask for longer than this, but it is looked at again after that.
+const LONGEST_WAIT: u64 = 1800;
+
 /// How many seconds to wait after a try that failed, or nothing when trying again does not help. `tries` failed before
 /// this one. `paid` of them, with this one, cost something: an answer that always breaks off must not eat the money.
 fn wait_before(error: &ApiError, tries: usize, paid: usize) -> Option<u64> {
-    (error.code == ErrorCode::Offline && paid <= AGAIN.len())
-        .then(|| AGAIN.get(tries).copied().unwrap_or(STILL_AGAIN))
+    (error.code == ErrorCode::Offline && paid <= AGAIN.len()).then(|| match wait_asked(error) {
+        // A try before that is refused as well, and may count. One second more, because clocks differ.
+        Some(asked) => (asked + 1).min(LONGEST_WAIT),
+        None => AGAIN.get(tries).copied().unwrap_or(STILL_AGAIN),
+    })
 }
 
 /// What an agent has in its hands.
@@ -70,14 +77,19 @@ impl Kit {
 
     fn tools(&self) -> Vec<Tool> {
         let mut all = tools::looking();
+        let see = browser::there().map(|_| tools::seeing());
         match self {
             Self::Talk(_) => all.clear(),
             Self::Look(_) => all.push(tools::planning()),
             Self::Change { .. } => {
                 all.extend(tools::writing());
                 all.push(tools::running());
+                all.extend(see);
             }
-            Self::Check(_) => all.extend([tools::running(), tools::judging()]),
+            Self::Check(_) => {
+                all.extend([tools::running(), tools::judging()]);
+                all.extend(see);
+            }
         }
         all
     }
@@ -108,6 +120,8 @@ pub struct Talk<'a> {
     live: &'a Live,
     agent: String,
     kit: Kit,
+    /// Programs of the person that it may ask for something.
+    outside: Arc<Vec<Outside>>,
     question: Question,
     turns: usize,
     /// The steps before this one, as numbers that say whether two are the same.
@@ -211,18 +225,26 @@ impl<'a> Talk<'a> {
     /// `thread` names the role and the part: `coder:tax`.
     pub fn new(live: &'a Live, agent: &str, thread: &str, prompt: &str, kit: Kit) -> Self {
         live.takes_up(agent);
+        let mut all = kit.tools();
+        // Only who writes: a lead and a checker that reach outside could do something nobody planned.
+        let outside = match kit {
+            Kit::Change { .. } => live.outside(),
+            _ => Arc::default(),
+        };
+        all.extend(tools::outside(&outside));
         Self {
             question: Question {
                 thread: format!("{}/{thread}", live.id),
                 model: live.model_of(agent),
                 system: format!("{prompt}\n{COMMON}{}", live.crew().words(agent)),
-                tools: kit.tools(),
+                tools: all,
                 messages: Vec::new(),
                 most: LONGEST,
             },
             live,
             agent: agent.into(),
             kit,
+            outside,
             turns: 0,
             steps: VecDeque::new(),
             tests: Tests::default(),
@@ -539,6 +561,27 @@ impl<'a> Talk<'a> {
             }
             return Ok(tried.text);
         }
+        let found = self.outside.iter().find_map(|one| {
+            let skill = one.skills.iter().find(|skill| skill.name == tool)?;
+            Some((one, skill))
+        });
+        if let Some(found) = found {
+            let root = self.kit.root();
+            return tools::reach(self.live, &self.agent, root, found, input);
+        }
+        if tool == "look" {
+            if self.live.trust() == Trust::AskAll {
+                let what = format!("look {}", tools::page_of(input));
+                let place = tools::place_of(self.kit.root());
+                let risk = "Opens a page of the agent in an empty browser without network. You asked to see every step.";
+                if !self.live.may(&self.agent, &what, &place, "", risk)? {
+                    return Ok("The person said no. Do without it.".into());
+                }
+            }
+            let seen = tools::see(self.live, &self.agent, self.kit.root(), input);
+            self.live.breathe(&self.agent)?;
+            return Ok(seen?);
+        }
         let Kit::Change { own, .. } = &self.kit else {
             let shown = self.live.policy.shown();
             return Ok(tools::look(self.kit.root(), tool, input, shown)?);
@@ -633,6 +676,8 @@ mod tests {
         let waits: Vec<_> = (0..6).map(|tries| wait_before(&down, tries, 0)).collect();
         assert_eq!(waits, [2, 6, 20, 60, 120, 120].map(Some));
         assert_eq!(wait_before(&down, 5000, 0), Some(120));
+        let soon = error(ErrorCode::Offline).with("Please retry in 32.5s.");
+        assert_eq!(wait_before(&soon, 0, 0), Some(34));
         // Answers that break off halfway cost money each time, so that ends.
         assert_eq!(wait_before(&down, 9, 4), Some(120));
         assert_eq!(wait_before(&down, 9, 5), None);

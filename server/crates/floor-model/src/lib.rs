@@ -8,7 +8,7 @@ pub mod fake;
 mod net;
 pub mod openai;
 
-pub use net::Lines;
+pub use net::{Lines, wait_asked, wait_in};
 
 use floor_core::{
     cost::{Use, price_of},
@@ -17,6 +17,7 @@ use floor_core::{
 };
 use futures_util::future::BoxFuture;
 use serde_json::Value;
+use std::borrow::Cow;
 use tokio::sync::watch;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,8 +64,8 @@ impl Message {
 /// A tool as the model sees it. `input` is a JSON schema.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tool {
-    pub name: &'static str,
-    pub about: &'static str,
+    pub name: Cow<'static, str>,
+    pub about: Cow<'static, str>,
     pub input: Value,
 }
 

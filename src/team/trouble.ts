@@ -6,6 +6,8 @@ export type Hint = {
   all?: boolean;
   /** This maker is out for every part, not just for this one. */
   down?: boolean;
+  /** This key does not get this model. A smaller one of the same maker may still do it. */
+  size?: boolean;
   /** Seconds to wait before the next try. */
   wait?: number;
 };

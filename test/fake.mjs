@@ -36,7 +36,9 @@ export function fakeApi({ trouble = () => undefined, noList = false } = {}) {
     const system = sent.system ?? sent.instructions ?? sent.system_instruction ?? sent.messages[0].content;
     const task = (who, title, file, needs) => ({ who, type: "text", tier: who === "gather" ? "haiku" : "sonnet", title, goal: "It is there", doing: title, file, brief: title, needs, reads: [] });
     const step = system.includes("Split the request") ? "plan" : system.includes("You are the checker") ? "check" : system.includes("makes them one result") ? "merge" : "make";
-    const wrong = trouble({ maker, step, nth: asked.filter((call) => call.maker === maker && call.step === step).length });
+    // Whoever gathers reads the files the customer added.
+    const files = [...body.matchAll(/\\"name\\":\\"([^"\\]+\.\w+)\\",\\"about\\":\\"(?:A file|File)/g)].map(([, name]) => ({ name, q: "" }));
+    const wrong = trouble({ maker, model, step, nth: asked.filter((call) => call.maker === maker && call.step === step).length });
     asked.push({ maker, model, step, sent, wrong });
     if (wrong?.status) {
       response.writeHead(wrong.status, { "content-type": "application/json" });
@@ -48,7 +50,7 @@ export function fakeApi({ trouble = () => undefined, noList = false } = {}) {
       return response.end(JSON.stringify({ type: "error", error: { type: "error", code: wrong, status: "X", message: text } }));
     }
     const cuts = wrong === "cut";
-    const answer = JSON.stringify(step === "plan" ? { question: null, plan: "Two parts", assumed: [], careful: false, tasks: [task("gather", "Facts", "facts.md", []), task("make", "Letter", "letter.md", ["facts.md"])] }
+    const answer = JSON.stringify(step === "plan" ? { question: null, plan: "Two parts", assumed: [], careful: false, tasks: [{ ...task("gather", "Facts", "facts.md", []), reads: files }, task("make", "Letter", "letter.md", ["facts.md"])] }
       : step === "check" ? { seen: "all of it", problem: sentBack ? null : "Wrong day" } : step === "merge" ? { title: "Done", summary: "Done", review: [] } : { title: "Part", body: "Text" });
     if (step === "check" && (!wrong || wrong === "fenced" || wrong === "thinking")) sentBack = true;
     response.writeHead(200, { "content-type": "text/event-stream" });

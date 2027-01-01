@@ -88,7 +88,16 @@ const planned = { question: null, plan: "Hai phần", assumed: ["x"], careful: t
   { ...task, id: undefined, who: "make", tier: "opus", reads: [], needs: ["a.md", "a.md", "z"] },
   { ...task, id: undefined, who: "gather", tier: "sonnet", file: "c.csv", reads: [], needs: ["2-a.md"] },
 ] };
+/** Two people somebody added, and a few that are not good enough. */
+const extra = [
+  { id: "own1", name: " Mít <b>", kind: "make", body: "Dịch sang  tiếng Anh.\u202e\n Giữ nguyên số.", never: "Không đổi tên riêng. . ", row: 3 }, { id: "own1", name: "Hai", kind: "make", body: "x", never: "y", row: 3 },
+  { id: "own2", name: "Na", kind: "analyse", body: `${"ắ".repeat(158)}😀😀`, never: "z".repeat(200), row: 15 }, { id: "own2", name: "", kind: "make", body: "x", never: "y", row: 3 }, { id: "lead", name: "Ma", kind: "make", body: "x", never: "y", row: 3 }, null, 5,
+];
 const STEPS = [
+  ["plan with somebody new", { step: "plan", extra }, { ...planned, tasks: [...planned.tasks, { ...task, id: undefined, who: "own1", tier: "sonnet", file: "d.md", reads: [], needs: [] }] }],
+  ["hear about somebody new", { step: "hear", text: "đổi món", extra, tasks: [{ ...task, who: "own2" }, { ...task, who: "own3" }] }, { kind: "change", task: "a.md", note: "Đổi" }],
+  ["make by somebody new", { step: "make", tier: "sonnet", extra, task: { ...task, who: "own1", type: "text" } }, { title: "T", body: "B" }],
+  ["check of somebody new", { step: "check", tier: "sonnet", extra, task: { ...task, who: "own2" }, output: { type: "table" }, wishes: [] }, { seen: "hết", problem: null }],
   ["plan", { step: "plan" }, planned], ["plan that may ask", { step: "plan", mayAsk: true }, { ...planned, question: "Mấy người?" }],
   ["nothing to plan", { step: "plan" }, { ...planned, tasks: [] }],
   ["hear", { step: "hear", text: "đổi món", tasks: [task], outputs: { "a.md": { type: "text", title: "t", body: "b" } } }, { kind: "change", task: "a.md", note: "Đổi" }],
@@ -100,6 +109,9 @@ const STEPS = [
   ["merge", { step: "merge", parts: [{ file: "a.md", output: {} }], known: ["k"], assumed: [], note: "Thiếu" }, { title: "T", summary: "S", review: ["r"] }],
   ["final", { step: "final", parts: [], known: [], output: { type: "final" } }, { seen: "hết", problem: null }],
 ];
+/** Word for word from Google. It talks of billing, and means calls. */
+const LIMITED = (n) => `You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: ${n}, model: gemini-4-carbon\nPlease retry in 32.56s.`;
+const NONE = "Rate limit exceeded for model gemini-4-carbon (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.";
 const failed = [];
 const check = async (name, work) => { try { await work(); console.log(`ok   ${name}`); } catch (error) { failed.push(name); console.log(`FAIL ${name}\n ${error.message.slice(0, 3000)}`); } };
 
@@ -116,6 +128,15 @@ await check("what goes wrong is said in the same words", async () => {
     reply = () => ({ status, headers: { "retry-after": "7" }, body: JSON.stringify({ error: { message, code } }) });
     await same(`${name} ${status} ${message}`, { query, body: { ...base, maker: name, step: "merge" } });
   }
+  // The real Google puts every error into a list.
+  for (const [status, message] of [[400, "API key not valid. Please pass a valid API key."], [400, "Nope"], [400, "blocked by safety"], [403, "x"], [429, "You exceeded your quota"], [429, LIMITED(15)], [429, LIMITED(0)], [429, NONE], [429, "Please retry in 818.3ms."], [429, "Please retry in 5h12m3.5s."], [429, "Please retry in 1m30s."], [429, "limit: 0, model: x\nPlease retry in 9s."], [503, "High demand"], [500, "x"]]) {
+    reply = () => ({ status, body: JSON.stringify([{ error: { code: status, message, status: "INVALID_ARGUMENT" } }]) });
+    const { said } = await same(`gemini ${status} ${message} in a list`, { query: "", body: { ...base, maker: "gemini", step: "merge" } });
+    assert.ok(!JSON.stringify(said).includes("httpMeta"), JSON.stringify(said));
+    if (message.startsWith("API key")) assert.equal(said.at(-1).down, true);
+    if (message === LIMITED(15)) assert.deepEqual([said.at(-1).again, said.at(-1).wait], [true, 33]);
+    if (message === LIMITED(0) || message === NONE) assert.deepEqual([said.at(-1).again, said.at(-1).size], [undefined, true]);
+  }
   for (const name of Object.keys(KEYS)) for (const text of ["", "no json", '{"a":']) {
     reply = speak(text);
     await same(`${name} says ${text}`, { body: { ...base, maker: name, step: "final" } });
@@ -129,6 +150,15 @@ await check("what is ready, and what is refused", async () => {
   await same("ready", { body: { step: "ready", keys: KEYS, other: typed } });
   await same("ready without that model", { body: { step: "ready", keys: KEYS, other: { ...typed, model: "z" } } });
   await same("ready without a model", { body: { step: "ready", other: { url: typed.url } } });
+  const paper = { name: "thực đơn.pdf", url: "", about: "A file", text: "Phở 45.000đ" };
+  reply = speak(JSON.stringify({ title: "T", body: "B" }));
+  for (const from of [{}, { "x-real-ip": "1.2.3.4" }]) {
+    const { calls, said } = await same("a file somebody added", { headers: { ...json, ...from }, body: { ...base, maker: "claude", step: "make", sources: [paper, sources[0]], task: { ...task, type: "text", reads: [{ name: paper.name, q: "" }] } } });
+    assert.ok(calls.at(-1).body.includes("45.000đ") && said.some(({ step }) => step === "read thực đơn.pdf"));
+  }
+  reply = speak(JSON.stringify(planned));
+  await same("a file that is too long", { body: { ...base, maker: "claude", step: "plan", sources: [{ ...paper, text: "a".repeat(40_001) }] } });
+  reply = (request) => ({ status: 200, body: JSON.stringify(/deepseek|glm|other/.test(request.url) ? { data: [{ id: "m" }, { id: "n" }] } : { id: "x", name: "models/x" }) });
   await same("models", { body: { step: "models", other: typed } });
   await same("no models", { body: { step: "models" } });
   await same("source", { body: { step: "source", sources: [sources[0]] } });
@@ -142,6 +172,7 @@ await check("what is ready, and what is refused", async () => {
   await same("nothing asked", { body: { step: "plan", ask: " " } });
   await same("too much asked", { body: { step: "plan", ask: "ắ".repeat(2001) } });
   await same("no such part", { body: { ...base, step: "make", task: { ...task, who: "lead" } } });
+  await same("somebody who is not there", { body: { ...base, step: "make", task: { ...task, who: "own1" }, extra: [{ ...extra[0], row: 4 }] } });
   await same("no such step", { body: { ...base, step: "dance", task: { ...task, reads: [] } } });
 });
 await check("no key at all", async () => {

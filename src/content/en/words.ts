@@ -6,6 +6,7 @@ const low = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 /** Everything the lead says. */
 export const words: Words = {
   start: "On it. Making the task board.",
+  gives: (who: string, file: string) => `${file} goes to ${who}, whom you added.`,
   off: (who: string, to: string | null) => (to ? `${who} is off, so ${to} takes that part.` : `${who} is off and nobody is left, so I do that part myself.`),
   unchecked: `{review} is off, so nobody checks it today.`,
   back: (file: string, note: string, who: string | null) => `{review} sent back ${file}: ${low(note).replace(/\.$/, "")}. ${who ? `${who} is` : "I am"} fixing it.`,
@@ -26,6 +27,8 @@ export const words: Words = {
   hello: "Give me a job in one line. While we work you can ask how it is going, change something, or give someone the day off.",
   me: "Me? I have never had a day off.",
   already: (who: string, off: boolean) => `${who} is already ${off ? "off" : "in"}.`,
+  joins: (who: string) => `${who} has joined the team and gets a part from the next job on.`,
+  leaves: (who: string) => `${who} has left the team.`,
   goes: (who: string, again: boolean) => `${who} has the day off.${again ? " I make a new board without them." : ""}`,
   comes: (who: string, again: boolean) => `${who} is back.${again ? " I make a new board." : ""}`,
   renamed: (old, name) => `${old} goes by ${name} from now on.`,
@@ -40,6 +43,7 @@ export const words: Words = {
     `${done} of ${all} parts are done. ${busy.length ? `${list(busy, "and")} ${busy.length > 1 ? "are" : "is"} working.` : ""} ${waits.map(([who, on]) => `${who} is waiting for ${on}.`).join(" ")}`.trim(),
   failed: (reason: string) => `Something broke and I stopped the job: ${reason}`,
   again: (reason) => `${reason} Trying again.`, trying: "Trying again", waiting: "Waiting to try again", resumed: "going again",
+  smaller: (from, to) => `Your key does not include ${from}, so we work with ${to}. Free keys often get only the smaller models.`,
   stepsIn: (from, to) => `${from} is out for now, so ${to} takes over.`,
   held: (who, reason, auto) => `${who ? `${who} is` : "I am"} stuck: ${reason} The rest carries on and nothing finished is lost. ${auto ? "I keep trying." : "I need you for this one."}`,
   retrying: "Trying again now.",
